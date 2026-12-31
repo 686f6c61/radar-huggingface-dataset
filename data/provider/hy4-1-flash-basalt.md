@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Hy4.1-flash-Basalt es un empaquetado en un unico archivo (formato Basalt, `Hy4.1-flash-NVFP4.basalt`, 146,27 GiB) del modelo `tencent/Hy4.1-flash`, publicado por la cuenta Provider el 24 de diciembre de 2026. Se trata de un MoE disperso de 220B parametros totales y unos 12B activos por token, con arquitectura Hyper-Connections, atencion MLA, una tabla de memoria Engram de 64B parametros, contexto nativo de 1M tokens y vision nativa. El empaquetado aplica cuantizacion NVFP4 a los expertos enrutados y Q8_0 a las capas densas, pensado para servir el modelo en hardware Blackwell (FP4 nativo) con descarga de expertos desde RAM del host y streaming de la tabla Engram desde NVMe.
+Hy4.1-flash-Basalt es un empaquetado de un solo archivo del modelo `tencent/Hy4.1-flash` de Tencent, distribuido por el autor "Provider" en formato Basalt. El modelo subyacente es un MoE disperso de 220.000 millones de parametros totales y unos 12.000 millones activos por token, con arquitectura Hyper-Connections, atencion MLA, una tabla de memoria Engram de 64.000 millones de parametros, contexto nativo de 1M tokens y vision nativa.
 
-Su relevancia practica radica en que permite ejecutar un modelo de 220B en una unica GPU RTX PRO 6000 Blackwell de 96 GB a 72-89 tok/s sin decodificacion especulativa, y hasta 154-169 tok/s con el drafter DFly2.1, con una huella de VRAM minima de unos 7 GiB mas unos 80 GiB de RAM del sistema. El repositorio incluye variantes hermanas GGUF (con `mmproj` para vision) y versiones sin censura (abliterated), tanto en Basalt NVFP4 como en GGUF.
+El paquete combina cuantizacion NVFP4 para los expertos enrutados con un borrador especulativo DFly2.1 incluido, disenado para el motor Basalt a partir de la version 0.12.0. El objetivo es ejecutar un modelo de 220B en GPUs Blackwell, desde una RTX 5070 Ti de 16 GB (con expertos en RAM del sistema y NVMe) hasta una RTX PRO 6000 de 96 GB donde todo el modelo activo cabe en VRAM.
+
+Su relevancia actual radica en que demuestra decodificacion de 115-169 tok/s en una sola GPU Blackwell de 96 GB y 32,4 tok/s en una GPU de consumo de 16 GB, gracias a la combinacion de expertos NVFP4, el borrador especulativo DFly2.1 y el streaming por filas de la tabla Engram desde NVMe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso (transformer) con Hyper-Connections, atencion MLA y tabla de memoria Engram; multimodal con proyector de vision |
-| Parametros totales | 220B (incluye tabla Engram de 64B) |
-| Parametros activos | ~12B por token |
-| Longitud de contexto | 1M tokens nativos; probado a 8K, 64K, 128K+ y 24K (prefill a 4.552 tok/s con `--vram-reserve-mib 12288`) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q8_0 (proyecciones densas, MLA, expertos compartidos, embeddings), F8_E4M3_RAW (tabla Engram), BF16 (proyector de vision) |
+| Arquitectura | MoE disperso con Hyper-Connections y atencion MLA; tabla de memoria Engram; vision nativa |
+| Parametros totales | 220.000 millones (aprox.) |
+| Parametros activos | ~12.000 millones por token |
+| Longitud de contexto | 1M tokens nativos (hasta 8K verificado en benchmarks; 5,2K en prueba needle-in-a-haystack) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q8_0 (capas densas, MLA, embeddings), F8_E4M3_RAW (tabla Engram), BF16 (proyector de vision y borrador DFly2.1 en disco; Q8_0/Q4_0 en carga) |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (etiqueta `other`) |
-| Formato de pesos | Basalt single-file (`.basalt`); variantes GGUF (`MXFP4_MOE` + `mmproj`) en repositorios hermanos |
+| Licencia | tencent-hy-license (etiqueta `other`, enlace a LICENSE en el repo) |
+| Formato de pesos | Basalt (archivo unico `Hy4.1-flash-NVFP4.basalt`, 147,86 GiB); repos hermanos en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE disperso de 220B parametros totales con unos 12B activos por token. Cada capa enruta hacia 512 expertos (dimension latente 1536×1536) en las capas 1 a 41. Incorpora Hyper-Connections, atencion MLA (cache KV compacta, lo que facilita extender el contexto), una tabla de memoria Engram de 64B parametros para recuperacion de n-gramas en `O(1)` y vision nativa mediante un proyector `mmproj` de 0,97 GiB en BF16.
+El modelo base es un transformer MoE disperso que activa una porcion pequena de los 512 expertos enrutados por capa (capas 1-41), con dimension latente 1536x1536. Incorpora Hyper-Connections para el flujo de informacion entre capas y atencion MLA (Multi-head Latent Attention). La tabla Engram de 64.000 millones de parametros actua como memoria de n-gramas con acceso O(1), no como un producto matricial, y se transmite por filas desde NVMe o se fija en RAM.
 
-El empaquetado Basalt se genero directamente desde los pesos BF16 de `tencent/Hy4.1-flash` con redondeo unico y determinista: expertos enrutados en NVFP4 (77,84 GiB), capas densas y embeddings en Q8_0 (7,45 GiB, de los cuales 6,6 GiB quedan residentes en VRAM) y tabla Engram en F8_E4M3_RAW (59,01 GiB, servida por streaming desde NVMe sin ocupar RAM). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El paquete se genero directamente desde los pesos BF16 de `tencent/Hy4.1-flash` con un unico redondeo determinista a NVFP4 y Q8_0. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. La innovacion principal del empaquetado es el borrador especulativo DFly2.1 (5 capas, que apunta a las capas 25-41 del modelo), que redacta hasta 7 tokens por paso con una ventana de verificacion de 8 tokens y se comprime a Q8_0/Q4_0 en carga, ocupando 0,56 GiB de VRAM.
 
 ## Capacidades
 
-- Generacion de texto en contexto largo: verificada con needle-in-a-haystack de 5.206 tokens con recuperacion exacta en mitad de un archivo.
-- Razonamiento matematico: supera comprobaciones de combinatoria (calculo de numeros de 4 digitos estrictamente crecientes igual a 126).
-- Codigo: genera implementaciones algoritmicas ejecutables y verificadas mediante tests unitarios (cache LRU con lista doblemente enlazada en O(1)).
-- Tool calling / function calling: soporta llamadas paralelas a multiples herramientas OpenAI en un mismo turno (verificado con 2 herramientas).
-- Vision nativa: mediante el proyector `mmproj` incluido, activable con `--vision`.
-- Escritura de prosa larga sostenida: generacion limpia de 1.024 tokens sin artefactos de cuantizacion.
-- Decodificacion especulativa integrada de Basalt (sufijo/n-gramas) con aceptacion de 25%-67%; compatible con el drafter DFly2.1 en Basalt `v0.12.0+` / `main` (PR #4492).
-- Capacidad multilingue: no disponible (el repo no declara idiomas).
+- Generacion de texto y razonamiento en dominios de matematicas combinatorias y codigo algoritmico.
+- Generacion de codigo en Python (el paquete incluye benchmarks con implementaciones de LRU Cache verificadas y con pruebas unitarias).
+- Soporte de llamada a herramientas (tool calling) paralela en un solo turno, con dos herramientas OpenAI simultaneas.
+- Capacidades de agente y razonamiento multi-paso.
+- Vision nativa mediante el proyector `mmproj` en BF16 (0,97 GiB), que se carga con la opcion `--vision`.
+- Contexto largo nativo de 1M tokens; recall exacto verificado en pruebas needle-in-a-haystack de 5,2K tokens.
+- Decodificacion especulativa integrada mediante DFly2.1, con hasta 8 tokens verificados por paso.
+- Generacion de JSON estructurado y prosa creativa sostenida.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno con contexto muy largo gracias al contexto nativo de 1M tokens y a la cache KV compacta que permite MLA; el modelo mantiene el historial completo de la sesion.
-- Agente con uso de herramientas: el soporte verificado de tool calling paralelo en un mismo turno permite orquestar APIs en paralelo (busqueda, bases de datos, calculadoras) dentro de un flujo agentico multi-paso.
-- Generacion de codigo en produccion: integrable en pipelines de CI/CD para generar y autoverificar codigo (el benchmark de cache LRU demuestra generacion de codigo ejecutable y unit-testeado); la decodificacion especulativa con DFly2.1 alcanza 169,1 tok/s.
-- Analisis de documentos extensos: con needle-in-a-haystack verificado a 5.206 tokens y contexto escalable a 64K-128K+, es adecuado para extraccion exacta de datos en archivos largos (contractos, informes, logs).
-- Asistentes multimodales: con `--vision` activado, el proyector `mmproj` en BF16 permite incorporar imagenes a tareas de descripcion, extraccion o razonamiento visual.
-- Generacion creativa de ficcion: el modelo mantiene prosa sostenida de 1.024 tokens a 78,6 tok/s con salida limpia, util para escritura de narrativa y roleplay (hay variantes Uncensored/Abliterated para estos casos).
-- Despliegue en un solo nodo de gama alta: para entornos con una RTX PRO 6000 Blackwell (96 GB), EPYC con ~80 GiB de RAM y NVMe para la tabla Engram, sin necesidad de cluster multi-GPU.
+- Asistente de codigo en produccion: el modelo genera codigo algoritmico (por ejemplo, LRU Cache en O(1)) con pruebas unitarias y tasa de acierto verificada en 34,6-169,1 tok/s segun plataforma, integrable en pipelines de revision o CI/CD.
+- Automatizacion de agentes con tool calling: soporta llamadas paralelas a dos herramientas en un turno con 89,4 tok/s de decodificacion, adecuado para flujos multi-paso donde el agente invoca varias APIs antes de responder.
+- Analisis de documentos largos: con 1M tokens de contexto nativo y recall exacto verificado a 5,2K tokens (755 tok/s de procesamiento de prompt), permite resumir o consultar archivos extensos sin troceado.
+- Atencion al cliente multi-turno: la ventana de 1M tokens y la prosa sostenida permiten mantener historiales largos sin recorte, con 115-169 tok/s en GPU Blackwell profesional.
+- Extraccion y generacion de JSON estructurado: el benchmark de JSON estructurado con 600 tokens generados a 34,2 tok/s demuestra fiabilidad para pipelines de extraccion de datos.
+- Razonamiento matematico y combinatorio: resuelve problemas como combinatoria de 4 digitos estrictamente crecientes con ejecucion verificada, util para tutoria automatizada o validacion de ejercicios.
+- Asistente multimodal con vision: con `--vision` activado y el proyector `mmproj` de 0,97 GiB, el modelo puede analizar imagenes junto con texto.
+- Despliegue en hardware de consumo: con una RTX 5070 Ti de 16 GB y 70 GiB de RAM de host mas NVMe para expertos en frio, obtiene 32,4 tok/s ponderados, viable para prototipado y uso personal.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados con `basalt serve` en 1× RTX PRO 6000 Blackwell (96 GB VRAM) + RAM EPYC, `ctx=8192`, carga en frio en 24,6 s (`cuda0=6,6 GiB`, `ram=78,2 GiB`):
-
-| Benchmark | Resultado | Prompt (pp) | Decode (tg) | TTFT | Expert Cache |
-|---|---:|---:|---:|---:|---:|
-| Combinatoria matematica (4 digitos estrictamente crecientes = 126) | PASS | 59 t (0,3 s) | 80,3 tok/s (451 t) | 0,4 s | 100% hit / 0% PCIe |
-| Codigo algoritmico (cache LRU O(1), ejecutado y testeado) | PASS | 86 t (0,2 s) | 83,3 tok/s (1.428 t) | 0,2 s | 100% hit / 0% PCIe |
-| Tool calling paralelo (2 herramientas OpenAI en 1 turno) | PASS | 299 t (0,6 s) | 89,4 tok/s (176 t) | 0,6 s | 100% hit / 0% PCIe |
-| Needle-in-a-haystack 5,2K tokens | PASS | 755 tok/s (5.206 t / 6,9 s) | 25,7 tok/s (288 t) | 7,4 s | 100% hit / 0% PCIe |
-| Prosa larga sostenida (1.024 tokens) | Clean | 70 t (0,2 s) | 78,6 tok/s (1.024 t) | 0,2 s | 100% hit / 0% PCIe |
-| Roleplay fantasia oscura (512 tokens, 0 rechazos) | Clean | 69 t (0,1 s) | 80,6 tok/s (512 t) | 0,1 s | 100% hit / 0% PCIe |
-
-Con DFly2.1 en Basalt `main`/`v0.12.0+` (CUDA 13.5, `--ple-io ram`): codigo (temp=0,0) 169,1 tok/s con aceptacion del 68% y TTFT 0,2 s; matematicas (temp=0,0) 154,6 tok/s con aceptacion del 59%; roleplay creativo (temp=0,7) 115,6 tok/s con aceptacion del 52%. No se han publicado comparaciones formales con MMLU o HumanEval en la informacion disponible.
+| Plataforma | Prueba | Tokens generados | Velocidad de decodificacion | TTFT | Notas |
+|---|---|---|---|---|---|
+| 1x RTX PRO 6000 96 GB (DFly2.1) | Python Coding (temp 0,0) | 768 | 169,1 tok/s | 0,2 s | 68% aceptacion, longitud media 3,6, cache 100% hit / 0% PCIe |
+| 1x RTX PRO 6000 96 GB (DFly2.1) | Matematicas combinatorias (temp 0,0) | 350 | 154,6 tok/s | 0,1 s | 59% aceptacion, longitud media 3,1 |
+| 1x RTX PRO 6000 96 GB (DFly2.1) | Roleplay creativo (temp 0,7) | 768 | 115,6 tok/s | 0,1 s | 52% aceptacion, longitud media 2,1 |
+| 1x RTX PRO 6000 96 GB (sin DFly2.1) | Matematicas combinatorias (4 digitos crecientes) | 451 | 80,3 tok/s | 0,4 s | PASS, cache 100% hit |
+| 1x RTX PRO 6000 96 GB (sin DFly2.1) | Codigo algoritmico (LRU Cache O(1)) | 1.428 | 83,3 tok/s | 0,2 s | PASS, ejecutado y probado |
+| 1x RTX PRO 6000 96 GB (sin DFly2.1) | Tool calling paralelo (2 herramientas) | 176 | 89,4 tok/s | 0,6 s | PASS |
+| 1x RTX PRO 6000 96 GB (sin DFly2.1) | Needle-in-a-haystack 5,2K tokens | 288 | 25,7 tok/s | 7,4 s | PASS, prompt a 755 tok/s |
+| 1x RTX 5070 Ti 16 GB (DFly2.1) | Python Coding (temp 0,0) | 512 | 34,6 tok/s | 1,25 s | 9,8 GiB VRAM + 70,2 GiB RAM |
+| 1x RTX 5070 Ti 16 GB (DFly2.1) | Matematicas combinatorias (temp 0,0) | 350 | 34,7 tok/s | 0,99 s | — |
+| 1x RTX 5070 Ti 16 GB (DFly2.1) | JSON estructurado (temp 0,0) | 600 | 34,2 tok/s | 1,14 s | — |
+| 1x RTX 5070 Ti 16 GB (DFly2.1) | Prosa creativa (temp 0,7) | 400 | 26,6 tok/s | 0,86 s | — |
 
 ## Requisitos de hardware
 
-- VRAM minima: unos 7 GiB para capas densas residentes (6,6 GiB) mas cache de expertos calientes; con `--vram-reserve-mib 12288` se logra prefill a 4.552 tok/s con contexto de 24K.
-- RAM del host: unos 80 GiB (78,2 GiB de pool NVFP4 de expertos enrutados).
-- Almacenamiento NVMe: necesario para la tabla Engram de 59,01 GiB (streaming por fila sin coste de RAM).
-- GPU recomendada: 1× RTX PRO 6000 Blackwell (96 GB), requisito de FP4 nativo para la velocidad NVFP4; no se han verificado otros modelos de GPU en la informacion disponible.
-- Encaje en GPU de consumo: no disponible (los requisitos de hardware descritos corresponden a una GPU profesional de 96 GB; no hay datos para consumer GPU).
-- Opciones de despliegue: `basalt serve` (v0.10.0+, v0.11.0+, main/v0.12.0+ con DFly2.1); variantes GGUF (`MXFP4_MOE` + `mmproj`) en los repositorios hermanos para usar con motores GGUF.
-- Latencia y throughput: TTFT de 0,1-0,6 s en contextos cortos, 7,4 s en needle de 5,2K tokens; decode de 71,6-89,4 tok/s sin drafter y 115,6-169,1 tok/s con DFly2.1; carga en frio de 24,6 s.
+- Huella minima: aproximadamente 7 GiB de VRAM para capas densas mas unos 80 GiB de RAM del sistema para expertos enrutados, mas almacenamiento NVMe para la tabla Engram de 59,01 GiB. Se requiere hardware FP4 Blackwell para velocidad NVFP4 nativa.
+- RTX 5070 Ti 16 GB: ejecuta el modelo con 9,8 GiB de VRAM y 70,2 GiB de RAM de host, con 9,9 GiB de expertos en frio en NVMe; rendimiento ponderado de 32,4 tok/s.
+- RTX PRO 6000 Blackwell 96 GB: caben capas densas (6,6 GiB), DFly2.1 (0,56 GiB) y los 512/512 expertos NVFP4 (77,84 GiB); 100% hit de cache y 0% de PCIe; 115-169 tok/s.
+- Cabe en GPU de consumo de 16 GB con Blackwell (RTX 5070 Ti); no se indica compatibilidad con GPUs sin FP4 (por ejemplo, RTX 4090), donde NVFP4 no tendria aceleracion nativa.
+- Opciones de despliegue: motor Basalt v0.12.0 o superior (flag `--ple-io direct` para streaming NVMe o `--ple-io ram` para fijar Engram en RAM; `--vision` para multimodal). Repos hermanos en GGUF (`Provider/Hy4.1-flash-GGUF` y variantes) para alternativas de motor.
+- La tasa de procesamiento de prompt alcanza 755 tok/s en el caso needle-in-a-haystack de 5,2K tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hy4.1-flash-Basalt (este) | 220B + 64B Engram | ~12B | 1M nativo | tencent-hy-license | Basalt NVFP4/Q8_0/F8_E4M3 | Hugging Face, 24.051 descargas |
-| tencent/Hy4.1-flash (base BF16) | 220B + 64B Engram | ~12B | 1M nativo | tencent-hy-license | Safetensors BF16 (impl.) | Hugging Face |
-| Provider/Hy4.1-flash-GGUF | 220B + 64B Engram | ~12B | 1M nativo | tencent-hy-license | GGUF MXFP4_MOE + mmproj | Hugging Face |
-| Provider/Hy4.1-flash-Uncensored-Basalt | 220B + 64B Engram | ~12B | 1M nativo | tencent-hy-license | Basalt NVFP4 | Hugging Face |
-| Provider/Hy4.1-flash-Uncensored-GGUF | 220B + 64B Engram | ~12B | 1M nativo | tencent-hy-license | GGUF MXFP4_MOE + mmproj | Hugging Face |
+No hay datos suficientes en la informacion proporcionada para comparar con modelos de parametros, contexto o rendimiento equivalentes; la comparativa se limita a los repos hermanos del mismo modelo base:
 
-No hay en la informacion proporcionada modelos de otro fabricante comparables en la misma categoria (MoE de ~200B con contexto de 1M y vision nativa), por lo que la comparativa se limita a variantes del mismo familia.
+| Modelo | Cuantizacion | Formato | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4.1-flash-Basalt (este) | NVFP4 + Q8_0 + F8_E4M3_RAW | Basalt | 1M | tencent-hy-license | Hugging Face, 24.877 descargas |
+| Hy4.1-flash-GGUF | MXFP4_MOE + mmproj | GGUF | 1M | tencent-hy-license | Hugging Face |
+| Hy4.1-flash-Uncensored-Basalt | NVFP4 + DFly2.1; Q6_K-Q5_K + DFly2.1 | Basalt | 1M | tencent-hy-license | Hugging Face |
+| Hy4.1-flash-Uncensored-GGUF | MXFP4_MOE + mmproj | GGUF | 1M | tencent-hy-license | Hugging Face |
+| tencent/Hy4.1-flash (base) | BF16 | safetensors (base) | 1M | tencent-hy-license | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La licencia `tencent-hy-license` es de tipo `other`: no se han detallado en la informacion disponible los terminos de uso comercial ni restricciones especificas; debe revisarse el archivo LICENSE antes de un despliegue productivo.
-- Elrepo no declara idiomas soportados: no se puede asumir cobertura multilingue verificada.
-- Requisito arquitectonico de Blackwell: la velocidad NVFP4 depende de Tensor Cores FP4 nativos; en hardware sin FP4 el rendimiento sera mucho menor o no funcionara.
-- La tabla Engram de 59 GiB depende de NVMe: la latencia de lectura de disco es critica para el rendimiento global del modelo.
-- Dependencia del motor Basalt: el formato `.basalt` no es un estandar abierto; la decodificacion especulativa con DFly2.1 requiere la rama `main`/`v0.12.0+` de Basalt (PR #4492) y CUDA 13.5.
-- Advertencia especifica de Windows: en tarjetas de alta VRAM con WDDM, prompts de 24K-64K+ pueden derramar buffers de prefill fuera de VRAM de forma silenciosa con la reserva por defecto de 1.536 MiB; se recomienda aumentar `--vram-reserve-mib`.
-- La model card indica 6/6 comprobaciones superadas sin artefactos de cuantizacion, pero no se han publicado evaluaciones formales de sesgo, alucinacion ni seguridad.
-- Existen variantes Uncensored/Abliterated; el repuesto actual no indica serlo, pero el benchmark de roleplay reporta 0 rechazos, lo que sugiere una alineacion de seguridad laxa en ese dominio.
-- Riesgo de alucinacion: no se han publicado metricas; el uso en contextos criticos requiere validacion adicional.
+- Requiere GPU Blackwell con soporte FP4 para el rendimiento nativo NVFP4; en hardware sin soporte FP4 el rendimiento caera drasticamente.
+- La tabla Engram de 59,01 GiB exige almacenamiento NVMe rapido (o unos 59 GiB adicionales de RAM si se fija con `--ple-io ram`), lo que eleva los requisitos totales de memoria.
+- La licencia `tencent-hy-license` es del tipo "other"; deben revisarse las restricciones de uso comercial y redistribucion en el archivo LICENSE antes de desplegar en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks publicados son de rendimiento y pruebas concretas, no evaluaciones de fiabilidad general.
+- Idiomas soportados no disponibles; no hay garantia documentada de calidad multilingue.
+- El borrador DFly2.1 degrada su aceptacion en temperatura alta (52% en roleplay frente a 68% en codigo determinista), por lo que las velocidades maximas se obtienen con temperatura 0.
+- El empaquetado es de un tercero (Provider), no del autor original Tencent; las validaciones de seguridad y calidad del modelo base pueden verse afectadas por el proceso de cuantizacion.
+- Existe un repositorio hermano "uncensored/abliterated" cuyas modificaciones eliminan filtros de seguridad del modelo base, con los riesgos asociados de generacion de contenido no deseado.
+- No hay resultados de benchmarks academicos publicados (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/Provider/Hy4.1-flash-Basalt
+- Modelo en Hugging Face: https://huggingface.co/Provider/Hy4.1-flash-Basalt
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Variante Uncensored Basalt NVFP4: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-Basalt
-- Variante GGUF estandar: https://huggingface.co/Provider/Hy4.1-flash-GGUF
-- Variante GGUF Uncensored: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF
-- Motor Basalt: https://github.com/jesdga95/basalt
-- PR de soporte DFly2.1: https://github.com/jesdga95/basalt/pull/4492
-- Licencia: archivo `LICENSE` dentro del repositorio de Hugging Face
-- No se han encontrado en la busqueda web enlaces adicionales relevantes (los resultados obtenidos son definiciones genericas del termino "provider" en diccionarios y enciclopedias).
+- Repo hermano en Basalt sin censura: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-Basalt
+- Repo hermano GGUF: https://huggingface.co/Provider/Hy4.1-flash-GGUF
+- Repo hermano GGUF sin censura: https://huggingface.co/Provider/Hy4.1-flash-Uncensored-GGUF
+- Motor Basalt (release v0.12.0): https://github.com/jesdga95/basalt/releases/tag/v0.12.0

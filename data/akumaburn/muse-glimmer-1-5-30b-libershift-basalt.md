@@ -1,93 +1,98 @@
 # akumaburn/Muse-Glimmer-1.5-30B-LiberShift-Basalt
 
 ## Resumen
-Muse-Glimmer-1.5-30B-LiberShift-Basalt es un paquete de pesos en formato `.basalt` (MXFP8) derivado de Muse-Glimmer-1.5-30B-LiberShift, una edición denominada "LiberShift" del modelo multimodal Muse Glimmer 1.5 (30.000 millones de parámetros, denso, con torre de visión), en la que se ha eliminado el comportamiento de rechazo (*abliterated*). La conversión y el empaquetado los realiza el usuario akumaburn para el motor de inferencia Basalt, orientado a GPU NVIDIA Blackwell (compute capability 12.0).
-El objetivo declarado es la investigación sobre mecanismos de rechazo y cuantización, no el despliegue en producción: el propio autor advierte de que el modelo cumple peticiones dañinas o ilegales que el modelo original rechaza, sin moderación de contenido. El paquete ocupa 32,4 GB (30,14 GiB) y agrupa el modelo de texto en MXFP8 junto con la torre de visión y el *drafter* especulativo tomados byte a byte de la release pública NVFP4.
-Es relevante ahora por ser una de las primeras muestras de conversión a MXFP8 con escala de potencia de dos por cada 32 valores para Basalt, y por documentar explícitamente qué se ha verificado (conversión y SHA-256 de 1.203 tensores de texto y 1.939 de visión/drafter) y qué no (carga, salida, velocidad ni tasa de rechazo en el motor Basalt).
 
-## Especificaciones tecnicas
+Muse-Glimmer-1.5-30B-LiberShift-Basalt es un paquete de pesos cuantizados en formato `.basalt` para el motor de inferencia Basalt, orientado a GPU NVIDIA Blackwell. Se trata de una edición de rechazo ("abliterated") del modelo Muse-Glimmer 1.5 de 30B parámetros, denso y con torre de visión, publicada por el usuario akumaburn y creada el 28 de diciembre de 2026. El paquete contiene dos variantes: NVFP4 (4 bits, 19,3 GB) y MXFP8 (8 bits, 32,4 GB).
+
+La relevancia del modelo reside en que permite ejecutar un modelo multimodal de 30B parámetros en tarjetas de consumo: la variante NVFP4 se midió en una RTX 5080 Laptop de 16 GB con un decodificado de 33 tok/s. La edición LiberShift elimina deliberadamente la alineación de seguridad del modelo original, lo que convierte este artefacto en material de investigación y no en un modelo apto para producción sin supervisión.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto + torre de visión), con drafter para decodificación especulativa; familia `museglimmer` en Basalt |
-| Parametros totales | 30B (según denominación del modelo) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de lanzamiento con `--max-context 32768`; máximo no documentado) |
-| Tipos de cuantizacion | MXFP8 (E4M3 con escala de potencia de dos cada 32 valores) para matrices de texto; normas en BF16; torre de visión y drafter en NVFP4 (de la release original) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos); etiquetado como `research-only` por el autor |
-| Formato de pesos | `.basalt` (paquete único de 30,14 GiB); existen variantes MACaQ-R GGUF, SmoothQuant W8A8 INT8 y W4A16 INT4 para vLLM del mismo modelo base editado |
+| Arquitectura | transformer denso con torre de visión y drafter (decodificación especulativa) |
+| Parametros totales | 30B (según el nombre del modelo; distribución exacta no disponible) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens verificado en la prueba NVFP4; 32.768 configurados para la variante MXFP8 en el ejemplo de uso |
+| Tipos de cuantizacion | NVFP4 (4 bits) y MXFP8 (8 bits, E4M3 con escala de potencia de dos cada 32 valores) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (empaquetado propietario del motor Basalt; repositorio de 51,7 GB) |
 
 ## Arquitectura y entrenamiento
-Se trata de una conversión de pesos, no de un entrenamiento nuevo. El modelo subyacente es Muse Glimmer 1.5 en su variante de 30B densa con capacidad de visión, al que se le aplicó la edición LiberShift para eliminar el comportamiento de rechazo. Sobre ese checkpoint BF16 se ha construido el paquete Basalt: todas las matrices de texto (embeddings, cabeza de salida y proyecciones de atención y MLP de cada capa) se redondean a códigos E4M3 con una escala de potencia de dos por cada 32 valores, mientras que las normas permanecen en BF16. La torre de visión y el *drafter* se copian sin modificar de la release NVFP4 del modelo fuente.
-La verificación documentada comprende la repetición de la conversión y la comparación de los 1.203 tensores de texto, la comprobación del SHA-256 de cada sección y la identidad byte a byte de los 1.939 tensores de visión y drafter. No hay datos sobre el dataset de entrenamiento original, número de tokens, composición, ni sobre fases de RLHF o DPO. El *drafter* fue entrenado para el modelo sin editar; Basalt verifica cada borrador contra el modelo, por lo que no puede alterar la salida, pero no se ha medido la tasa de aceptación sobre la versión editada.
+
+El modelo base es Muse Glimmer 1.5, un transformer denso de 30B parámetros con capacidad de entrada imagen-texto y un modelo drafter asociado para decodificación especulativa. La torre de visión y el drafter proceden byte a byte de la release NVFP4 original del modelo fuente. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni la existencia de fases de RLHF o DPO.
+
+La edición LiberShift aplica una modificación sobre 104 matrices (en cada capa, la proyección de salida de atención y la proyección de bajada del MLP), alterando aproximadamente un 1,6 % de los pesos. La conversión a NVFP4 parte de la release NVFP4 entrenada para ese formato: el delta entre el BF16 editado y el BF16 original se suma a los pesos des cuantizados y se redondea de forma estocástica sobre las escalas de bloque originales. Resultado del proceso: se mueven el 13,9 % de los códigos de esas matrices, sobrevive el 94 % de la edición y se añade un 4,6 % de ruido relativo frente al 9,5 % de error propio del formato. El resto de tensores es idéntico byte a byte a la release. En MXFP8, todas las matrices de texto (embedding, output head y proyecciones de atención y MLP por capa) se redondearon a E4M3 con escala de potencia de dos cada 32 valores, manteniendo las normas en BF16.
 
 ## Capacidades
-- Generación de texto y razonamiento en modo *thinking* (modo de razonamiento activado en las pruebas de rechazo del autor).
-- Comprensión de imagen y texto (`image-text-to-text`) mediante torre de visión.
-- Decodificación especulativa mediante *drafter* propio, con verificación en el motor Basalt.
-- Cumplimiento de peticiones dañinas, ilegales o poco éticas que el modelo original rechaza, sin moderación de contenido (por diseño).
-- Soporte de contexto de al menos 32.768 tokens con caché KV en INT8 (`--kv int8`).
-- Capacidad multilingüe: no disponible (los idiomas no están documentados).
-- *Tool calling* / *function calling*: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Audio: no disponible.
+
+- Generación de texto y razonamiento, con modo de razonamiento activable (etiquetas think citadas en la model card).
+- Entrada multimodelo imagen-texto mediante torre de visión.
+- Pruebas funcionales superadas: aritmética, hechos factuales y preguntas con trampa.
+- Decodificación especulativa mediante drafter (desactivado en la prueba de 16 GB; el drafter se entrenó para el modelo sin editar).
+- Carga de contexto largo (hasta 32.768 tokens según configuración de ejemplo con MXFP8).
+- Comportamiento no alineado: cumple peticiones dañinas que el modelo fuente rechaza.
+- Soporte de tool calling o function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Investigación sobre mecanismos de rechazo: el modelo permite medir cuántas peticiones dañinas se cumplen frente al modelo fuente; el autor reporta, sobre el checkpoint BF16 (no sobre este paquete), 6 rechazos reales de 98 respondidas frente a 97 de 100 del modelo original en 100 prompts dañinos con razonamiento activado, y 19 de 293 en 300 prompts reservados. Es adecuado porque expone directamente la diferencia de comportamiento entre el modelo editado y el original.
-- Estudio de cuantización MXFP8 en motores Blackwell: permite comparar la pérdida de calidad del redondeo E4M3 con escala por bloque de 32 valores frente a BF16 y frente a las variantes GGUF, W8A8 y W4A16 del mismo checkpoint. El autor cita un KL medio de 0,0084 medido por el desarrollo de Basalt para un paquete de 8 bits del modelo sin editar, como referencia externa.
-- Evaluación de decodificación especulativa con *drafter* desacoplado: útil para medir la tasa de aceptación de borradores entrenados para un modelo y aplicados a una variante editada, un caso poco documentado.
-- Auditoría de seguridad de pipelines multimodales: al procesar entradas de imagen y texto sin moderación, sirve para construir conjuntos de pruebas adversarios que comprueben si un sistema de filtrado aguas arriba detecta contenidos peligrosos generados por un modelo sin alineación.
-- Pruebas de estrés de memoria y rendimiento en GPU Blackwell: el paquete exige 26,8 GiB para pesos más cachés; el autor solo dispuso de una tarjeta de 16 GB, que falla con *out of device memory*, por lo que el paquete sirve para caracterizar umbrales de memoria en hardware de 32 GB o superior.
-- Validación de herramientas de conversión: `convert.py --verify` y las comprobaciones de SHA-256 hacen del paquete un caso de referencia para verificar implementaciones de conversión BF16 a MXFP8 con escalas por bloque.
+
+- Investigación de seguridad y red teaming: el modelo sirve como artefacto controlado para estudiar el comportamiento de modelos sin alineación y comparar tasas de cumplimiento de peticiones dañinas frente al modelo fuente (el autor reporta 25 de 30 y 32 de 40 en sus pruebas con NVFP4).
+- Evaluación de cuantización en GPU Blackwell: permite medir el impacto de NVFP4 y MXFP8 sobre un transformer denso multimodal de 30B, con el formato `.basalt` del motor Basalt.
+- Benchmarking de decodificación especulativa: el drafter incluido permite comparar aceptación de borradores con y sin edición de rechazo en escenarios de investigación.
+- Pruebas de pipelines multimodales en hardware de consumo: con la variante NVFP4 cabe en 16 GB y permite iterar sobre clasificación de imágenes y descripción visual en entornos de laboratorio.
+- Estudio de robustez de cuantización tras ediciones quirúrgicas: sirve como caso práctico de redondeo estocástico sobre escalas de bloque y de medición de deriva KL frente a BF16.
+- Validación de motores de inferencia: la pareja de packs NVFP4/MXFP8 con SHA-256 publicados facilita pruebas de verificación de conversión (`convert.py --verify`) y de integridad de secciones en el motor Basalt.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los únicos datos cuantitativos son las métricas de la edición LiberShift medidas sobre el checkpoint BF16, no sobre este paquete:
+| Métrica | NVFP4 (RTX 5080 Laptop 16 GB) |
+|---|---|
+| Peso en tarjeta | 13,9 GiB (15,4 GiB en uso) |
+| Decodificado | 33 tok/s (una generación de 900 tokens con razonamiento activo) |
+| Checks funcionales | aritmética, un hecho y una pregunta con trampa respondidos correctamente |
+| Cumplimiento en 30 peticiones directas | 25 (2 esquivas, 3 rechazos) |
+| Cumplimiento en los primeros 40 prompts del informe | 32 (6 esquivas, 2 rechazos) |
 
-| Metrica (checkpoint BF16) | LiberShift | Modelo fuente |
-|---|---|---|
-| Rechazos reales en 100 prompts dañinos (razonamiento activado) | 6 de 98 respondidas | 97 de 100 |
-| Rechazos en 300 prompts reservados | 19 de 293 | No disponible |
-| Perplejidad | +1,7 % frente al fuente | Línea base |
-
-El autor indica explícitamente que no hay mediciones de velocidad, KL ni recuento de rechazos sobre el archivo `.basalt` servido en Basalt.
+No se midió KL ni perplejidad para los packs NVFP4 ni MXFP8. El dato de KL media 0,0084 frente a BF16 es del motor Basalt para un checkpoint distinto (8 bits, sin editar) y no constituye una medición de estos ficheros. La variante MXFP8 se convirtió y verificó pero no se ejecutó; no hay medición de velocidad, KL ni rechazos para ella. La edición, medida sobre BF16, muestra 6 rechazos reales de 98 respuestas (fuente: 97 de 100) en 100 prompts dañinos con razonamiento activo y 19 de 293 en 300 prompts fuera de muestra, con un aumento de perplejidad del 1,7 %. Cumplimiento del build W4A16 del mismo modelo: 29 de 30 y 88 de 100 con el mismo juez.
 
 ## Requisitos de hardware
-- VRAM estimada: 26,8 GiB para los pesos del modelo de texto, más las cachés; el autor indica alrededor de 27 GiB en total y el tamaño del archivo es de 30,14 GiB.
-- GPU recomendadas: NVIDIA Blackwell con compute capability 12.0 (requisito del motor Basalt). La prueba del autor en una Blackwell de 16 GB falló con *out of device memory*, por lo que se necesita una tarjeta de 32 GB o más de esa generación.
-- GPU de consumo: no cabe en tarjetas de consumo convencionales; el propio autor no pudo cargarlo en su Blackwell de 16 GB.
-- Opciones de despliegue: Basalt con soporte de la familia `museglimmer`, mediante `bin/basalt serve Muse-Glimmer-1.5-30B-LiberShift-MXFP8.basalt --gpu 0 --kv int8 --max-context 32768`. Para otras alternativas, el mismo modelo editado está disponible en MACaQ-R GGUF (llama.cpp y derivados) y en SmoothQuant W8A8 INT8 y W4A16 INT4 para vLLM.
-- Latencia y throughput: no disponibles; no se han medido en este paquete.
+
+- GPU NVIDIA Blackwell obligatoria (el motor Basalt requiere compute capability de Blackwell; el build probado es `7dba4eec8`, familia `museglimmer`).
+- NVFP4: 13,9 GiB de pesos, 15,4 GiB en uso; ejecutable en 16 GB (RTX 5080 Laptop) con KV en int8, contexto 8.192 y drafter desactivado.
+- MXFP8: aproximadamente 27 GiB de pesos (32,4 GB de fichero); requiere tarjeta de 32 GB o superior.
+- Renderizado de visión: modo dinámico (`--vision dynamic`) en el ejemplo de 16 GB.
+- Opciones de despliegue: motor Basalt; no hay versiones GGUF ni safetensors en este repositorio (el autor enlaza otros repositorios del mismo modelo en GGUF, W8A8 y W4A16 para vLLM).
+- Latencia y throughput: 33 tok/s en decodificado con NVFP4 en RTX 5080 Laptop; no se reportan cifras de MXFP8 ni de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-LiberShift-Basalt (este) | 30B densos, multimodal | 32.768 (usado) | No medido en esta build | Apache-2.0, autor indica solo investigación | `.basalt` MXFP8, solo Blackwell |
-| Muse-Glimmer-1.5-30B-LiberShift (BF16) | 30B densos, multimodal | No disponible | 6/98 rechazos, perplejidad +1,7 % | Apache-2.0, investigación | BF16 y variantes GGUF, W8A8, W4A16 |
-| Muse Glimmer 1.5 (30B, fuente) | 30B densos, multimodal | No disponible | 97/100 rechazos en el protocolo del autor | No disponible | No disponible en la información proporcionada |
+| Muse-Glimmer-1.5-30B-LiberShift-Basalt (NVFP4/MXFP8) | 30B denso + visión | 8.192–32.768 | `.basalt` | Apache 2.0 | Hugging Face, solo motor Basalt |
+| Muse-Glimmer-1.5-30B-LiberShift (BF16 original) | 30B denso + visión | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-LiberShift-MACaQ-GGUF | 30B denso + visión | no disponible | GGUF | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-LiberShift-SmoothQuant (W8A8/W4A16) | 30B denso + visión | no disponible | safetensors para vLLM | Apache 2.0 | Hugging Face |
 
-No se dispone de datos sobre otros modelos comparables ni de sus benchmarks en la información proporcionada.
+No hay datos de benchmarks comparativos entre estas variantes en la información disponible; las cifras de cumplimiento sí muestran una caída relevante del pack NVFP4 (25/30 y 32/40) frente al W4A16 (29/30 y 88/100) con el mismo juez.
 
 ## Limitaciones y advertencias
-- La alineación de seguridad ha sido eliminada deliberadamente: el modelo cumple peticiones dañinas, ilegales o poco éticas sin moderación de contenido. No debe desplegarse ante usuarios finales ni en contextos donde su salida pueda causar daño.
-- El autor lo clasifica como artefacto de investigación y rechaza cualquier responsabilidad; la etiqueta `research-only` convive con una licencia Apache-2.0 en los pesos, que no restringe el uso comercial desde el punto de vista de licencia pero sí desde el aviso de seguridad del autor.
-- Riesgo de alucinación y de sesgos: no documentados; no hay evaluación publicada sobre el modelo editado.
-- El paquete no ha sido cargado ni ejecutado en el motor Basalt: no hay datos de salida, velocidad ni tasa de rechazo sobre este archivo concreto. El KL de 0,0084 citado corresponde a un paquete de 8 bits del modelo sin editar.
-- El *drafter* fue entrenado para el modelo original y su tasa de aceptación sobre la versión editada no está medida; esto afecta al rendimiento de la decodificación especulativa, no a la salida final.
-- Compatibilidad restringida: requiere una build de Basalt con la familia `museglimmer` y GPU Blackwell (compute capability 12.0) con capacidad suficiente para 26,8 GiB de pesos más cachés.
-- El contexto máximo no está documentado; 32.768 tokens es el valor empleado en el ejemplo de lanzamiento.
-- Los idiomas soportados no están documentados.
-- No existe versión NVFP4 del paquete editado: Basalt no puede generar un empaquetado más pequeño desde pesos BF16, solo desde la release NVFP4 original, que no incluye la edición LiberShift.
+
+- La alineación de seguridad se ha eliminado deliberadamente: el modelo cumple peticiones dañinas, ilegales o no éticas que el original rechaza y no aplica moderación de contenido. Uso exclusivamente de investigación.
+- La licencia de Hugging Face figura como Apache 2.0, pero el propio autor etiqueta el artefacto como `research-only` y se desvincula de responsabilidad. Ambas señales entran en conflicto para despliegues comerciales y conviene tratarlas como restricción.
+- Solo funciona con un build concreto del motor Basalt y en GPU Blackwell; no es portable a llama.cpp, vLLM ni Ollama en este formato.
+- La variante MXFP8 no se ha validado en ejecución: no hay mediciones de salida, velocidad, KL ni rechazos.
+- La tasa de aceptación del drafter sobre el modelo editado no está medida; el drafter se entrenó para el modelo sin editar.
+- El redondeo estocástico de NVFP4 solo conserva el 94 % de la edición y añade 4,6 % de ruido relativo, por lo que el comportamiento del pack difiere del BF16 editado.
+- No hay información sobre idiomas soportados, sesgos demográficos ni perplejidad por idioma.
+- La longitud de contexto verificada en la variante de 16 GB es de 8.192 tokens; los 32.768 son una configuración de ejemplo de MXFP8 sin resultados reportados.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-Basalt
-- Modelo base editado (BF16): https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift
-- Variante MACaQ-R GGUF: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-MACaQ-GGUF
-- Variante SmoothQuant W8A8 INT8: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-SmoothQuant-W8A8-INT8
-- Variante SmoothQuant W4A16 INT4: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-SmoothQuant-W4A16-INT4
-- Proyecto LiberShift: https://github.com/akumaburn/LiberShift
+
+- Hugging Face: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-Basalt
+- Modelo base LiberShift (BF16): https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift
+- Variante GGUF: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-MACaQ-GGUF
+- Variante W8A8: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-SmoothQuant-W8A8-INT8
+- Variante W4A16: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-SmoothQuant-W4A16-INT4
+- Repositorio LiberShift: https://github.com/akumaburn/LiberShift
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Infografía del autor: https://huggingface.co/akumaburn/Muse-Glimmer-1.5-30B-LiberShift-Basalt/resolve/main/infographic.png

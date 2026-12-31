@@ -2,114 +2,120 @@
 
 ## Resumen
 
-OmniEVIE-4B-Tenstorrent-Tensix es una cuantizacion del modelo multimodal de recuperacion OmniEVIE-4B de Tencent, preparada por Xylolabs para su ejecucion sobre aceleradores Tenstorrent Tensix (Blackhole). El paquete conserva el modelo completo: torre de vision, proyeccion de recuperacion, query gate, procesador y tokenizer, con los pesos fuente fijados al checkpoint `5a23e3fef7af4c5938bb181eb5c6fbc7bf17e7b2` de `tencent/OmniEVIE-4B`.
+OmniEVIE-4B-Tenstorrent-Tensix es una cuantizacion en BFP8 (block-16) del modelo multimodal de recuperacion tencent/OmniEVIE-4B, publicada por Xylolabs y orientada a hardware Tenstorrent Tensix (Blackhole). El paquete incluye la torre de vision, la proyeccion de recuperacion, la query gate, el procesador y el tokenizador del checkpoint original, y se distribuye bajo licencia Apache 2.0 con un total de 9,1 GB en el repositorio.
 
-La adaptacion convierte 248 matrices lineales del backbone de texto a BFP8 por bloques de 16 (`tensix-bfp-gptq`), mientras que embeddings, normas, parametros conv1d/SSM, torre de vision y query gate permanecen en BF16/FP32. El resultado ocupa 9,1 GB en el repositorio y se distribuye con licencia Apache 2.0, lo que permite uso comercial.
+El cambio fundamental respecto al modelo base es la conversion de 248 matrices lineales del backbone de texto a bfloat8_b con granularidad de bloque de 16 elementos mediante la herramienta tensix-bfp-gptq; las embeddings, normas, parametros conv1d/SSM, la torre de vision y la query gate permanecen en BF16/FP32. Segun la model card, la perdida medida frente al BF16 original es de 0,0605 de KL en WikiText-2 y una caida de 4,81 puntos porcentuales en la concordancia top-1, sin diferencia apreciable en recuperacion CIRR.
 
-Su relevancia es practica: demuestra que un modelo de recuperacion multimodal de 4B puede ejecutarse en hardware no NVIDIA (un solo chip Blackhole p300c) con una perdida de calidad medida y acotada (KL de 0,0605 frente a BF16 en WikiText-2 y acuerdo top-1 del 95,187%), y con rendimiento de decodificacion de 80-91 tok/s a batch 1.
+Su relevancia es acotada pero concreta: permite ejecutar un modelo de recuperacion multimodal de 4.000 millones de parametros en un TT-QuietBox 2 con un unico chip Blackhole p300c, con 3.169,88 tok/s de prefill y 80,63 tok/s de decodificacion a batch 1 en texto trazado, consumiendo 75,4 W y 0,827 J/token. No obstante, la ruta de ejecucion documentada en la propia model card emplea PyTorch con CUDA y FlashAttention 2, y el despliegue nativo depende de utilidades propias del autor (tensix-runner, tensix-kernels) no integradas en ecosistemas estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de recuperacion (backbone de texto `qwen3_5` con componentes conv1d/SSM, torre de vision, proyeccion de recuperacion y query gate) |
-| Parametros totales | 4B (segun el nombre del modelo base `tencent/OmniEVIE-4B`; no se detalla el desglose) |
+| Arquitectura | Transformer multimodal de recuperacion (backbone de texto `qwen3_5` con componentes conv1d/SSM); torre de vision y query gate integradas |
+| Parametros totales | 4 B (segun el identificador del modelo y el modelo base tencent/OmniEVIE-4B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP8 por bloques de 16 (`bfloat8_b`, `tensix-bfp-gptq`) en 248 matrices lineales de texto; BF16/FP32 en embeddings, normas, conv1d/SSM, torre de vision y query gate |
+| Tipos de cuantizacion | BFP8 block-16 (`bfloat8_b`) en 248 matrices lineales de texto; BF16/FP32 en embeddings, normas, conv1d/SSM, torre de vision y query gate |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (carpeta `bfp8/`), pensado para el runtime `tensix-runner` y la libreria `omnievie` |
+| Licencia | Apache 2.0 (con avisos y licencia upstream incluidos) |
+| Formato de pesos | safetensors; libreria `omnievie` |
+| Pipeline | feature-extraction (recuperacion multimodal) |
+| Tamano del repositorio | 9,1 GB |
+| Hardware objetivo | Tenstorrent Tensix / Blackhole |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es OmniEVIE-4B de Tencent, un modelo multimodal orientado a recuperacion (pipeline `feature-extraction`) que combina un backbone de texto con torre de vision, una proyeccion de recuperacion y un mecanismo de query gate que se aplica sobre la consulta. El backbone de texto emplea componentes conv1d/SSM ademas de atencion, y en la validacion de rendimiento de Xylolabs se identifica como `qwen3_5`. La liberacion incluye el pipeline completo, no solo el encoder de texto.
+El modelo es una cuantizacion derivada del checkpoint tencent/OmniEVIE-4B fijado en el commit `5a23e3fef7af4c5938bb181eb5c6fbc7bf17e7b2`. El paquete conserva la arquitectura completa de recuperacion: torre de vision para procesar imagenes, proyeccion de recuperacion para alinear modalidades, query gate para filtrar o ponderar consultas y el backbone de texto, que la model card identifica como `qwen3_5` e incluye parametros de tipo conv1d/SSM ademas de las proyecciones de atencion.
 
-Xylolabs no reentrena el modelo: aplica cuantizacion post-entrenamiento (GPTQ sobre rejilla BFP) a 248 matrices lineales del backbone de texto, redondeadas a BFP8 con bloque de 16. Las capas sensibles (embeddings, normas, parametros conv1d/SSM, torre de vision y query gate) se mantienen en BF16/FP32. Las puntuaciones de calidad publicadas se obtuvieron mediante emulacion en host CUDA evaluando representaciones BF16 de los pesos de la rejilla BFP, no sobre silicio Tenstorrent. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO del modelo base en la informacion disponible.
+La innovacion tecnica concreta de esta publicacion es la cuantizacion BFP8 con bloque de 16 elementos aplicada a 248 matrices lineales del backbone de texto, realizada con tensix-bfp-gptq y orientada a las unidades de computo por bloques del hardware Tensix. No se documenta un reentrenamiento posterior a la cuantizacion ni proceso de preferencias (RLHF/DPO); se trata de una transformacion post-entrenamiento sobre el checkpoint original. Tampoco se detalla en la informacion disponible el corpus de entrenamiento, el numero de tokens vistos por el modelo base ni la composicion del dataset.
 
 ## Capacidades
 
-- Recuperacion multimodal texto-imagen y texto-texto mediante representaciones vectoriales (pipeline `feature-extraction`).
-- Extraccion de embeddings de imagenes mediante la torre de vision incluida y proyeccion de recuperacion.
-- Procesamiento de consultas con query gate, que modula la consulta antes de la recuperacion.
-- Extraccion de features de texto con el backbone de texto.
-- Inferencia en hardware Tenstorrent Tensix (Blackhole) mediante `tensix-runner`, con trazas de grafo eager y traced.
-- Compatibilidad con el paquete de inferencia oficial de Tencent (`omnievie`) en CUDA con FlashAttention 2.
-- Soporte de tokenizer y processor incluidos en el paquete.
-- Generacion de texto: el modelo base tiene backbone de texto y el benchmark reporta prefill/decode, pero la model card no detalla capacidades de generacion abierta, tool calling, agentes ni modo thinking. No disponible.
-- Capacidades multilingues: no disponibles.
+- Recuperacion multimodal imagen-texto y texto-imagen mediante representaciones de embeddings generadas por la torre de vision y la proyeccion de recuperacion.
+- Extraccion de features para indexacion y busqueda vectorial (pipeline feature-extraction).
+- Filtrado y ponderacion de consultas mediante la query gate, que se inicializa desde la misma carpeta que el codificador.
+- Procesamiento de texto con un backbone de 4 B de parametros, suficiente para consultas largas y reordenamiento de candidatos.
+- Generacion de texto con el backbone de texto en modo trazado (la model card reporta coincidencia 32/32 en decodificacion greedy-32 entre modo eager y trazado).
+- Ejecucion nativa en hardware Tenstorrent Blackhole (TT-QuietBox 2) a traves de tensix-runner y tensix-kernels.
+- Soporte de inferencia en CUDA con el paquete `omnievie` de Tencent y FlashAttention 2.
+- Tool calling, agentes, capacidades matematicas avanzadas, audio y modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Busqueda visual en catalogo de productos: indexar embeddings de imagenes con la torre de vision y recuperar por consulta en lenguaje natural; el modelo incluye proyeccion de recuperacion entrenada para esa tarea y el query gate ajusta la consulta.
-- Recuperacion imagen-a-imagen y texto-a-imagen en bancos de imagenes: usar `feature-extraction` para generar vectores y alimentar un indice ANN; la evaluacion sobre CIRR (Recall@1 del 77,34%) es directamente representativa de este escenario.
-- Deduplicacion y agrupacion de imagenes: calcular embeddings con el modelo y agrupar por similitud coseno en pipelines de curaduria de datasets.
-- Despliegue en entornos con aceleradores Tenstorrent: ejecutar el encoder en un TT-QuietBox 2 (Blackhole) cuando no se dispone de GPU NVIDIA, con 3.169,88 tok/s de prefill y 80-91 tok/s de decodificacion a batch 1 y 0,827 J/token.
-- Prototipado de sistemas RAG multimodales: combinar recuperacion de imagenes y texto sobre el mismo espacio vectorial, usando el paquete `omnievie` en CUDA para desarrollo y la variante BFP8 en Tenstorrent para inferencia.
-- Evaluacion comparativa de cuantizacion: usar el checkpoint como referencia reproducible para medir el impacto de BFP8 frente a BF16 en tareas de recuperacion, con las metricas publicadas de KL sobre WikiText-2 y acuerdo top-1 como linea base.
-- Sistema de moderacion o filtrado de contenido basado en similitud: comparar embeddings de imagenes entrantes contra un conjunto de referencia de contenido no permitido.
+- Busqueda y recuperacion de imagenes por descripcion textual: indexar un catalogo con la torre de vision y servir consultas en lenguaje natural con la query gate; el modelo base esta disenado para esta tarea y la cuantizacion apenas altera el recall (198/256 frente a 198/256 en CIRR Recall@1).
+- Reordenamiento (reranking) de resultados de busqueda multimodal: usar los embeddings del modelo para reordenar el top-k devuelto por un indice vectorial ligero, donde la perdida de 0,0605 de KL frente a BF16 es aceptable.
+- Despliegue en infraestructura Tenstorrent: ejecutar el modelo en un TT-QuietBox 2 con un chip Blackhole p300c, con 91,18 tok/s sostenidos en tg512 y 0,827 J/token, para equipos con restricciones de consumo de 180 W TDP.
+- Recuperacion en entornos aislados sin GPUs NVIDIA: al existir un paquete de cuantizacion especifico para Tensix, el modelo puede servir en bastidores con aceleradores Blackhole donde CUDA no esta disponible.
+- Filtrado o enrutamiento de consultas: emplear la query gate incluida en el paquete para decidir si una consulta requiere recuperacion multimodal o puede resolverse con texto, integrándola en un pipeline de atencion al cliente o buscador interno.
+- Indexacion de colecciones documentales con imagenes: procesar articulos, fichas de producto o informes con figuras y construir un indice unico multimodal para recuperacion posterior, aprovechando que el reparto de pesos ocupa 9,1 GB.
+- Evaluacion comparativa de cuantizacion: usar el paquete como referencia para medir el impacto de BFP8 block-16 frente a BF16 en tareas de recuperacion, ya que la model card publica el subconjunto CIRR de 256 consultas y 2.197 imagenes candidatas junto con resultados CSV.
 
 ## Benchmarks y rendimiento
 
-Calidad (emulacion en host CUDA, runtime evaluando representaciones BF16 de los pesos BFP):
+Precision (emulacion en CUDA, evaluando representaciones BF16 de los pesos de la rejilla BFP):
 
 | Checkpoint | WikiText-2 KL vs BF16 | WikiText-2 top-1 agreement | CIRR Recall@1 | IC 95% pareado vs BF16 |
 |---|---:|---:|---:|---:|
 | Tencent BF16 | 0,000000 | 100,000% | 198/256 (77,34%) | Referencia |
 | Xylolabs BFP8 | 0,060509 | 95,187% | 198/256 (77,34%) | [-1,53, +1,53] pp |
 
-CIRR: subconjunto fijo de 256 consultas y 2.197 imagenes candidatas (1.000 por consulta).
+CIRR se evalua sobre un subconjunto fijo de 256 consultas y 2.197 imagenes candidatas (1.000 candidatas por consulta).
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, un chip p300c de 180 W TDP, batch 1, backbone de texto trazado `qwen3_5`):
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, Blackhole p300c de 180 W TDP, batch 1, backbone de texto trazado `qwen3_5`):
 
-| Carpeta | Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | tg512 sostenido (tok/s) | Potencia (W) | Energia (J/tok) |
+| Carpeta | Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | Sostenido tg512 (tok/s) | Consumo (W) | Energia (J/tok) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `bfp8/` | 1 | 3.169,88 | 80,63 | 81,47 | 91,18 | 75,4 | 0,827 |
 
-Medido con `tensix-runner` (fuente de 2026-12-21), `tensix-kernels` (2026-12-20) y TT-NN 0.83.0; las salidas greedy-32 en eager y traced coinciden en 32/32.
+Software de referencia: tensix-runner del 2026-12-21, tensix-kernels del 2026-12-20 y TT-NN 0.83.0.
 
 ## Requisitos de hardware
 
-- Huella de pesos: 9,1 GB de repositorio con la cuantizacion BFP8 y el resto de componentes en BF16/FP32; el checkpoint original BF16 de 4B requiere aproximadamente 8 GB solo en pesos.
-- GPU NVIDIA: ejecucion con el paquete `omnievie` en CUDA con FlashAttention 2; el modelo de 4B en BF16 cabe en una GPU de 24 GB (RTX 4090, L4, A10G) con margen y en A100/H100 con holgura. No se publican cifras de VRAM exactas.
-- Aceleradores Tenstorrent: la variante `bfp8/` esta probada en un chip Blackhole p300c dentro de TT-QuietBox 2 con 180 W TDP; no se documenta soporte para Wormhole.
-- GPU de consumo: no hay metricas publicadas de inferencia en GPUs de consumo; por tamano (4B en BF16) es viable en 24 GB, y las configuraciones de 16 GB dependerian de cuantizacion adicional no incluida en este release.
-- Opciones de despliegue: `tensix-runner` (GitHub de Xylolabs) para Tenstorrent y el paquete `omnievie` de Tencent para CUDA. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput/latencia conocidos: los valores de la tabla de Blackhole (prefill 3.169,88 tok/s, decode 80-91 tok/s a batch 1, 0,827 J/token).
+- VRAM o memoria de acelerador estimada para inferencia: el repositorio ocupa 9,1 GB, cantidad que sirve como cota superior practica del peso en la configuracion BFP8 con torre de vision y query gate incluidas; no se publican mediciones de memoria pico en ejecucion.
+- GPU recomendadas: la model card documenta inferencia en CUDA con FlashAttention 2, pero no especifica modelos concretos de GPU. No disponible la lista de GPUs soportadas.
+- Hardware alternativo: Tenstorrent Blackhole p300c en configuracion TT-QuietBox 2 con un chip, medido a 3.169,88 tok/s de prefill y 80,63 tok/s de decodificacion.
+- Encaje en GPU de consumo (RTX 4090, etc.): no documentado. Con 9,1 GB de pesos en disco, un modelo de 4 B en bfloat8_b podria caber en tarjetas con 12 GB o mas, pero no hay mediciones publicadas que lo confirmen.
+- Opciones de despliegue: paquete `omnievie` de Tencent sobre PyTorch con CUDA y FlashAttention 2; tensix-runner y tensix-kernels para Tenstorrent. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: prefill pp512 de 3.169,88 tok/s, decode tg128 de 80,63 tok/s, decode d4096 de 81,47 tok/s y sostenido tg512 de 91,18 tok/s en un chip Blackhole, batch 1. Latencia por peticion no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Calidad/rendimiento reportado |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs OmniEVIE-4B-Tenstorrent-Tensix (BFP8) | 4B | no disponible | Tenstorrent Blackhole (1 chip) y CUDA via `omnievie` | Apache 2.0 | CIRR R@1 77,34%, KL 0,0605 vs BF16, 3.169,88 tok/s prefill |
-| tencent/OmniEVIE-4B (BF16) | 4B | no disponible | CUDA con FlashAttention 2 | Apache 2.0 | Referencia: CIRR R@1 77,34%, KL 0 |
-| Otros modelos de recuperacion multimodal de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs OmniEVIE-4B-Tenstorrent-Tensix | 4 B | no disponible | CIRR R@1 77,34% (256 consultas); KL 0,0605 vs BF16 | Apache 2.0 | Hugging Face |
+| tencent/OmniEVIE-4B (BF16) | 4 B | no disponible | CIRR R@1 77,34% (referencia) | Apache 2.0 | Hugging Face |
+| Tenstorrent/retrieval-embed | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BGE-M3 / alternativa de recuperacion multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos de otros modelos comparables de la misma categoria con numeros verificables, por lo que la comparativa se limita al modelo base frente a su version cuantizada.
+La unica comparacion con datos verificables en la informacion proporcionada es frente al checkpoint BF16 de origen: misma recuperacion CIRR (198/256) y una perdida de concordancia top-1 de 4,81 pp en WikiText-2. No se dispone de cifras para modelos comparables de terceros.
 
 ## Limitaciones y advertencias
 
-- Las metricas de calidad se obtuvieron mediante emulacion en host CUDA evaluando pesos BFP convertidos a BF16, no ejecutando los kernels BFP8 reales sobre Tenstorrent; el comportamiento numerico en silicio puede diferir.
-- La caida de KL en WikiText-2 (0,0605) y el acuerdo top-1 del 95,187% implican que aproximadamente un 4,8% de las predicciones top-1 cambian respecto a BF16; en tareas sensibles a un unico token de salida conviene validar por caso.
-- La evaluacion de recuperacion se limita a un subconjunto de 256 consultas de CIRR con 2.197 imagenes candidatas; el intervalo de confianza de ±1,53 pp indica que no se aprecia degradacion significativa en esa muestra, pero no cubre otros dominios.
-- CIRR no incluye en la informacion proporcionada resultados de otros conjuntos de recuperacion (por ejemplo COCO o Flickr), ni tareas de generation abierta.
-- No se documentan idiomas soportados, longitud de contexto ni sesgos conocidos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el paquete incluye avisos y licencias upstream que deben conservarse (archivos `LICENSE.txt` y `NOTICE`).
-- El proyecto es comunitario e independiente: no esta afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- El rendimiento publicado es a batch 1; no hay datos de escalado a batch mayor ni de concurrencia.
-- Las cifras de decodificacion se midieron sobre el backbone de texto trazado (`qwen3_5`); el coste de la torre de vision en prefill de imagenes no se reporta.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo es de extraccion de features, no un generador conversacional verificado.
+- La precision reportada se ha obtenido mediante emulacion en host CUDA, no en hardware Tensix real; la model card lo indica expresamente, por lo que los resultados en el chip pueden variar.
+- La evaluacion de recuperacion se limita a un subconjunto fijo de 256 consultas, con un intervalo de confianza pareado de [-1,53, +1,53] pp: la muestra es pequena y no permite descartar degradaciones menores.
+- Existe una perdida medible frente a BF16 (KL de 0,0605 y 95,187% de concordancia top-1 en WikiText-2), relevante en tareas de generacion o reordenamiento sensible al orden de tokens.
+- Los datos sobre idiomas soportados no estan disponibles; no debe asumirse cobertura multilingue sin evaluacion propia.
+- No hay informacion sobre sesgos del modelo base ni sobre riesgos de alucinacion en la model card; la recuperacion multimodal hereda los sesgos del modelo tencent/OmniEVIE-4B.
+- La longitud de contexto no esta documentada, lo que impide planificar cargas con documentos largos sin pruebas previas.
+- No es un proyecto oficial de Tenstorrent: la model card declara explicitamente que se trata de un proyecto comunitario independiente sin afiliacion ni patrocinio, y las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- La inferencia fuera de Tenstorrent exige el paquete `omnievie` de Tencent, que debe pasarse la misma carpeta al encoder y a la query gate; no hay integracion documentada con servidores de inferencia convencionales.
+- El despliegue en Tensix depende de versiones concretas de tensix-runner, tensix-kernels y TT-NN 0.83.0, lo que introduce acoplamiento de version en entornos de produccion.
+- Si bien la licencia Apache 2.0 permite uso comercial, la licencia y los avisos upstream deben conservarse en la redistribucion.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue actualizado por ultima vez el 28 de diciembre de 2026: es un artefacto muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix
-- Modelo base: https://huggingface.co/tencent/OmniEVIE-4B
-- Checkpoint fuente fijado: https://huggingface.co/tencent/OmniEVIE-4B/tree/5a23e3fef7af4c5938bb181eb5c6fbc7bf17e7b2
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Runtime de inferencia: https://github.com/XylolabsInc/tensix-runner
-- Kernels Tenstorrent: https://github.com/XylolabsInc/tensix-kernels
-- Guia en Model Zoo: https://modelzoo.xylolabs.com/m/omnievie-4b-tenstorrent-tensix/
-- Codigo de inferencia de Tencent: https://github.com/Tencent/OmniEVIE/tree/af998169e5c5edd50ab1f2b6aa21d2c47e21654a
-- Detalles de benchmark (en el repo): BENCHMARKS.md
-- Resultados en CSV (en el repo): accuracy.csv
-- Subconjunto CIRR (en el repo): cirr-subset.json
+- [Hugging Face: Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix](https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix)
+- [Modelo base: tencent/OmniEVIE-4B (checkpoint 5a23e3f)](https://huggingface.co/tencent/OmniEVIE-4B/tree/5a23e3fef7af4c5938bb181eb5c6fbc7bf17e7b2)
+- [Guia de ejecucion en el Model Zoo de Xylolabs](https://modelzoo.xylolabs.com/m/omnievie-4b-tenstorrent-tensix/)
+- [Repositorio tensix-runner](https://github.com/XylolabsInc/tensix-runner)
+- [Repositorio tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
+- [Repositorio tensix-kernels](https://github.com/XylolabsInc/tensix-kernels)
+- [Codigo de inferencia de Tencent/OmniEVIE](https://github.com/Tencent/OmniEVIE/tree/af998169e5c5edd50ab1f2b6aa21d2c47e21654a)
+- [Carpeta bfp8](https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix/tree/main/bfp8)
+- [Detalles de benchmark (BENCHMARKS.md)](https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix/blob/main/BENCHMARKS.md)
+- [Resultados en CSV](https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix/blob/main/accuracy.csv)
+- [Subconjunto CIRR](https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix/blob/main/cirr-subset.json)
+- [Licencia](https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix/blob/main/LICENSE.txt)
+- [Avisos](https://huggingface.co/Xylolabs/OmniEVIE-4B-Tenstorrent-Tensix/blob/main/NOTICE)

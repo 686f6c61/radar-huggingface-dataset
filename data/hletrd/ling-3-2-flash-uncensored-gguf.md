@@ -2,120 +2,84 @@
 
 ## Resumen
 
-Ling-3.2-flash-Uncensored-GGUF es una coleccion de cuantizaciones GGUF para `llama.cpp` del modelo base `inclusionAI/Ling-3.2-flash`, pasando por el derivado abliterado `hletrd/Ling-3.2-flash-Uncensored`. El modelo original es un MoE multimodal nativo de 560.000 millones de parametros totales (unos 563,9 GB en pesos completos segun los metadatos del Hub) con 25.000 millones de parametros activos por token, ventana de contexto de 1M de tokens y entrada de texto, imagen y video. Es relevante porque permite ejecutar en local una arquitectura enorme mediante cuantizacion agresiva y offloading de expertos a CPU, ademas de incluir sidecars MTP (Multi-Token Prediction) para decodificacion especulativa.
+Ling-3.2-flash-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo Ling-3.2-flash-Uncensored, una variante "abliterated" y sin censura del modelo base Ling-3.2-flash de inclusionAI. Lo publica el usuario hletrd en Hugging Face y esta pensado para su uso con llama.cpp y entornos compatibles con GGUF (endpoints compatibles), orientado a generacion de texto conversacional.
 
-El repositorio lo publica el usuario `hletrd` bajo licencia MIT y esta pensado para `llama.cpp` `b13072+`, con nombres pensados para su uso en agentes de codificacion y en despliegues conversacionales. Ocupa 2,6 TB en el Hub por la gran cantidad de variantes y particiones. La model card proporciona mediciones exhaustivas de fidelidad (KL y acuerdo top-1) frente a `Q8_0`, una tabla de requisitos de memoria y datos de rendimiento de la decodificacion especulativa en una H200.
+El modelo original es un transformer de tipo Mixture of Experts (MoE) con 563.946.483.520 parametros totales segun los metadatos del Hub, lo que lo situa en la categoria de modelos MoE de gran escala. La variante Uncensored elimina parcialmente los mecanismos de rechazo del modelo base mediante tecnicas de abliteration, de modo que responde a un rango mas amplio de peticiones que la version original.
+
+Su relevancia practica reside en que ofrece una version ejecutable localmente (GGUF cuantizado, con imatrix) de un modelo MoE de gran tamano, bajo licencia MIT, lo que facilita experimentacion e integracion en pipelines propios sin depender de APIs propietarias. No obstante, el repositorio esta restringido (gated) y el tamano del repo es de 2618,7 GB, lo que implica un coste de almacenamiento y descarga considerable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrido lineal: 63 capas KDA + 9 Gated MLA (ratio 7:1), 4 capas densas |
-| Parametros totales | 563.946.483.520 (560B) |
-| Parametros activos | 25B por token |
-| Longitud de contexto | 1M tokens en el modelo base; en las cuantizaciones se recomienda 256K con IQ2_XXS o Q4_K_M y 32K con Q3_K_M segun la memoria disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_S, IQ3_M, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q8_0 (con metodo imatrix) |
+| Arquitectura | Transformer Mixture of Experts (MoE) |
+| Parametros totales | 563.946.483.520 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF cuantizado con imatrix (niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado) y safetensors en el modelo base (pesos completos) |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un MoE con atencion hibrida lineal, con 63 capas KDA (kernelized linear attention) y 9 capas Gated MLA (multi-head latent attention) en proporcion 7:1, 4 capas densas, 512 expertos enrutados, 1 experto compartido y 8 expertos activados por token. Este formato busca reducir el coste de atencion en contextos largos manteniendo la calidad del MLA gated. Adicionalmente, la distribucion GGUF incluye sidecars MTP de la capa 72 para decodificacion especulativa mediante `--spec-type draft-mtp`.
+Ling-3.2-flash es un modelo basado en arquitectura Mixture of Experts (MoE), segun las etiquetas del repositorio y el recuento de parametros de los metadatos (mas de 563.000 millones de parametros totales). La variante publicada por hletrd es una version "abliterated" del modelo original de inclusionAI, un proceso de modificacion de pesos que busca atenuar las direcciones de activacion asociadas a comportamientos de rechazo, dando lugar a un modelo "uncensored".
 
-La informacion de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no esta disponible en la model card. Si consta que esta version ha sido abliterated (eliminacion selectiva de direcciones de rechazo) antes de cuantizarse, y que las cuantizaciones se han evaluado con llama.cpp frente a `Q8_0` sobre WikiText-2 (80x512), chat (40x512) y texto reservado (40x512), con tasas de rechazo nulas (0/20) en todas las variantes publicadas.
+No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens procesados, la composicion de los datos ni los metodos de alineacion empleados (RLHF, DPO u otros) en la informacion proporcionada. La cuantizacion GGUF se ha generado empleando imatrix (importance matrix), una tecnica que mejora la fidelidad de la cuantizacion en modelos MoE al ponderar los pesos segun su impacto en las activaciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y resolucion de tareas de ingenieria multi-paso en bases de codigo existentes (DeepSWE: 72,1%; Terminal-Bench-Science 0.1: 19,1%).
-- Entrada multimodal nativa del modelo base: texto, imagen y video.
-- Comprension de documentos largos y profesionales: extraccion de texto, tablas y formulas (OmniDocBench 1.5: 92,1; GDP.pdf con tasa all-pass de 24,8%).
-- Generacion de artefactos tipo oficina (hojas de calculo, presentaciones, memorandos) en flujos agente (AA-Briefcase v1.1 Elo 1.534).
-- Soporte de decodificacion especulativa MTP con `llama.cpp` (`--spec-type draft-mtp`).
-- Compatible con endpoints (`endpoints_compatible`) y con el tag conversacional del Hub.
-- Capacidad abliterada (uncensored): eliminacion selectiva de rechazos en el checkpoint base.
+- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Razonamiento y generacion de contenido general propio del modelo base Ling-3.2-flash (capacidades especificas no detalladas en la informacion disponible).
+- Ejecucion local mediante llama.cpp y entornos compatibles con GGUF y endpoints.
+- Comportamiento sin censura parcial gracias a la abliteration, con menor tasa de rechazos en peticiones que el modelo base rechazaria.
+- Capacidades multilingues y de tool calling: no disponibles en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de tareas de ingenieria de software en repositorios existentes: el modelo resuelve un 72,1% de tareas multi-paso de DeepSWE, por lo que es adecuado para agentes de codigo que editan archivos y verifican cambios en el propio repo.
-- Flujos cientificos de terminal: Terminal-Bench-Science 0.1 al 19,1% permite encadenar comandos de terminal y scripts para pipelines de analisis reproducibles.
-- Procesamiento de documentos profesionales largos: GDP.pdf con tasa all-pass del 24,8% y OmniDocBench 1.5 de 92,1 lo hacen util para pipelines de extraccion de texto, tablas y formulas en PDF y documentos escaneados.
-- Generacion de artefactos de oficina en agentes: con Elo 1.534 en AA-Briefcase v1.1 se puede integrar en agentes que convierten archivos de origen en hojas de calculo, presentaciones y memorandos.
-- Despliegue local con cuantizacion agresiva en hardware heterogeneo: los ficheros IQ2_XXS (168,2 GB) y Q4_K_M (345,8 GB) permiten servicios conversacionales en B200, B300, Mac Studio de 256/512 GB y configuraciones con expertos en CPU.
-- Decodificacion especulativa en produccion: los sidecars MTP de 6,20 GB y 10,07 GB dan hasta 1,12x de throughput en una H200 con tasa de aceptacion del 59%.
-- Servicios conversacionales sin rechazo (uncensored): util para investigacion sobre seguridad, red teaming y simulacion de adversarial prompts en entorno controlado, al tener la tasa de rechazo medida en 0/20.
-- Evaluacion comparativa de cuantizaciones: las metricas KL y top-1 por fichero permiten elegir la variante con mejor relacion coste/fidelidad segun la memoria disponible.
+- Investigacion sobre alineacion y seguridad: permite estudiar el efecto de la abliteration comparando respuestas del modelo uncensored frente al original de inclusionAI.
+- Evaluacion de cuantizaciones MoE: el uso de imatrix y GGUF permite medir la degradacion de calidad al cuantizar modelos de 563.000 millones de parametros y comparar niveles de cuantizacion.
+- Generacion de texto creativo sin restricciones de rechazo: escritura de ficcion, guiones o contenido que modelos altamente alineados suelen rechazar.
+- Pruebas de red teaming y evaluacion de robustez: analisis de como un modelo sin filtros de rechazo responde a peticiones adversarias en entornos controlados.
+- Despliegue local con llama.cpp: integracion en servidores propios con endpoints compatibles para prototipos de inferencia sin depender de servicios en la nube.
+- Base para fine-tuning experimental: servir como punto de partida para ajustes posteriores en dominios concretos, aprovechando la licencia MIT para uso comercial.
+- Benchmarking de infraestructura: evaluar throughput y latencia de modelos MoE masivos cuantizados en hardware propio.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del modelo base (inclusionAI/Ling-3.2-flash):
-
-| Benchmark | Ling-3.2-flash | Referencia / comparacion |
-|---|---|---|
-| DeepSWE | 72,1% | 59,7% (Ling-3.1-flash-1019) |
-| Terminal-Bench-Science 0.1 | 19,1% | 4,3% (Ling-3.1-flash-1019) |
-| Artificial Analysis Intelligence Index v5.0.2 | 33 | 30 (Ling-3.1-flash-1019) |
-| GDP.pdf (all-pass) | 24,8% | 12,6% (Ling-3.1-flash-1019) |
-| OmniDocBench 1.5 | 92,1 | maximo entre 7 modelos comparados |
-| AA-Briefcase v1.1 (Elo) | 1.534 | 1.448 (GLM-5.3-Flash, max effort) |
-
-Fidelidad de las cuantizaciones frente a Q8_0 (llama.cpp, `-ngl 99 -ot 'exps=CPU'`, sin MTP):
-
-| Cuantizacion | Tamano (GB) | KL medio | Top-1 | Refusal (20) |
-|---|---:|---:|---:|---:|
-| IQ2_XXS | 168,16 | 0,55101 | 78,00% | 0/20 |
-| IQ2_S | 202,38 | 0,45299 | 80,34% | 0/20 |
-| IQ3_M | 264,06 | 0,29154 | 85,48% | 0/20 |
-| Q3_K_M | 286,54 | 0,18603 | 88,61% | 0/20 |
-| IQ4_XS | 317,92 | 0,13187 | 91,04% | 0/20 |
-| Q4_K_M | 345,84 | 0,12407 | 91,41% | 0/20 |
-| Q5_K_M | 415,23 | 0,09324 | 92,75% | 0/20 |
-| Q8_0 | 599,64 | 0,00000 | 100,00% | 0/20 |
-
-MTP sidecars (Q8_0, una NVIDIA H200, `--spec-draft-n-max 3`):
-
-| Sidecar | Tamano (GB) | Tasa de aceptacion | Decodificacion (tok/s) |
-|---|---:|---:|---:|
-| mtp-...-Q4_K_M.gguf | 6,20 | 59,0% | 1,12x (11,00 -> 12,28) |
-| mtp-...-Q8_0.gguf | 10,07 | 59,0% | 0,89x (11,00 -> 9,81) |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria minima: IQ2_XXS con 168,2 GB para B200 (180 GB) o Mac Studio de 256 GB, con contexto de 256K.
-- B300 (288 GB) con Q3_K_M (286,5 GB) y contexto de 32K.
-- Mac Studio de 512 GB con Q4_K_M (345,8 GB) y contexto de 256K.
-- Ejecucion en CPU/host con GPU para capas no-expertas: `Q4_K_M` requiere 384 GB+ de RAM de host con las capas no expertas en una GPU de 24 GB+, mediante `-ot 'exps=CPU'`.
-- Las cuantizaciones Q4_K_M y superiores son viables en placas como A100, H100, H200, B200 y B300 repartiendo expertos en CPU, pero no caben en una consumer GPU de 24/48 GB de forma completa.
-- Despliegue: `llama.cpp` `b13072+` (`llama-cli`, `llama-server`), con soporte de `--spec-type draft-mtp` para los sidecars MTP.
-- Latencia: con Q8_0 en una H200 sin MTP se midieron 11,00 tok/s de decodificacion; con sidecar Q4_K_M se alcanzan 12,28 tok/s (1,12x).
+- VRAM estimada: no disponible en detalle; con 563.946.483.520 parametros totales, el modelo completo en precision reducida requiere cientos de GB de memoria, por lo que la inferencia practica depende de cuantizaciones agresivas y, probablemente, de descarga/offloading de expertos.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el volumen de parametros hace improbable la ejecucion completa en una unica GPU de consumo.
+- Opciones de despliegue: llama.cpp (libreria declarada) y endpoints compatibles con GGUF; vLLM, Ollama o TGI no se indican en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Fidelidad/benchmark | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Ling-3.2-flash-Uncensored-GGUF (este) | 560B total / 25B activos | 1M en base; hasta 256K por configuracion | MIT | Top-1 91,41% a Q4_K_M; DeepSWE 72,1% | GGUF en HF, llama.cpp b13072+ |
-| Ling-3.1-flash-1019 | no disponible en la info | no disponible | no disponible | DeepSWE 59,7% | Hugging Face |
-| GLM-5.3-Flash (max effort) | no disponible en la info | no disponible | no disponible | AA-Briefcase v1.1 Elo 1.448 | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| hletrd/Ling-3.2-flash-Uncensored-GGUF | 563.946.483.520 | no disponible | MIT | GGUF | gated en Hugging Face |
+| hletrd/Ling-3.2-flash-Uncensored | no disponible | no disponible | no disponible | pesos completos | Hugging Face |
+| inclusionAI/Ling-3.2-flash | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+Los datos de rendimiento de esta comparativa son no disponibles; solo se dispone de los metadatos del repositorio cuantizado.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminacion de rechazos reduce las salvaguardas del modelo base; no se recomienda su uso en aplicaciones orientadas a usuarios finales sin filtros externos.
-- La tasa de rechazo reportada es nula (0/20) en el conjunto de prueba, lo que indica ausencia de comportamiento defensivo ante peticiones dañinas.
-- Requiere `llama.cpp` `b13072+`; versiones anteriores pueden no soportar los ficheros particionados ni los sidecars MTP.
-- Las cuantizaciones por debajo de 4,5 bits (IQ2_XXS, IQ2_S, IQ3_M, Q3_K_M e IQ4_XS) muestran perdida de fidelidad apreciable: el acuerdo top-1 baja al 78,00% en IQ2_XXS.
-- Los splits de cada carpeta deben mantenerse juntos; mover ficheros individuales rompe la carga.
-- La informacion sobre idiomas y composicion de entrenamiento no esta disponible, por lo que el rendimiento multilingue del modelo base no se puede verificar con los datos aportados.
-- El contexto recomendado en las cuantizaciones (32K o 256K) es inferior al 1M del modelo base por limite de memoria.
-- El repositorio ocupa 2,6 TB, lo que exige almacenamiento y descargas parciales por carpeta de cuantizacion.
-- Riesgo de alucinacion inherente al modelo y posible degradacion adicional por cuantizacion agresiva.
+- La abliteration elimina mecanismos de rechazo: el modelo puede generar contenido sensible, sesgado o inapropiado sin filtros, lo que supone un riesgo en aplicaciones orientadas al publico.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad para esta variante ni para el modelo base en la informacion disponible.
+- Sin datos de idiomas ni de contexto: se desconoce el soporte real multilingue y la ventana de contexto efectiva tras la cuantizacion.
+- Al ser una cuantizacion GGUF, puede existir degradacion de calidad respecto al modelo original en precision completa, especialmente en niveles de cuantizacion bajos.
+- Repositorio gated: requiere aceptar condiciones en Hugging Face antes del acceso, lo que puede afectar a automatizaciones y pipelines de CI/CD.
+- Tamano del repo de 2618,7 GB: el almacenamiento y la descarga suponen un coste relevante y pueden no ser viables en infraestructura limitada.
+- Licencia MIT: permite uso comercial, pero el usuario debe asumir la responsabilidad legal y etica del contenido generado sin filtros.
 
 ## Enlaces
 
-- https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-GGUF
-- https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
-- https://huggingface.co/inclusionAI/Ling-3.2-flash
-- https://huggingface.co/inclusionAI/Ling-3.1-flash-1019
-- https://huggingface.co/inclusionAI
-- https://modelscope.cn/models/inclusionAI/Ling-3.2-flash
-- https://computrix.ai/sg/models/modelservice-1793847516851001818
+- Repositorio Hugging Face (GGUF): https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-GGUF
+- Modelo base (Uncensored): https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
+- Modelo original: https://huggingface.co/inclusionAI/Ling-3.2-flash

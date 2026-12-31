@@ -5,7 +5,7 @@
   "author": "arthurhdr",
   "url": "https://huggingface.co/arthurhdr/lite-embed-edge-v2",
   "created_at": "2026-12-26T05:20:17.000Z",
-  "updated_at": "2026-12-27T19:19:54.000Z",
+  "updated_at": "2026-12-30T14:44:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

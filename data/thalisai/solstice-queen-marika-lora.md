@@ -2,92 +2,89 @@
 
 ## Resumen
 
-Solstice Queen Marika LoRA es un adaptador LoRA de generación de imágenes texto-a-imagen desarrollado por ThalisAI, diseñado para añadir el personaje Queen Marika (de *Elden Ring*) al modelo base ThalisAI/solstice-62m-pixel-art. El LoRA produce sprites y retratos en pixel art de 32×32 píxeles con varias vistas, poses y seis conjuntos de vestuario definidos mediante prompts.
+Solstice Queen Marika LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes en estilo pixel art, desarrollado por ThalisAI sobre su modelo base `Solstice 62M` (especializado en sprites de 32x32). El adaptador incorpora el personaje "Queen Marika": una figura femenina con trenza dorada larga disponible en seis conjuntos de vestuario distintos (vestidos, armaduras y ropas), con vistas de cuerpo completo frontales, traseras, de espaldas y retratos.
 
-El adaptador se entrena sobre capas de atención y MLP del modelo base de 62 millones de parámetros, con preservación previa del 50 % para limitar la deriva en prompts no relacionados con el personaje. La versión 1.0 (d62-1224) se entrenó a rango y alpha 16 y se redujo posteriormente a rango 6. Es relevante porque muestra un flujo de entrenamiento de LoRA de personaje sobre un modelo de difusión pequeño y especializado en pixel art, con evaluación cuantitativa de deriva (+0,1 % de pérdida en sprites no condicionados) y pesos publicados bajo Apache 2.0.
+El modelo resuelve el problema de la consistencia de personaje en pixel art de baja resolucion: permite generar el mismo personaje en multiples poses, angulos y atuendos manteniendo coherencia visual dentro de sprites de 32x32 pixeles. Es relevante porque demuestra que un adaptador de rango 16 entrenado sobre un modelo de solo 62M de parametros puede capturar identidad de personaje con fidelidad suficiente para videojuegos y prototipado.
 
-El repositorio incluye pesos en safetensors (fp32 y bf16), configuración de entrenamiento, prompts de referencia y comparativas visuales con el modelo base. El uso previsto es la generación de sprites de personaje consistentes para videojuegos o prototipado visual.
+El adaptador es compatible tanto con la variante Regular como con Turbo del modelo base, y funciona con tres codificadores de texto distintos: Prism 60M, Prism 140M y T5Gemma 2B. El repositorio ocupa 0,1 GB e incluye pesos en safetensors en fp32 y bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusión texto-a-imagen (base: ThalisAI/solstice-62m-pixel-art) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62 M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
+| Parametros totales | No disponible (el adaptador usa rango y alpha 16 sobre capas de atencion y MLP del modelo base de 62M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo texto-a-imagen) |
-| Tipos de cuantizacion | fp32 y bf16 (pesos del adaptador) |
-| Idiomas soportados | No disponible (prompts en inglés según los ejemplos de la model card) |
-| Licencia | Apache 2.0 (solo pesos del adaptador) |
-| Formato de pesos | safetensors (`queen-marika.safetensors` fp32 y `queen-marika.bf16.safetensors`) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp32 y bf16 (archivos `queen-marika.safetensors` y `queen-marika.bf16.safetensors`) |
+| Idiomas soportados | No disponibles (prompts en ingles segun los ejemplos de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado sobre las capas de atención y MLP del modelo base Solstice 62M, un modelo de difusión texto-a-imagen especializado en pixel art de 32×32 píxeles. Se entrenó a rango y alpha 16 con AdamW a 2e-4 (100 pasos de warmup y tasa constante), batch 16, mirroring activado y un 50 % de preservación previa con sprites ordinarios generados por el modelo base sin el nombre del personaje. Tras 5.000 pasos se redujo a rango 6 mediante el comando `reduce` del entrenador de la release.
+El adaptador es un LoRA de rango 16 con alpha 16 aplicado sobre las capas de atencion y MLP del modelo base Solstice 62M, un modelo de difusion text-to-image para pixel art. Se entreno con preservacion previa del 50% (sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje) para reducir el olvido de capacidades del modelo base. El optimizador fue AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), batch de 16 y augmentacion mediante espejado horizontal.
 
-Los datos de entrenamiento son sprites sintéticos de cuerpo completo y retratos generados con Krea 2, el LoRA de pixel art de ThalisAI y adaptadores de personaje de la comunidad para Krea 2; aproximadamente un octavo se reservó para validación. La pérdida de validación bajó de 0,1564 a 0,1088 (mínimo de 0,1030 en el paso 2.500). Sobre 156 sprites ordinarios no condicionados, la pérdida cambió un +0,1 % respecto al modelo base, lo que mide deriva y no similitud. Existe también una versión beta (d62-1211, paso 500 de 2.000) en el subdirectorio `d62-1211/`.
+Los datos de entrenamiento proceden de sprites sinteticos de Krea 2 (cuerpo completo y retratos), con aproximadamente un octavo reservado para validacion. Cada leyenda de entrenamiento se codifico con uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para una cuarta parte y Prism 140M para la otra cuarta parte. El entrenamiento se detuvo en el paso 5.000 de 5.000, con una perdida de validacion que bajo de 0,1564 a 0,1073 (minimo de 0,1036 en el paso 3.750). Sobre 156 sprites ordinarios reservados generados por el modelo base 1.0 sin el nombre del personaje, la perdida cambio un +1,3% frente al base, lo que indica una deriva baja (el umbral considerado bueno es inferior al 3%).
 
 ## Capacidades
 
-- Generación de sprites pixel art de 32×32 píxeles del personaje Queen Marika en cuerpo completo y retrato.
-- Seis conjuntos de vestuario controlables por prompt (gown negro con ribete dorado, ropas azul marino con manto dorado, vestido blanco con faja dorada, armadura dorada con capa oscura, vestido dorado con abertura y brazaletes, vestido corsé negro con botas doradas).
-- Control de proporciones mediante prompts: `game proportions` (cabeza más grande, cuerpo más corto), `film proportions` (figura más alta) o ninguna para retratos.
-- Vistas y poses: frontal, lateral izquierdo, tres cuartos, trasera, de pie y sentada; el martillo dorado aparece en ambas semillas.
-- Compatible con los modos Regular (normal) y Turbo del modelo base; fuerza recomendada inicial de 1.0.
-- Integración con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
-- No dispone de tool calling, agentes, visión ni capacidades multilingües documentadas.
+- Generacion de sprites pixel art de 32x32 pixeles con el personaje Queen Marika en seis conjuntos de vestuario.
+- Vistas multiples: cuerpo completo frontal, cuerpo completo trasero, vista frontal de pelicula, vista trasera de pelicula y retrato.
+- Control de proporciones mediante tokens de prompt: `game proportions` (cabeza mas grande y cuerpo mas corto) y `film proportions` (figura mas alta).
+- Consistencia de personaje en todos los atuendos, incluida la trenza dorada larga, que se lee mejor en vistas traseras.
+- Compatibilidad con las variantes Regular y Turbo del modelo base, y con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- Funciona mejor situando `Queen Marika` al principio del prompt.
+- Fuerza de adaptador recomendada de inicio: 1.0.
 
 ## Casos de uso
 
-- Generación de sprites de personaje para prototipos de videojuego: el LoRA produce sprites de 32×32 con vistas frontales, laterales y traseras consistentes, adecuados para hojas de animación preliminares.
-- Creación de retratos pixel art para fichas de personaje o diálogos: los prompts de retrato (por ejemplo, `black gown and gold collar, head-and-shoulders portrait`) generan bustos coherentes con el vestuario elegido.
-- Exploración de variantes de vestuario en una misma identidad: los seis conjuntos de ropa permiten generar un catálogo visual del personaje manteniendo su silueta y trenza.
-- Integración en pipelines de ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador con el modelo base para generar lotes de sprites en flujos de trabajo existentes.
-- Generación de material de referencia para artistas: las comparativas con el modelo base y los prompts documentados sirven para estudiar qué añade el adaptador y qué permanece igual.
-- Evaluación de técnicas de LoRA de personaje: la configuración publicada (rango 16 reducido a 6, preservación previa del 50 %, métricas de deriva) sirve como referencia reproducible para experimentos similares.
-- Creación de assets para mods o proyectos fan no comerciales, siempre que se respeten los derechos del personaje (ver limitaciones).
+- Creacion de sprites para videojuegos indie: el adaptador genera en una sola pasada las vistas frontal, trasera y de retrato del personaje en cada atuendo, listas para integrarse en hojas de sprites de 32x32 y reducir el trabajo de pixelado manual.
+- Prototipado rapido de personajes: los seis atuendos permiten explorar variantes visuales (vestido negro con ribete dorado, ropas azul marino con manto dorado, vestido blanco con faja dorada, armadura dorada con capa oscura, vestido dorado con abertura y brazaletes, vestido negro con corsé y botas doradas) antes de comprometerse a un diseno final.
+- Direccion de arte y moodboards: la comparativa entre proporciones de juego y de pelicula permite validar estilos de proporcion de personaje en documentacion de arte.
+- Generacion de retratos para dialogos y fichas de personaje: los tokens de retrato (por ejemplo `black gown and gold collar, head-and-shoulders portrait, three-quarter view facing left`) producen bustos consistentes con el cuerpo completo.
+- Pipeline de generacion con ComfyUI: el adaptador se integra mediante el nodo LoRA de Pixel Art Nodes, lo que permite encadenarlo con otros nodos de postprocesado y automatizar lotes de sprites.
+- Evaluacion de tecnicas LoRA en modelos pequenos: sirve como caso de estudio reproducible de entrenamiento de adaptadores de rango 16 sobre un modelo de difusion de 62M con tres codificadores de texto mezclados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible. La model card solo reporta métricas de entrenamiento: pérdida de validación de 0,1564 a 0,1088 (mínimo 0,1030 en el paso 2.500) y un cambio de pérdida del +0,1 % en 156 sprites no condicionados respecto al modelo base.
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible. La model card solo reporta metricas de entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion inicial | 0,1564 |
+| Perdida de validacion final (paso 5.000) | 0,1073 |
+| Perdida de validacion minima (paso 3.750) | 0,1036 |
+| Deriva sobre 156 sprites reservados (sin nombre) | +1,3% frente al base |
+| Pasos de entrenamiento | 5.000 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un LoRA sobre un modelo de 62 M de parámetros, el requisito dominante es el del modelo base, muy inferior al de modelos de difusión de miles de millones de parámetros.
-- GPU recomendadas: no disponibles en la documentación; cualquier GPU capaz de ejecutar el modelo base de 62 M es suficiente.
-- Compatibilidad con GPU de consumo: previsiblemente sí en GPU de consumo actuales, aunque no hay cifras publicadas.
-- Opciones de despliegue: ComfyUI mediante Pixel Art Nodes, o el script `generate.py` del repositorio del modelo base con el flag `--lora`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de un adaptador LoRA de rango 16 sobre un modelo base de 62M de parametros, la huella adicional respecto al modelo base es minima; los pesos del adaptador se distribuyen en un repositorio de 0,1 GB en fp32 y aproximadamente la mitad en bf16.
+- GPU recomendadas: no disponible. El modelo base de 62M de parametros es lo suficientemente pequeno para ejecutarse en GPU de consumo (RTX 4090 y gamas inferiores), aunque la model card no especifica requisitos concretos.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, nodo LoRA de Pixel Art Nodes para ComfyUI, y carga manual de safetensors en flujos de difusion personalizados.
+- Latencia y throughput estimados: no disponibles. La model card menciona que la configuracion Turbo de 20 pasos con Prism 60M es la configuracion por defecto y que la variante Regular con T5Gemma 2B es mas lenta y de mayor calidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Queen Marika LoRA | LoRA texto-a-imagen sobre base de 62 M | Adaptador (base 62 M) | No aplica | Apache 2.0 (pesos del adaptador) | Hugging Face, 0 descargas, 0 likes |
-| Solstice 62M pixel art (modelo base) | Modelo texto-a-imagen | 62 M | No aplica | No disponible en la información | Hugging Face (ThalisAI/solstice-62m-pixel-art) |
-| Krea-2-Pixel-Art-LoRAs | LoRA de pixel art para Krea 2 | No disponible | No aplica | No disponible en la información | Hugging Face (ThalisAI/Krea-2-Pixel-Art-LoRAs) |
-| Adaptadores de personaje de la comunidad para Krea 2 | LoRA de personaje | No disponible | No aplica | No disponible en la información | Comunidad |
-
-La comparativa se limita a los modelos citados en la model card; no hay datos de rendimiento comparativo publicados.
+No disponible. La informacion proporcionada solo describe este adaptador y su modelo base; no se han encontrado LoRAs comparables de personaje para pixel art en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Queen Marika es un personaje de *Elden Ring* propiedad de FromSoftware y Bandai Namco Entertainment. El repositorio no está afiliado ni respaldado por ellos y la licencia Apache 2.0 de los pesos no concede derechos sobre el personaje, el nombre ni la imagen.
-- Uso comercial: debe revisarse la normativa aplicable; la licencia del adaptador no cubre los derechos del personaje subyacente.
-- La trenza dorada larga se lee mejor en vistas traseras; el aro fino es más pequeño que la corona del modelo base.
-- En el vestido dorado, el pelo y el vestido se funden en una sola forma dorada.
-- Las poses sentadas y el martillo dorado aparecen en ambas semillas, lo que sugiere poca variabilidad en esos atributos.
-- El modelo base (62 M) es pequeño; la calidad y el detalle están limitados por la resolución de 32×32 píxeles.
-- Los datos de entrenamiento son sintéticos (Krea 2 y adaptadores comunitarios); no se incluyen fotogramas de juego ni imágenes fuente.
-- Las licencias de Krea 2 y del LoRA de pixel art se aplican por separado a esas herramientas.
-- No hay datos de sesgos, alucinación ni evaluación multilingüe publicados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación de la comunidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido textual; no obstante, el adaptador puede degradar ligeramente el modelo base en prompts no relacionados con el personaje (deriva medida de +1,3% en perdida sobre sprites reservados).
+- Limitaciones de contexto o idioma: los prompts de ejemplo estan en ingles; no se documenta soporte para otros idiomas.
+- En el vestuario dorado, el pelo y el vestido se funden en una sola forma dorada, lo que reduce la legibilidad de la trenza.
+- La trenza dorada larga se lee mejor en vistas traseras; en el resto de angulos puede perder detalle a 32x32 pixeles.
+- El adaptador se entreno con no mas de 5.000 pasos sobre datos sinteticos; la variacion de poses y expresiones fuera de las vistas documentadas (frontal, trasera y retrato) no esta garantizada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe respetarse tambien la licencia del modelo base `ThalisAI/solstice-62m-pixel-art` y la del codificador de texto T5Gemma 2B, que es una descarga con acceso restringido (gated).
+- Variante Beta: la model card menciona una version Beta (d62-1...) con contenido truncado en la informacion disponible; para produccion se recomienda usar la version 1.0 (d62-1224).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-queen-marika-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-queen-marika-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=queen-marika
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
-- Krea-2-Pixel-Art-LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes

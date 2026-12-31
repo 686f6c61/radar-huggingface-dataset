@@ -1,98 +1,94 @@
 # dromix/shashki
 
 ## Resumen
+`dromix/shashki` es una colección de redes neuronales de evaluación (NNUE) para shashki, la variante rusa de las damas (tablero de 8×8 con damas voladoras), desarrolladas por el autor dromix para el motor `draughts` escrito en Rust. Incluye seis campeones generados mediante un bucle de autoaprendizaje: el motor juega contra sí mismo, entrena una nueva red con esas partidas y un match decide si la nueva red sustituye a la campeona. El repositorio contiene los seis campeones, una actualización del último (`champion6.1`) y una red auxiliar de finales (`champion6-endings`).
 
-`dromix/shashki` es una colección de seis redes neuronales de evaluación entrenadas por autoaprendizaje para una implementación en Rust del juego de damas rusas (шашки, tablero de 8×8 con damas voladoras). El autor, identificado en Hugging Face como `dromix`, publica los seis campeones sucesivos que la propia implementación del motor fue validando frente al anterior mediante duelos de título automatizados. Las redes se entrenaron y evaluaron sobre máquinas gratuitas de Kaggle, sin infraestructura dedicada.
+Las redes no son checkpoints de PyTorch, sino ficheros binarios con los enteros que el motor evalúa directamente, lo que refleja un diseño de inferencia puramente entera optimizada para la velocidad. El interés actual reside en que documenta de forma auditable toda la escalada de Elo (+121, +13, +11, +6,8, +8,1 y +5,2 puntos respecto al campeón anterior en los matches de título), con rematches independientes que corrigen el sesgo de selección del ganador y con dos redes especializadas para finales sin tablas de finales.
 
-El componente modelo no es un transformador ni un modelo de lenguaje: es una red de evaluación específica de tablero (tipo NNUE, con actualización incremental de la primera capa) que puntúa una posición de damas rusas a partir de la disposición de las piezas. La versión más reciente (`champion6.bin`) amplía las dos arquitecturas anteriores a 512 de ancho oculto con cuatro capas pequeñas adicionales y se acompaña de una segunda red, `champion6-endings.bin`, especializada en finales. Los archivos son binarios de parámetros enteros que el motor carga directamente, no checkpoints exportables a frameworks de aprendizaje profundo.
+## Especificaciones tecnicas
 
-La relevancia práctica es acotada pero específica: se trata de ficheros de pesos con licencia MIT, ligeros (el repositorio se aproxima a los 0,0 GB de tamaño total declarado), publicados con pruebas de Elo y scripts reproducibles, y orientados exclusivamente a la comunidad de análisis de damas rusas y a experimentos de refuerzo con búsqueda alfa-beta. No sirve para generación de texto, visión, código ni ninguna tarea de IA general: cualquier evaluación debe enmarcarse en el juego de damas rusas.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de evaluación NNUE (red de rank, entrada por pares pieza-casilla con dos vistas de tablero, actualización incremental de la primera capa); formatos SHNN0001 y SHNN0002 |
-| Parámetros totales | No disponible; anchos ocultos documentados: 128 (`champion1`), 256 (`champion2`–`champion4`), 256 + 4 capas pequeñas (`champion5`), 512 + 4 capas pequeñas (`champion6` y `champion6-endings`) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (evaluación de posiciones de tablero); 128 entradas × 2 vistas en SHNN0001 |
-| Tipos de cuantización | No disponible como cuantización general; pesos en enteros nativos (aritmética entera completa) |
-| Idiomas soportados | No disponible (modelo no lingüístico) |
+| Arquitectura | Red NNUE (red de evaluación de eficiencia incremental) con dos vistas del tablero; SHNN0001: 128 entradas × 2 vistas → 256 acumuladores × 2 → capa intermedia → 1 de 6 salidas; SHNN0002 añade 32 unidades y una pila de cuatro capas pequeñas condicionada a siete casillas centrales |
+| Parametros totales | No disponible en número exacto; anchura oculta de 128 (champion1), 256 (champions 2-5) y 512 + 4 capas pequeñas (champions 6, 6.1 y endings) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (evaluación de posición estática de tablero, no modelo de lenguaje) |
+| Tipos de cuantizacion | Aritmética entera nativa en el motor; no se documentan formatos de cuantización adicionales |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | Binario propio SHNN0001 / SHNN0002 (`champion1.bin` … `champion6.bin`, `champion6-endings.bin`), no safetensors ni GGUF |
+| Formato de pesos | Binario propio SHNN0001 y SHNN0002 (`champion1.bin` a `champion6.1.bin`, `champion6-endings.bin`) |
 
 ## Arquitectura y entrenamiento
+Las redes siguen el esquema NNUE habitual: la entrada es un par (tipo de pieza, casilla) sobre las 32 casillas del tablero, con cuatro tipos (peones propios, damas propias, peones enemigos, damas enemigas) y una segunda vista con el tablero girado. La primera capa se actualiza de forma incremental al mover una pieza, y toda la evaluación se realiza con aritmética entera. `SHNN0001` usa 128 entradas por vista, 256 acumuladores por vista y una capa intermedia con recorte, con seis salidas seleccionadas según el número de piezas en el tablero. `SHNN0002` mantiene la base y añade 32 unidades junto a una pila de cuatro capas pequeñas cuyos pesos dependen de cuál de las siete casillas centrales ocupa el rival. Los formatos de bytes están definidos en `harness.py` y `designs.py` y se leen en `nnue.rs`.
 
-La arquitectura se describe en la model card como sigue: SHNN0001 recibe 128 entradas por dos vistas (256 acumuladores × 2 vistas), aplica un activado recortado (*clipped square*) y produce 1 de 6 salidas según el número de piezas. Cada entrada es un par tipo de pieza-casilla (peones propios, damas propias, peones rivales, damas rivales sobre 32 casillas). La segunda vista es la misma red con el tablero invertido, técnica estándar en NNUE. Los pesos de la primera capa se actualizan de forma incremental según la referencia NNUE citada. SHNN0002 mantiene ese esquema y añade 32 unidades, una pila de cuatro capas pequeñas y pesos que dependen además de cuál de las siete casillas centrales ocupa el adversario. Todo el cómputo es aritmética entera; los diseños de bytes los generan `harness.py` y `designs.py`, y los lee `nnue.rs`.
-
-El entrenamiento es autoaprendizaje a partir del campeón anterior: auto-juego a 5.000 nodos de búsqueda por jugada, con tablas de finales de hasta seis piezas. La diana combina un 40 % del resultado de la partida y un 60 % de la puntuación de la búsqueda, expresada como expectativa de resultado. Los campeones 4 y 5 incorporan además posiciones internas del árbol de búsqueda, lo que supone la mitad de la pérdida; el autor lo relaciona con Veness et al. (NIPS 2009) sobre *bootstrapping* desde la búsqueda. El campeón 5 se entrenó durante 110.000 pasos de 16.384 posiciones, 6 épocas, en una GPU de Kaggle, eligiendo el mejor de cuatro semillas. El campeón 6 duplica el ancho, mantiene posiciones y pasos, y se afina después en finales y en la duración de finales perdidas, con 500.000 posiciones por jugada y sin tablas.
-
-Los datos de selección citados en la model card incluyen: `champion1`, +121,1 ± 16,7 Elo sobre la evaluación escrita a mano; `champion2`, +13,3 ± 9,3; `champion3`, +11,0 ± 7,9; `champion4`, +6,8 ± 4,3; `champion5`, +8,1 ± 5,5; `champion6`, +5,2 ± 1,3 sobre `champion5`. El propio autor advierte que los duelos de título favorecen al ganador y recomienda los re-emparejamientos neutrales: +118,8 ± 6,4 (campeón 2 frente a evaluación manual), +16,1 ± 3,4 (3 frente a 1), +11,1 ± 3,1 (4 frente a 2), +23,9 ± 3,9 (5 frente a 3) y -1,0 ± 2,5 (6 frente a 5). Frente a la evaluación manual, con 1.000 partidas por campeón en Kaggle, el autor reporta +117 ± 13, +128 ± 13, +119 ± 13, +132 ± 13, +153 ± 14 y +152 ± 14 Elo.
+El entrenamiento es autoaprendizaje iterativo: el campeón vigente juega contra sí mismo en máquinas gratuitas de Kaggle (a 5 segundos por jugada, según la model card) y la nueva red se entrena con esas partidas. El volumen de datos crece de forma sostenida: 14,2 millones de posiciones en `champion1`, 45,9 en `champion2`, 150,4 en `champion3`, 151,7 en `champion4`, 301,6 en `champion5` y 3.600 millones en `champion6.1`, además de 73,9 millones de tableros resueltos para la red de finales. `champion6.1` repite el diseño de `champion6` pero entrena 600.000 pasos en lugar de 110.000. Los matches de título registran 500.000 posiciones por jugada; los rematches neutralizan el sesgo de selección y arrojan, por ejemplo, +118,8 ± 6,4 para el campeón 2 frente a la evaluación escrita a mano y -1,0 ± 2,5 para el 6 frente al 5.
 
 ## Capacidades
-
-- Evaluación de posiciones de damas rusas (8×8 con damas voladoras) mediante puntuación entera tipo NNUE.
-- Integración directa como red de evaluación (`EvalFile`) en un motor de búsqueda alfa-beta en Rust; no genera texto ni jugadas por sí misma.
-- Actualización incremental de la primera capa, pensada para búsqueda con miles de nodos por segundo.
-- Variante SHNN0002 con dependencia de casillas centrales ocupadas por el rival y una pila de cuatro capas pequeñas.
-- Red complementaria de finales (`champion6-endings.bin`) para el bando débil en finales, con 73,9 millones de tableros resueltos mencionados como datos de aprendizaje.
-- Parámetros de ajuste de finales y ritmo en el motor: `EndFile`, `EndCap` (valor documentado 110), `EndWeaker`, `Endgame`, `pace`, `soft_pieces`. Los motores anteriores al 24 de diciembre de 2026 ignoran la segunda red y estos parámetros.
-- Capacidades multimodales, tool calling, agentes, visión o audio: no disponibles (no aplicables).
+- Evaluación de posiciones de shashki (damas rusas 8×8 con damas voladoras) para el motor `draughts`.
+- Integración mediante dialecto UCI: `setoption name EvalFile`, `EndFile`, `EndCap`, `EndWeaker`, `EndStronger`, `EndTriangle`, `Endgame`, `pace` y `soft_pieces`.
+- Doble red (principal + finales) en los campeones 6 y 6.1 para decisiones en finales sin tablas de finales.
+- Actualización incremental de la primera capa (NNUE) apta para búsqueda alfa-beta.
+- Ejecución 100 % en aritmética entera, sin dependencias de frameworks de deep learning.
+- Manual de uso completo: interfaz web local en Python (`play/play.py`) y notebooks de Kaggle para jugar, resolver y entrenar desde cero.
+- Verificación reproducible de las mejoras mediante `champions.json`, `SHA256SUMS` y rematches.
 
 ## Casos de uso
-
-- Análisis de finales de damas rusas: usar `champion6.bin` junto a `champion6-endings.bin` en un motor compatible para revisar posiciones con pocas piezas, aprovechando la red dedicada al bando débil.
-- Estudio de partidas y errores: replantear posiciones concretas con el dialecto UCI del motor (`setoption name EvalFile`, `position fen`, `go movetime`) para identificar qué evaluación asigna el modelo.
-- Experimentación en entrenamiento por autoaprendizaje: reproducir la receta del autor (auto-juego a 5.000 nodos, diana 40 % resultado / 60 % búsqueda) partiendo de los seis campeones publicados y comparando Elo con las mismas condiciones de medida.
-- Laboratorio educativo de NNUE: estudiar cómo se codifican pares pieza-casilla, vista invertida y actualización incremental en un dominio distinto al ajedrez.
-- Validación de ingenios de motor: utilizar los campeones como referencia reproducible en pruebas de regresión de búsqueda, reglas y cambios de formato binario (SHNN0001 frente a SHNN0002).
-- Ensayos en GPU de consumo: entrenar variantes de menor ancho o afinar finales con presupuestos reducidos, siguiendo el guion de Kaggle del autor.
-- Evaluación de damas en interfaz web: emplear el motor con los pesos cargados en un tablero de navegador para partidas contra el campeón 6, como propone el enlace de demostración.
+- Motor de ajedrez/damas en línea: el binario `champion6.1.bin` junto a `champion6-endings.bin` permite ofrecer un oponente fuerte de damas rusas en un servidor web, con la ventaja de que el motor no requiere GPU y la evaluación es entera.
+- Análisis por lotes de partidas: la actualización incremental de la primera capa y la ausencia de frameworks permiten evaluar millones de posiciones en CPU, útil para estudios estadísticos de aperturas o finales.
+- Entrenamiento de motores derivados: los ficheros `SHNN0001`/`SHNN0002` y el script `harness.py` permiten partir de una red campeona y continuar el autoaprendizaje con variantes del juego.
+- Investigación en self-play: el repositorio documenta cada generación con datos de Elo y rematches independientes, lo que lo convierte en un caso de estudio reproducible sobre escalada iterativa sin datos humanos.
+- Integración en plataformas UCI existentes: al hablar un dialecto UCI, puede conectarse a GUIs de ajedrez/damas que soporten esta interfaz.
+- Enseñanza de NNUE: el códigos `nnue.rs` y `designs.py` sirven como ejemplo compacto y real de cómo implementar una red con actualización incremental en un lenguaje de sistemas.
+- Validación de finales sin tablas: `champion6-endings.bin` está entrenado sobre 73,9 millones de posiciones resueltas y puede usarse como referencia para estudiar finales concretos.
 
 ## Benchmarks y rendimiento
 
-| Comparación | Diferencia Elo (partidas) |
-|---|---|
-| `champion1` frente a evaluación manual | +121,1 ± 16,7 (duelo de título); +117 ± 13 (1.000 partidas) |
-| `champion2` frente a evaluación manual | +118,8 ± 6,4 (re-emparejamiento); +128 ± 13 (1.000 partidas) |
-| `champion3` frente a `champion1` | +16,1 ± 3,4 (re-emparejamiento); +119 ± 13 frente a manual |
-| `champion4` frente a `champion2` | +11,1 ± 3,1 (re-emparejamiento); +132 ± 13 frente a manual |
-| `champion5` frente a `champion3` | +23,9 ± 3,9 (re-emparejamiento); +153 ± 14 frente a manual |
-| `champion6` frente a `champion5` | -1,0 ± 2,5 (re-emparejamiento); +152 ± 14 frente a manual; +5,2 ± 1,3 en duelo de título |
-| Calidad en finales perdidas sin tablas | 1,1 semijugadas de pérdida para `champion6` frente a 6,2 del campeón anterior (120 partidas cada uno) |
+| Modelo | Elo vs evaluación escrita a mano | Match contra campeón anterior | Rematch verificado |
+|---|---|---|---|
+| champion1 (128) | +117 ± 13 | +121,1 ± 16,7 | — |
+| champion2 (256) | +128 ± 13 | +13,3 ± 9,3 | +118,8 ± 6,4 vs manual |
+| champion3 (256) | +119 ± 13 | +11,0 ± 7,9 | +16,1 ± 3,4 vs c2 |
+| champion4 (256) | +132 ± 13 | +6,8 ± 4,3 | +11,1 ± 3,1 vs c2 |
+| champion5 (256 + 4) | +153 ± 14 | +8,1 ± 5,5 | +23,9 ± 3,9 vs c3 |
+| champion6 (512 + 4) | +152 ± 14 | +5,2 ± 1,3 | -1,0 ± 2,5 vs c5 |
+| champion6.1 (512 + 4) | no disponible | +1,4 ± 1,2 | +3,2 ± 1,4 (aperturas repetidas) |
 
-No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K u equivalentes) en la información disponible: el modelo no es un modelo de lenguaje y las métricas publicadas son exclusivamente Elo y calidad de juego en damas rusas.
+Todos los matches son a 1.000 o 6.000 partidas según la fila, a 500.000 posiciones por jugada y 5 segundos de tiempo de búsqueda. El campeón 6 sacrifica 1,1 semi-jugadas frente a un oponente perfecto en finales perdidas, frente a 6,2 del campeón 5, lo que explica por qué un rematch rápido lo sitúa por debajo del 5 cuando las tablas resuelven los finales.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma numérica; el tamaño del repositorio se declara como 0,0 GB y los ficheros son binarios enteros con anchos ocultos de 128 a 512 y cuatro capas pequeñas adicionales, por lo que el uso de memoria es mínimo.
-- GPU recomendadas: no se especifican; la inferencia del motor en Rust no requiere GPU y la evaluación NNUE se ejecuta en CPU con aritmética entera.
-- GPU de consumo: cabe en cualquier GPU de consumo e, incluso, en CPU; no se documentan requisitos mínimos.
-- Opciones de despliegue: motor en Rust `grok-rs/draughts` (compilación con `cargo build --release`, Rust 1.100 o superior) con diálogo tipo UCI; tablero local mediante `play/play.py`; demostración web en Vercel; cuadernos de Kaggle para jugar, resolver y entrenar. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y no sería aplicable.
-- Latencia y throughput: no disponible. Se documenta que el auto-juego de entrenamiento se ejecuta a 5.000 nodos de búsqueda por jugada y que el campeón 5 entrenó 110.000 pasos de 16.384 posiciones en una GPU de Kaggle, sin cifras de latencia por inferencia.
+- No utiliza GPU: la inferencia es aritmética entera sobre CPU y la primera capa se actualiza de forma incremental.
+- Memoria necesaria: los ficheros son binarios pequeños; el repo completo mide 0,0 GB según Hugging Face, y las redes SHNN0002 (512 + 4 capas) caben con holgura en cualquier RAM.
+- CPU recomendada: cualquier procesador x86-64 o ARM; el build de referencia usa Rust 1.100 o superior con `cargo build --release`.
+- Despliegue: binario `draughts` compilado desde https://github.com/grok-rs/draughts y, opcionalmente, `play/play.py` para la interfaz web.
+- Latencia y throughput: no disponibles de forma explícita. La configuracion de configuraciones de prueba usa 5 segundos de tiempo por jugada, lo que indica que el motor puede completar búsquedas a ese presupuesto en hardware de Kaggle.
+- Sin soporte de vLLM, llama.cpp, Ollama ni TGI: al no ser un modelo de lenguaje, no aplican estos frameworks de despliegue.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye referencias a otros modelos o redes de evaluación de damas rusas comparables en tamaño, contexto, licencia y disponibilidad. La única referencia técnica ajena es la implementación NNUE de ajedrez enlazada en la model card, que no es un modelo equivalente de damas rusas.
+| Modelo | Tipo | Arquitectura | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dromix/shashki | NNUE para shashki | SHNN0001/0002, entera | Self-play iterativo (14,2 M a 3,6 G posiciones) | MIT | Hugging Face + repo Rust |
+| Redes NNUE de Stockfish para ajedrez | NNUE para ajedrez | NNUE genérica | Datos propios del proyecto Stockfish | GPLv3 (motor) | Stockfish project |
+| Redes de damas de Arthur (checkers) | Red neuronal para damas inglesas | MLP/CNN | Self-play temprano (2018) | no disponible | Repositorios académicos |
+| Chinook (damas inglesas) | Bases de datos + búsqueda | No NNUE | Tablas de finales | investigación | No disponible como red |
+
+No se dispone de datos comparativos publicados directamente comparables en benchmarks de Elo entre estas redes y `dromix/shashki`; las alternativas listadas usan variantes de juego distintas (ajedrez, damas inglesas) y metodologías de entrenamiento diferentes.
 
 ## Limitaciones y advertencias
-
-- Alcance estrictamente delimitado: el modelo solo evalúa posiciones de damas rusas en tablero de 8×8; no es un modelo de lenguaje y no se puede aplicar a generación de texto, código, visión ni otras tareas.
-- Formatos binarios propietarios (SHNN0001/SHNN0002): no se pueden cargar en frameworks como PyTorch, Transformers ni safetensors sin escribir un cargador específico. Existen utilidades de referencia en `harness.py`, `designs.py` y `nnue.rs`.
-- Compatibilidad del motor: la model card avisa de que motores anteriores al 24 de diciembre de 2026 ignoran la segunda red y los nuevos parámetros; usar `champion6.bin` con un motor antiguo degrada la evaluación de finales.
-- Métricas de Elo frágiles: los márgenes de los cuatro primeros campeones se solapan y los duelos de título favorecen al ganador; el propio autor insta a fiarse de los re-emparejamientos. En esos re-emparejamientos el campeón 6 empató a -1,0 ± 2,5 frente al 5, por lo que no es más fuerte en partidas rápidas con tablas activadas.
-- Cobertura de finales dependiente de tablas: las mejoras de `champion6` se centran en finales sin tablas; en condiciones con tablas de hasta seis piezas la ventaja desaparece.
-- Idiomas soportados: no disponible; no hay capacidades lingüísticas ni multilingües que evaluar.
-- Licencia MIT: permite uso comercial con atribución en la licencia; no se indican restricciones adicionales en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos generativos; el riesgo se limita a evaluaciones imprecisas cerca de posiciones de finales, donde el propio autor mide una pérdida de 1,1 semijugadas frente a tablas perfectas.
-- Sesgo de datos: el entrenamiento proviene de auto-juego del campeón previo, por lo que la distribución de posiciones está sesgada hacia el estilo y la búsqueda de ese motor, sin datos externos.
+- Sesgo de selección en los matches de título: los incrementos de Elo de las filas «Title match» están inflados porque la nueva red fue elegida por ganar; la propia model card advierte de que hay que fiarse de los rematches.
+- Especificidad del juego: el modelo solo entiende shashki ruso (8×8 con damas voladoras); no sirve para damas inglesas ni para ajedrez.
+- Sin idiomas ni texto: no es un modelo de lenguaje, por lo que cualquier uso fuera de la evaluación de posiciones de tablero no está soportado.
+- Requiere el motor `draughts` de una fecha mínima: los motores anteriores al 24 de diciembre de 2026 ignoran la segunda red y los ajustes nuevos, lo que puede dejar al motor con una evaluación degradada.
+- Riesgo de alucinación no aplica; el riesgo está en los ficheros corruptos, mitigado por `SHA256SUMS`.
+- Licencia MIT: permite uso comercial con la condición de conservar el aviso de copyright y el texto de la licencia; no hay más restricciones.
+- `champion6.1` es solo un paso pequeño (+1,4 ± 1,2 Elo) y no tiene número de generación propio.
+- El build requiere Rust 1.100 o posterior; versiones anteriores no compilan el proyecto.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/dromix/shashki
-- Repositorio del motor, código y pruebas: https://github.com/grok-rs/draughts
-- Demostración web contra el campeón 6: https://shashki-champion-4.vercel.app
-- Cuaderno de Kaggle para jugar, resolver y medir: https://www.kaggle.com/code/dromix/russian-draughts-engine-quickstart
-- Cuaderno de Kaggle para entrenar una red desde cero: https://www.kaggle.com/code/dromix/train-a-draughts-network-from-zero
-- Referencia NNUE citada: https://github.com/ynasu87/nnue
-- Artículo citado sobre *bootstrapping* desde búsqueda: https://papers.nips.cc/paper/3722-bootstrapping-from-game-tree-search
+- Modelo en Hugging Face: https://huggingface.co/dromix/shashki
+- Motor y código: https://github.com/grok-rs/draughts
+- Demo jugable en navegador: https://shashki-champion-4.vercel.app
+- Notebook de Kaggle (jugar, resolver, medir): https://www.kaggle.com/code/dromix/russian-draughts-engine-quickstart
+- Notebook de Kaggle (entrenar una red desde cero): https://www.kaggle.com/code/dromix/train-a-draughts-network-from-zero
+- Fichero `champions.json`: https://huggingface.co/dromix/shashki/blob/main/champions.json
+- Fichero `SHA256SUMS`: https://huggingface.co/dromix/shashki/blob/main/SHA256SUMS

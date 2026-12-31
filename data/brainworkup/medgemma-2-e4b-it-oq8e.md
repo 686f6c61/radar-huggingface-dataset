@@ -1,80 +1,91 @@
 # brainworkup/medgemma-2-E4B-it-oQ8e
 
 ## Resumen
-medgemma-2-E4B-it-oQ8e es una cuantización en precisión mixta del modelo multimodal médico google/medgemma-2-E4B-it, publicada por el usuario brainworkup. El modelo base pertenece a la familia MedGemma 2 de Google, orientada a tareas clínicas sobre imagen médica: radiografía de tórax, patología, dermatología y fondo de ojo, además de generación de informes radiológicos y extracción de embeddings médicos. Esta versión concreta no introduce cambios en los pesos lógicos, sino que los recomprime para reducir el espacio en disco y facilitar su ejecución en entornos Apple mediante MLX.
 
-La cuantización se ha realizado con oQ (oMLX v0.8.6rc1), una herramienta de cuantización de precisión mixta, y da como resultado un checkpoint de 7.941B parámetros lógicos almacenados en 8.271 GiB, con un promedio efectivo de 8.946 bits por peso. El 94,047% de los pesos se guarda en affine 8-bit con grupo de 64, mientras que el 5,953% restante se mantiene en BF16. El repositorio ocupa 8,9 GB.
+medgemma-2-E4B-it-oQ8e es una cuantización mixta en formato MLX del modelo multimodal `google/medgemma-2-E4B-it`, orientado a tareas médico-clínicas de imagen y texto. La ha publicado el usuario `brainworkup` con la herramienta oQ (oMLX v0.8.6rc1) y está pensada para ejecutarse en hardware Apple Silicon mediante la librería MLX.
 
-Es relevante porque permite desplegar un modelo médico multimodal de unos 8.000 millones de parámetros en hardware de Apple Silicon con un peso en disco inferior a 9 GB, manteniendo una parte de los tensores en BF16 para preservar precisión en las capas más sensibles. La licencia es la de Google Health AI Developer Foundations, con acceso condicionado a la aceptación de sus términos.
+El checkpoint combina 7.941 miles de millones de parámetros lógicos en un total de 8.271 GiB de almacenamiento, con una media efectiva de 8.946 bits por peso: el 94,047 % de los pesos (7.468B) se guarda en cuantización affine de 8 bits con grupo de 64 y el 5,953 % restante (0.473B) permanece en BF16. El modelo incluye tres componentes diferenciados: lenguaje (7.469B), visión (0.167B) y audio (0.305B), lo que confirma su naturaleza multimodal.
+
+Su relevancia actual radica en que permite desplegar localmente un modelo médico multimodal de casi 8.000 millones de parámetros con pérdida de precisión moderada (8,50 bits/peso frente a 16 bits en BF16) y un peso en disco de 8,9 GB, dentro del rango manejable para equipos con memoria unificada de 16 a 32 GB. La licencia `health-ai-developer-foundations` impone condiciones específicas para uso clínico y comercial que deben revisarse antes de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal MedGemma 2; componentes de lenguaje, visión y audio) |
-| Parametros totales | 7.941B lógicos (7.469B lenguaje, 0.167B visión, 0.305B audio) |
+| Arquitectura | Transformer multimodal (lenguaje + visión + audio), familia Gemma 4 según tag `gemma4` |
+| Parametros totales | 7,941B (7.469B lenguaje, 0.167B visión, 0.305B audio) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Affine 8-bit grupo 64 (94,047% de los pesos) y BF16 (5,953%); promedio efectivo 8.946 bits/peso |
-| Idiomas soportados | en |
-| Licencia | health-ai-developer-foundations (other), con gated access |
-| Formato de pesos | safetensors, librería mlx |
+| Tipos de cuantizacion | Affine 8-bit grupo 64 (94,047 % de los pesos) y BF16 (5,953 %); media efectiva 8,946 bits/peso |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | health-ai-developer-foundations |
+| Formato de pesos | safetensors en formato MLX (cuantización `oq`) |
 
 ## Arquitectura y entrenamiento
-El modelo base es google/medgemma-2-E4B-it, un modelo multimodal de la familia MedGemma 2 que integra componentes de lenguaje, visión y audio, según el desglose de almacenamiento de la model card. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) en la información proporcionada.
 
-La innovación de esta publicación es exclusivamente la cuantización: oQ (oMLX v0.8.6rc1) aplica precisión mixta, manteniendo en BF16 0.473B parámetros (0.881 GiB) y comprimiendo el resto a affine 8-bit con grupo de 64 (7.390 GiB). No se documentan cambios en la arquitectura ni en el entrenamiento respecto al modelo base.
+El modelo base `google/medgemma-2-E4B-it` pertenece a la familia Gemma 4 y es de tipo multimodal: la model card desglosa los pesos en tres bloques, lenguaje (7.469B, 7,391 GiB), visión (0.167B, 0,312 GiB) y audio (0.305B, 0,568 GiB). La pipeline declarada en Hugging Face es `image-text-to-text`, coherente con un encoder visual acoplado a un decoder de lenguaje. La presencia de un bloque de audio de 0.305B indica capacidad adicional de procesamiento de audio, aunque la model card de esta cuantización no detalla cómo se integra en el pipeline.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO, ya que la model card del checkpoint cuantizado solo documenta el proceso de cuantización. La innovación técnica documentada es la cuantización mixta con oQ (oMLX v0.8.6rc1): se mantiene en BF16 el 5,953 % de los pesos (probablemente capas sensibles) y se cuantiza a 8 bits con grupo de 64 el resto, logrando un compromiso entre tamaño y fidelidad numérica de 8,946 bits/peso de media.
 
 ## Capacidades
-- Generación de texto e informes radiológicos a partir de imágenes médicas (radiology report generation).
-- Interpretación de radiografía de tórax (chest-x-ray), patología, dermatología y fondo de ojo (fundus).
-- Clasificación de imágenes médicas, incluida clasificación zero-shot.
-- Extracción de características de imagen (image-feature-extraction) y embeddings médicos.
-- Conversación multimodal imagen-texto (pipeline image-text-to-text).
-- Procesamiento de audio, dado que el checkpoint incluye un componente de audio de 0.305B parámetros.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés según la model card.
+
+- Generación de texto con orientación médica y clínica (modelo base `medgemma`).
+- Comprensión de imagen en pipeline `image-text-to-text`: descripción y análisis de imágenes médicas.
+- Procesamiento de audio: el checkpoint incluye 0.305B parámetros dedicados a modalidad audio.
+- Conversación multi-turno con formato instruct (`-it`).
+- Capacidades multilingües: limitadas al inglés según el campo de idiomas del repositorio.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Ejecución local en Apple Silicon mediante MLX.
 
 ## Casos de uso
-- Generación de informes radiológicos: el modelo puede recibir una radiografía de tórax y producir un borrador de informe estructurado, adecuado como apoyo a radiólogos que revisan y validan el texto.
-- Triaje de imágenes dermatológicas: clasificación zero-shot de lesiones cutáneas para priorizar casos en flujos de teledermatología.
-- Apoyo en anatomía patológica: análisis de imágenes de histología para tareas de clasificación y extracción de características que alimenten modelos posteriores.
-- Cribado de fondo de ojo: procesamiento de retinografías para clasificación de imágenes y extracción de embeddings que permitan búsqueda de casos similares.
-- Búsqueda semántica de estudios: uso de los embeddings médicos del modelo para indexar imágenes y recuperar casos comparables en un archivo hospitalario.
-- Prototipado en estaciones de trabajo Apple: al estar empaquetado en MLX con menos de 9 GB en disco, permite experimentar con un modelo médico multimodal en un Mac con Apple Silicon sin GPU dedicada.
-- Investigación académica en visión médica: fine-tuning o evaluación de clasificadores sobre las características extraídas por el modelo.
+
+- Asistente clínico de apoyo a la decisión en local: el modelo puede analizar una imagen médica junto con un texto de consulta y generar una descripción estructurada; al ejecutarse con MLX en un Mac con memoria unificada, evita enviar datos de pacientes a servicios en la nube.
+- Triage de imágenes en entornos con conectividad limitada: con 8,9 GB de checkpoint en disco, se puede desplegar en un portátil Apple Silicon para clasificar o describir estudios de imagen antes de derivar al especialista.
+- Documentación clínica asistida: generación de borradores de informes a partir de hallazgos descritos en texto, con revisión humana posterior, aprovechando el ajuste instruct del modelo base.
+- Análisis de notas de voz médicas: el bloque de audio de 0.305B permite transcribir o interpretar grabaciones de consulta y combinarlas con el razonamiento textual del decoder.
+- Investigación en IA médica reproducible: el checkpoint cuantizado sirve como referencia para comparar el impacto de la cuantización 8-bit frente al modelo base BF16 en tareas de visión médica.
+- Prototipado de aplicaciones de salud en macOS: desarrolladores que trabajan con Swift/MLX pueden integrar el modelo en apps de escritorio sin GPU NVIDIA, usando el formato safetensors MLX nativo.
+- Evaluación de licencias y conformidad: útil para equipos que necesitan validar el flujo de licencia `health-ai-developer-foundations` antes de escalar a producción.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- Peso del checkpoint: 8.271 GiB (8,9 GB de repositorio), según la model card.
-- VRAM/unified memory estimada: al menos unos 9-10 GB solo para los pesos; el total dependerá de la longitud de contexto y de las activaciones, no disponible.
-- GPU recomendadas: no disponible para CUDA; la librería es MLX, orientada a Apple Silicon.
-- Cabe en GPU de consumo: no confirmado; por tamaño de pesos es compatible con GPUs de 12-16 GB, pero el formato MLX limita su uso a hardware Apple.
-- Opciones de despliegue: MLX (librería declarada) y oMLX; vLLM, llama.cpp, Ollama o TGI no están indicados en la información disponible.
-- Latencia y throughput: no disponible.
+
+- El checkpoint ocupa 8,9 GB en disco (8.881 GB / 8.271 GiB según la model card), con 7.391 GiB en pesos de lenguaje, 0.312 GiB en visión y 0.568 GiB en audio.
+- VRAM/memoria unificada estimada para inferencia: al menos 10-12 GB para cargar los pesos más los buffers de activación; se recomienda 16 GB o más para contexto amplio y procesamiento de imagen/audio.
+- GPU recomendadas: hardware Apple Silicon con MLX (familias M1/M2/M3/M4 en configuraciones de 16 GB o superiores). No es compatible de forma nativa con CUDA, ya que el formato es MLX.
+- Cabe en consumer GPU: en el ecosistema Apple, sí, en Mac con 16 GB o más de memoria unificada; en GPUs NVIDIA consumer no se ha validado porque el formato de pesos es MLX y requeriría conversión.
+- Opciones de despliegue: MLX y oMLX; vLLM, llama.cpp, Ollama y TGI no son compatibles directamente con este formato sin conversión previa.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Formato | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| brainworkup/medgemma-2-E4B-it-oQ8e | 7.941B lógicos | no disponible | health-ai-developer-foundations | MLX safetensors, 8.946 bits/peso | Cuantización de precisión mixta para Apple Silicon |
-| google/medgemma-2-E4B-it | no disponible | no disponible | health-ai-developer-foundations | safetensors | Modelo base sin cuantizar; referencia de precisión |
-| Alternativas médicas multimodales de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| brainworkup/medgemma-2-E4B-it-oQ8e | 7,941B (media 8,946 bits/peso) | MLX, safetensors | no disponible | health-ai-developer-foundations | Hugging Face, 112 descargas |
+| google/medgemma-2-E4B-it (modelo base) | no disponible en la información | no disponible | no disponible | health-ai-developer-foundations | Hugging Face (referenciado como base) |
+| Alternativas comparables de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única comparación documentada es con el modelo base `google/medgemma-2-E4B-it`, del que este checkpoint es una cuantización: misma familia, misma licencia y mismo pipeline, pero con pesos reducidos a 8,946 bits/peso de media y formato MLX.
 
 ## Limitaciones y advertencias
-- Modelo de uso médico: no debe emplearse como dispositivo médico ni para diagnóstico autónomo sin validación clínica y supervisión profesional.
-- La cuantización a 8-bit con parte en BF16 puede introducir degradación respecto al modelo base; no se aportan evaluaciones comparativas de precisión.
-- Idiomas: solo inglés según la model card, lo que limita su uso en castellano.
-- Licencia Health AI Developer Foundations con acceso condicionado (gated); es necesario revisar los términos de Google antes de cualquier uso comercial.
-- Riesgo de alucinación en la generación de informes radiológicos; requiere revisión humana.
-- Sesgos clínicos y demográficos del dataset de entrenamiento no documentados en la información disponible.
-- Formato MLX: no ejecutable directamente en CUDA ni en CPUs convencionales sin conversión.
-- Publicación de un usuario tercero (brainworkup) con 0 descargas y 0 likes; sin garantías de mantenimiento ni validación comunitaria.
+
+- Sesgos conocidos: no disponible en la información proporcionada; al ser un modelo médico, debe asumirse el riesgo habitual de sesgos en datos clínicos y demográficos.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; en dominio médico, cualquier salida debe validarse por profesionales sanitarios.
+- Idiomas: solo inglés (`en`), lo que limita su uso directo en castellano sin un ajuste o traducción previos.
+- Licencia `health-ai-developer-foundations`: impone restricciones específicas para uso clínico, comercial y de investigación; debe revisarse el texto completo antes de producción, ya que no es una licencia permisiva estándar.
+- Formato MLX: no se ejecuta de forma nativa en GPUs NVIDIA ni en servidores CUDA; requiere Apple Silicon o conversión.
+- La cuantización a 8 bits con grupo de 64 puede degradar la precisión en tareas sensibles frente al modelo base BF16; no hay benchmarks publicados para cuantificar esa pérdida.
+- El recuento de parámetros del repositorio se marca como no verificado en los metadatos de Hugging Face; los datos de tamaño provienen de la model card del autor.
+- No se documenta la longitud de contexto, la arquitectura exacta ni el proceso de entrenamiento, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
+- El modelo tiene 0 likes y 112 descargas: es un checkpoint reciente y poco contrastado por la comunidad.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/brainworkup/medgemma-2-E4B-it-oQ8e
+
+- Hugging Face: https://huggingface.co/brainworkup/medgemma-2-E4B-it-oQ8e
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
-- Términos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
+- Herramienta de cuantización oQ: https://github.com/jundot/omlx

@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Vjeong/vehicle-function-calling-0.5b",
+  "slug": "vjeong-vehicle-function-calling-0-5b",
+  "author": "Vjeong",
+  "url": "https://huggingface.co/Vjeong/vehicle-function-calling-0.5b",
+  "created_at": "2026-12-31T07:26:24.000Z",
+  "updated_at": "2026-12-31T07:26:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "conversational",
+    "ko",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 1987585364,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How To Add A Poll To Your YouTube Videos – VidAction",
+      "url": "https://vidaction.tv/youtube-polls-tutorial/",
+      "snippet": "Jun 14, 2024 · Here’s how to create a YouTube poll inside the Cards function. Take the poll in this video at 0:37 into the video."
+    }
+  ]
+}

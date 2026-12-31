@@ -5,7 +5,7 @@
   "author": "NeuralNexim",
   "url": "https://huggingface.co/NeuralNexim/tamil-mathirai-medium",
   "created_at": "2026-12-26T07:42:27.000Z",
-  "updated_at": "2026-12-28T15:58:20.000Z",
+  "updated_at": "2026-12-31T00:53:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 394,
+  "downloads_30d": 414,
   "trending_score": 0,
   "parameters": 121845504,
   "parameters_human": "121.8M",

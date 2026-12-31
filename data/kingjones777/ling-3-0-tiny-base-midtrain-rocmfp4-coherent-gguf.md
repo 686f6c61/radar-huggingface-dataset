@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Ling-3.0-tiny-base-midtrain-ROCmFP4-COHERENT-GGUF es una cuantización de 4 bits en formato ROCmFP4 del checkpoint base `inclusionAI/Ling-3.0-tiny-base-midtrain`, uno de los seis checkpoints base publicados por inclusionAI el 20 de agosto de 2026. El modelo original ronda los 8.210 millones de parámetros y utiliza la arquitectura `bailing-hybrid`, que combina atención lineal KDA con MLA (multi-head latent attention) de consultas comprimidas de rango bajo (`q_lora_rank` = 256) y una cabeza de predicción multi-token (MTP) para decodificación especulativa.
+Ling-3.0-tiny-base-midtrain-ROCmFP4-COHERENT-GGUF es una cuantizacion de 4 bits en formato ROCmFP4 del checkpoint base de tipo midtrain de Ling-3.0-tiny, publicado por el usuario kingjones777 sobre el modelo original de inclusionAI (inclusionAI/Ling-3.0-tiny-base-midtrain). El modelo base pertenece a la arquitectura bailing-hybrid, que combina atencion lineal KDA (kernelized delta attention) con atencion MLA (multi-head latent attention) de consultas comprimidas de bajo rango (q_lora_rank=256), con 8.210 millones de parametros totales y una ventana de contexto de 262.144 tokens.
 
-La relevancia de esta variante es práctica: permite ejecutar el modelo en GPUs AMD con HSA/ROCm, concretamente el chip Radeon 8060S (gfx1151) del Ryzen AI Max+ 395 (Strix Halo), alcanzando 107,8 tokens/segundo sin drafter y 113,3 tokens/segundo con MTP, sobre un archivo de 4,77 GB. El precio técnico es alto: requiere una bifurcación (`fork`) concreta de llama.cpp que implemente conjuntamente la arquitectura `bailing-hybrid` y los tipos de tensor ROCmFP4, porque ninguna versión upstream los cubre ambos.
-
-Al tratarse de un checkpoint base y no de un modelo instruido, no está optimizado para conversación: aunque el paquete incluye `chat_template.jinja`, las respuestas fiables se obtienen en modo de continuación de texto. Es material pensado para preentrenamiento continuado, adaptación de dominio y ajuste fino, no para uso directo en producción conversacional.
+La relevancia de este repositorio es doble. Por un lado es una de las primeras cuantizaciones ROCmFP4 de un modelo bailing-hybrid para GPUs AMD Strix Halo (gfx1151, Ryzen AI Max+ 395, Radeon 8060S), con un peso promedio de 4,64 bits por parametro que reduce el modelo a 4,77 GB. Por otro, preserva la cabeza de prediccion multi-token (MTP) para decodificacion especulativa, con una ganancia medida del 5,1% en throughput. El modelo es un checkpoint base preentrenado para continuar preentrenamiento y ajuste fino, no un modelo instruido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `bailing-hybrid`: atención lineal KDA + MLA (consultas comprimidas de rango bajo) + cabeza MTP |
-| Parametros totales | 8.209.997.600 (8,21 mil millones) |
+| Arquitectura | bailing-hybrid (atencion lineal KDA + MLA con q_lora_rank=256), 25 bloques (24 capas + 1 capa MTP) |
+| Parametros totales | 8.209.997.600 |
 | Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | ROCmFP4 (4,5 bits/peso, dos escalas por cada 32 pesos), Q6_K para cabezales, Q8_0 y FP32 para routers y capas recurrentes; 4,64 bits/peso de media |
+| Tipos de cuantizacion | ROCmFP4 (4,5 bits/peso) en expertos, cabeza draft, atencion y capas recurrentes; Q6_K en embeddings de entrada y cabeza de salida; FP32 en routers, capas recurrentes y cabeza draft; Q8_0 en cabeza draft. Promedio: 4,64 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (ftype `102`, `Q4_0_ROCMFP4_COHERENT`), 4.769.679.040 bytes |
+| Formato de pesos | GGUF (ftype 102, Q4_0_ROCMFP4_COHERENT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura `bailing-hybrid` de inclusionAI, una mezcla de atención lineal KDA (kernelized feature attention) para las capas recurrentes y MLA con consulta comprimida en dos fases. En concreto, la variante *tiny* fija `q_lora_rank` en 256, de modo que las capas MLA ejecutan `q_a_proj`, normalización RMS y `q_b_proj`, a diferencia de Ling-3.0-flash, que usa `q_lora_rank: null` y un único `q_proj` ancho. El archivo GGUF tiene 549 tensores y `block_count` 25 (24 capas más una capa MTP).
+El modelo base utiliza la arquitectura denominada bailing-hybrid, que combina capas de atencion lineal KDA con capas de atencion MLA de latente comprimida. A diferencia de Ling-3.0-flash, que fija q_lora_rank a null y usa una q_proj ancha, Ling-3.0-tiny fija q_lora_rank=256, por lo que sus capas MLA aplican una consulta comprimida en dos etapas (q_a_proj, normalizacion RMS y q_b_proj). El archivo describe 549 tensores repartidos en 25 bloques; la cabeza de prediccion multi-token (MTP) se conserva en el GGUF y se almacena parcialmente en FP32 y Q8_0.
 
-No se han publicado en la información disponible detalles sobre el dataset de entrenamiento, el número de tokens de preentrenamiento ni el uso de RLHF o DPO. La model card solo indica que se trata de un checkpoint base/midtrail lanzado el 20 de agosto de 2026 entre seis checkpoints de la familia Ling-3.0, orientado a preentrenamiento continuado y ajuste. La cuantización fuerza a Q6_K los tensores `output.weight` y `token_embd.weight` (1536 × 157184 cada uno), una operación relevante porque `tie_word_embeddings` es `false`; el resto de pesos (expertos, cabezal de borrador integrado, atención y capas recurrentes) permanece en ROCmFP4, y los routers y capas recurrentes se guardan en FP32. La cabeza MTP se conserva íntegra.
+No hay informacion disponible en el repositorio sobre el numero de tokens de entrenamiento, la composicion del corpus ni sobre el proceso de alineacion (RLHF, DPO) del checkpoint midtrain. Se sabe que se trata de un checkpoint base preentrenado, no instruido, y que el archivo incluye un chat_template.jinja como recurso del tokenizer que no convierte los pesos en un modelo conversacional.
+
+La cuantizacion emplea ROCmFP4, un formato de 4 bits disenado para GPUs AMD con dos escalas por cada 32 pesos. La cabeza de salida (output.weight) y el embedding de entrada (token_embd.weight), ambos con dimensiones 1536 x 157184 y tie_word_embeddings=false, se forzaron a Q6_K y se auditaron sobre nombres de tensor exactos despues de la construccion.
 
 ## Capacidades
 
-- Generación de texto mediante continuación de secuencia; el modelo está entrenado como base y no como modelo de instrucciones.
-- Decodificación especulativa con la cabeza MTP integrada: mejora medida de +5,1 % en tokens/segundo con `--spec-type draft-mtp --spec-draft-n-max 3` frente a la ejecución sin drafter.
-- Ventana de contexto de 262.144 tokens, adecuada para tareas de rellenado y continuación sobre documentos largos.
-- Soporte de arquitectura mixta con capas recurrentes y atención lineal, lo que reduce el coste por token frente a un transformer denso convencional.
-- Inferencia sobre GPUs AMD mediante ROCm 7.2.4 y el backend HIP de llama.cpp.
-- No dispone de soporte contrastado de tool calling, function calling, agentes, razonamiento multi-paso ni otras capacidades específicas, al no estar instruido.
-- Multiingüismo y cobertura de idiomas: no disponible.
+- Generacion de texto por continuacion, en formato de modelo base: se invoca con prompts que se completan, no con instrucciones.
+- Razonamiento y codigo solo de forma emergente, en la medida en que lo permitan un checkpoint base de 8.210 millones de parametros y no instruido; no hay evaluaciones publicadas en el repositorio.
+- Decodificacion especulativa con la cabeza MTP integrada (modo draft-mtp), con ganancia medida del 5,1% en throughput frente a la generacion sin drafter.
+- Ventana de contexto de 262.144 tokens, adecuada para tareas de continuacion sobre documentos largos.
+- Idiomas: no disponible.
+- No dispone de soporte verificado de tool calling, function calling ni modo de razonamiento explicito, al no estar instruido.
+- No se mencionan capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Preentrenamiento continuado sobre corpus de dominio: el checkpoint base sirve de punto de partida para entrenar con datos propios (legales, médicos, técnicos) sin partir de cero, dado que conserva los pesos originales y la cabeza MTP.
-- Ajuste fino supervisado (SFT) previo al despliegue: se parte de los pesos base y se entrena en instrucciones específicas, aprovechando que el archivo mantiene la arquitectura completa y el cabezal de borrador para inferencia acelerada.
-- Rellenado y continuación de código o texto técnico: la ventana de 262.144 tokens permite completar, condensar o prolongar documentos extensos en modo `fill-in-the-middle` o continuación pura.
-- Prototipado de modelos cuantizados en hardware AMD: el repositorio actúa como caso de referencia para validar cuantizaciones ROCmFP4 sobre Strix Halo junto con la bifurcación de llama.cpp necesaria.
-- Experimentación con decodificación especulativa MTP: permite medir el rendimiento real de la cabeza de borrador en distintos checkpoints de la familia, comparando configuraciones con y sin drafter.
-- Despliegue de bajo huella de memoria en equipos con medida de memoria unificada: con 4,77 GB de archivo cabe en un Ryzen AI Max+ 395 y en configuraciones de memoria compartida reducidas.
-- Evaluación comparativa de calidad base frente a otros checkpoints Ling-3.0-tiny: sirve como artefacto reproducible para experimentos de evaluación de perplejidad y benchmarks de base.
+- Continuacion de texto sobre documentos tecnicos largos: el modelo puede completar pasajes extensos aprovechando la ventana de 262.144 tokens, sin necesidad de fragmentar el contexto.
+- Preentrenamiento continuado en un dominio especifico: al ser un checkpoint midtrain, sirve como punto de partida para adaptar el modelo a corpus propios con ajuste fino supervisado o LoRA.
+- Experimentacion con arquitecturas hibridas en GPUs AMD: permite evaluar el comportamiento de bailing-hybrid y de los tipos ROCmFP4 en un Ryzen AI Max+ 395 con 128 GB de memoria unificada.
+- Pruebas de decodificacion especulativa: la cabeza MTP habilita experimentos con llama.cpp en modo draft-mtp para medir ganancias de latencia por checkpoint, algo que el autor documenta como variable entre checkpoints.
+- Generacion de codigo como tarea de completado de secuencia (por ejemplo, continuar un archivo o completar un fragmento), dado que el modelo no esta alineado para responder instrucciones.
+- Evaluacion comparativa de cuantizaciones de 4 bits para AMD: sirve como referencia para analizar el efecto de ROCmFP4 con cabezas en Q6_K sobre la perplejidad y la coherencia del texto generado.
+- Prototipado de modelos de chat: aunque no es conversacional, puede usarse como base para un ajuste fino posterior orientado a dialogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo documenta medidas de throughput en hardware concreto:
 
-Los únicos datos de rendimiento son de throughput, medidos en un Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), ROCm 7.2.4, 128 GB de memoria unificada, con `llama-cli -dio -ngl 999 -st -c 2048 -n 512 --temp 0 --seed 1234` y 3 repeticiones:
+| Configuracion | Flags | Velocidad mediana (t/s) | Repeticiones |
+|---|---|---|---|
+| Sin drafter | --spec-type none | 107,8 | 107,9 / 107,7 / 107,8 |
+| MTP n-max 3 | --spec-type draft-mtp --spec-draft-n-max 3 | 113,3 | 113,3 / 109,1 / 115,1 |
 
-| Configuración | Indicadores | Generación (mediana) | Ejecuciones (t/s) |
-|---|---|---:|---|
-| Sin drafter | `--spec-type none` | 107,8 t/s | 107,9 / 107,7 / 107,8 |
-| MTP n-max 3 | `--spec-type draft-mtp --spec-draft-ngl 999 --spec-draft-n-max 3` | 113,3 t/s | 113,3 / 109,1 / 115,1 |
-
-El autor advierte de que el rendimiento del drafter MTP varía entre checkpoints: +7,5 % en `tiny-base`, +5,1 % en `tiny-base-midtrain` y −4,4 % en `tiny-base-30T`, con comparaciones disjuntas respecto a una dispersión base del 0,2–0,7 %. Por tanto, hay que medir antes de activarlo.
+Las medidas se tomaron en un AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), ROCm 7.2.4, 128 GB de memoria unificada, con llama-cli, -dio -ngl 999 -st -c 2048 -n 512 --temp 0 --seed 1234 y tres repeticiones. La mejora con MTP es del 5,1%. El autor indica que, con las mismas condiciones, otros checkpoints de la familia arrojan resultados distintos (+7,5% en tiny-base, -4,4% en tiny-base-30T), por lo que conviene medir antes de activar la cabeza draft.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF pesa 4,77 GB; con la memoria de trabajo y el contexto de 2048 tokens durante las pruebas cabe en memoria unificada de GPU de 8 GB o más sin problemas.
-- GPU validadas: Radeon 8060S (gfx1151) del Ryzen AI Max+ 395; no se han documentado pruebas sobre otras GPU AMD ni NVIDIA.
-- No se indica si cabe o no en GPU de consumo convencionales; las mediciones se hicieron exclusivamente sobre memoria unificada de Ryzen AI Max+ 395.
-- Software obligatorio: bifurcación de llama.cpp `kingjones30/ROCmFPX`, que combina la arquitectura `bailing-hybrid` (con `q_lora_rank` opcional) y los tipos ROCmFP4. La compilación se realiza con `cmake -B build -DGGML_HIP=ON -DGPU_TARGETS=gfx1151 -DGGML_NATIVE=ON -DCMAKE_BUILD_TYPE=Release` y `cmake --build build --target llama-server llama-quantize`.
-- El `llama.cpp` estándar no carga el archivo. Para verificar que la compilación incluye el parche, ejecutar `strings libllama.so | grep bailing-hybrid`.
-- Throughput medido: 107,8 t/s sin drafter y 113,3 t/s con MTP n-max 3, con contexto de 2048 tokens, 512 tokens de generación y temperatura 0.
-- La latencia no se ha publicado por separado.
+- VRAM/unified memory estimada: el archivo pesa 4.769.679.040 bytes (4,77 GB), de modo que la inferencia requiere del orden de 5 GB a 6 GB de memoria contando la cache KV, que crece con el contexto.
+- GPU recomendada segun el autor: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada; los tipos ROCmFP4 estan disenados para GPUs AMD.
+- Encaje en GPU de consumo: con 4,77 GB, el archivo cabe en GPUs de consumo con 8 GB o mas, siempre que soporten los tipos ROCmFP4; esta condicion depende del fork de llama.cpp y no esta verificado por el autor en otras arquitecturas.
+- Opciones de despliegue: llama-server de un fork concreto de llama.cpp. El llama.cpp estandar no carga el archivo, porque necesita a la vez la arquitectura bailing-hybrid y los tipos ROCmFP4. El fork indicado es kingjones30/ROCmFPX (rama main), derivado de charlie12345/ROCmFPX, con el parche que anade soporte a q_lora_rank en bailing-hybrid y las entradas de tensor attention.q_a_proj, q_b_proj y q_a_layernorm.
+- Compilacion verificada: cmake -B build -DGGML_HIP=ON -DGPU_TARGETS=gfx1151 -DGGML_NATIVE=ON -DCMAKE_BUILD_TYPE=Release y cmake --build build --target llama-server -j$(nproc), con 0 errores el 2026-08-27 en gfx1151.
+- Compatibilidad: vLLM, TGI, Ollama y llama.cpp upstream no estan confirmados para este archivo en la informacion disponible.
+- Latencia y throughput: 107,8 t/s sin drafter y 113,3 t/s con MTP n-max 3 en el hardware citado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato/Licencia | Rendimiento | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/hardware | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ling-3.0-tiny-base-midtrain-ROCmFP4-COHERENT-GGUF | 8,21 mil millones | 262.144 | GGUF ROCmFP4, MIT | 107,8–113,3 t/s en gfx1151 | Hugging Face |
-| Ling-3.0-tiny-base-midtrain (original) | 8,21 mil millones | no disponible | safetensors, MIT | no disponible | Hugging Face |
-| Ling-3.0-tiny-base (checkpoint hermano) | no disponible | no disponible | GGUF ROCmFP4, MIT | MTP +7,5 % | Hugging Face |
-| Ling-3.0-tiny-base-30T (checkpoint hermano) | no disponible | no disponible | GGUF ROCmFP4, MIT | MTP −4,4 % | Hugging Face |
-| Ling-3.0-flash | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| kingjones777/Ling-3.0-tiny-base-midtrain-ROCmFP4-COHERENT-GGUF | 8,21 B | 262.144 | GGUF ROCmFP4, GPU AMD gfx1151 | MIT | Cuantizacion de 4,77 GB, checkpoint base, MTP activo |
+| inclusionAI/Ling-3.0-tiny-base-midtrain | 8,21 B (según el repo derivado) | 262.144 | no disponible | no disponible | Modelo original sin cuantizar; requiere una implementacion de bailing-hybrid con q_lora_rank |
+| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | no disponible | no disponible | Variante instruida recomendada por el autor para chat |
+| Ling-3.0-flash | no disponible | no disponible | no disponible | no disponible | Variante con q_lora_rank=null y q_proj ancha |
 
-No se dispone de datos suficientes para comparar frente a modelos de otros proveedores con prestaciones equivalentes.
+No hay datos de benchmarks publicados que permitan comparar el rendimiento frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no está instruido ni alineado para conversación. El `chat_template.jinja` incluido es un recurso del tokenizador y no convierte los pesos en conversacionales. Para chat hay que usar `inclusionAI/Ling-3.0-tiny`.
-- Riesgo de alucinación propio de un modelo base en modo de continuación: sin plantilla de instrucciones puede derivar en texto gramatical pero factualmente incorrecto.
-- Dependencia dura de software: sin la bifurcación `kingjones30/ROCmFPX` con el parche de `q_lora_rank` no hay carga del archivo. La rama upstream `charlie12345/ROCmFPX` no incluye `bailing-hybrid`.
-- Las etiquetas y herramientas de Hugging Face no reconocen los tipos ROCmFP4, por lo que los tamaños mostrados por la plataforma pueden diferir del tamaño real de los tensores.
-- El MTP puede perjudicar el rendimiento según el checkpoint; medir con el `--spec-draft-n-max` apropiado antes de admitir a producción.
-- Los datos de idioma no están declarados; no se puede asumir cobertura multilingüe.
-- La licencia MIT permite uso comercial, pero al derivar de un modelo base sin ajuste de instrucciones no se debe asumir un comportamiento seguro o filtrado en aplicación directa.
-- No hay resultados de benchmarks publicados ni comparaciones con modelos externos; no se puede garantizar calidad frente a alternativas.
+- Es un checkpoint base, no instruido: responde con continuaciones de texto. El chat_template.jinja incluido es un recurso del tokenizer y no habilita el uso conversacional. Para chat debe usarse inclusionAI/Ling-3.0-tiny.
+- Requiere un llama.cpp parcheado (el fork kingjones30/ROCmFPX); el llama.cpp estandar no cargara el archivo. La verificacion de que una build contiene el soporte se hace con strings libllama.so | grep bailing-hybrid.
+- Los tipos ROCmFP4 no son reconocidos por Hugging Face, por lo que la etiqueta de precision del hub puede mostrar un valor distinto del real (4,64 bits/peso segun las cabeceras del archivo).
+- La cabeza MTP no siempre mejora la velocidad: en este checkpoint aporta +5,1%, pero en tiny-base-30T resta 4,4%. Debe medirse antes de activarla.
+- Riesgo de alucinacion y sesgos: no disponible en la documentacion proporcionada; como modelo base sin alineacion, no incorpora control de respuestas.
+- Idiomas soportados: no disponibles.
+- Licencia MIT, sin restriccion conocida de uso comercial; conviene revisar igualmente la licencia del modelo base inclusionAI/Ling-3.0-tiny-base-midtrain, que no aparece en la informacion.
+- El repositorio tiene 413 descargas y 0 likes, y fue creado el 2026-08-22 y actualizado el 2026-12-30; la validacion comunitaria es limitada.
+- El ejemplo de continuacion incluido en la model card es breve y esta interrumpido, por lo que no permite evaluar la calidad en tareas largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kingjones777/Ling-3.0-tiny-base-midtrain-ROCmFP4-COHERENT-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/Ling-3.0-tiny-base-midtrain-ROCmFP4-COHERENT-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny-base-midtrain
-- Bifurcación de llama.cpp con la arquitectura y los tipos ROCmFP4: https://github.com/kingjones30/ROCmFPX
+- Variante instruida: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Fork de runtime ROCmFPX: https://github.com/kingjones30/ROCmFPX
 - ROCmFPX upstream: https://github.com/charlie12345/ROCmFPX

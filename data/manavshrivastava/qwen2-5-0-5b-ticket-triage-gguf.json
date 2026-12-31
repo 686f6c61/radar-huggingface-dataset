@@ -30,8 +30,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 749,
+  "likes": 1,
+  "downloads_30d": 771,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
@@ -50,6 +50,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Ticket queue routing",
+      "dataset": "Enterprise Ticket Triage",
+      "metric": "Queue accuracy inherited from adapter before merging and quantization, 8 of 8 held-out synthetic tickets",
+      "value": 1
+    },
+    {
+      "task": "Ticket queue routing",
+      "dataset": "Enterprise Ticket Triage",
+      "metric": "JSON validity inherited from adapter before merging and quantization, 8 of 8 held-out synthetic tickets",
+      "value": 1
+    },
+    {
+      "task": "Ticket queue routing",
+      "dataset": "Enterprise Ticket Triage",
+      "metric": "Generation speed on a 4 core CPU with llama.cpp",
+      "value": 18.5
+    }
+  ],
   "sources": []
 }

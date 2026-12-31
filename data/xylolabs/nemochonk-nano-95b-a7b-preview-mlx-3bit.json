@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 366,
+  "downloads_30d": 367,
   "trending_score": 0,
   "parameters": 98282875103,
   "parameters_human": "98.28B",
@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Kave Moloudi - Ph.D. in Biomedical Sciences ... - LinkedIn",
+      "url": "https://fr.linkedin.com/in/kave-moloudi-5b4938b3",
+      "snippet": "Ph.D. in Biomedical Sciences| Nanotheranostics| Lipid nanoparticles (LNP)|Photodynamic therapy |Molecular Imaging| Radiobiology| …"
+    }
+  ]
 }

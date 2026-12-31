@@ -2,129 +2,116 @@
 
 ## Resumen
 
-Basyauma-ASR-Lite-ONNX es la conversión a ONNX Runtime de Basyauma-ASR-Lite, un modelo de reconocimiento automático del habla (ASR) en japonés desarrollado por basyauma-tech. Su objetivo es transcribir reuniones y lectura en voz alta en local, sobre CPU, sin necesidad de conexión de red ni de modelos auxiliares externos durante la inferencia.
+Basyauma-ASR Lite (ONNX) es la exportacion a ONNX Runtime de Basyauma-ASR-Lite, un sistema de reconocimiento automatico del habla para japones desarrollado por basyauma-tech. El modelo transcribe reuniones y voz leida localmente sobre CPU, sin GPU y sin conexion a red una vez descargados los pesos. Resuelve el caso de uso de generar actas o notas de reunion con un despliegue ligero y offline, reduciendo muletillas y repeticiones mecanicas de decodificacion en lugar de producir transcripciones literales.
 
-El modelo tiene 557.409.094 parámetros y un peso empaquetado de 467,2 MB, resultado de almacenar las principales matrices acústicas en formato de 6 bits con escalas cada 128 coeficientes. La conversión a ONNX, con opset 18, no incluye reentrenamiento: la precisión medida en CPU coincide exactamente con la del original en PyTorch (CER medio del 21,329 % en el conjunto interno de reuniones), pero el tiempo de procesado se reduce de 1.678,38 s a 681,43 s en el mismo hardware de 4 núcleos.
+Tecnicamente es un transductor autoregresivo (arquitectura encoder-decoder de tipo RNN-Transducer) con 557.409.094 parametros y un peso en disco de 467,2 MB. El modelo se distribuye en dos grafos ONNX, `encoder.onnx` y `decoder.onnx`, en opset 18; las principales matrices acusticas estan almacenadas en un formato de 6 bits con escala cada 128 coeficientes y se expanden a punto flotante al arrancar, ejecutandose la inferencia en precision simple sobre CPU.
 
-Es relevante ahora porque demuestra que un modelo de ASR de más de 500 millones de parámetros puede ejecutarse íntegramente en CPU con un factor de tiempo real de 21,0 sobre audio de reunión y de 20,6–20,7 sobre FLEURS, lo que lo hace apto para despliegues locales con requisitos de privacidad o sin GPU. Su licencia Apache-2.0 facilita el uso comercial.
+Su relevancia actual es practica: frente a la version original en PyTorch, la exportacion ONNX reduce el tiempo de procesamiento en CPU de 1678,38 s a 681,43 s sobre el mismo conjunto de evaluacion (2,5 veces mas rapido) manteniendo identico el CER, lo que habilita transcripcion de audio japones en portatiles y servidores sin acelerador. La licencia Apache-2.0 y el despliegue puramente local lo hacen atractivo para entornos con requisitos de privacidad o sin acceso a APIs en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transductor acústico autoregrevio con atención (24 etapas de anchura 1.024 en el codificador; estado de historial de caracteres de anchura 1.152) |
+| Arquitectura | Transductor autoregresivo (encoder-decoder) con atencion sobre historial de texto; exportado a dos grafos ONNX (encoder y decoder), opset 18 |
 | Parametros totales | 557.409.094 |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible como ventana de tokens; el audio se divide en tramos de 24–29 s buscando zonas de bajo volumen en audios de más de 30 s. Historial de caracteres de 4 instantes previos |
-| Tipos de cuantizacion | 6 bits con escalas cada 128 coeficientes para las 193 matrices acústicas principales; ejecución en coma flotante de precisión simple en CPU (descompresión en tiempo de carga) |
-| Idiomas soportados | Japonés (ja) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No es un modelo de contexto textual: entrada de audio en ventanas de hasta 30 s, divididas en fragmentos de 24-29 s; historial de texto de 4 pasos |
+| Tipos de cuantizacion | Matrices acusticas principales almacenadas en 6 bits (escala por cada 128 coeficientes), expandidas a float32 en tiempo de ejecucion; el resto de pesos en el formato del grafo ONNX |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (opset 18). Dos grafos: `encoder.onnx` y `decoder.onnx`. Peso total empaquetado de 467,2 MB |
+| Formato de pesos | ONNX (`encoder.onnx`, `decoder.onnx`, opset 18); existe tambien version PyTorch y version MLX |
 
 ## Arquitectura y entrenamiento
 
-El codificador acústico tiene 24 etapas de anchura 1.024. Procesa las características espectrales desplazadas en el tiempo aproximadamente 10 ms entre sí, con los mismos coeficientes, hasta la octava etapa, y promedia las dos salidas; las 16 etapas restantes se calculan una sola vez. El estado del historial de caracteres tiene anchura 1.152 y utiliza los 4 instantes inmediatamente anteriores. Las características acústicas y el historial se combinan en una proyección de anchura 640 que alimenta una cabecera de transductor autoregrevio sobre un vocabulario de 3.072 tokens de carácter y de avance temporal sobre el audio.
+El modelo es un transductor autoregresivo para senal de voz. El bloque acustico tiene 24 capas de anchura 1.024: las caracteristicas espectrales se desplazan aproximadamente 10 ms y se procesan con los mismos coeficientes hasta la capa 8, y las dos salidas resultantes se promedian; las 16 capas restantes se calculan una sola vez. De las matrices acusticas principales, 193 se almacenan en el formato de 6 bits con escala cada 128 coeficientes. El estado del historial de texto tiene anchura 1.152 e incorpora los 4 instantes de historial mas recientes; las caracteristicas acusticas y el historial se combinan en una proyeccion de anchura 640, y un decodificador autoregresivo elige sobre un vocabulario de 3.072 simbolos y sobre un paso de avance temporal. Durante la inferencia se combinan deteccion de silencio, limite de pasos de decodificacion sin avance temporal y re-reconocimiento de fragmentos repetidos.
 
-El entrenamiento se hizo con voz leída y frases cortas en japonés, audiovisuales de dominio público, combinaciones de ambas y ruido sintético. Se usó destilación desde un modelo profesor: las representaciones intermedias del profesor y las probabilidades del siguiente carácter y del avance temporal se emplean como objetivo de aprendizaje. El profesor interno se ajustó con audio privado, de modo que parte de su conocimiento está reflejado indirectamente. Los conjuntos declarados en la ficha son `google/fleurs` y `fixie-ai/common_voice_17_0`. No se distribuyen fuentes de audio, transcripciones de referencia ni pesos del profesor. No se realizada reentrenamiento durante la conversión a ONNX; la versión PyTorch fuente está fijada por SHA-256 de `SHA256SUMS`.
+El entrenamiento empleo voz leida y frases cortas en japones de fuentes publicas, combinaciones de estas y ruido sintetizado. La model card declara que se usaron representaciones intermedias de un modelo maestro (teacher) y las probabilidades del siguiente caracter y del avance temporal como senal de aprendizaje, incluyendo un maestro interno ajustado con audio no publico, por lo que el conocimiento de ese maestro se refleja de forma indirecta. No se distribuyen las fuentes de audio, las transcripciones de referencia ni los pesos del maestro. La exportacion a ONNX no conlleva reentrenamiento: parte del commit del repositorio PyTorch con SHA-256 `69acf51ee033a180e8f5eb0cf6956e2d38c41ae55ea8a8cf3b6884986192064d` y el paquete incluye `SHA256SUMS` y un fichero `NOTICE` con el origen y los cambios.
 
 ## Capacidades
 
-- Transcripción de voz en japonés a texto desde archivo de audio o desde un array `numpy.float32` de una dimensión a 16 kHz con amplitud aproximada entre −1 y 1.
-- Mezcla automática de múltiples canales a mono y remuestreo a 16 kHz si es necesario.
-- Segmentación de audios de más de 30 s en cortes de 24–29 s seleccionados en zonas de bajo volumen.
-- Procesamiento por lotes de varios archivos en orden de entrada, con tamaño de lote configurable.
-- Transcripción con bloques de hablante y marcas de inicio y fin en segundos (`transcribe_segments`), agrupando segmentos cercanos del mismo hablante y devolviendo el texto en cada fila. La estimación de hablantes y de marcas temporales corre a cargo de quien llama.
-- Detección de ausencia de habla: devuelve cadena vacía cuando no detecta voz.
-- Salida pensada para actas legibles: tiende a eliminar muletillas, titubeos, asentimientos breves y repeticiones mecánicas.
-- Inferencia completamente offline con el runtime de Python incluido en el repositorio; requiere `onnxruntime` en CPU.
-- Control del número de hilos de cómputo (4 por defecto, configurable por parámetro).
-- Verificación de integridad de los archivos mediante `SHA256SUMS`.
-- No dispone de tool calling, capacidades de agente, multimodalidad, visión ni razonamiento multi-paso.
+- Reconocimiento automatico del habla en japones para audio de reunion y voz leida, con salida en texto japones o cadena vacia si no se detecta voz.
+- Entrada por fichero de audio o por array `numpy.float32` mono a 16 kHz con amplitudes en torno a -1 a 1; mezcla de canales y remuestreo a 16 kHz automatizados por el ejecutor incluido.
+- Segmentacion interna de audios de mas de 30 s buscando zonas de bajo volumen entre 24 y 29 s.
+- Procesamiento por lotes (`transcribe_batch`) con control de `--batch-size`, y control de hilos (`--threads`, por defecto 4).
+- Modo con locutores y segmentos conocidos (`transcribe_segments`): acepta inicio y fin en segundos y etiqueta de speaker (cadena no vacia o entero), agrupa segmentos proximos del mismo locutor y devuelve el texto por linea. La deteccion de voz y la diarizacion deben hacerse fuera del modelo.
+- Reduccion de muletillas y repeticiones mecanicas, orientada a legibilidad de actas mas que a transcripcion literal.
+- Inferencia completamente offline sobre CPU con ONNX Runtime tras la descarga del paquete.
+- No soporta tool calling, razonamiento multi-paso, vision ni audio generativo; tampoco generacion de texto libre fuera de la transcripcion.
 
 ## Casos de uso
 
-- Actas de reuniones internas en japonés: el modelo está entrenado y evaluado específicamente sobre habla de reunión, transcribe tramos por hablante mediante `transcribe_segments` y ejecuta en CPU con un factor de tiempo real de 21,0, lo que permite procesar una reunión de una hora en algo menos de tres minutos en 4 núcleos.
-- Transcripción en equipos sin GPU: el despliegue usa ONNX Runtime en CPU con una huella de memoria pico de unos 5,9 GiB durante la evaluación por lotes y unos 4,65 GiB en audio de lectura, por lo que cabe en equipos estándar de oficina.
-- Flujos con requisitos de privacidad: no requiere red ni modelos externos en inferencia, de modo que el audio y las transcripciones permanecen en la máquina del usuario.
-- Procesamiento por lotes de archivos: `transcribe_batch` admite lotes de 8 archivos (empleado en las mediciones de FLEURS) y permite convertir archivos WAV y FLAC de varios canales en un único paso.
-- Complemento de sistemas de reunión o pizarras de voz: el modelo consume segmentos con hablante y marcas temporales producidos por un diarizador o por un VAD externo, y devuelve la misma estructura añadiendo el campo `text`, lo que encaja en pipelines ya existentes.
-- Evaluación comparativa de ASR japonés: las métricas publicadas (CER con y sin ruido, factor de tiempo real) y el formato ONNX estándar permiten reproducir los resultados y comparar frente a otros sistemas en el mismo hardware.
-- Transcripción de contenido de lectura en voz alta con ruido ambiental moderado: sobre FLEURS japonés obtiene un CER del 2,609 % en condiciones normales y del 3,147 % con ruido blanco a 10 dB, adecuado para generar subtítulos o notas de audio narrado.
-- Ejecución de referencia reproducible: el repositorio incluye sumas SHA-256, versiones fijadas de los archivos y scripts de comprobación (`sha256sum` en Linux, `shasum` en macOS), lo que facilita integrar el modelo en validaciones de CI.
+- Actas de reunion offline en portatiles: el modelo procesa audios de 30 s o mas troceando por zonas de bajo volumen y devuelve texto japones legible con muletillas reducidas; la combinacion de ONNX Runtime sobre CPU y 4,65 GiB de uso maximo de memoria lo hace viable en equipos sin GPU.
+- Reuniones con diarizacion previa: si un sistema externo de segmentacion y diarizacion aporta inicio, fin y locutor, `transcribe_segments` agrupa segmentos proximos del mismo speaker y asigna el texto a cada intervencion, reduciendo el trabajo posterior de reconstruccion del dialogo.
+- Notas y resumentes de grabaciones de campo: con 21,0 veces de factor de tiempo real en CPU (4 nucleos, DGX Spark) sobre 14.279,17 s de audio de reunion, se pueden transcribir colecciones de grabaciones en minutos en lugar de horas, habilitando pipelines de postprocesado (resumen, busqueda) para entornos sin nube.
+- Transcripcion de voz leida y locucion tecnica: sobre FLEURS japones (266 elementos, 3.389,52 s por condicion) obtiene CER de 2,609% en condiciones normales y 3,147% con ruido blanco a 10 dB, lo que lo hace adecuado para subtitulado interno o indexado de audios narrados cuyo texto luego se revisa.
+- Despliegues en entornos con privacidad estricta: al funcionar tras la descarga sin conexion y bajo Apache-2.0, es aplicable a grabaciones que no pueden salir de la red corporativa o de un equipo personal, con verificacion de integridad mediante `SHA256SUMS`.
+- Transcripcion por lotes integrada en una cadena de herramientas Python: el ejecutor y la clase `BasyaumaASRLiteONNX` permiten cargar el modelo una vez y llamar a `transcribe` o `transcribe_batch` sobre multiples ficheros wav y flac, ajustando `batch_size` y `threads` segun la memoria disponible (uso maximo medido de ~5,9 GiB en evaluacion de reunion y ~4,65 GiB en voz leida).
+- Sistemas de accesibilidad y toma de notas para personas con dificultad para el habla pero que escriben o leen japones: al admitir arrays `numpy` de 16 kHz, puede conectarse a un flujo de captura que alimente el modelo de forma continua con segmentos cortos.
 
 ## Benchmarks y rendimiento
 
-Reuniones internas en japonés (CER, pureza/normalización común; 9 grabaciones normales con 2.493 segmentos y 46.640 caracteres; 6 grabaciones parcialmente con ruido de café a SNR 10 dB, 853 segmentos y 20.614 caracteres; longitud total acumulada de 14.279,17 s). Medición con GB10 de DGX, 4 núcleos, tres repeticiones por grabación y valor mediano:
+Evaluacion en reuniones internas japonesas (9 grabaciones, 2.493 fragmentos, 46.640 caracteres de referencia; 6 grabaciones con ruido de cafeteria a SNR 10 dB, 853 fragmentos, 20.614 caracteres; longitud total 14.279,17 s). Medicion en DGX Spark (HP ZGX Nano G1n AI Station, NVIDIA GB10), 4 nucleos de CPU; mediana de 3 ejecuciones por grabacion sumada, sin incluir carga de modelo, lectura de ficheros, diarizacion ni red.
 
-| Entrada y modelo | CER normal (%) | CER con ruido (%) | CER medio (%) | Tiempo (s) | Factor tiempo real |
+| Entrada y modelo | CER normal (%) | CER con ruido (%) | CER medio (%) | Segundos de proceso | Factor de tiempo real |
 |---|---:|---:|---:|---:|---:|
-| Modelo comparativo sin ajuste · CUDA | 20,943 | 24,833 | 22,888 | 16,73 | 853,5 |
-| Original PyTorch · CUDA | 18,973 | 23,654 | 21,313 | 14,72 | 969,9 |
-| Original PyTorch · CPU | 18,964 | 23,693 | 21,329 | 1.678,38 | 8,5 |
-| ONNX · CPU | 18,964 | 23,693 | 21,329 | 681,43 | 21,0 |
+| Modelo de comparacion, CUDA | 20,943 | 24,833 | 22,888 | 16,73 | 853,5 |
+| Version PyTorch, CUDA | 18,973 | 23,654 | 21,313 | 14,72 | 969,9 |
+| Version PyTorch, CPU | 18,964 | 23,693 | 21,329 | 1678,38 | 8,5 |
+| ONNX, CPU | 18,964 | 23,693 | 21,329 | 681,43 | 21,0 |
 
-FLEURS japonés, 266 transcripciones (3.389,52 s por condición), lotes de 8, tres ejecuciones, mediana, DGX con 4 núcleos:
+Evaluacion en FLEURS japones (266 elementos separados de entrenamiento y desarrollo, 3.389,52 s por condicion), ejecucion en CPU de 4 nucleos, lotes de 8 y mediana de 3 pasadas:
 
-| Entorno | CER normal (%) | Factor tiempo real normal | CER con ruido (%) | Factor tiempo real con ruido |
+| Entorno | CER normal (%) | Factor de tiempo real normal | CER con ruido (%) | Factor de tiempo real con ruido |
 |---|---:|---:|---:|---:|
-| ONNX · CPU | 2,609 | 20,6 | 3,147 | 20,7 |
+| ONNX, CPU | 2,609 | 20,6 | 3,147 | 20,7 |
 
-Comparación adicional del original PyTorch en CUDA sobre audio de lectura:
+Comparacion adicional de la version PyTorch sobre dos conjuntos publicos de voz leida (ejecucion en CUDA en DGX Spark, con exclusion de elementos cuyo enunciado coincide con los catalogos de entrenamiento y desarrollo tras normalizacion):
 
-| Modelo | CER en lectura corta, 236 muestras (%) | CER en lectura independiente, 650 muestras (%) |
+| Modelo | CER en 236 enunciados cortos (%) | CER en 650 enunciados distintos (%) |
 |---|---:|---:|
-| Modelo comparativo sin ajuste | 9,8156 | 3,5075 |
-| Lite primera versión | 11,7172 | 4,4012 |
-| Lite versión reuniones | 10,9105 | 3,2565 |
+| Modelo de comparacion | 9,8156 | 3,5075 |
+| Lite | 10,9105 | 3,2565 |
 
-Referencia adicional: el modelo comparativo sin ajuste en las mismas 266 muestras con lotes de 8 obtuvo 2,531 % en normal y 3,154 % con ruido blanco. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de razonamiento o código, que no aplican a un modelo de ASR.
+Ademas, el modelo de comparacion medido sobre los mismos 266 elementos de FLEURS en lotes de 8 obtiene 2,531% en normal y 3,154% con ruido blanco. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un sistema ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el repositorio está pensado para CPU mediante ONNX Runtime. Las mediciones del original en CUDA no incluyen requisitos de VRAM publicados.
-- Memoria de proceso medida con el ejecutor incluido en DGX con CPU: máximo residente de aproximadamente 5,9 GiB en la evaluación de reuniones y aproximadamente 4,65 GiB en audio de lectura; el peso en disco es de 467,2 MB, pero la ejecución requiere más memoria que la de los archivos.
-- CPU recomendadas: cualquier CPU con soporte de ONNX Runtime; los datos publicados usan 4 núcleos. Opciones con más núcleos pueden mejorar el throughput, aunque no se publican cifras.
-- GPU recomendadas: no disponibles. El modelo se distribuye y mide sobre CPU; la comparación CUDA corresponde al modelo de origen y no al formato ONNX.
-- Encaje en GPU de consumo: no se han publicado mediciones; al ejecutarse en CPU no es un requisito.
-- Despliegue: ONNX Runtime con los archivos `encoder.onnx` y `decoder.onnx` y el script `basyauma_asr_lite_onnx.py` adjunto; el script instala dependencias con `requirements.txt` y descarga el modelo con `huggingface_hub`. No se ofrecen recetas de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: factor de tiempo real mediano de 20,6–20,7 en FLEURS (lotes de 8) y de 21,0 en reuniones, sobre 4 núcleos y audio acumulado de 14.279,17 s. La mediana corresponde al total de tres repeticiones por grabación, no a la latencia de un fragmento corto.
-- Número de hilos por defecto: 4, configurable con `--threads` o el parámetro `threads`.
-- Reducción de memoria: `--batch-size 1` para procesar de uno en uno; el cargador usa `onnx` para leer el grafo acústico e inicializa en dos pasos para no cargar el grafo completo en memoria.
-- Reproducibilidad: fijar la revisión del repositorio con `--revision` al descargar y comprobar la integridad con `SHA256SUMS`.
+- Memoria: el repo ocupa 0,5 GB y los pesos 467,2 MB, pero la ejecucion requiere mas memoria que el tamano del fichero. Uso maximo de memoria residente medido en DGX Spark con el ejecutor incluido: ~5,9 GiB en la evaluacion de reunion y ~4,65 GiB en voz leida.
+- GPU: no necesita GPU. La model card solo aporta resultados de referencia en CUDA ejecutados sobre NVIDIA GB10 (DGX Spark) para la version PyTorch. No hay datos para A100, H100 ni RTX 4090 en la informacion disponible.
+- GPU de consumo: el despliegue previsto es CPU, por lo que cabe en cualquier equipo con suficiente RAM; no se documenta ruta GPU para los grafos ONNX.
+- Despliegue: ONNX Runtime sobre CPU, con el ejecutor `basyauma_asr_lite_onnx.py` y la clase `BasyaumaASRLiteONNX`; el script carga el grafo acustico con `onnx` e inicializa dos etapas cada vez para limitar el pico de memoria. Ajuste de memoria con `--batch-size 1` y de paralelismo con `--threads`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no estan pensados para este tipo de modelo.
+- Latencia y throughput: factor de tiempo real de 21,0 en CPU (4 nucleos) sobre el conjunto de reunion y de 20,6-20,7 sobre FLEURS; frente a 8,5 de la version PyTorch en la misma CPU. La model card advierte que estos valores no equivalen a la latencia de un audio corto individual.
+- Reproducibilidad: fijar `--revision` al descargar y validar con `sha256sum -c SHA256SUMS` (Linux) o `shasum -a 256 -c SHA256SUMS` (macOS). Las diferencias de redondeo por entorno y tamano de lote pueden cambiar la cadena de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Contexto / duración de audio | CER medio en reuniones internas (%) | Licencia | Distribución |
+| Modelo | Parametros | Contexto / entrada | CER reunion (%) | Licencia | Formato | Disposicion |
 |---|---|---|---|---|---|---|
-| Basyauma-ASR-Lite-ONNX | 557.409.094 | ONNX opset 18 (6 bits) | Tramos de 24–29 s para audios > 30 s | 21,329 (CPU) | Apache-2.0 | Hugging Face |
-| Basyauma-ASR-Lite (PyTorch) | 557.409.094 | PyTorch | Idéntico | 21,329 (CPU) / 21,313 (CUDA) | Apache-2.0 | Hugging Face |
-| Basyauma-ASR-Lite-MLX | No disponible | MLX | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Modelo comparativo sin ajuste (profesor inicial) | No disponible | No disponible | Lotes de hasta 32 segmentos | 22,888 (CUDA) | No disponible | No se distribuye |
+| Basyauma-ASR-Lite (ONNX, este modelo) | 557,4 M | Audio en ventanas de 30 s, historial de texto de 4 pasos | 21,329 (medio, CPU) | Apache-2.0 | ONNX | HF, CPU |
+| Basyauma-ASR-Lite (PyTorch original) | 557,4 M | Igual | 21,329 (medio, CPU) / 21,313 (CUDA) | Apache-2.0 | PyTorch | HF |
+| Basyauma-ASR-Lite (MLX) | 557,4 M | Igual | No disponible en la informacion | Apache-2.0 | MLX | HF |
+| Modelo de comparacion (maestro interno, pesos publicos referidos en NOTICE) | No disponible | Procesado en lotes de hasta 32 fragmentos | 22,888 (medio, CUDA) | No disponible | No disponible | Publicado por el autor |
 
-Entre los tres formatos disponibles del mismo modelo (PyTorch, ONNX y MLX), el ONNX es el único con mediciones publicadas en CPU: iguala la precisión del PyTorch y reduce el tiempo de 1.678,38 s a 681,43 s en el mismo hardware de 4 núcleos. En lectura independiente de 650 muestras, la versión de reuniones obtiene 3,2565 % frente al 3,5075 % del modelo comparativo, mientras que en 236 muestras el modelo comparativo gana (9,8156 % frente a 10,9105 %). No se han publicado comparaciones con Whisper, Faster-Whisper ni otros ASR japoneses de terceros en la información disponible.
+Frente a la version PyTorch el ONNX consigue 2,5 veces mas velocidad en CPU con CER identico; frente al modelo de comparacion, el Lite obtiene CER medio algo mejor en reuniones (21,313 frente a 22,888 en CUDA), peor en los 236 enunciados cortos (10,9105 frente a 9,8156) y mejor en los 650 enunciados (3,2565 frente a 3,5075). No se dispone de comparativas con otras familias ASR japonesas publicas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Diseñado para dejar actas legibles de reuniones: puede omitir titubeos, asentimientos, respuestas afirmativas breves, autocorrecciones y repeticiones reales.
-- En una comprobación auxiliar con el original en CUDA, de 1.464 ocurrencias de determinadas respuestas de confirmación de menos de 2 s, solo 4 coincidieron en la comparación de la cadena completa de la grabación; para usos que exijan presencia de respuesta o transcripción literal hay que verificar contra el audio.
-- El CER de reuniones excluye los asentimientos aislados, por lo que la cifra publicada no equivale a una transcripción literal.
-- Error probable con hablantes que se solapan, silencios largos, ruido intenso, terminología técnica, nombres propios, cifras y negaciones; en especial, las decisiones y las cantidades económicas deben comprobarse con el audio original.
-- El sistema combina detección de silencio, límite de pasos de decodificación sin avance temporal y re-reconocimiento de repeticiones; no garantiza la prevención completa de salidas erróneas.
-- Las diferencias de redondeo según entorno y tamaño de lote pueden cambiar la cadena de salida.
-- El conjunto de evaluación de reuniones es interno y no es público; se eligió la versión publicada tras consultar varias veces los resultados de las mismas cuatro fuentes de grabación. No hay garantía de igual precisión con otros hablantes, micrófonos o dominios.
-- El modelo de referencia pertenece al dominio de reunión y lectura; extrapolar el CER de reuniones a otros usos no es válido, como muestra la comparación inversa entre las dos pruebas de lectura (236 y 650 muestras).
-- El conocimiento del profesor interno, ajustado con audio privado, está incorporado de forma indirecta; no se distribuyen datos de entrenamiento, transcripciones ni pesos del profesor.
-- La licencia Apache-2.0 permite uso comercial, pero hay que revisar `NOTICE` para la atribución y las modificaciones declaradas.
-- No se ha publicado información sobre sesgos por acento, género, edad o variedad dialectal del japonés, ni sobre tasa de alucinación en audio largo con música.
-- El modelo únicamente reconoce japonés; no se declara soporte de otros idiomas, traducción ni diarización propia.
+- Sesgos y dominio: el modelo esta ajustado para reuniones y voz leida en japones. No se garantiza el mismo rendimiento con otros locutores, microfonos o dominios; la evaluacion de reunion es interna y ademas se selecciono la version publicada tras repetir las comparaciones sobre las mismas cuatro fuentes de grabacion.
+- Supresion de contenido: se eliminan muletillas, asentimientos, respuestas breves afirmativas, reformulaciones y repeticiones reales. En una comprobacion auxiliar con la version PyTorch en CUDA, de 1.464 puntos con una frase de respuesta concreta de menos de 2 s, solo 4 coincidieron en la comparacion de la cadena completa de la grabacion. No es apto para transcripcion literal ni para detectar la presencia de respuestas.
+- Riesgo de alucinacion y errores: pueden aparecer fallos con solapamiento de locutores, silencios largos, ruido fuerte, terminologia tecnica, nombres propios, cifras y negaciones. Debe verificarse contra el audio original para decisiones, importes y datos criticos.
+- Fronteras de segmento: al transcribir por segmentos de locutor, en habla simultanea o cerca de los limites del segmento el texto puede desplazarse entre intervenciones adyacentes.
+- Robustez de decodificacion: la combinacion de deteccion de silencio, limite de pasos sin avance y re-reconocimiento de repeticiones no garantiza la ausencia total de salidas erroneas.
+- Determinismo: el redondeo numerico puede variar segun el entorno y el tamano de lote, alterando la cadena de salida.
+- Licencia: Apache-2.0 permite uso comercial, pero el fichero `NOTICE` debe revisarse por el origen y los cambios; el entrenamiento incorpora un maestro interno no publicado, de modo que la trazabilidad completa de los datos no es publica.
+- Idioma: solo japones; no hay soporte multilingue.
+- Cambio de API: el ejecutor incluido requiere Python 3.12 recomendado y sus propios ficheros de configuracion y pesos descargados juntos; no se documenta uso con `transformers` ni `optimum`.
 
 ## Enlaces
 
-- Modelo ONNX en Hugging Face: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-ONNX
+- Modelo en Hugging Face (ONNX): https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-ONNX
 - Modelo base en PyTorch: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite
-- Versión MLX: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-MLX
-- Versión inicial de PyTorch fijada por revisión: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite/tree/45807d81d2a2ad8b96d5c5c85316782531eb6dfa
-- Licencia del repositorio ONNX: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-ONNX/blob/main/LICENSE
-- Aviso de procedencia y cambios: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-ONNX/blob/main/NOTICE
-- Conjunto de datos google/fleurs: https://huggingface.co/datasets/google/fleurs
-- Conjunto de datos fixie-ai/common_voice_17_0: https://huggingface.co/datasets/fixie-ai/common_voice_17_0
+- Version MLX: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-MLX
+- Licencia: https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-ONNX/blob/main/LICENSE
+- Aviso de origen y modificaciones (NOTICE): https://huggingface.co/basyauma-tech/Basyauma-ASR-Lite-ONNX/blob/main/NOTICE
+- Dataset FLEURS (Google): https://huggingface.co/datasets/google/fleurs
+- Dataset Common Voice 17.0 (Fixie AI): https://huggingface.co/datasets/fixie-ai/common_voice_17_0

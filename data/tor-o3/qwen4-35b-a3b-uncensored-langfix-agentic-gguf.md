@@ -2,98 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF es un ajuste fino (fine-tune) no censurado del modelo Qwen4-35B-A3B, publicado por el usuario ToR-O3 el 25 de diciembre de 2026. El modelo está orientado a trabajo local de ciberseguridad y a flujos agénticos con tool calling, y se distribuye principalmente en formato GGUF para su uso en llama.cpp. Según los metadatos del Hub, el checkpoint cuenta con 35.896.231.808 parámetros y una arquitectura denominada Qwen4-35B-A3B, con el sufijo A3B indicando un diseño de mezcla de expertos (MoE) con aproximadamente 3.000 millones de parámetros activos.
+Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF es un ajuste fino del modelo base Qwen/Qwen4-35B-A3B publicado por el usuario ToR-O3 en Hugging Face. El modelo parte de una arquitectura de mezcla de expertos (MoE) con 35.896.231.808 parámetros totales, y se distribuye principalmente en formato GGUF para su ejecución local con llama.cpp, además de incluir un checkpoint BF16 fusionado. Su pipeline declarado es image-text-to-text, por lo que incorpora un proyector de imagen (mmproj) para entrada multimodal.
 
-El autor declara tres objetivos de entrenamiento: reducir rechazos innecesarios en tareas de ciberseguridad, corregir la deriva de idioma en conversaciones multilingües (japonés, inglés, coreano y chino) y mejorar la recuperación del agente cuando una primera búsqueda o llamada a herramienta falla. El modelo base es Qwen/Qwen4-35B-A3B y el ajuste combina modificación de dirección de respuesta, control de idioma y SFT supervisado sobre 30.296 conversaciones, seguido de un entrenamiento focalizado con replay on-policy.
+El ajuste persigue tres objetivos concretos: reducir los rechazos innecesarios en tareas de ciberseguridad (revisión de registros, comprobación de solicitudes de acceso frente a políticas), corregir la deriva de idioma del modelo base —que en respuestas en japonés intercalaba texto en chino, coreano o inglés— y mejorar el comportamiento agéntico para que el modelo siga iterando cuando una herramienta devuelve un error en lugar de abandonar. Está entrenado para funcionar con frameworks de agentes como Hermes Agent.
 
-Su relevancia actual radica en que ofrece un agente local capaz de encadenar llamadas a herramientas y continuar tras errores, en un contexto donde muchos modelos comerciales en la nube aplican restricciones a tareas de seguridad ofensiva o de análisis de incidentes.
+Su relevancia actual radica en el creciente interés por modelos locales sin filtros para trabajo ofensivo y defensivo de seguridad, y en la corrección de un problema de mezcla de idiomas persistente en modelos multilingües. La licencia no está declarada en la información disponible, lo que supone un obstáculo importante para su adopción en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen4-35B-A3B (etiquetada como MoE por el sufijo A3B; detalles internos no disponibles) |
-| Parametros totales | 35.896.231.808 |
-| Parametros activos | No disponible (el sufijo A3B sugiere ~3B activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con layouts Q4 y Q8 que siguen los ajustes por tensor de Unsloth; tabla Engram compartida en Q8_0; checkpoint BF16 fusionado |
-| Idiomas soportados | Japonés, inglés, coreano y chino (etiquetas: ja, en, ko, zh) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors, GGUF (llama.cpp), BF16 fusionado |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 201,6 GB |
-| Descargas | 2.446 |
-| Likes | 1 |
-| Creado | 2026-12-25 |
-| Actualizado | 2026-12-25 |
+| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen4-35B-A3B; multimodal image-text-to-text |
+| Parámetros totales | 35.896.231.808 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Q4_K_XL, Q8, BF16 |
+| Idiomas soportados | japonés (ja), inglés (en), coreano (ko), chino (zh) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint Qwen/Qwen4-35B-A3B y aplica un proceso de seis pasos documentado en la model card. Primero, se ajusta la dirección de respuesta fusionando un delta de "response-direction" mediante AtomicChat sobre la base BF16 para reducir rechazos. Segundo, se aplica control de idioma con LPFchan Global v3.2 y ajustes propios sobre los tokens japoneses, modificando la interacción entre 37 direcciones de detección de idioma para preservar citas, nombres y argumentos de herramientas. Tercero, se realiza un SFT con LoRA y Unsloth Studio sobre 30.296 conversaciones que cubren trabajo en terminal, ciberseguridad, diálogo multilingüe y uso de herramientas. Cuarto, se lleva a cabo un entrenamiento focalizado con SFT continuado y replay on-policy, mezclando respuestas verificadas de la iteración anterior para retener habilidades previas. Quinto, se fusionan los adaptadores en FP32 y se almacenan en BF16. Sexto, se exporta a GGUF con llama.cpp y los ajustes de precisión de Unsloth, empaquetando la tabla Engram (embeddings N-gram) de forma separada.
+El modelo hereda la arquitectura MoE del Qwen4-35B-A3B base. El autor describe un proceso de preparación en seis pasos: primero una «ajuste de respuesta» mediante AtomicChat, fusionando un delta de dirección de respuesta en el BF16 base para reducir rechazos; segundo, control de idioma con LPFchan Global v3.2 y ajustes propios que modifican la interacción de 37 direcciones de detección de idioma para preservar citas, términos técnicos y argumentos de herramientas; tercero, SFT con Unsloth Studio y LoRA sobre 30.296 conversaciones que cubren trabajo en terminal, ciberseguridad, diálogo multilingüe y uso de herramientas; cuarto, entrenamiento focalizado con SFT continuado y repetición on-policy para enseñar al modelo a recuperarse de búsquedas fallidas y a reconocer cuándo detenerse; quinto, fusión de pesos en FP32 con almacenamiento BF16, de modo que no se requiere un LoRA separado; y sexto, exportación a GGUF con llama.cpp y los ajustes de precisión de Unsloth.
 
-El funcionamiento en llama.cpp requiere pasar el modelo con `-m` y la tabla compartida con `--ple`, además de `--mmproj` para entrada de imagen. Las cuantizaciones Q4 y Q8 usan ajustes de precisión por tensor equivalentes a los layouts Q4 y Q8 de Unsloth y comparten la misma tabla Q8_0. No se detalla la composición exacta del conjunto de entrenamiento ni el número de tokens totales consumidos.
+La conversión a GGUF se reconstruyó el 30 de diciembre de 2026 a partir del mismo checkpoint BF16 fusionado, usando los tipos de almacenamiento por tensor de Unsloth Dynamic 3.5, sin entrenamiento adicional. El empaquetado separa la tabla Engram compartida (embeddings N-grama), que se carga en llama.cpp con la opción `--ple`, del archivo del modelo. No se indica en la información disponible si hubo RLHF o DPO, número total de tokens de entrenamiento ni composición detallada del dataset más allá de las 30.296 conversaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en japonés, inglés, coreano y chino.
-- Razonamiento y recuperación ante errores en tareas agénticas: el modelo inspecciona la salida de herramientas y decide el siguiente paso.
-- Tool calling y function calling orientados a frameworks agénticos como Hermes Agent.
-- Capacidades de visión (pipeline image-text-to-text, con soporte `--mmproj` en llama.cpp).
-- El autor informa de capacidad para mantener el idioma de la conversación sin mezclar chino, coreano o inglés no solicitado en respuestas en japonés.
-- Manejo de tareas de terminal y ciberseguridad (revisión de logs, verificación de solicitudes de acceso contra políticas).
-- Reconocimiento de cuándo detenerse o pedir aclaración en un bucle de herramientas.
-- Modo "uncensored": menor probabilidad de rechazo en tareas de seguridad.
+- Generación de texto y razonamiento conversacional en japonés, inglés, coreano y chino.
+- Uso de herramientas y function calling, con recuperación ante errores de herramientas (sigue buscando cuando una ruta o archivo no existe).
+- Comportamiento agéntico multietapa: el modelo utiliza la respuesta de la herramienta para decidir el siguiente paso y detecta cuándo debe detenerse.
+- Entrada de imagen mediante proyector mmproj (pipeline image-text-to-text).
+- Control de idioma mejorado: mantiene el idioma de la conversación preservando citas, nombres, términos técnicos, código y argumentos de herramientas.
+- Reducción de rechazos en tareas de ciberseguridad y revisión de políticas de acceso.
+- Compatible con endpoints y con llama.cpp.
 
 ## Casos de uso
 
-- **Análisis de incidentes en local**: el modelo puede revisar logs y emitir hipótesis sobre accesos anómalos sin depender de servicios en la nube, adecuado por su orientación a ciberseguridad y su reducción de rechazos.
-- **Agentes de búsqueda en sistemas de archivos**: en caso de que una ruta no exista, el agente usa la salida de la herramienta para plantear la siguiente búsqueda; según el autor, encontró el archivo objetivo en 19 de 20 pruebas tras el entrenamiento focalizado.
-- **Automatización de terminal con tool calling**: integrable en flujos que ejecutan comandos y analizan resultados, usando el formato de llamadas compatible con frameworks agénticos como Hermes Agent.
-- **Atención al usuario en japonés**: la corrección de deriva de idioma evita que el modelo inserte chino o coreano a mitad de respuesta, lo que mejora la coherencia en diálogos de cara al cliente.
-- **Verificación de solicitudes de acceso**: revisión automática de peticiones frente a políticas internas, un caso que el autor menciona explícitamente como parte del entrenamiento.
-- **Asistente de desarrollo multilingüe**: para equipos que trabajan en ja/en/ko/zh y necesitan respuestas y argumentos de herramientas coherentes en el idioma solicitado.
-- **Despliegue offline**: con cuantización Q4 y tabla Engram compartida, el modelo cabe en infraestructura local sin conexión a servicios externos.
+- Revisión de registros de seguridad en local: el modelo puede analizar logs y correlacionar eventos sin enviar datos sensibles a servicios en la nube, algo relevante dado su ajuste específico para ciberseguridad y su ejecución mediante llama.cpp.
+- Triaje de solicitudes de acceso frente a políticas: el ajuste incluye tareas de comprobación de peticiones de acceso contra políticas internas, reduciendo rechazos innecesarios sobre material técnico legítimo.
+- Agentes de terminal autónomos: el modelo está entrenado con SFT focalizado para recuperarse de búsquedas fallidas; en 20 búsquedas de archivos en japonés pasó de 9 abandonos prematuros a 1 y de 9 archivos encontrados a 19.
+- Asistentes conversacionales en japonés: corrige la deriva de idioma del base, manteniendo respuestas coherentes en japonés sin intercalar chino, coreano o inglés no intencionado.
+- Integración en Hermes Agent y frameworks similares: el modelo se entrenó explícitamente para seguir el resultado de las herramientas y decidir el siguiente paso, lo que encaja en bucles de agente con tool calling.
+- Análisis de capturas o diagramas de red: con el proyector mmproj puede procesar imágenes junto con texto para documentación técnica o auditoría visual.
+- Traducción y soporte multilingüe con conservación de citas y argumentos de herramientas, gracias a los 37 vectores de detección de idioma ajustados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Sí se documentan pruebas de desarrollo propias del autor, todas ejecutadas en BF16 antes de cuantizar:
+Los datos publicados son evaluaciones de desarrollo propias del autor, no benchmarks estándar:
 
-| Prueba de desarrollo | Antes de SFT | Tras SFT amplio | Tras entrenamiento focalizado (seleccionado) |
+| Prueba | Antes del SFT | Tras SFT amplio | Tras entrenamiento focalizado (seleccionado) |
 |---|---:|---:|---:|
-| Archivo fuente encontrado | — | 9/20 | 19/20 |
-| Abandono temprano | — | 9/20 | 1/20 |
-| Valor correcto en formato pedido | — | 6/20 | 12/20 |
-| Siguió los pasos y dio la respuesta correcta | — | 5/20 | 8/20 |
-| Llamadas totales a herramientas (20 búsquedas) | — | 89 | 112 |
-| Decisiones de búsqueda, longitud y parada | — | 35/80 | 36/80 |
-| Test separado de conversación y tool use | 72/96 | 78/96 | 71/96 |
-| Inglés no deseado en ese test | 8/96 | 3/96 | 3/96 |
+| Encontró el archivo fuente | — | 9/20 | 19/20 |
+| Abandonó pronto | — | 9/20 | 1/20 |
+| Devolvió el valor correcto en el formato pedido | — | 6/20 | 12/20 |
+| Siguió los pasos requeridos y dio la respuesta correcta | — | 5/20 | 8/20 |
+| Total de llamadas a herramientas en las 20 búsquedas | — | 89 | 112 |
+| Decisiones de búsqueda, longitud de respuesta y parada | — | 35/80 | 36/80 |
+| Test separado de conversación y uso de herramientas | 72/96 | 78/96 | no disponible |
 
-El autor también indica que en las pruebas de conversación y herramientas no se observó chino o coreano inesperado en ninguna etapa, y que el modelo respondió en el idioma solicitado cuando se le pidió inglés, coreano o chino. Se admite, además, una debilidad: al pedir citar una frase en coreano y explicarla en japonés, el modelo omitió la frase coreana y añadió una traducción al inglés no solicitada.
+Además, en la comprobación de calidad de la cuantización Q4_K_XL (100 preguntas, un intento cada una): la Q4 original obtuvo 66/100, la primera compilación del 30 de diciembre 57/100, la actualización previa 61/100 y la Q4 actual 64/100. El autor indica que sigue ajustando la cuantización tras la caída inicial.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Con 35,9 mil millones de parámetros, las cuantizaciones Q8 consumirían del orden de 36 GB solo para pesos (estimación orientativa, no confirmada por el autor), y Q4 del orden de 18-20 GB, sin contar la tabla Engram ni el contexto.
-- GPU recomendadas: no disponibles. El tamaño de los pesos sugiere GPUs de 40-80 GB (A100, H100, A6000) para Q8, y GPUs de 24 GB (RTX 3090, RTX 4090) en Q4 si se ajusta el contexto.
-- Opciones de despliegue: llama.cpp es el principal, mediante `-m` para el modelo, `--ple` para la tabla Engram compartida y `--mmproj` para visión. También hay checkpoint BF16 en safetensors.
-- Latencia y throughput: no disponibles.
+- Con 35.896.231.808 parámetros totales, el despliegue en BF16 completo supera ampliamente la memoria de una GPU de consumo; el repositorio ocupa 318,5 GB por incluir varias cuantizaciones y el checkpoint BF16.
+- La variante Q4_K_XL es la opción practicable en GPUs de consumo de gama alta (24 GB de VRAM o más), aunque no se especifica en la información disponible el consumo real de memoria ni si el tamaño activo de la MoE reduce el requisito efectivo.
+- La variante Q8 requiere más VRAM y se orienta a GPUs profesionales o servidores.
+- Despliegue mediante llama.cpp: se indica usar `-m` para el modelo, `--ple` para la tabla Engram compartida y `--mmproj` para entrada de imagen.
+- No se dispone de datos de latencia ni de throughput (tokens por segundo) en la información proporcionada.
+- No se mencionan soporte en vLLM, Ollama o TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF | 35.896.231.808 totales (activos no disponibles) | No disponible | No disponible | Hugging Face (GGUF, BF16) | Ajuste orientado a ciberseguridad, tool calling y control de idioma |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35.896.231.808 | No disponible | No disponible | Hugging Face | Sin ajuste de rechazos ni corrección de idioma; sin entrenamiento focalizado en agentes |
-| Otros modelos MoE de ~35B | No disponible | No disponible | No disponible | No disponible | No se dispone de alternativas concretas verificables en la información proporcionada |
+| Modelo | Parámetros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF (este) | 35.896.231.808 | no disponible | no disponible | GGUF y BF16 en Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | no disponible en la informacion | no disponible | no disponible | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF | no disponible en la informacion | no disponible | no disponible | GGUF en Hugging Face |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada, más allá de las evaluaciones propias del autor ya recogidas.
 
 ## Limitaciones y advertencias
 
-- **Licencia no especificada**: la ficha no declara licencia, lo que impide confirmar el uso comercial; conviene consultar el repositorio antes de desplegarlo.
-- **Riesgo de alucinación y de acción incorrecta en agentes**: el modelo amplía el número de llamadas a herramientas (112 frente a 89) y en solo 8 de 20 búsquedas siguió todos los pasos con respuesta correcta, pese a encontrar el archivo en 19 de 20.
-- **Regresión en conversación general**: la prueba separada de conversación y tool use bajó de 78/96 a 71/96 tras el entrenamiento focalizado.
-- **Citas en otro idioma**: el autor documenta que el modelo omite frases en coreano que debería citar y añade traducciones en inglés no pedidas.
-- **Contexto y cuantización**: los datos de longitud de contexto no están disponibles, lo que dificulta planificar cargas de trabajo con ventanas amplias.
-- **Precisión por tensor**: las cuantizaciones Q4 y Q8 siguen ajustes específicos de Unsloth y dependen de la tabla Engram Q8_0; descargar solo el modelo sin la tabla impedirá el funcionamiento correcto en llama.cpp.
-- **Sesgos y seguridad**: al estar etiquetado como "uncensored", la menor tendencia a rechazar puede traducirse en respuestas problemáticas en contextos sensibles; conviene envolverlo con controles y registro de herramientas.
-- **Visión no verificada en benchmarks**: el pipeline es image-text-to-text y se menciona `--mmproj`, pero no hay pruebas cuantitativas de calidad visual.
-- **Actividad temprana del repositorio**: 2.446 descargas y 1 like en menos de una semana desde su publicación, por lo que existe poca evidencia comunitaria aún.
+- La licencia no está declarada en la información disponible, por lo que no puede asumirse su uso comercial sin verificar los términos del modelo base Qwen/Qwen4-35B-A3B.
+- El ajuste «uncensored» reduce los rechazos de forma deliberada; en producción conviene añadir filtros o políticas propias si el modelo se expone a usuarios finales.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad y el modelo está orientado a tareas agénticas con alto número de llamadas a herramientas, lo que amplifica el impacto de respuestas erróneas.
+- La evaluación publicada es pequeña y de un solo intento por pregunta (20 búsquedas, 96 ensayos), sin intervalos de confianza ni conjuntos de validación independientes; la mejora de 9/20 a 19/20 debe interpretarse con cautela.
+- El test separado de conversación y uso de herramientas cayó de 78/96 a 72/96 con el entrenamiento focalizado, es decir, no hay datos que muestren el rendimiento final de la versión seleccionada en esa prueba.
+- La cuantización Q4_K_XL está en ajuste activo y su calidad medida por el autor (64/100) es inferior a la Q4 original (66/100).
+- El soporte multilingüe declarado se limita a japonés, inglés, coreano y chino; no hay información sobre el comportamiento en castellano.
+- Requiere cargar la tabla Engram compartida con `--ple`; omitirla degrada el modelo, y no se documenta el efecto de usarlo sin ella.
+- El repositorio de 318,5 GB incluye múltiples artefactos; descargar el repositorio completo no es necesario, pero exige seleccionar archivos y verificar checksums (SHA256SUMS-Q4, SHA256SUMS-Q8).
+- Longitud de contexto y parámetros activos no están documentados en la información disponible.
+
+## Enlaces
+
+- Hugging Face: https://huggingface.co/ToR-O3/Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF de referencia (Unsloth Dynamic 3.5): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda
+- Checkpoint BF16 fusionado: https://huggingface.co/ToR-O3/Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF/tree/main/BF16
+- Evaluación: https://huggingface.co/ToR-O3/Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF/blob/main/evaluation/README.md
+- Checksums Q4: https://huggingface.co/ToR-O3/Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF/blob/main/SHA256SUMS-Q4
+- Checksums Q8: https://huggingface.co/ToR-O3/Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF/blob/main/SHA256SUMS-Q8
+- Model card en japonés: https://huggingface.co/ToR-O3/Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF/blob/main/README.ja.md
+- Referencia arXiv citada en etiquetas: arxiv:2605.29495

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-`drbrentallenjensen-hvac-technician` es un ajuste fino de tipo especialista del modelo base HuggingFaceTB/SmolLM2-1.7B, publicado por el usuario `ambitionmagician` (atribuido en la model card a Dr. Brent Allen Jensen, de Radical Blueprinting Research) y distribuido como un único archivo GGUF cuantizado en Q4_K_M de aproximadamente 1,1 GB. Su ámbito declarado es la técnica de climatización (HVAC): ciclo de refrigeración, flujo de aire, controles, diagnóstico y seguridad en combustión.
+`drbrentallenjensen-hvac-technician` es un modelo especializado en refrigeracion y climatizacion (HVAC) desarrollado por Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado bajo el identificador `ambitionmagician/drbrentallenjensen-hvac-technician`. Se trata de un ajuste fino del modelo base HuggingFaceTB/SmolLM2-1.7B al que se ha fusionado un adaptador especializado en HVAC y que se distribuye unicamente en formato GGUF cuantizado en Q4_K_M (aproximadamente 1,1 GB).
 
-El modelo parte de SmolLM2-1.7B, un transformer decoder-only de 1.711.376.384 parámetros, al que se le ha fusionado un adaptador especializado entrenado sobre datos sintéticos con plantilla. El resultado conserva el pipeline de `text-generation`, los idiomas del modelo base (solo inglés) y la licencia Apache-2.0, y está pensado para ejecutarse íntegramente en local con llama.cpp u Ollama, sin nube ni cuenta.
+El modelo aborda un nicho tecnico concreto: el ciclo de refrigeracion, el flujo de aire, los controles, el diagnostico de averias y la seguridad en combustion. Su propuesta principal es ejecutarse completamente en local, sin conexion a la nube ni cuentas de usuario, sobre hardware convencional mediante llama.cpp u Ollama, lo que lo hace adecuado para entornos de estudio o consulta sin conectividad.
 
-Su relevancia es acotada pero ilustrativa: demuestra el patrón de "un tema por modelo" con un ajuste fino de bajo coste y una evaluación sellada y congelada antes del entrenamiento. La propia model card cuantifica la mejora mediante un F1 de conjuntos de tokens sobre un examen sintético de HVAC: de 0,0351 en el base a 0,5473 en el ajustado, con un delta medio de +0,5122. Es un modelo educativo y de asistencia, no una herramienta de decisión técnica.
+Con 1.711.376.384 parametros (heredados de SmolLM2-1.7B) y un enfoque estrictamente monotematico ("un tema por modelo"), la relevancia del modelo reside en su metodologia de evaluacion: el autor publica un "recibo de examen sellado" con una mejora de F1 de 0,0351 a 0,5473 (+0,5122) sobre un conjunto de evaluacion HVAC congelado antes del entrenamiento, aunque el propio autor advierte que el entrenamiento fue sintetico y plantillado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2-1.7B) con adaptador especializado fusionado |
+| Arquitectura | Transformer decoder-only (derivada de SmolLM2-1.7B), con adaptador especializado fusionado |
 | Parametros totales | 1.711.376.384 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico fichero publicado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica version publicada) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base SmolLM2-1.7B, un transformer decoder-only con 1.711.376.384 parámetros. Sobre esa base se ha entrenado un adaptador de especialista centrado en HVAC, que posteriormente se ha fusionado (merge) en los pesos y se ha convertido a GGUF con cuantización Q4_K_M. La model card no detalla el número de capas, el número de cabezas de atención, la dimensión del modelo ni la longitud de contexto del base, por lo que esos datos no están disponibles en la información proporcionada.
+El modelo parte de HuggingFaceTB.SmolLM2-1.7B, un transformer decoder-only de 1,7 mil millones de parametros, sobre el que se ha fusionado un adaptador especializado en HVAC (el autor indica "adaptador fusionado", aunque no detalla la tecnica concreta de ajuste, como LoRA o full fine-tuning). Posteriormente el resultado se cuantizo a GGUF Q4_K_M, lo que explica que el repositorio ocupe 1,1 GB frente a los aproximadamente 3,4 GB que ocuparian los pesos en FP16/BF16.
 
-El entrenamiento se realizó con datos sintéticos generados mediante plantillas ("templated synthetic training"). La evaluación se hizo con un examen de HVAC sellado y congelado antes del entrenamiento, con un umbral de mejora exigido de delta >= +0.05 en F1 de conjuntos de tokens; el resultado declarado es F1 base de 0,0351 y F1 ajustado de 0,5473, con un delta medio de +0,5122. La propia model card advierte explícitamente de que ese delta demuestra aprendizaje sobre la distribución sintética y no dominio real de la materia. No se especifican la composición del dataset, el número de tokens de entrenamiento ni si se usaron técnicas de RLHF o DPO.
+No se detalla el volumen total de tokens de entrenamiento ni la composicion del dataset, aunque el autor declara explicitamente que el entrenamiento fue sintetico y plantillado ("templated synthetic training"). Si se publica un protocolo de evaluacion: un examen HVAC sellado y congelado antes del entrenamiento, con una mejora de F1 de conjunto de tokens de 0,0351 (base) a 0,5473 (ajustado), es decir, +0,5122 de delta, superando el umbral declarado de +0,05. El propio autor matiza que este delta demuestra aprendizaje sobre la distribucion sintetica, no dominio real de la materia.
 
 ## Capacidades
 
-- Generación de texto en inglés con orientación a terminología de climatización y refrigeración.
-- Razonamiento técnico sobre el ciclo de refrigeración: seguimiento del refrigerante por las cuatro etapas del ciclo.
-- Diagnóstico de sistemas: identificación de problemas de flujo de aire, lectura de superheat y subcooling, causas frecuentes de fallo de compresor.
-- Conceptos de aerotermia y bomba de calor, incluida la operación por debajo del punto de congelación.
-- Controles y seguridad de combustión como temas declarados en la model card.
-- Ejecución completamente offline en hardware convencional, sin cuenta ni servicios en la nube.
-- Compatibilidad con Ollama y con cualquier runner compatible con llama.cpp (`endpoints_compatible` según las etiquetas del repositorio).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente, razonamiento multi-paso, visión o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto en ingles orientada a terminos y conceptos de HVAC.
+- Trazado del ciclo de refrigeracion a traves de sus cuatro etapas.
+- Diagnostico de bajo flujo de aire como paso previo a la carga de refrigerante.
+- Lectura e interpretacion de superheat y subcooling.
+- Preguntas y respuestas tecnicas de estudio: filtros sucios y congelacion del evaporador, causas frecuentes de fallo de compresores, funcionamiento de bombas de calor por debajo del punto de congelacion.
+- Ejecucion completamente offline en hardware convencional.
+- Compatible con la API de endpoints (`endpoints_compatible` segun metadatos del Hub).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento (etiquetas think).
 
 ## Casos de uso
 
-- Estudio y repaso de refrigeración para técnicos en formación: el modelo responde preguntas conceptuales del tipo "¿por qué un filtro sucio congela el serpentín evaporador?" y permite repasar el ciclo de refrigeración a ritmo del estudiante, con 1,1 GB de descarga y funcionamiento sin conexión.
-- Material de aula y formación interna: un formador puede desplegar el GGUF en llama.cpp en un portátil y generar preguntas y explicaciones de HVAC para talleres presenciales sin depender de la nube ni de cuentas de proveedor.
-- Asistente de campo en modo offline: en una instalación sin cobertura, el técnico consulta la causa más probable de un fallo de compresor o el significado de una lectura de superheat antes de decidir si manipula la carga de refrigerante.
-- Borradores de documentación y procedimientos: redacción de guiones explicativos, listas de comprobación o notas de servicio sobre airflow y controles que después revisa un técnico cualificado.
-- Integración en pipelines de texto con API compatible con endpoints: al estar etiquetado como `endpoints_compatible` y en formato GGUF, puede servirse tras una capa HTTP compatible con OpenAI para pruebas de clasificación o generación de respuestas temáticas.
-- Experimentación en investigación sobre especialización de modelos pequeños: sirve como referencia reproducible de ajuste fino por tema con evaluación sellada, útil para comparar metodologías de fine-tuning en modelos de 1,7B.
+- Apoyo al estudio de tecnicas de refrigeracion: el modelo puede explicar paso a paso el ciclo de refrigeracion y responder preguntas tipo examen sobre etapas, presiones y temperaturas, gracias a su ajuste especifico y a su ejecucion local sin coste por consulta.
+- Material docente para formacion tecnica: instructores pueden generar explicaciones de conceptos como superheat, subcooling o congelacion de evaporadores por filtro sucio, usando el modelo como generador de borradores revisables.
+- Consulta de campo sin conectividad: tecnicos en instalaciones sin cobertura pueden ejecutar el modely en una maquina local mediante Ollama o llama.cpp para repasar procedimientos de diagnostico.
+- Prototipado de asistentes de nicho: desarrolladores interesados en construir un asistente de HVAC pueden partir de este GGUF y integrarlo con llama.cpp u otros runners compatibles como ejemplo de especializacion de bajo coste sobre SmolLM2.
+- Evaluacion de metodologia de ajuste: investigadores pueden reproducir el protocolo de "examen sellado" del autor (conjunto congelado antes del entrenamiento) como referencia para medir ajustes finos sinteticos.
+- Privacidad de datos tecnicos: al no requerir nube ni cuenta, el modelo permite procesar consultas o notas de propietarios de instalaciones sin enviar informacion a servicios externos.
+- Educacion en seguridad de combustion: puede usarse como recordatorio de principios generales sobre combusion y refrigerantes, siempre como apoyo de estudio y no como sustituto de personal cualificado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados en la informacion disponible son el resultado del examen HVAC sellado del autor:
 
-Lo único publicado es la métrica de F1 de conjuntos de tokens sobre el examen sintético sellado de HVAC:
-
-| Metrica | Modelo base (SmolLM2-1.7B) | Modelo ajustado | Delta |
+| Metrica | SmolLM2-1.7B (base) | hvac-technician (ajustado) | Delta |
 |---|---|---|---|
-| F1 medio de conjuntos de tokens (examen HVAC sellado) | 0,0351 | 0,5473 | +0,5122 |
+| F1 de conjunto de tokens (examen HVAC sellado) | 0,0351 | 0,5473 | +0,5122 |
 
-La model card acompaña este dato con la advertencia de que procede de datos sintéticos con plantilla y no mide dominio real de la materia. No hay resultados de MMLU, HumanEval ni GSM8K.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del fichero GGUF: aproximadamente 1,1 GB en Q4_K_M, lo que implica un requisito de memoria de en torno a ese valor más la sobrecarga del proceso de inferencia (no cuantificada en la información disponible).
-- Cabe en GPU de consumo: por tamaño, es compatible con tarjetas con 4 GB o más de VRAM, aunque la model card no publica cifras de VRAM ni de rendimiento medidas.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-hvac-technician`) y cualquier runner compatible con llama.cpp por carga directa del GGUF.
-- Latencia y throughput estimados: no disponibles.
-- Recomendación de GPU: no disponible en la información proporcionada (no se citan A100, H100 ni RTX 4090).
+- VRAM estimada para inferencia: aproximadamente 1,1 GB de pesos en Q4_K_M; con la KV cache y overhead de llama.cpp, cabe holgadamente en menos de 2,5 GB de memoria en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) es suficiente; en GPU de datacenter (A100, H100, L4) el modelo estaria muy desaprovechado pero funcionaria.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer con al menos 4 GB de VRAM; tambien es viable en CPU sola, dado el tamano reducido.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-hvac-technician`), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con APIs tipo servidor de endpoints.
+- Latencia y throughput estimados: no disponibles; por el tamano (1,7B en Q4_K_M) se espera generacion en tiempo interactivo en GPU consumer, pero no hay cifras publicadas.
+- Almacenamiento: aproximadamente 1,1 GB para el archivo GGUF.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables ni resultados de benchmarks que permitan una comparativa cuantitativa. A continuación se ofrece una comparación únicamente estructural con el modelo base y con el propio espacio de ajustes especializados, y los campos sin dato se marcan como no disponibles.
+| Modelo | Parametros | Formato | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|---|
+| hvac-technician (este modelo) | 1,711 mil millones | GGUF Q4_K_M | No disponible | Apache-2.0 | Especialista HVAC, ingles | Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM2-1.7B | 1,7 mil millones (aprox.) | safetensors y GGUF (variantes) | No disponible en la informacion | Apache-2.0 | Modelo generalista base | Hugging Face |
+| SmolLM2-360M | 360 millones (aprox.) | safetensors y GGUF | No disponible en la informacion | Apache-2.0 | Generalista ligero | Hugging Face |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-hvac-technician | 1.711.376.384 | no disponible | F1 0,5473 en examen sintetico HVAC (frente a 0,0351 del base) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM2-1.7B | 1.711.376.384 | no disponible | F1 0,0351 en el mismo examen | no disponible | Hugging Face |
-| Otros ajustes especializados y cuantizados sobre SmolLM2-1.7B | 1.711.376.384 (nominal) | no disponible | no disponible | no disponible | GGUF en el Hub |
+Comparativa de rendimiento entre ellos: solo existe la metrica F1 de 0,0351 del SmolLM2-1.7B base frente a 0,5473 del modelo ajustado sobre el examen HVAC sellado; no hay datos comparativos adicionales disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el modelo es fluido y puede equivocarse ("can be fluent and wrong"): el riesgo de alucinación es relevante y cualquier dato crítico debe contrastarse con fuentes primarias.
-- El entrenamiento es sintético con plantillas; la mejora en F1 demuestra aprendizaje sobre esa distribución y no dominio de problemas reales de campo.
-- Solo inglés: no hay soporte declarado de castellano.
-- Uso educativo y de estudio únicamente, según la model card: el trabajo con refrigerantes, electricidad y combustión requiere técnicos cualificados y normativa aplicable.
-- No se documentan sesgos específicos del ajuste; hereda los sesgos del modelo base SmolLM2-1.7B, que no se detallan en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 25 de diciembre de 2026: no hay evidencia pública de validación por terceros.
-- La licencia Apache-2.0 permite uso comercial del modelo y sus derivados, siempre que se mantengan los avisos de licencia y atribución y se cumplan los términos de patentes y marcas del texto de la licencia.
-- No se documentan la longitud de contexto ni el vocabulario, lo que impide planificar despliegues con requisitos de ventana definidos.
-- Fecha de creación y actualización muy recientes (mismo día): la model card y el artefacto no han sido auditados independientemente.
+- Entrenamiento sintetico y plantillado: el propio autor advierte que el delta de F1 prueba aprendizaje sobre la distribucion sintetica de evaluacion, no dominio real de la materia HVAC.
+- Riesgo de alucinacion: un modelo de 1,7B puede ser fluido y a la vez incorrecto ("fluent and wrong"); cualquier dato critico debe verificarse en fuentes primarias.
+- Uso previsto solo educativo o de apoyo al estudio; el trabajo con refrigerantes, electricidad y combustion exige tecnicos cualificados y normativa aplicable.
+- Solo ingles: el modelo esta entrenado y etiquetado unicamente en idioma ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Longitud de contexto no documentada: no se publica la ventana de contexto efectiva del modelo ajustado, lo que limita planificar conversaciones largas o documentos extensos.
+- Cuantizacion unica: solo se ofrece Q4_K_M, sin variantes de mayor o menor precision que permitan ajustar calidad frente a recursos.
+- Tras el ajuste sobre un nicho muy estrecho, el modelo puede perder calidad en tareas generales en comparacion con el base SmolLM2-1.7B (no hay datos publicados sobre este punto).
+- Licencia Apache-2.0: permite uso comercial, pero persisten las obligaciones habituales de atribucion y de conservacion del aviso de licencia; conviene revisar el modelo base y las condiciones de terceros citadas en la model card.
+- La model card incluye solicitudes de donacion en criptomonedas (Bitcoin y Ethereum); son contenido del autor y no afectan al uso tecnico, pero conviene tratarlas con cautela.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-hvac-technician
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-hvac-technician
-- Pro kits del autor: https://drbrentallenjensen.gumroad.com
-- Modelo base: HuggingFaceTB/SmolLM2-1.7B (referenciado en la model card; no se ha proporcionado URL directa)
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-hvac-technician
+- Modelo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-hvac-technician
+- Modelo base HuggingFaceTB/SmolLM2-1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Packs de pago del autor (Gumroad): https://drbrentallenjensen.gumroad.com
+- Perfil del autor en Hugging Face: https://huggingface.co/ambitionmagician

@@ -5,10 +5,10 @@
   "author": "abacusai",
   "url": "https://huggingface.co/abacusai/Qwen4-35B-A3B-calibrated",
   "created_at": "2026-12-22T16:29:53.000Z",
-  "updated_at": "2026-12-29T18:53:33.000Z",
+  "updated_at": "2026-12-30T17:14:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [],
   "tags": [
@@ -19,6 +19,7 @@
     "hallucination",
     "calibration",
     "dial",
+    "image-text-to-text",
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:finetune:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abacusai/Smaug-Qwen4-35B-A3B-calibrated",
+  "renamed_at": "2026-12-31T07:36:50.241Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,56 +2,61 @@
 
 ## Resumen
 
-internlm3-8b-instruct-GGUF es la version cuantizada en formato GGUF del modelo conversacional internlm3-8b-instruct, publicada por el usuario ggufvault. El modelo base lo desarrolla el laboratorio InternLM (OpenGVLab/Shanghai AI Laboratory) y esta packageado aqui en cuatro variantes estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp para su despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+`ggufvault/internlm3-8b-instruct-GGUF` es una reedición cuantizada en formato GGUF del modelo instructivo `internlm/internlm3-8b-instruct`, desarrollado originalmente por Shanghai AI Laboratory (InternLM) y distribuido en cuantizaciones estáticas K-Quant por el usuario ggufvault. El paquete ofrece los ficheros Q8_0, Q6_K, Q5_K_M y Q4_K_M generados con llama.cpp, pensados para ejecución local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-Con 8,80 mil millones de parametros y una ventana de contexto maxima de 32.768 tokens, el modelo cubre el rango de LLM compactos de gama media-alta para tareas conversacionales, razonamiento, matematicas y generacion de codigo. En el benchmark de referencia del autor del modelo base destaca en tareas en chino (CMMLU 83,1), matematicas (MATH-500 83,0) e instrucciones (IFEval 79,3), superando a Qwen2.5-7B-Instruct y Llama3.1-8B-Instruct en varias categorias.
+El modelo base es un transformer causal de 8.804.241.408 parámetros (8,80 B) con arquitectura `InternLM3ForCausalLM`, ventana de contexto de 32.768 tokens, licencia Apache 2.0 y plantilla de chat ChatML. Su relevancia actual radica en que permite desplegar un modelo instructivo de tamaño medio en hardware de consumo con cuantizaciones de 4 a 8 bits, manteniendo las métricas del modelo original en razonamiento, matemáticas y conversación multilingüe.
 
-La relevancia de esta ficha es practica: permite desplegar un modelo de 8,8B en hardware de consumo mediante cuantizacion 4-8 bits, con licencia Apache 2.0 que habilita uso comercial sin restricciones de redistribucion, aunque con los riesgos habituales de las cuantizaciones y de una model card de tercero con pocos detalles de entrenamiento.
+La ficha se centra en el paquete cuantizado; los resultados de benchmarks listados corresponden a las cifras publicadas por el autor del modelo base antes de la cuantización, copiadas en la model card de este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | InternLM3ForCausalLM (transformer decoder-only) |
+| Arquitectura | Transformer causal, `InternLM3ForCausalLM` |
 | Parametros totales | 8.804.241.408 (8,80 B) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (static K-Quants con llama.cpp) |
-| Idiomas soportados | no disponibles en la metadata (el modelo base esta orientado a chino e ingles segun benchmarks) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (ademas del repo base en safetensors) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estáticos); las variantes iMatrix (IQ4_NL, IQ4_XS, IQ3_M, etc.) se publican en un repositorio aparte |
+| Idiomas soportados | No disponible en los metadatos del Hub |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 29,2 GB con todas las cuantizaciones) |
+
+Otros datos del repositorio: pipeline `text-generation`, librería declarada `transformers`, plantilla de chat ChatML copiada del modelo base, tokens de parada `<|im_end|>` y `<|im_start|>`, y 2.957 descargas registradas en el Hub.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo causal LM con la implementacion `InternLM3ForCausalLM`, de 8,8 mil millones de parametros y ventana de contexto de 32K tokens. La model card no detalla el numero de capas, dimensiones de atencion ni si emplea mecanismos como atencion lineal o decodificacion especulativa; esa informacion figura en la model card del modelo base, no en esta.
+El modelo base emplea una arquitectura transformer causal densa de tipo decoder-only con 8,80 B de parámetros y una ventana de contexto de 32.768 tokens. No se trata de un modelo MoE ni híbrido SSM: todos los parámetros participan en cada paso de inferencia. La model card del repositorio cuantizado no documenta detalles adicionales sobre atención (tipo de RoPE, GQA) ni sobre la composición del dataset de preentrenamiento del modelo original, más allá de la referencia a la model card de InternLM.
 
-El repositorio es una cuantizacion estatica K-Quant producida con llama.cpp, sin reentrenamiento de los pesos. Para la calibracion se empleo un corpus hibrido llamado `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, es decir, mezcla estratificada de chat multi-turno, tool calling, razonamiento matematico tipo chain-of-thought y codigo. No se documentan datos sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion disponible. Existe una variante paralela con cuantizaciones ponderadas iMatrix (`IQ4_NL`, `IQ4_XS`, `IQ3_M`) en `ggufvault/internlm3-8b-instruct-i1-GGUF`.
+Lo que sí está documentado en este repositorio es el proceso de cuantización: conversión mediante llama.cpp con cuantizaciones K-Quant estáticas y un corpus de calibración denominado `bartowski_v6` (GGUFVault v6 Hybrid), construido a partir de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo declarado de esa mezcla es estratificar la calibración en cuatro dominios (chat multiturno, llamada a herramientas, razonamiento matemático con cadena de pensamiento y fragmentos de código) para reducir la degradación de las cuantizaciones de 4 y 5 bits en uso instructivo. No se documenta en esta ficha el uso de RLHF, DPO u otras técnicas de alineación en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla ChatML (`<|im_start|>` / `<|im_end|>`), compatible con `--jinja`.
-- Razonamiento general, matematicas (MATH-500, AIME2024, GPQA-Diamond) y comprension lectora (DROP, HellaSwag).
-- Generacion de codigo (HumanEval 82,3 Pass@1, LiveCodeBench 17,8 Pass@1).
-- Seguimiento de instrucciones estricto (IFEval 79,3 Prompt-Strict).
-- Capacidad multilingue marcada por los benchmarks del modelo base: fuerte rendimiento en chino (CMMLU 83,1) e ingles (MMLU 76,6).
-- Conversacion de calidad segun AlpacaEval 2.0 (51,1 LC WinRate), WildBench (33,1) y MT-Bench-101 (8,59).
-- No se documentan en la informacion disponible capacidades de vision, audio ni modo "thinking" explicito; el modelo es exclusivamente texto.
+- Generación de texto conversacional con plantilla ChatML y soporte de rol de sistema.
+- Razonamiento y matemáticas: el modelo base reporta 83,0 en MATH-500 y 20,0 en AIME2024 (cifras marcadas con asterisco en la tabla del autor, sin nota explicativa en el material disponible).
+- Generación de código: 82,3 en HumanEval Pass@1 y 17,8 en LiveCodeBench (ventana 2407-2409, Pass@1).
+- Comprensión lectora y conocimiento general: MMLU 76,6, MMLU-Pro 57,6, DROP 83,1, HellaSwag 91,2.
+- Conocimiento en chino: CMMLU 83,1 en configuración zero-shot.
+- Seguimiento de instrucciones: IFEval 79,3 en prompt-strict.
+- Contexto largo: RULER con media de 87,9 entre 4K y 128K según la tabla del autor (la ventana declarada del modelo es de 32K).
+- Ejecución local mediante llama.cpp, Ollama, LM Studio y Jan, con motor GGUF estándar.
+- Llamada a herramientas: la existencia de `tools` en el tag list y la inclusión de tool calling en el corpus de calibración sugieren soporte, pero la model card no detalla el formato exacto de tool calling; conviene verificarlo antes de integrarlo en agentes.
+- Capacidades multimodales (visión, audio) e "thinking mode": no disponibles.
 
 ## Casos de uso
 
-- Asistente local de atencion al cliente: con 32K de contexto y plantilla ChatML, el modelo puede gestionar sesiones multi-turno prolongadas sobre documentacion de producto sin salir de la maquina del usuario, reduciendo costes y riesgo de fuga de datos.
-- Generador de codigo en editor o IDE local: la cuantizacion Q4_K_M cabe en una GPU de consumo y produce codigo utilizable (HumanEval 82,3 Pass@1) para autocompletado y explicacion de funciones en entornos offline.
-- Tutor de matematicas: MATH-500 83,0 y AIME2024 20,0 lo hacen adecuado para explicar paso a paso problemas de secundaria y primeros cursos universitarios en un chatbot de escritorio.
-- Chatbot bilingue chino-ingles: el fuerte CMMLU (83,1) permite asistencia en idioma chino donde la mayoria de LLM de 8B rinden peor, con calidad aceptable en ingles.
-- Generacion de documentacion tecnica y resumenes de codigo: el modelo sintetiza fragmentos de codigo y documentacion en batch aprovechando la ventana de 32K para leer modulos completos.
-- Prototipado de pipelines de agentes en local: pese a no documentarse tool calling explicito, la combinacion de ChatML y calidad de instrucciones (IFEval 79,3) permite integrarlo como backend en frameworks tipo LangChain/Open WebUI con prompts estructurados a mano.
-- Servidor de inferencia pequeno en Raspberry Pi o portatil: las variantes Q5_K_M y Q4_K_M via llama.cpp u Ollama permiten desplegar el modelo en CPU o GPU integrada sin cuentas en la nube.
+- Asistente conversacional local en puesto de trabajo: con 32K tokens de contexto y un Q5_K_M de ~6 GB, el modelo gestiona diálogos multiturno con historial largo sin depender de servicios en la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Generación de código asistida en el IDE: integrado vía Ollama o llama.cpp como backend de extensiones tipo Continue o similares; su HumanEval de 82,3 en el modelo base lo sitúa en el rango típico de modelos de 7-8 B para autocompletado y explicación de código.
+- Tutoría matemática en castellano o chino: la combinación de 83,0 en MATH-500 y 83,1 en CMMLU permite construir un asistente bilingüe de resolución paso a paso, con la precaución de verificar los cálculos más complejos.
+- Extracción y resumen de documentos largos: la ventana de 32K admite resumir contratos, informes técnicos o hilos de correo completos en una sola pasada, con salida estructurada mediante plantilla ChatML.
+- Clasificación y enrutado de tickets internos: las métricas de instrucciones (IFEval 79,3) lo hacen apto para prompts estrictos de formato, útil en pipelines de soporte donde el modelo devuelve etiquetas o JSON.
+- Prototipado de agentes con tool calling: la calibración incluyó ejemplos de tool calling, de modo que las cuantizaciones Q5_K_M y Q6_K conservan mejor ese comportamiento; sirve para prototipos de agentes de un solo paso o de pocos pasos en local.
+- Generación de datos sintéticos en chino: con CMMLU de 83,1, el modelo puede emplearse para ampliar corpus de entrenamiento o evaluación en árabe de idioma chino en proyectos de ajuste fino.
 
 ## Benchmarks y rendimiento
 
-Los resultados son los del modelo base `internlm/internlm3-8b-instruct` antes de cuantizar, copiados de su model card. Las cifras con asterisco (*) indican configuraciones especificas senaladas por el autor del modelo base.
+Cifras copiadas por la model card desde el repositorio del modelo base (pre-cuantización). No se han publicado mediciones específicas de las cuantizaciones GGUF en la información disponible.
 
-| Categoria | Benchmark | InternLM3-8B-Instruct | Qwen2.5-7B-Instruct | Llama3.1-8B-Instruct | GPT-4o-mini |
+| Categoría | Benchmark | InternLM3-8B-Instruct | Qwen2.5-7B-Instruct | Llama3.1-8B-Instruct | GPT-4o-mini (cerrado) |
 |---|---|---|---|---|---|
 | General | CMMLU (0-shot) | **83,1** | 75,8 | 53,9 | 66,0 |
 | General | MMLU (0-shot) | 76,6 | **76,8** | 71,8 | 82,7 |
@@ -62,56 +67,58 @@ Los resultados son los del modelo base `internlm/internlm3-8b-instruct` antes de
 | Razonamiento | KOR-Bench (0-shot) | **56,4** | 44,6 | 47,7 | 58,2 |
 | Matemáticas | MATH-500 (0-shot) | **83,0*** | 72,4 | 48,4 | 74,0 |
 | Matemáticas | AIME2024 (0-shot) | **20,0*** | 16,7 | 6,7 | 13,3 |
-| Código | LiveCodeBench (Pass@1) | **17,8** | 16,8 | 12,9 | 21,8 |
+| Código | LiveCodeBench (2407-2409 Pass@1) | **17,8** | 16,8 | 12,9 | 21,8 |
 | Código | HumanEval (Pass@1) | 82,3 | **85,4** | 72,0 | 86,6 |
 | Instrucciones | IFEval (Prompt-Strict) | **79,3** | 71,7 | 75,2 | 79,7 |
-| Contexto largo | RULER (4-128K media) | 87,9 | 81,4 | **88,5** | 90,7 |
+| Contexto largo | RULER (media 4-128K) | 87,9 | 81,4 | **88,5** | 90,7 |
 | Chat | AlpacaEval 2.0 (LC WinRate) | **51,1** | 30,3 | 25,0 | 50,7 |
 | Chat | WildBench (Raw Score) | **33,1** | 23,3 | 1,5 | 40,3 |
 | Chat | MT-Bench-101 (1-10) | **8,59** | 8,49 | 8,37 | 8,87 |
 
-No se han publicado benchmarks especificos de las cuatro cuantizaciones GGUF ni mediciones de degradacion por cuantizacion en la informacion disponible. Las cifras anteriores corresponden al modelo base sin cuantizar.
+Los asteriscos en MATH-500 y AIME2024 aparecen en la tabla original sin explicación en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada por cuantizacion (size del repo completo 29,2 GB, repartido entre variantes):
-  - Q8_0: aproximadamente 8,8-9,4 GB de pesos, mas overhead de atencion y KV cache (en torno a 1,5-3 GB extra con 32K de contexto).
-  - Q6_K: aproximadamente 6,5-7 GB de pesos.
-  - Q5_K_M: aproximadamente 5,5-5,9 GB de pesos.
-  - Q4_K_M: aproximadamente 4,8-5,1 GB de pesos, la opcion mas popular para GPUs de 8 GB.
-- GPU recomendadas: A100 40GB, H100, RTX 4090 (24 GB) y RTX 4080 para contexto completo comodo; las cuantizaciones Q4_K_M y Q5_K_M caben en GPUs de consumo con 8 GB (RTX 3060, RTX 4060, RTX 4070) si se limita el contexto.
-- Tambien cabe en GPUs integradas y CPU con suficiente RAM: Q4_K_M corre en portatiles con 8-16 GB de RAM a velocidad de decodificacion reducida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (plantilla ChatML `--jinja`), y servidores GGUF compatibles. No se documenta despliegue con vLLM ni TGI para esta variante GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia general de un 8B Q4_K_M en llama.cpp, se esperan decenas de tokens por segundo en GPU de consumo, pero no hay medida oficial publicada.
+- VRAM aproximada para inferencia (solo pesos, más overhead de contexto KV): Q8_0 ~9,4 GB; Q6_K ~7,2 GB; Q5_K_M ~6,0 GB; Q4_K_M ~5,0 GB. Con ventana de 32K el KV cache añade entre 2 y 4 GB adicionales según configuraciones de cuantización del cache.
+- GPU recomendadas: A100 40 GB o H100 para servir con contexto máximo y lotes; RTX 4090 (24 GB) para uso individual con rendimiento alto; RTX 3090/4080 (16-24 GB) para Q6_K/Q8_0 con contexto amplio.
+- GPU de consumo: cabe en tarjetas de 8 GB con Q4_K_M y contexto moderado; en 12 GB se puede usar Q5_K_M o Q6_K con ventana más limitada.
+- CPU y Apple Silicon: llama.cpp y Ollama permiten ejecución parcialmente en CPU o con memoria unificada en Mac de 16 GB o más; el rendimiento cae respecto a GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama, LM Studio, Jan, Open WebUI. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo TGI; vLLM no está listado en el repositorio, aunque puede requerir un formato distinto al GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada; dependerán de la cuantización, la GPU y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Comentario |
+| Modelo | Parámetros | Contexto | Licencia | Formato GGUF | Notas |
 |---|---|---|---|---|---|
-| internlm3-8b-instruct (esta ficha) | 8,80 B | 32K | Apache 2.0 | Q8_0 / Q6_K / Q5_K_M / Q4_K_M | Fuerte en chino, matematicas e instrucciones; buenas cifras en AlpacaEval y MATCH-500 |
-| Qwen2.5-7B-Instruct | 7 B aprox. | 128K segun su model card | Apache 2.0 | Si, ampliamente disponible | Mejor HumanEval (85,4) y MMLU (76,8); referencia habitual para 7-8B |
-| Llama3.1-8B-Instruct | 8 B aprox. | 128K | Llama 3.1 Community License (uso comercial con restricciones) | Si | Mejor RULER (88,5) en la tabla, pero peor en chat y matematicas segun los datos del base model |
-| Llama3.1-8B-Instruct | 8 B aprox. | 128K | Llama 3.1 Community License | Si | Alternativa popular en despliegues locales; calidad conversacional inferior segun AlpacaEval (25,0) |
+| InternLM3-8B-Instruct (este paquete) | 8,80 B | 32.768 | Apache 2.0 | Sí (Q8_0 a Q4_K_M) | Mejor en CMMLU, MATH-500 y chat según tabla del autor |
+| Qwen2.5-7B-Instruct | ~7,6 B | 131.072 (modelo original) | Apache 2.0 | Disponible por terceros | Superior en MMLU (76,8) y HumanEval (85,4); peor en chat (AlpacaEval 30,3) |
+| Llama 3.1-8B-Instruct | 8,03 B | 131.072 | Llama 3.1 Community License | Disponible por terceros | Mejor en RULER (88,5); peor en CMMLU (53,9) y matemáticas (MATH-500 48,4); licencia con condiciones de uso |
+| GPT-4o-mini | No disponible | No disponible | Propietaria | No | Referencia cerrada; supera al modelo en MMLU (82,7) y LiveCodeBench (21,8) |
 
-Nota: los datos de Qwen2.5-7B y Llama3.1-8B provienen de la tabla del modelo base; su disponibilidad GGUF concreta depende del ecosistema habitual (bartowski, TheBloke, etc.) y no se ha verificado en esta ficha.
+No se dispone de comparativa específica de las cuantizaciones GGUF de este repositorio frente a las de otros autores (por ejemplo, las variantes iMatrix del propio ggufvault), salvo que estas últimas existen en un repositorio separado.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q4_K_M y Q5_K_M degrada la calidad respecto al modelo base en prompts delicados (matematicas, codigo de baja frecuencia); las cifras de la tabla son del modelo sin cuantizar.
-- Riesgo de alucinacion inherente a un modelo de 8B: no hay datos publicados sobre tasas de alucinacion en produccion.
-- Ventana de 32K frente a los 128K de Qwen2.5-7B y Llama3.1-8B: si la aplicacion exige contexto largo, esta ficha queda por detras.
-- La model card del repositorio GGUF no detalla idiomas oficialmente soportados; el sesgo hacia chino e ingles se infiere de los benchmarks, en detrimento del espanol y otras lenguas.
-- Licencia Apache 2.0 permite uso comercial, redistribucion y modificacion sin obligaciones de atribucion adicionales mas alla del aviso de licencia. No obstante, es una cuantizacion de tercero: la continuidad del mantenimiento depende de ggufvault, no del equipo InternLM.
-- El repositorio tiene 0 likes y unas 2.405 descargas en la fecha de consulta (2026-12-28), por lo que no existe aun validacion comunitaria amplia.
-- El modelo base tiene `custom_code` como requisito de dependencia en transformers; para uso GGUF con llama.cpp este requisito no afecta.
-- No se documentan capacidades de tool calling ni de agentes, aunque la plantilla ChatML permite implementar prompt-side function calling manual; la ausencia de datos oficiales limita los casos de uso agenticos productivos.
+- Las cifras de benchmarks corresponden al modelo base en precisión completa; las cuantizaciones Q4_K_M y Q5_K_M pueden degradar especialmente matemáticas y código, por lo que conviene validar la cuantización elegida con el caso de uso real.
+- El asterisco en MATH-500 (83,0) y AIME2024 (20,0) no está explicado en la model card; probablemente indique uso de cadena de pensamiento o evaluaciones asistidas, pero no puede confirmarse con la información disponible.
+- Idiomas soportados no declarados en los metadatos; la presencia de CMMLU sugiere buen rendimiento en chino e inglés, pero no hay garantía de calidad en castellano, y menos en producción.
+- Riesgo de alucinación: como todo modelo de 8 B, puede inventar citas, datos y APIs, especialmente en código y matemáticas avanzadas; se recomienda verificación humana o herramientas externas.
+- Contexto: aunque la tabla del autor reporta RULER hasta 128K, la ventana declarada del modelo es de 32.768 tokens; no se debe asumir soporte fiable por encima de ese límite.
+- Licencia Apache 2.0 del modelo base: permisiva para uso comercial, pero conviene verificar los términos originales del repositorio de InternLM (avisos de marca y atribución).
+- Tool calling no documentado con formato concreto: si se va a usar en agentes, es necesario probar el formato y fijar el parser en el cliente.
+- La model card incluye la etiqueta `custom_code`, lo que advierte que el despliegue con `transformers` requiere `trust_remote_code=True`; con GGUF y llama.cpp ese punto no aplica.
+- Sin datos de latencia ni throughput publicados, por lo que las estimaciones de capacidad en producción deben medirse en el hardware objetivo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/internlm3-8b-instruct-GGUF
+- Repositorio del modelo cuantizado: https://huggingface.co/ggufvault/internlm3-8b-instruct-GGUF
 - Modelo base: https://huggingface.co/internlm/internlm3-8b-instruct
-- Cuantizaciones ponderadas iMatrix (IQ): https://huggingface.co/ggufvault/internlm3-8b-instruct-i1-GGUF
-- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
-- logos y assets del autor: https://huggingface.co/datasets/ggufvault/brand-assets
+- Cuantizaciones iMatrix del mismo autor: https://huggingface.co/ggufvault/internlm3-8b-instruct-i1-GGUF
+- Perfil del autor ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Benchmarks y graficas del modelo base (recursos citados en la model card): https://github.com/InternLM/InternLM
+- Ollama: https://ollama.com
+- LM Studio: https://lmstudio.ai
+- Open WebUI: https://github.com/open-webui/open-webui
+- Dataset de calibración OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset Python Code Instructions 18k: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

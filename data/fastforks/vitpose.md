@@ -2,104 +2,115 @@
 
 ## Resumen
 
-ViTPose es un modelo de estimación de pose humana 2D en imágenes, presentado por Xu et al. en 2022 y empaquetado en el repositorio `fastforks/vitpose` como una ficha de modelo sin pesos propios. La arquitectura sigue un esquema top-down: un detector de personas (por ejemplo, `fastforks.detection`) proporciona cajas delimitadoras, cada caja se recorta a 256 x 192 píxeles y un codificador ViT plano, junto con un decodificador ligero de deconvolución o bilineal, devuelve los 17 keypoints del esqueleto COCO con decodificación subpíxel DARK.
+ViTPose es un modelo de estimacion de pose humana 2D en imagenes, publicado originalmente por Xu et al. en 2022, que combina un encoder ViT (Vision Transformer) estandar con un decoder ligero de deconvolucion o bilineal. La variante ViTPose++ entrena un unico backbone sobre seis conjuntos de datos de pose mediante expertos MLP especificos por dataset. El repositorio `fastforks/vitpose` es una integracion de esos pesos en la libreria `fastforks`, con soporte para backends `portable` y `kernels` acelerado por CUDA.
 
-La familia incluye dos variantes: ViTPose, entrenada sobre COCO 2017, y ViTPose++, que entrena un único backbone sobre seis conjuntos de datos de pose con expertos MLP por conjunto. Los tamaños disponibles van desde `small` hasta `huge`, con pesos publicados por el equipo original en repositorios de `usyd-community` bajo licencia Apache-2.0. El repositorio `fastforks` actúa como capa de integración: descarga los pesos de los autores, verifica su SHA-256 y expone una API portable con backends `portable` y `kernels`.
+El modelo sigue un enfoque top-down: recibe una imagen RGB y una caja delimitadora por persona, recorta cada persona a 256 x 192 y devuelve 17 keypoints COCO con decodificacion subpixel DARK. Es relevante para desarrolladores que necesitan un estimador de pose rapido y con licencia permisiva (Apache-2.0) en GPU de consumo, ya que la version `vitpose-plus-small` procesa una imagen 1080x1920 en 3,76 ms con el backend `kernels` en una RTX 5060 Ti de 16 GB.
 
-La relevancia actual reside en su rendimiento y eficiencia: en pruebas sintéticas a 1080x1920, el backend `kernels` alcanza hasta 17,2x de aceleración frente a la implementación original en fp32 para la variante `small`, con un pico de memoria de 145 MiB. Esto lo hace viable para pipelines de visión en tiempo real sobre GPU de consumo.
+El repositorio no aloja pesos: la libreria `fastforks` descarga los ficheros de los repositorios de los autores (`usyd-community`) y verifica su integridad mediante SHA-256. El modelo no esta orientado a generacion de texto ni a tareas linguisticas; su ambito es exclusivamente la deteccion de keypoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT plano (top-down) con decodificador de deconvolucion o bilineal |
-| Parametros totales | no disponible (variantes small, base, large, huge; cifras por variante no publicadas) |
-| Parametros activos | no aplica (no es MoE; ViTPose++ usa expertos MLP por dataset, no por token) |
-| Longitud de contexto | no aplica (modelo de vision; entrada H x W >= 32, multiple de 32) |
-| Tipos de cuantizacion | fp32 y fp16 documentados; otras no disponibles |
-| Idiomas soportados | no aplica (vision; sin capacidades linguisticas) |
-| Licencia | Apache-2.0 (pesos y codigo) |
+| Arquitectura | Vision Transformer (ViT) top-down con decoder de deconvolucion o bilineal; ViTPose++ con expertos MLP por dataset |
+| Parametros totales | no disponible (variantes small, base, large y huge; cifras concretas no publicadas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (entrada de imagen de cualquier H x W >= 32, rellenada a multiplo de 32) |
+| Tipos de cuantizacion | no disponible (fp32 y fp16 reportados en pruebas de rendimiento) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Apache-2.0 (codigo y pesos de las variantes listadas) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-ViTPose emplea un codificador ViT estándar sin modificaciones estructurales sobre el que se añade un decodificador ligero que produce mapas de calor de keypoints. La variante ViTPose++ comparte un único backbone entrenado conjuntamente sobre seis conjuntos de datos de pose, con cabezas MLP específicas por conjunto que actúan como expertos. La entrada es una imagen RGB junto con una caja por persona; cada recorte se redimensiona a 256 x 192 y se procesa para devolver los 17 keypoints COCO con puntuaciones de confianza. La decodificación subpíxel DARK mejora la precisión de las coordenadas finales.
+ViTPose emplea un encoder ViT estandar seguido de un decoder ligero que puede ser de deconvolucion o bilineal (variante `-simple`). La salida son mapas de calor que se convierten en keypoints mediante decodificacion subpixel DARK. ViTPose++ amplia el enfoque entrenando un unico backbone sobre seis conjuntos de datos de pose, con expertos MLP por dataset que permiten especializacion sin duplicar el encoder. Existen variantes de backbone small, base, large y huge, todas bajo arquitectura ViT plano.
 
-El entrenamiento utiliza COCO 2017 (anotaciones de instancias y keypoints) e ImageNet-1k para la inicialización del ViT mediante preentrenamiento MAE. No se documenta en la información disponible el número exacto de tokens de entrenamiento ni el uso de RLHF o DPO (no aplicables a esta tarea). La innovación destacable es la integración en `fastforks` con dos backends: `portable`, que mapea recortes a mapas de calor de forma genérica, y `kernels`, que aplica kernels optimizados y logra aceleraciones de hasta 17,2x frente a la implementación original en fp32.
+El entrenamiento utiliza COCO 2017 (anotaciones de instancias) e ImageNet-1k (ILSVRC 2012), con el ViT inicializado a partir de preentrenamiento MAE en ImageNet-1k. No se reportan en la informacion disponible detalles sobre RLHF, DPO ni otras tecnicas de alineacion, al no tratarse de un modelo generativo de lenguaje. La innovacion practica del paquete `fastforks` es la exposicion de un `module()` portable que mapea recortes a mapas de calor, junto con kernels CUDA optimizados que reducen la latencia hasta 27,7 veces frente a la implementacion original en el caso de `vitpose-plus-small`.
 
 ## Capacidades
 
-- Detección de pose humana 2D top-down con 17 keypoints COCO por persona.
-- Salida de keypoints, puntuaciones de confianza, cajas y scores por persona.
-- Procesamiento por lotes de múltiples personas en una misma imagen mediante cajas independientes.
-- Entrada de cualquier resolución H x W >= 32, con padding a múltiplo de 32; probado hasta 3000x4000.
-- Backend `portable` para portabilidad y backend `kernels` para máximo rendimiento.
-- Compatibilidad con `torch.compile` y TensorRT (fp16) según la model card.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües (es un modelo puramente visual).
+- Estimacion de pose humana 2D top-down con 17 keypoints COCO y puntuaciones de confianza por keypoint.
+- Decodificacion subpixel DARK para mayor precision en la localizacion de articulaciones.
+- Entrada de una imagen RGB y una caja por persona; salida de `keypoints`, `keypoint_scores`, `boxes` y `scores`.
+- Soporte de integracion con `fastforks.detection` para obtener las cajas de persona.
+- Backends `portable` y `kernels` (este ultimo con kernels CUDA).
+- Modelos de malla corporal (`sam-3d-body-dinov3-h` y `gem-x-body`) para colocar personas en camara mediante `intrinsics=K`.
+- Sin capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Análisis deportivo automatizado: el modelo recibe fotogramas de vídeo y cajas de jugadores para extraer esqueletos y calcular ángulos articulares; su latencia de 6-12 ms por frame en `kernels` permite procesamiento en tiempo real.
-- Monitorización de ergonomía en puestos de trabajo: con una cámara fija y detección de personas previa, se estiman posturas para alertar de posiciones de riesgo, aprovechando el bajo consumo de memoria (145-274 MiB en variantes small y base).
-- Animación y captura de movimiento: extracción de keypoints de actores para retargeting en motores 3D, usando la variante `plus-huge` cuando se requiere máxima precisión.
-- Seguridad y análisis de multitudes: conteo y seguimiento de personas con pose estimada en imágenes de alta resolución (hasta 3000x4000 probado), útil para detectar caídas o aglomeraciones.
-- Rehabilitación y fisioterapia: seguimiento de ejercicios comparando keypoints contra patrones de referencia, con la variante `plus-base` como equilibrio entre precisión y coste.
-- Preprocesado para modelos de acción: generación de secuencias de esqueletos que alimentan clasificadores de acción o gestos en pipelines de vídeo.
-- Investigación en visión por computador: reproducción de resultados ViTPose/ViTPose++ con pesos verificados por SHA-256 y backends comparables para experimentos de eficiencia.
+- Analisis deportivo: seguimiento de articulaciones en video 1080x1920 a menos de 10 ms por fotograma con `vitpose-plus-base` y backend `kernels`, adecuado para analisis de tecnica en tiempo real.
+- Vigilancia de seguridad industrial: deteccion de posturas de riesgo (caidas, posturas forzadas) integrando el modelo tras un detector de personas; su licencia Apache-2.0 permite uso comercial.
+- Rehabilitacion y fisioterapia: cuantificacion de rangos de movimiento articulares en sesiones grabadas, aprovechando los 17 keypoints con confianza y la precision subpixel DARK.
+- Animacion y captura de movimiento: extraccion de esqueletos 2D por persona para pipelines de animacion o avatares, con recortes de 256 x 192 que reducen el coste computacional.
+- Interaccion hombre-maquina: control gestual o postural en aplicaciones de escritorio, usando `vitpose-plus-small` (3,76 ms por imagen 1080x1920) en GPU de consumo.
+- Analisis de imagenes de alta resolucion: el modelo acepta hasta 3000x4000 con un pico de 4,4 a 5,5 GiB en fp16, util para fotografia deportiva o medica de gran formato.
+- Reconstruccion 3D aproximada: combinacion con los modelos de malla corporal y parametros intrinsecos de camara para situar personas en el espacio.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en pose sintética a 1080x1920 (tiempos en ms, memoria en MiB):
+No se han publicado resultados de benchmarks de precision (AP, MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Si se reportan mediciones de velocidad y memoria en una RTX 5060 Ti de 16 GB con imagen sintetica 1080x1920:
 
-| Modelo | Original fp32 | Original | Portable | Kernels | Aceleración vs original | Pico memoria (portable) |
+| Modelo | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Peak memoria portable (MiB) | Peak memoria kernels (MiB) |
+|---|---|---|---|---|---|
+| `vitpose-base` | 139 | 17,4 | 9,18 | 299 / 322 | 256 / 282 |
+| `vitpose-base-simple` | 145 | 17,6 | 8,60 | 312 / 342 | 281 / 304 |
+| `vitpose-plus-base` | 162 | 17,4 | 9,15 | 299 / 322 | 265 / 304 |
+| `vitpose-plus-huge` | 610 | 102 | 55,7 | 1382 / 1424 | 1335 / 1364 |
+| `vitpose-plus-large` | 331 | 52,3 | 28,1 | 736 / 762 | 691 / 722 |
+| `vitpose-plus-small` | 120 | 7,37 | 3,76 | 172 / 238 | 120 / 158 |
+
+Tiempos de carga y primera llamada (segundos):
+
+| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
 |---|---|---|---|---|---|---|
-| vitpose-base | 139 | 105 | 17,8 | 12,0 | 8,8x | 299 / 322 |
-| vitpose-base-simple | 145 | 109 | 18,1 | 12,1 | 9,0x | 312 / 342 |
-| vitpose-plus-base | 162 | 113 | 17,9 | 11,9 | 9,5x | 299 / 322 |
-| vitpose-plus-huge | 610 | 242 | 102 | 62,5 | 3,9x | 1382 / 1424 |
-| vitpose-plus-large | 331 | 165 | 53,7 | 33,2 | 5,0x | 1014 / 1062 |
-| vitpose-plus-small | 120 | 104 | 7,83 | 6,05 | 17,2x | 164 / 196 |
-
-No se han publicado resultados de benchmarks de precisión (AP en COCO, MPJPE, etc.) en la información disponible.
+| `vitpose-base` | 0,16 | 0,17 | 0,26 | 0,33 | 0,42 | 0,26 |
+| `vitpose-base-simple` | 0,15 | 0,16 | 0,17 | 0,17 | 0,49 | 0,38 |
+| `vitpose-plus-base` | 0,19 | 0,17 | 0,25 | 0,12 | 0,41 | 0,25 |
+| `vitpose-plus-huge` | 0,65 | 1,04 | 0,51 | 0,25 | 0,43 | 0,34 |
+| `vitpose-plus-large` | 0,41 | 0,32 | 0,41 | 0,17 | 0,40 | 0,28 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 145-364 MiB en `kernels` para variantes small y base; 706-1406 MiB para large y huge; hasta 5,5 GiB en fp16 a 3000x4000 con `plus-huge`.
-- GPU recomendadas: cualquier GPU CUDA con al menos 2 GB; RTX 5060 Ti 16 GB es la referencia de las pruebas. A100 y H100 sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, desde GTX 1650 o superior para variantes small/base; RTX 3060 12 GB o superior para huge a resoluciones altas.
-- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels`, `torch.compile`, TensorRT fp16 y exportación ONNX.
-- Latencia: 6,05 ms (plus-small) a 62,5 ms (plus-huge) por frame a 1080x1920 con `kernels`; primera llamada entre 0,34 y 0,50 s; carga entre 0,71 y 2,69 s.
+- VRAM estimada en inferencia (fp16, imagen 1080x1920): entre 120 y 282 MiB en `vitpose-plus-small` y `vitpose-base` con backend `kernels`; hasta 1335 MiB en `vitpose-plus-huge`.
+- Imagenes de 3000x4000 en fp16: pico de 4,4 GiB (`vitpose-plus-small`) a 5,5 GiB (`vitpose-plus-huge`) en backend portable.
+- GPU recomendadas: RTX 5060 Ti 16 GB es la GPU de referencia de las mediciones; cualquier GPU CUDA con al menos 2-6 GB libres es suficiente para las variantes small y base.
+- Cabe en GPU de consumo: si, todas las variantes caben en GPUs consumer con 8 GB o mas, incluidas RTX 3060, RTX 4060 y RTX 4090.
+- Opciones de despliegue: libreria `fastforks` con backends `portable` (PyTorch) y `kernels` (CUDA); no se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: 3,76 ms por imagen 1080x1920 con `vitpose-plus-small` y backend `kernels` (unas 266 imagenes por segundo en esa GPU); 9,18 ms con `vitpose-base`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ViTPose (fastforks) | small a huge (cifras no publicadas) | H x W >= 32, probado 3000x4000 | 6-62 ms por frame en kernels | Apache-2.0 | Hugging Face (pesos en usyd-community) |
-| MMPose (RTMPose, etc.) | no disponible | no disponible | no disponible | Apache-2.0 | OpenMMLab |
-| MediaPipe Pose | no disponible | imagen fija | no disponible | Apache-2.0 | Google |
-| YOLOv8-pose | no disponible | 640x640 | no disponible | AGPL-3.0 | Ultralytics |
+No se dispone de datos de rendimiento (AP) de ViTPose en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa fiable con alternativas como HRNet, HRFormer o RTMPose. A nivel de disponibilidad:
 
-No se dispone de datos comparativos de precisión en la información proporcionada; la comparación se limita a licencia y disponibilidad.
+| Modelo | Parametros | Contexto/entrada | Licencia | Formato |
+|---|---|---|---|---|
+| ViTPose (fastforks) | no disponible | imagen H x W >= 32 | Apache-2.0 | safetensors |
+| Alternativas (HRNet, HRFormer, RTMPose) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo top-down: requiere un detector de personas previo; errores en las cajas degradan la estimación de keypoints.
-- Solo detecta las 17 articulaciones del esqueleto COCO; no cubre keypoints faciales detallados ni manos.
-- Riesgo de fallo en oclusiones severas, poses extremas o personas muy pequeñas en la imagen.
-- No es un modelo generativo: no produce texto ni razonamiento; no aplica el riesgo de alucinación lingüística.
-- La licencia Apache-2.0 permite uso comercial, pero la model card advierte que el paquete original es de uso de investigación y recomienda revisar las cadenas de licencia antes de otros usos.
-- El repositorio `fastforks/vitpose` no aloja pesos; la disponibilidad depende de los repositorios de `usyd-community` y de la verificación SHA-256.
-- Sin datos publicados de sesgos demográficos ni de robustez en dominios distintos a COCO.
+- Modelo exclusivamente de vision: no procesa texto ni tiene capacidades linguisticas, de razonamiento o de generacion.
+- Enfoque top-down: requiere cajas de persona previas; los errores del detector se propagan a los keypoints.
+- No se han publicado metricas de precision (AP) en la informacion disponible; conviene validar el rendimiento en el dominio objetivo antes de produccion.
+- El repositorio `fastforks/vitpose` no aloja pesos: depende de la descarga desde `usyd-community` y de la verificacion SHA-256; un fallo de red o de integridad impide la carga.
+- La model card indica que el codigo original se registra como paquete de uso de investigacion; aunque la licencia declarada es Apache-2.0, conviene revisar los ficheros `LICENSE` antes de usos distintos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse con COCO e ImageNet, es esperable un sesgo hacia las distribuciones de esos datasets.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de keypoints espurios en oclusiones o recortes de baja resolucion.
+- Entrada minima de 32 x 32 píxeles rellenada a multiplo de 32; imagenes muy pequenas o recortes degradados reducen la precision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fastforks/vitpose
-- Repositorio de código: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Pesos ViTPose base: https://huggingface.co/usyd-community/vitpose-base
-- Pesos ViTPose base simple: https://huggingface.co/usyd-community/vitpose-base-simple
-- Pesos ViTPose++ base: https://huggingface.co/usyd-community/vitpose-plus-base
-- Pesos ViTPose++ small: https://huggingface.co/usyd-community/vitpose-plus-small
-- Pesos ViTPose++ large: https://huggingface.co/usyd-community/vitpose-plus-large
-- Pesos ViTPose++ huge: https://huggingface.co/usyd-community/vitpose-plus-huge
-- Código original de referencia: https://github.com/huggingface/transformers (v4.57.1)
+- Repositorio en Hugging Face: https://huggingface.co/fastforks/vitpose
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Codigo original: https://github.com/huggingface/transformers (etiqueta `v4.57.1`)
+- Pesos `vitpose-base`: https://huggingface.co/usyd-community/vitpose-base
+- Pesos `vitpose-base-simple`: https://huggingface.co/usyd-community/vitpose-base-simple
+- Pesos `vitpose-plus-base`: https://huggingface.co/usyd-community/vitpose-plus-base
+- Pesos `vitpose-plus-huge`: https://huggingface.co/usyd-community/vitpose-plus-huge
+- Pesos `vitpose-plus-large`: https://huggingface.co/usyd-community/vitpose-plus-large
+- Pesos `vitpose-plus-small`: https://huggingface.co/usyd-community/vitpose-plus-small
+- Fichero de hashes SHA-256: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/pose/models/vitpose/card.toml
+- Evidencia de licencia: https://huggingface.co/usyd-community/vitpose-base-simple
+- Paper ViTPose (Xu et al. 2022): no disponible como enlace en la informacion proporcionada

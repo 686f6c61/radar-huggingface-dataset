@@ -2,128 +2,121 @@
 
 ## Resumen
 
-Lemonbuds/T-Qwen3.8-Flash-Next-CPU-LLMs no es un modelo de pesos, sino la ficha descriptiva de un motor de inferencia en C++ («CPU-LLMs engine») que ejecuta T-Qwen3.8-Flash-Next, una cuantizacion ternaria del modelo Qwen 3.8 Flash Next de Alibaba Cloud preparada por TernaryNet. El objetivo es ejecutar un modelo de arquitectura MoE de 126B de parametros en un ordenador corriente, sin GPU y con solo entre 5,5 y 11 GB de memoria, manteniendo en el SSD la mayor parte de los pesos y leyendo bajo demanda solo los expertos que necesita cada token.
+T-Qwen3.8-Flash-Next con el motor CPU-LLMs es un repositorio de Lemonbuds que no contiene pesos: describe un motor en C++ con Python que ejecuta el modelo ternario T-Qwen3.8-Flash-Next de TernaryNet (126B de parametros, derivado de Qwen 3.8 Flash Next de Alibaba Cloud) sobre CPU, sin GPU y con entre 5,5 y 11 GB de memoria RAM. La mayor parte de los pesos permanece en la SSD y el motor lee bajo demanda las filas necesarias para cada token, lo que permite ejecutar un modelo MoE de 126B en un Apple M1 Max o en un Xeon con AMX.
 
-Segun la model card, el modelo base Qwen 3.8 Flash Next es una arquitectura MoE de 126B de parametros, cuantizada a pesos ternarios (de tres y cinco valores) por TernaryNet, con soporte de contexte largo (probado hasta 131.072 tokens) y decodificación especulativa. El motor de Lemonbuds incorpora una conversion propia que redondea la capa de prediccion a 27 valores, y ofrece opciones como `--late --prefer 0.2` para acelerar la escritura a costa de una variacion minima de perdida (0,01 sobre 1,02).
+El relevante tecnico esta en combinar cuantizacion ternaria (pesos de tres y cinco valores), lectura selectiva de expertos desde disco y decodificacion especulativa con una capa de prediccion redondeada a 27 valores. Con 11 GB de memoria y un SSD rapido de unos 2,4 GB/s se miden 13,2 y 13,9 tokens por segundo en historia y codigo en M1 Max, y 12,4 y 13,0 en el servidor Xeon; el cuello de botella es el ancho de banda del disco.
 
-La relevancia ahora es que demuestra inferencia viable de un modelo de 126B en hardware consumer y en servidores sin GPU, lo que abre el uso de modelos de gran tamano en entornos con poca VRAM y una SSD rapida, a cambio de un rendimiento lento (entre 7 y 14 tokens por segundo en las configuraciones medidas).
+El modelo resuelve, segun las mediciones del autor, 33 de 40 problemas de LiveCodeBench v6 (82,5 %) con thinking a esfuerzo medio, aunque con una media de 9.185 tokens y 981 segundos por respuesta. Es, por tanto, una propuesta para tareas por lotes o en segundo plano donde el coste por token importa mas que la latencia interactiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según tags: `moe`); familia Qwen 3.8 Flash Next |
-| Parametros totales | 126B (según el titulo y texto de la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens probados; TernaryNet reporta soluciones con respuestas de hasta 262.144 tokens |
-| Tipos de cuantizacion | Ternaria: pesos de tres y cinco valores (T-Qwen3.8-Flash-Next); capa de prediccion redondeada a 27 valores por el conversor |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Motor: Apache 2.0. Modelo: `qwen-community-1.0` (leer antes de uso comercial) |
-| Formato de pesos | GGUF (repositorio `T-Qwen3.8-Flash-Next-GGUF` de TernaryNet); este repo no contiene pesos |
+| Arquitectura | Transformer MoE (modelo base Qwen 3.8 Flash Next) con pesos ternarios (tres y cinco valores) |
+| Parametros totales | 126 mil millones (126B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 131.072 tokens probados en la model card; TernaryNet reporta respuestas de hasta 262.144 tokens |
+| Tipos de cuantizacion | Pesos ternarios de tres y cinco valores (formato propio de TernaryNet); capa de prediccion redondeada a 27 valores por el conversor |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Motor: Apache 2.0. Modelo: qwen-community-1.0 |
+| Formato de pesos | GGUF en el repositorio de TernaryNet; el motor de Lemonbuds convierte los ficheros a su propio formato |
+| Tamano del repositorio | 0,0 GB (la pagina no aloja pesos) |
+| Disco requerido | 71 GB libres en una SSD rapida |
+| Requisitos de software | Linux o Mac con Apple Silicon, g++ 13 o clang 18+, Python 3.9+, numpy y tokenizers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen 3.8 Flash Next es una arquitectura MoE (Mixture of Experts) de 126B de parametros, propiedad de Alibaba Cloud. La cuantizacion ternaria T-Qwen3.8-Flash-Next de TernaryNet convierte los pesos a valores de tres y cinco valores, lo que reduce drasticamente el tamano en disco y la huella en memoria a costa de una ligera perdida de precision. Esta ficha no describe el regimen de entrenamiento, los datos empleados ni si hubo RLHF o DPO: no disponible.
+El modelo subyacente es Qwen 3.8 Flash Next de Alibaba Cloud, un transformer MoE que TernaryNet reentrena o convierte a pesos de tres y cinco valores. El repositorio de Lemonbuds no reentrena el modelo: implementa un motor de inferencia en C++ que mantiene la mayor parte de los pesos en disco y carga bajo demanda las filas de las matrices de expertos que necesita cada token. Incluye tambien decodificacion especulativa con una capa de prediccion (guessing layer) cuyos pesos redondea el conversor a 27 valores, lo que afecta a la velocidad pero no a las palabras generadas. Las etiquetas de razonamiento (etiquetas think) del modelo original se mantienen, con niveles de esfuerzo controlables (se midio con esfuerzo medio).
 
-El motor CPU-LLMs de Lemonbuds se ejecuta en Linux o macOS con procesador Apple, compilador C++ (g++ 13, clang 18 o superior) y Python 3.9 o superior, y requiere 71 GB libres en una SSD rapida. Los pesos permanecen en disco y el motor lee solo lo que necesita cada token, almacenando en memoria solo una parte de los expertos. Incluye ademas opciones de decodificacion especulativa mediante `--late --prefer 0.2`, que acelera la salida entre un 20 % y un 40 % a cambio de variabilidad en las palabras generadas.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO, porque el repositorio no incluye la model card de TernaryNet ni la de Qwen. El autor indica que los pesos y la tabla de grupos de palabras provienen de TernaryNet, que a su vez parte de Qwen 3.8 Flash Next; el motor no esta aprobado ni avalado por ninguno de los dos.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Razonamiento y resolucion de problemas de programacion (LiveCodeBench v6).
-- Codigo: soporte demostrado en tareas de programacion tipo LiveCodeBench.
-- Contexto muy largo (hasta 131.072 tokens probados en servidor; hasta 262.144 segun TernaryNet).
-- Modo de razonamiento «thinking» con esfuerzo configurable (probado a esfuerzo medio, con pensamiento de hasta 28.000 tokens).
-- Decodificacion especulativa en el motor (opcional).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Multilingüe: solo ingles.
-- Vision: no (la model card indica que la parte de imagen del original no esta incluida).
-- Audio: no.
+- Generacion de texto en ingles con el modo thinking del modelo original y niveles de esfuerzo configurables.
+- Generacion de codigo: el unico benchmark medido es LiveCodeBench v6, orientado a codigo competitivo.
+- Razonamiento de largo alcance: respuestas con media de 9.185 tokens y pensamientos de hasta 28.000 tokens.
+- Contexto largo: lectura de documentos de 131.072 tokens antes de generar, con escritura posterior a 8,5-9,9 tokens por segundo.
+- Ejecucion en CPU sin GPU, con consumo de memoria entre 5,5 y 11 GB y resolucion por tokens/s segun memoria y disco.
+- Decodificacion especulativa: opcion `--late --prefer 0.2` para planificar expertos y escribir entre un 20 y un 40 % mas rapido, a cambio de variaciones en el texto (perdida de ~0,01 sobre 1,02).
+- No se menciona soporte de tool calling, function calling, agentes, vision ni audio: la model card indica explicitamente que es solo texto y que la parte de imagen del original no esta incluida.
 
 ## Casos de uso
 
-- Generacion de codigo en lotes nocturnos: con 33 de 40 problemas resueltos en LiveCodeBench v6, aunque con un tiempo medio de 981 s por respuesta, es adecuado para tareas de programacion desdifadas que pueden esperar y no requieren respuesta interactiva.
-- Investigacion de modelos grandes sin GPU: permite probar un MoE de 126B en un Mac M1 Max o un servidor Linux con menos de 11 GB de memoria disponible.
-- Replicacion y auditoria de cuantizaciones ternarias: el repo documenta el proceso de cuantizacion y sus efectos en velocidad y precision.
-- Servicios de inferencia con contexto de 131.000 tokens: la model card reporta 7,3 y 7,0 tokens por segundo tras 131.072 tokens con 10,1 GB de memoria, lo que sirve para tareas de analisis de documentos muy largos en entornos con poca memoria.
-- Evaluacion comparativa de motores de inferencia en CPU: el repo publicado con tablas de resultados (`CPU-LLMs-Benchmarks`) sirve para comparar disenos de motores.
-- Despliegue en entornos educativos o sin infraestructura especializada: el proceso de instalacion en tres comandos (`setup.py flash`, `chat.py flash`) permite usar el modelo sin GPU ni EVs dedicados.
-- Pruebas de decodificacion especulativa: `--late --prefer 0.2` ofrece un caso the study de trade-off velocidad/pérdida.
+- Procesamiento por lotes de codigo en local: el modelo resuelve problemas tipo LiveCodeBench con 82,5 % de aciertos en 40 problemas, a 9,4 tokens/s y 981 segundos de media por respuesta. Encaja en pipelines nocturnos o en segundo plano donde la latencia no es critica.
+- Revision de documentos largos sin GPU: con 131.072 tokens de contexto y 8,7 tokens/s tras leer un documento completo, sirve para resumen o analisis de contratos, informes o ficheros de codigo extensos en una maquina de escritorio.
+- Prototipado en Apple Silicon con memoria limitada: 7 GB de memoria en un M1 Max dan 9,8 y 11,7 tokens/s, suficiente para desarrollo interactivo sin monetizar una GPU.
+- Inferencia en servidores Xeon sin acelerador: cuatro nucleos virtuales con AMX y un disco de 2 GB/s alcanzan 12,4 y 13,0 tokens/s con 11 GB, util en entornos donde solo hay CPU.
+- Experimentacion con cuantizacion ternaria y decodificacion especulativa: el motor expone opciones (`--late`, `--prefer`) y comparativas detalladas para investigar el equilibrio entre velocidad, memoria y calidad.
+- Creacion de asistente de codigo de escritorio para un usuario individual: con 5,5 GB se obtienen 7,7-9,5 tokens/s, suficiente para autocompletado o generacion de funciones sin conexion ni GPU.
+- Ensayo de despliegue de un MoE de 126B en hardware no convencional: el repositorio incluye resultados de servidor con distintos anchos de banda de disco (0,7, 1,4 y 2,4 GB/s) que permiten planificar infraestructura.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en tokens por segundo (un usuario, una ejecucion por configuracion, memoria total):
+| Benchmark | T-Qwen3.8-Flash-Next (motor CPU-LLMs) | Qwen 3.8 Flash Next | Inkling 2 Mini | Qwen 3.8 27B | Qwen4 35B |
+|---|---|---|---|---|---|
+| LiveCodeBench v6 (40 problemas) | 33/40, 82,5 % (rango 95 %: 68-91) | 33/40 | 31/40 | 28/40 | 23/40 |
+| LiveCodeBench v6 (TernaryNet, todos los problemas) | 87,1 % con respuestas de hasta 262.144 tokens | No disponible | No disponible | No disponible | No disponible |
 
-| Memoria total | Apple M1 Max + SSD (story / code) | Xeon 4 vCore + AMX, disco 2 GB/s (story / code) |
-|---|---:|---:|
-| 5,5 GB | 7,7 / 9,5 | no disponible |
+El resto de modelos se midieron en los mismos 40 problemas de LiveCodeBench v6; los valores reflejan problemas resueltos sobre 40, no porcentajes oficiales de Qwen. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion proporcionada. Tampoco se probo llama.cpp como referencia.
+
+Rendimiento en tokens por segundo (un usuario, una ejecucion):
+
+| Memoria | M1 Max (historia / codigo) | Xeon con AMX (historia / codigo) |
+|---|---|---|
+| 5,5 GB | 7,7 / 9,5 | No disponible |
 | 7 GB | 9,8 / 11,7 | 7,9 / 8,8 |
 | 9 GB | 11,9 / 13,5 | 10,6 / 10,8 |
 | 11 GB | 13,2 / 13,9 | 12,4 / 13,0 |
 
-Otros datos de rendimiento citados en la model card:
-
-| Metrica | Valor |
-|---|---|
-| LiveCodeBench v6 (40 problemas) | 33/40 (82,5 %; rango 95 % 68-91) |
-| LiveCodeBench v6, referencia TernaryNet (todas las problemas, hasta 262.144 tokens) | 87,1 % |
-| Tokens por respuesta (media) | 9.185 |
-| Tiempo medio por respuesta | 981 s (mitad en menos de 255 s) |
-| Lectura de texto | 176 y 185 tokens/s en M1 Max con 7 GB |
-| Tras 131.072 tokens | 7,3 y 7,0 tokens/s con 10,1 GB |
-| Efecto `--late --prefer 0.2` | 12-13 tokens/s en narracion y 16-19 en codigo, con 7-8 GB; perdida +0,01 sobre 1,02 |
-| Efecto de la velocidad del disco (servidor 7,5 GB) | 2,9 tokens/s con 0,7 GB/s; 5,5 con 1,4 GB/s; 8,3 con ~2,4 GB/s |
-
-Comparacion en las mismas 40 problemas de LiveCodeBench: Lemon Drop 33, Qwen 3.8 Flash Next 33, Inkling 2 Mini 31, Qwen 3.8 27B 28, Qwen4 35B 23.
-
-No se han publicado resultados de benchmarks en la informacion disponible para otros conjuntos (MMLU, HumanEval, GSM8K, etc.).
+Lectura de un documento de 131.072 tokens: 176 y 185 tokens/s en M1 Max con 7 GB. Generacion tras el documento: 8,5 y 8,7 tokens/s en historia y 9,8 y 9,9 en codigo, con 10,8 GB y disco de 2,4 GB/s. Con `--late --prefer 0.2` en M1 Max con 7-8 GB: 12-13 tokens/s en historia y 16-19 en codigo, un 20-40 % mas rapido.
 
 ## Requisitos de hardware
 
-- Memoria total: entre 5,5 y 11 GB de RAM segun configuracion (`--memory 11` permite hasta 11 GB; sin la opcion usa la memoria libre).
-- Almacenamiento: 71 GB libres en una SSD rapida. La model card advierte de que un disco duro mecanico es demasiado lento.
-- Disco: la velocidad del almacenamiento determina el throughput (de 2,9 a 8,3 tokens/s en un rango de 0,7 a 2,4 GB/s).
-- CPU: Apple M1 Max (referencia medida) o 4 vCores de Xeon con AMX. Compilador g++ 13 o clang 18 o superior; Python 3.9 o superior.
-- GPU: no se requiere GPU; no se han publicado requisitos de VRAM.
-- Opciones de despliegue: motor propio `CPU-LLMs` de Lemonbuds (`python3 setup.py ~/flash --engine flash` y `python3 chat.py flash ~/flash`). Llama.cpp no fue probado junto a este motor («llama.cpp was not run beside it»). Otras opciones como vLLM, Ollama o TGI no se mencionan: no disponible.
-- Latencia y throughput: ver tabla de benchmarks; el modelo no es adecuado para tareas interactivas por la latencia (981 s de media por respuesta en LiveCodeBench).
+- Memoria RAM: minimo 5,5 GB, recomendado 11 GB para el mejor rendimiento; entre 7 y 11 GB segun el diseno.
+- Disco: 71 GB libres en SSD rapida; almacenamiento en HDD descartado explicitamente por el autor.
+- Ancho de banda de disco: determina el rendimiento. Con 7,5 GB en servidor: 2,9 tokens/s a 0,7 GB/s, 5,5 tokens/s a 1,4 GB/s y 8,3 tokens/s a 2,4 GB/s.
+- CPU: Apple M1 Max (con sus programas en marcha) y Xeon con 4 nucleos virtuales y AMX. No hay datos para otras GPU porque el motor no usa GPU.
+- No cabe ni se plantea en consumer GPU; el diseno es exclusivamente CPU y disco.
+- Opciones de despliegue: motor propio `CPU-llms` en C++ con `setup.py` y `chat.py`, usando numpy y tokenizers. No se ha probado llama.cpp, vLLM, TGI ni Ollama.
+- Latencia: ~981 segundos de media por problema de LiveCodeBench (mitad por debajo de 255 s) a 9,4 tokens/s con 7-11 GB. No hay mediciones de throughput en batallas concurrentes ni multi-usuario.
+- El autor advierte que un Mac y un servidor, con pocas ejecuciones, son la unica base de los datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (LiveCodeBench v6, 40 problemas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Lemonbuds/T-Qwen3.8-Flash-Next-CPU-LLMs | 126B MoE (base) | 131.072 tokens probados | 33/40 (82,5 %); referencia TernaryNet 87,1 % | Motor Apache 2.0; modelo `qwen-community-1.0` | Repo de motor sin pesos; pesos en TernaryNet (GGUF) |
-| Lemon Drop 30B 3bit (Lemonbuds) | 30B | no disponible | 33/40 | no disponible en esta ficha | Resuelto con todo en 13 GB de memoria |
-| Qwen 3.8 Flash Next (original, Qwen) | 126B MoE | no disponible en esta ficha | 33/40 (mismo resultado en la comparacion) | Qwen Community 1.0 | Hugging Face (Qwen) |
-| Inkling 2 Mini | no disponible | no disponible | 31/40 | no disponible | no disponible |
-| Qwen 3.8 27B | 27B | no disponible | 28/40 | no disponible | no disponible |
-| Qwen4 35B | 35B | no disponible | 23/40 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | LiveCodeBench v6 (40 problemas) | Memoria | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| T-Qwen3.8-Flash-Next (CPU-LLMs) | 126B MoE, pesos ternarios | 131.072 tokens probados | 33/40 (82,5 %) | 5,5-11 GB | qwen-community-1.0 (modelo), Apache 2.0 (motor) | Hugging Face + GitHub |
+| Qwen 3.8 Flash Next | 126B MoE (formato original) | Hasta 262.144 tokens | 33/40 | No disponible | qwen-community-1.0 | Hugging Face (Qwen) |
+| Lemon Drop 30B 3bit | 30B, pesos de 3 bits | No disponible | 33/40 | Todo en 13 GB | No disponible | Hugging Face (Lemonbuds) |
+| Qwen 3.8 27B | 27B | No disponible | 28/40 | No disponible | No disponible | Hugging Face (Qwen) |
+| Qwen4 35B | 35B | No disponible | 23/40 | No disponible | No disponible | Hugging Face (Qwen) |
+
+Solo se dispone del benchmark de LiveCodeBench v6 y de la memoria de Lemon Drop; no hay datos de contexto ni de otros benchmarks para los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: solo describe el motor; los pesos estan en `TernaryNet/T-Qwen3.8-Flash-Next-GGUF`.
-- Ni TernaryNet ni Qwen han fabricado ni aprobado el motor de Lemonbuds.
-- Solo se midieron un Mac (M1 Max) y un servidor, con pocas ejecuciones, y el Mac ejecuto otros programas a la vez; las cifras son orientativas.
 - Solo texto: la parte de imagen del modelo original no esta incluida.
-- Solo ingles.
-- El rendimiento depende criticamente del disco; una HDD es inviable.
-- La decodificacion especulativa (`--late --prefer 0.2`) altera las palabras generadas y aun no se ha probado si empeora las respuestas.
-- La licencia `qwen-community-1.0` debe leerse antes de cualquier uso comercial; puede imponer restricciones adicionales.
-- La cuantizacion ternaria introduce perdida de precision frente al modelo original; el redondeo de la capa de prediccion a 27 valores cambia velocidad, no palabras, segun la model card.
-- No se han publicado datos sobre sesgos, alucinaciones ni tool calling.
-- Latencia muy alta en tareas de razonamiento complejo (981 s de media en LiveCodeBench).
+- Solo ingles: el repositorio declara `en` como unico idioma.
+- Repositorio sin pesos: la pagina de Hugging Face no aloja los ficheros; hay que descargar los GGUF de TernaryNet (71 GB) mediante el script del motor.
+- Cuello de botella en disco: con menos de 2 GB/s el rendimiento cae a 2,9-8,3 tokens/s; un HDD es inviable.
+- Mediciones limitadas: un Mac M1 Max y un servidor Xeon con pocas ejecuciones; el M1 Max tenia otros programas en marcha.
+- La decodificacion especulativa (`--late --prefer 0.2`) altera las palabras generadas y eleva la perdida en 0,01 sobre 1,02; el autor no ha probado si empeora la calidad de las respuestas.
+- El redondeo de la capa de prediccion a 27 valores cambia la velocidad pero no los pesos ni las palabras.
+- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas en el repositorio sobre sesgos sociales ni tasa de alucinacion.
+- Licencia qwen-community-1.0: exige leer el termino antes de uso comercial; el motor es Apache 2.0 pero los pesos no.
+- Ni TernaryNet ni Qwen han fabricado ni aprobado el motor: el autor lo declara explicitamente.
+- Instalacion compleja: requiere compilador C++ moderno (g++ 13 o clang 18+) y una conversion inicial que consume tiempo y disco.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lemonbuds/T-Qwen3.8-Flash-Next-CPU-LLMs
-- Repositorio de pesos (TernaryNet): https://huggingface.co/TernaryNet/T-Qwen3.8-Flash-Next-GGUF
-- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia del modelo: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/Lemonbuds/T-Qwen3.8-Flash-Next-CPU-LLMs
+- Pesos GGUF de TernaryNet: https://huggingface.co/TernaryNet/T-Qwen3.8-Flash-Next-GGUF
+- Modelo original Qwen 3.8 Flash Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia qwen-community-1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
 - Motor CPU-LLMs: https://github.com/Lemonbuds/CPU-llms
-- Documentacion del motor (qwen4): https://github.com/Lemonbuds/CPU-llms/tree/main/engines/ternary/qwen4#flash-next
-- Tabla de resultados con disco lento: https://github.com/Lemonbuds/CPU-llms/blob/main/results/runs/flash-next-slow-disk.csv
-- Log de M1 Max: https://github.com/Lemonbuds/CPU-llms/blob/main/results/runs/flash-next-m1max.log
-- Benchmarks comparativos: https://huggingface.co/datasets/Lemonbuds/CPU-LLMs-Benchmarks
-- Lemon Drop 30B 3bit: https://huggingface.co/Lemonbuds/Lemon-Drop-30B-3bit
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Documentacion del motor ternario para Flash Next: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/ternary/qwen4#flash-next
+- Condiciones de las mediciones: https://github.com/Lemonbuds/CPU-llms/blob/main/results/runs/README.md#flash-next-after-a-long-document
+- Resultados con disco lento: https://github.com/Lemonbuds/CPU-llms/blob/main/results/runs/flash-next-slow-disk.csv
+- Log M1 Max con decodificacion especulativa: https://github.com/Lemonbuds/CPU-llms/blob/main/results/runs/flash-next-m1max.log
+- Tablas de benchmarks comparados: https://huggingface.co/datasets/Lemonbuds/CPU-LLMs-Benchmarks
+- Repositorio Lemon Drop 30B 3bit: https://huggingface.co/Lemonbuds/Lemon-Drop-30B-3bit

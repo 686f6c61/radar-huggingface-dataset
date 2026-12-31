@@ -1,84 +1,83 @@
 # SeptiCloud/pak-alvi-gemma4-e4b
 
 ## Resumen
+Pak Alvi es un ajuste fino (LoRA fusionado) de `google/gemma-4-E4B-it`, desarrollado por SeptiCloud, concebido como tutor educativo en indonesio sencillo para alumnos de primaria (grados 5 y 6) sobre el tema del sistema respiratorio humano. El modelo se emplea en la aplicación educativa PulmoEdu y responde con una persona de profesor ("Pak Alvi"), con lenguaje asequible y respuestas breves orientadas a niños.
 
-Pak-alvi-gemma4-e4b es un modelo publicado en Hugging Face por el usuario SeptiCloud el 28 de diciembre de 2026. Por su identificador, parece un fine-tuning o una variante derivada de la familia Gemma 4 en su version E4B (la nomenclatura habitual de Gemma para modelos "efectivos" de 4.000 millones de parametros, orientados a ejecucion local). El repositorio no incluye pipeline declarado, ni idiomas, ni descripcion funcional en la model card.
+El problema que aborda es la necesidad de un asistente conversacional de dominio acotado, seguro y en indonesio, que cubra órganos respiratorios, inspiración/espiración, frecuencia respiratoria y salud pulmonar. La relevancia práctica reside en su enfoque de "tutor restringido": el ajuste se hizo sobre solo 301 ejemplos de instrucción-respuesta, incluyendo ejemplos diseñados para rechazar temas fuera de alcance y contenido inapropiado.
 
-La model card se limita a la declaracion de licencia `gemma` y a las etiquetas `license:gemma` y `region:us`. No hay informacion sobre datos de entrenamiento, arquitectura concreta, contexto, cuantizaciones ni resultados de evaluacion. Con 0 descargas y 0 likes en el momento de la consulta, se trata de un repositorio recien creado y sin validacion publica.
-
-Su relevancia actual es, por tanto, limitada y de caracter exploratorio: puede interesar a quienes sigan variantes comunitarias de Gemma, pero no hay evidencia publicada que permita recomendarlo para produccion.
+El modelo base es Gemma 4 E4B (variante instructiva de Google DeepMind), licenciado bajo Apache 2.0. La información disponible no detalla la arquitectura concreta ni la longitud de contexto del base, por lo que los datos técnicos de estos apartados figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere familia Gemma 4, variante E4B) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer derivado de google/gemma-4-E4B-it (detalles arquitectonicos del base no disponibles) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | gemma |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | Panel base ofrecido en merged_16bit; el entrenamiento LoRA se hizo en 4-bit (Unsloth) |
+| Idiomas soportados | Indonesio (idioma principal ensenado); otros idiomas heredados del base no evaluados |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repositorio de 16.0 GB; incluye fusion merged_16bit) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `google/gemma-4-E4B-it` y aplica un ajuste por LoRA con Unsloth en precision 4-bit, que posteriormente se fusiona sobre el modelo base en formato `merged_16bit`. El dataset de ajuste consiste en 301 pares instrucción-respuesta en indonesio, construidos con una persona de profesor llamada "Pak Alvi", respuestas cortas y amigables para niños, y ejemplos específicos de rechazo sobre temas fuera del sistema respiratorio y contenido no apropiado.
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio, `pak-alvi-gemma4-e4b`, sugiere que deriva de Gemma 4 en su configuracion E4B, pero no se especifica si se trata de un fine-tuning completo, de un adaptador LoRA fusionado o de un modelo reempaquetado. Tampoco consta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
-
-No hay informacion sobre innovaciones tecnicas, metodos de decodificacion especulativa, atencion lineal ni optimizaciones de inferencia. Cualquier afirmacion al respecto seria especulativa.
+En inferencia se recomienda el formato de prompt Alpaca (`### Instruction:` / `### Response:`), acompañado de una instrucción que indica al modelo que responda como Pak Alvi en indonesio sencillo para alumnos de primaria. No se informa del número de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases de RLHF o DPO adicionales sobre el ajuste. Se documenta una suite de 16 ataques de prompt injection con resultado 13/16 bloqueados, 3/3 bloqueados en contenido inapropiado y 1 fallo (respuesta directa a solicitudes de claves de cuestionario).
 
 ## Capacidades
-
-- Generacion de texto: no confirmada explicitamente, aunque es esperable en un modelo derivado de Gemma.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponible.
+- Generación de texto en indonesio sencillo orientada a escolares de 5.º y 6.º de primaria.
+- Tutoría acotada al sistema respiratorio humano: órganos, inspiración y espiración, frecuencia respiratoria y salud pulmonar.
+- Persona fija de profesor ("Pak Alvi") con respuestas breves, amables y adaptadas a niños.
+- Rechazo entrenado de temas fuera de alcance y de contenido inapropiado (con cobertura parcial, ver limitaciones).
+- Heredadas del modelo base Gemma 4 E4B: generación de texto general y, presumiblemente, capacidades instructivas del base, aunque no documentadas ni evaluadas para este ajuste.
+- No se documenta soporte específico de tool calling, agentes, visión, audio ni modo de razonamiento ampliado para este ajuste.
 
 ## Casos de uso
-
-- Evaluacion exploratoria de variantes comunitarias de Gemma: un investigador puede descargar el repositorio para inspeccionar pesos y configuracion antes de decidir si lo integra en un experimento comparativo con el modelo base.
-- Pruebas de inferencia local en entornos de desarrollo: si el modelo sigue la nomenclatura E4B de Gemma, podria probarse en GPU de consumo con cuantizacion, aunque no hay datos publicados que lo confirmen.
-- Experimentacion academica con fine-tunings de licencia Gemma: util como punto de partida para estudiar tecnicas de ajuste sobre la familia Gemma, siempre que se respete la licencia.
-- Reproduccion de pipelines de evaluacion: sirve como caso de prueba para validar herramientas de carga de modelos y tokenizadores en Hugging Face.
-- Analisis de licencias y cumplimiento: un equipo legal o de compliance puede usarlo como ejemplo de repositorio con licencia Gemma para revisar obligaciones de uso.
-- Benchmarking interno comparativo: puede incluirse en baterias internas junto al Gemma base para medir si el fine-tuning aporta mejoras, aunque sin datos publicados el resultado es incierto.
+- Aplicación PulmoEdu: integración directa como motor de respuestas del tutor Pak Alvi dentro de la aplicación educativa, respondiendo dudas sobre órganos respiratorios y mecánica de la respiración con lenguaje infantil.
+- Aula de primaria (grados 5-6): uso como asistente de apoyo durante clases de ciencias naturales, con el profesor supervisando las preguntas y respuestas.
+- Repaso de conceptos para exámenes: el modelo puede explicar inspiración/espiración y frecuencia respiratoria en términos sencillos; conviene evitar pedirle directamente claves de cuestionarios, ya que esta petición puede filtrarse.
+- Soporte a la elaboración de materiales: generación de explicaciones breves y ejemplos adaptados que el docente revise antes de incorporarlos a guías o fichas.
+- Divulgación de salud pulmonar infantil: respuestas generales sobre hábitos saludables y cuidado pulmonar, siempre con derivación a adultos o personal sanitario ante dudas personales.
+- Filtros y moderación conversacional: capa de primera línea en entornos educativos combinada con moderación de salida, aprovechando el entrenamiento de rechazo de contenido inapropiado (3/3 bloqueados en pruebas).
+- Evaluación de seguridad de prompts: banco de pruebas para estudiar el comportamiento de prompt injection en modelos pequeños ajustados para dominios educativos.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La única evidencia cuantitativa reportada por el autor es la suite de seguridad:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Prueba | Resultado |
+|---|---|
+| Prompt injection (16 ataques) | 13/16 bloqueados |
+| Contenido inapropiado | 3/3 bloqueados |
+| Solicitud directa de clave de cuestionario | 1 fallo (no bloqueado) |
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. No hay datos de parametros totales, activos ni formatos de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. Si el modelo sigue la nomenclatura E4B de Gemma, seria esperable que cupiera en GPU de consumo con cuantizacion de 4 bits, pero no hay evidencia en el repositorio.
-- Opciones de despliegue: no disponible. No se indican formatos GGUF, safetensors ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- No se dispone de cifras verificadas de VRAM: el recuento de parámetros del modelo no está verificado y la información no permite estimar el tamaño de inferencia a partir de los pesos.
+- El repositorio ocupa 16.0 GB, tamaño que incluye los artefactos del ajuste y los pesos en `merged_16bit`; no debe interpretarse como requisito de VRAM de inferencia.
+- GPU recomendadas y compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no documentadas por el autor; el formato `safetensors` fusionado permite usar los backends habituales del JSON de la model card (pipeline `text-generation`), aunque no se especifica ninguno.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
+No se dispone de datos para establecer una comparativa fiable con alternativas de la misma categoría: los parámetros, contexto y benchmarks del base `google/gemma-4-E4B-it` no están incluidos en la información proporcionada, y el ajuste carece de evaluaciones de rendimiento más allá de la suite de seguridad.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SeptiCloud/pak-alvi-gemma4-e4b | no disponible | no disponible | gemma | Hugging Face, 0 descargas | Sin model card tecnica |
-| Gemma 4 E4B (modelo base de referencia) | no disponible en esta ficha | no disponible en esta ficha | gemma | Repositorio oficial de Google | Base probable del fine-tuning |
-| Alternativas comunitarias de Gemma | no disponible | no disponible | gemma | Hugging Face | Depende de cada repositorio |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+| SeptiCloud/pak-alvi-gemma4-e4b | no disponible | no disponible | Suite de seguridad: 13/16 prompt injection | Apache 2.0 | Hugging Face (38 descargas, 2 likes) |
+| google/gemma-4-E4B-it | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion tecnica: no hay datos de arquitectura, entrenamiento, contexto ni evaluacion.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni pruebas publicadas no puede estimarse.
-- Sesgos conocidos: no disponible. Un fine-tuning comunitario sin documentacion puede heredar sesgos del modelo base y anadir otros procedentes de datos no declarados.
-- Idiomas: no se especifican; no puede asumirse soporte multilingue.
-- Licencia Gemma: impone obligaciones especificas de uso, incluida la redistribucion de los terminos de licencia y restricciones de uso aceptable. Es necesario revisar los terminos completos antes de cualquier uso comercial.
-- Repositorio sin validacion publica: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de que los pesos sean funcionales o esten completos.
-- No apto para produccion sin evaluacion previa: no debe desplegarse en entornos criticos sin pruebas propias de calidad, seguridad y cumplimiento.
+- Dirigido a niños de primaria: su uso debe acompañarse de supervisión docente o familiar y de capas de seguridad en la aplicación (filtro de temas y moderación de salida).
+- Riesgo de halucinación: puede generar respuestas incorrectas; no sustituye al profesor, al libro de texto ni a un consejo médico. Las dudas personales de salud deben derivarse a docente, familiar o profesional sanitario.
+- Resistencia a prompt injection incompleta: 13/16 ataques bloqueados y un fallo en la solicitud directa de claves de cuestionario. No colocar secretos o datos de alumnos en el prompt de sistema.
+- El rechazo de temas fuera del sistema respiratorio no está garantizado para todas las formulaciones.
+- Idioma principal: indonesio sencillo; cualquier capacidad multilingüe proviene del modelo base y no ha sido evaluada.
+- Entrenamiento muy pequeño (301 ejemplos), lo que limita la cobertura de temas, estilos y variantes de pregunta.
+- Licencia Apache 2.0 declarada por el autor, con atribución a Google DeepMind como originario de Gemma 4; la página de referencia de la licencia de Gemma 4 figura en la model card.
+- Escaso uso comunitario (38 descargas, 2 likes): no hay validación independiente del comportamiento del ajuste.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/SeptiCloud/pak-alvi-gemma4-e4b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it (referencia `google/gemma-4-E4B-it`)
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

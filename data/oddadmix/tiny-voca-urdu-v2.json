@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "oddadmix/tiny-voca-urdu-v2",
+  "slug": "oddadmix-tiny-voca-urdu-v2",
+  "author": "oddadmix",
+  "url": "https://huggingface.co/oddadmix/tiny-voca-urdu-v2",
+  "created_at": "2026-12-31T10:18:09.000Z",
+  "updated_at": "2026-12-31T10:18:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pytorch",
+  "languages": [
+    "ur"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "urdu",
+    "tts",
+    "tiny-voca",
+    "multi-speaker",
+    "text-to-speech",
+    "ur",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4535179,
+  "parameters_human": "4.5M",
+  "storage_bytes": 39098463,
+  "storage_human": "39 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

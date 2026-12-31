@@ -1,108 +1,99 @@
 # Xylolabs/clef-2-Tenstorrent-Tensix
 
 ## Resumen
+Clef-2 para Tenstorrent Tensix es un empaquetado cuantizado del modelo multimodal `Cloudflare/clef-2` (etiquetado en la model card como `qwen4`), preparado por Xylolabs para hardware Tenstorrent. Se distribuye en dos variantes de pesos comprimidos, `bfp4-packed` y `bfp8-packed`, con el objetivo de mover la inferencia a aceleradores Tensix en lugar de GPUs propietarias, manteniendo la mayor parte del modelo en formatos de baja precisión mientras se preservan en BF16 los componentes sensibles (embeddings, routers, normas, torre visual y la cabeza conjunta). El repositorio ocupa 145.4 GB y la variante recomendada por el autor es la BFP4 (64.577 GB).
 
-Clef-2-Tenstorrent-Tensix es una version cuantizada de Cloudflare/clef-2 publicada por Xylolabs, empaquetada especificamente en el formato de tiles `tensix-bfp-tiles` v1 para aceleradores Tenstorrent Tensix (Blackhole). El repositorio ofrece dos variantes de pesos empaquetados, `bfp4-packed/` y `bfp8-packed/`, que permiten ejecutar el modelo multimodal image-text-to-text (tag `qwen4`, base `Cloudflare/clef-2`) sobre hardware de Tenstorrent mediante el runtime `tensix-runner`.
+El pipeline declarado es `image-text-to-text`, por lo que el modelo original es multimodal de entrada imagen y texto y salida de texto. La versión publicada aquí no es un modelo entrenado desde cero: es una cuantización post-entrenamiento con `base_model_relation: quantized` sobre la revisión `0fe0dd3481` del modelo base. La relevancia actual radica en que demuestra un flujo de ejecución completo en cuatro chips Blackhole p300c con un throughput de generación de ~68 tokens por segundo a batch 1, además de una suite de decisión tipada sobre la cabeza de salida del modelo.
 
-El valor principal de esta publicacion es la disponibilidad de pesos BFP4/BFP8 en formato nativo para Tensix, con cabecera conjunta (`joint_head.safetensors`), torre visual (`model.visual.*`), normas, routers y `embed_tokens` mantenidos en BF16. El repositorio pesa 145,4 GB en total y distribuye dos folders: `bfp8-packed/` (81,08 GB) y `bfp4-packed/` (64,58 GB). Se publican metricas de degradacion frente a BF16 y benchmarks de inferencia en un TT-QuietBox 2 con 4 Blackhole p300c.
-
-Resulta relevante ahora porque permite desplegar un modelo multimodal de gran tamano sobre hardware no NVIDIA con un consumo medido de 189,4 W y 2,416 J/token en modo decodificacion, algo poco habitual en el ecosistema open source. La licencia es Apache 2.0 y el autor la presenta como proyecto comunitario independiente, no afiliado a Tenstorrent Inc.
+La licencia indicada es Apache 2.0, lo que facilita la reutilización comercial, si bien la eliminación de dependencias de software y la ejecución en hardware Tenstorrent añaden requisitos propios fuera del ámbito de la licencia (repositorios `tensix-runner` y `tensix-kernels`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Cloudflare/clef-2, tag qwen4; cuantizado a tiles BFP4/BFP8 para Tenstorrent Tensix) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer multimodal de entrada imagen-texto basada en `Cloudflare/clef-2` (etiquetada como `qwen4` en la model card); estructura interna detallada no disponible |
+| Parametros totales | no disponible (en el repositorio, la variante BFP8 ocupa 81.086 GB y la BFP4 64.577 GB) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2.048 tokens (limite operativo de `tensix-runner`, prompt y respuesta juntos) |
-| Tipos de cuantizacion | bfp4 y bfp8 (folders `bfp4-packed/` y `bfp8-packed/`); BF16 para `joint_head.safetensors`, `model.visual.*`, normas, routers y `embed_tokens` |
+| Longitud de contexto | 2.048 tokens (límite práctico de prompt + respuesta indicado por el autor para `tensix-runner`); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | BFP4 y BFP8 empaquetados para tiles Tensix; componentes sensibles (`joint_head.safetensors`, `model.visual.*`, normas, routers y `embed_tokens`) en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors empaquetado en tiles `tensix-bfp-tiles` v1 (incluye `joint_head.safetensors`) |
-| Tarea (pipeline) | image-text-to-text |
-| Modelo base | Cloudflare/clef-2 (revision `0fe0dd34811ce7402715d7f37ea48ae3147394df`) |
-| Tamano del repo | 145,4 GB |
-| Runtime requerido | `tensix-runner` v0.2.0 o superior, `ttnn 0.83.0` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (paquetes `bfp4-packed/` y `bfp8-packed/`), cargables mediante `tensix-runner`; también lleva metadatos de librería `transformers` |
 
 ## Arquitectura y entrenamiento
+El modelo base `Cloudflare/clef-2` es un modelo multimodal de texto e imagen, etiquetado en la model card del empaquetado como `qwen4`. Este repositorio no aporta pesos entrenados nuevos: contiene una cuantización post-entrenamiento del modelo base en la revisión `0fe0dd3481`, obtenida con un pipeline de GPTQ para formatos BFP (según el nombre del repositorio de referencia `tensix-bfp-gptq`). La cuantización aplica BFP4 o BFP8 a las áreas de tiles Tensix y conserva en BF16 los módulos de mayor sensibilidad numérica: `joint_head.safetensors` (cabeza de decisión tipada), la torre visual `model.visual.*`, las normas, los routers y `embed_tokens`. Ese reparto híbrido de precisiones es la innovación principal del empaquetado.
 
-No se publican detalles de arquitectura, numero de parametros, composicion del dataset ni proceso de entrenamiento en la informacion disponible. El modelo deriva de Cloudflare/clef-2, etiquetado con el tag `qwen4`, y su pipeline es `image-text-to-text`, por lo que se trata de un modelo multimodal con torre visual (`model.visual.*`) y una cabecera conjunta `JointSchemaHead` que aparece mencionada en la suite de evaluacion tipada de decisiones.
-
-La innovacion tecnica de esta publicacion no reside en el entrenamiento sino en el empaquetado: Xylolabs convierte los pesos a tiles BFP4 y BFP8 nativos de Tensix, conserva en BF16 las partes sensibles (normas, routers, `embed_tokens`, torre visual y cabecera conjunta) y mantiene el runtime de inferencia (`tensix-runner`) como capa de ejecucion. No se indica si el modelo base empleo RLHF, DPO u otro metodo de alineamiento, ni se describe ninguna tecnica de decodificacion especulativa activa (el benchmark se mide en decodificacion plana, sin MTP).
+No hay información sobre número de tokens de entrenamiento, composición del dataset ni métodos de alineación (RLHF, DPO) del modelo base. El autor aporta una validación de precisión comparando las variantes cuantizadas con la ejecución BF16 en una NVIDIA H200 sobre WikiText-2, chat, texto reservado y una suite de decisión tipada `JointSchemaHead` de 49 preguntas. Detalles adicionales de arquitectura (capas, atención, multimodal fusion) no están disponibles en la información proporcionada.
 
 ## Capacidades
-
-- Generacion multimodal image-text-to-text: el pipeline declarado es `image-text-to-text` y se conserva `model.visual.*` en BF16.
-- Razonamiento de tipo decision tipada: la evaluacion incluye una suite de 20 registros y 49 preguntas sobre `JointSchemaHead`, con 49/49 de acuerdo en ambos folders.
-- Generacion de texto en ingles evaluada (WikiText-2 y chat); no hay declaracion de idiomas soportados.
-- Ejecucion sobre hardware Tenstorrent Blackhole mediante `tensix-runner` con tensor parallelism TP4.
-- Sin datos sobre tool calling, function calling, agentes, modo thinking ni capacidades de audio.
+- Generación de texto en modo conversacional y de continuación de prompt.
+- Procesamiento conjunto de imagen y texto (`image-text-to-text`).
+- Decisión tipada a nivel de salida mediante la cabeza `JointSchemaHead`, evaluada con una suite de 49 preguntas (100% de acuerdo en ambas variantes BFP4 y BFP8).
+- Ejecución en aceleradores Tenstorrent Tensix (Blackhole p300c) con paralelismo de tensores a 4 chips (TP4, `FABRIC_1D_RING`).
+- Modo de traza (`--trace`) para depurar la ejecución de kernels.
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, agentes, visión de vídeo, audio ni modo de pensamiento.
 
 ## Casos de uso
-
-- Despliegue multimodal en infraestructura Tenstorrent: ejecutar un modelo image-text-to-text sobre un TT-QuietBox 2 (4 x Blackhole p300c) sin depender de GPUs NVIDIA, usando `tensix-runner run` con `--chips 4`.
-- Investigacion de cuantizacion BFP: comparar la degradacion de `bfp4-packed/` (64,577 GB) frente a `bfp8-packed/` (81,086 GB) en KL y top-1 sobre textos y suites tipadas, usando los CSV y graficas publicadas como referencia.
-- Evaluacion de eficiencia energetica: medir throughput y energia por token (67,54-68,55 tok/s en tg128 a 189,4 W y 2,416 J/tok) para analisis de coste por inferencia en entornos con limite termico de 180 W TDP.
-- Prototipos de decision estructurada: usar la cabecera `JointSchemaHead` para tareas de clasificacion/decision tipada, con 100 % de acuerdo frente a BF16 en la suite de 49 preguntas.
-- Entornos de laboratorio con presupuesto de VRAM/VRAM equivalente reducido: la variante BFP4 ocupa 64,577 GB y reduce el peso distribuido por chip en configuracion TP4.
-- Validacion de pipelines `tensix-runner`: comprobar la paridad entre modo eager y traced (32/32 en los benchmarks publicados) antes de pasar a produccion en un rack Tenstorrent.
+- **Inferencia multimodal en aceleradores Tenstorrent**: el modelo está empaquetado específicamente para ejecutarse en Tensix con `tensix-runner` y `tensix-kernels`; adecuado para despliegues que quieran desacoplar costes de GPU propietarias.
+- **Prototipos rápidos de chat/imagen en entornos de laboratorio**: el autor ofrece una guía "Slowstart for humans" con tres comandos que descarga `bfp4-packed`, compila kernels y ejecuta la inferencia de prompt como "The capital of France is".
+- **Evaluación de cuantización BFP4/BFP8 en hardware Tenstorrent**: el repositorio aporta tablas de divergencia KL y top-1 frente a BF16 que permiten validar cuánta degradación se admite según la variante y el tamaño del paquete.
+- **Decisión tipada con esquema**: la suite `JointSchemaHead` de 49 preguntas sugiere uso en pipelines de decisión estructurada donde la salida debe ajustarse a un esquema; sirve como base para clasificadores típados con la cabeza del modelo.
+- **Investigación sobre compromisos de precisión en multimodal**: la comparación explícita entre `bfp4-packed` y `bfp8-packed` (616,8 MB de offset de peso y KL de 0.139 vs 0.0497 en WikiText-2) facilita estudios de trade-off energía/memoria/calidad.
+- **Despliegue energéticamente acotado**: el autor reporta 189.4 W de consumo y 2.416 J/token a batch 1 con cuatro Blackhole p300c a 180 W TDP, lo que permite presupuestar cargas de trabajo de baja latencia en entornos con restricción térmica o eléctrica.
 
 ## Benchmarks y rendimiento
+Precisión frente a ejecución BF16 en NVIDIA H200 (evaluada por el autor):
 
-Precision frente a BF16 (medido en NVIDIA H200 con PyTorch y `transformers 5.27.0`):
-
-| Folder | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 | Decision agree | Decision KL |
+| Carpeta | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 | Acuerdo en decisiones | Decision KL |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `bfp8-packed/` | 81,086 GB | 0,049692 | 91,52 % | 0,066466 | 0,042026 | 92,68 % | 49/49 (100,0 %) | 0,000289 |
-| `bfp4-packed/` | 64,577 GB | 0,139474 | 86,28 % | 0,160347 | 0,133590 | 87,20 % | 49/49 (100,0 %) | 0,001802 |
+| `bfp8-packed/` | 81.086 GB | 0.049692 | 91.52% | 0.066466 | 0.042026 | 92.68% | 49/49 (100.0%) | 0.000289 |
+| `bfp4-packed/` | 64.577 GB | 0.139474 | 86.28% | 0.160347 | 0.133590 | 87.20% | 49/49 (100.0%) | 0.001802 |
 
-Rendimiento en 4 x Tenstorrent Blackhole p300c (TT-QuietBox 2, TP4, batch 1, decodificacion plana sin MTP, solo ruta de texto):
+Rendimiento en hardware Tenstorrent (4 × Blackhole p300c, 180 W TDP, TP4, batch 1, decodificación plana sin MTP, traza de kernels, `ttnn 0.83.0`, solo ruta de texto):
 
-| Folder | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d1536 (tok/s) | Consumo (W) | Energia (J/tok) |
+| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d1536 (tok/s) | Potencia (W) | Energia (J/tok) |
 |---|---:|---:|---:|---:|---:|---:|
-| `bfp4-packed/` | 4 (TP4) | 1.357 | 67,54 | 68,55 | 189,4 | 2,416 |
+| `bfp4-packed/` | 4 (TP4) | 1.357 | 67.54 | 68.55 | 189.4 | 2.416 |
 
-No se publican resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Notas del propio autor: `tensix-runner` no carga `bfp8-packed` porque requiere 6.7 GB por banco de DRAM en cuatro chips y solo hay 4.27 GB disponibles; además, la KL reportada está medida con 4 bits en la tabla n-grama, mientras que `tensix-runner` usa 2 bits. La coincidencia traza/eager fue 32/32.
+
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
-
-- Pesos: `bfp4-packed/` ocupa 64,577 GB y `bfp8-packed/` 81,086 GB; el repo completo descarga 145,4 GB.
-- Hardware de referencia: 4 x Tenstorrent Blackhole p300c en TT-QuietBox 2 (180 W TDP), con TP4 y `FABRIC_1D_RING`.
-- No se declara compatibilidad con GPU consumer (RTX 4090) ni con aceleradores NVIDIA; los benchmarks de precision se midieron en H200 como referencia, no como destino de despliegue.
-- Runtime: `tensix-runner` v0.2.0 o superior con `ttnn 0.83.0`; descarga con `hf download Xylolabs/clef-2-Tenstorrent-Tensix --include "bfp4-packed/*"`.
-- Contexto operativo limitado a 2.048 tokens por ejecucion en `tensix-runner`.
-- Latencia y throughput observados: 1.357 tok/s en prefill pp512 y 67,54-68,55 tok/s en decodificacion tg128 segun profundidad de contexto.
-- No se documentan opciones de despliegue en vLLM, llama.cpp, Ollama o TGI.
+- **Hardware objetivo**: Tenstorrent Tensix; la configuración de referencia son cuatro Blackhole p300c en TP4 con `FABRIC_1D_RING`.
+- **VRAM/DRAM**: el paquete BFP4 ocupa 64.577 GB y el BFP8 81.086 GB; el BFP8 requiere 6.7 GB por banco de DRAM en cuatro chips y `tensix-runner` solo dispone de 4.27 GB, por lo que no puede ejecutarse con esa herramienta.
+- **Consumo**: 189.4 W de media medida en la ejecución BFP4 reportada.
+- **Opciones de despliegue**: `tensix-runner` v0.4.0 o posterior más `tensix-kernels` (rama v0.4.0). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: preguntar 512 tokens a 1.357 tok/s; generación de 128 tokens a 67.54 tok/s (d0) y 68.55 tok/s (d1536) a batch 1 con traza.
+- **Dependencia de compilación de kernels**: la primera ejecución compila kernels y es más lenta; conviene precalentar antes de medir latencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano de pesos | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Consumo/precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clef-2-Tenstorrent-Tensix (`bfp4-packed/`) | 64,577 GB | 2.048 tokens (runtime) | 86,28 % top-1 WikiText-2; 68,55 tok/s tg128 d1536 | Apache 2.0 | Hugging Face + `tensix-runner` |
-| clef-2-Tenstorrent-Tensix (`bfp8-packed/`) | 81,086 GB | 2.048 tokens (runtime) | 91,52 % top-1 WikiText-2 | Apache 2.0 | Hugging Face + `tensix-runner` |
-| Cloudflare/clef-2 (BF16, modelo base) | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas fuera de Tenstorrent | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Xylolabs/clef-2-Tenstorrent-Tensix` | no disponible (paquete BFP4 64.577 GB; BFP8 81.086 GB) | 2.048 tokens (runner) | 4 × Blackhole p300c, 189.4 W, ~68 tok/s tg, KL 0.139 (BFP4) | Apache 2.0 | HF + repos de Xylolabs |
+| `Cloudflare/clef-2` (modelo base BF16) | no disponible | no disponible | BF16 en GPU; referencia de calidad | Apache 2.0 (según la model card del paquete) | HF |
+| Modelo comparable en hardware Tensix | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos sobre modelos comparables de terceros en la informacion proporcionada; la unica referencia directa es el modelo base Cloudflare/clef-2, cuya ficha no se ha consultado en detalle.
+No se dispone de cifras publicadas del modelo base en BF16 (solo la calidad de referencia frente a la cual se comparan las variantes cuantizadas), por lo que la comparativa con alternativas queda limitada.
 
 ## Limitaciones y advertencias
-
-- El limite de contexto operativo real es de 2.048 tokens en `tensix-runner`, muy por debajo de lo habitual en modelos multimodales de gran tamano.
-- La cuantizacion BFP4 reduce significativamente la fidelidad frente a BF16: KL de 0,139 en WikiText-2 y top-1 de 86,28 % frente al 91,52 % de BFP8.
-- Solo se han medido benchmarks en ruta de texto; no hay metricas publicadas de calidad en tareas de vision.
-- No se especifican idiomas soportados, sesgos conocidos ni tasas de alucinacion.
-- Dependencia fuerte de un runtime propio (`tensix-runner` v0.2.0+), no integrado en los frameworks de inferencia habituales.
-- Confusion potencial de marca: el proyecto se declara independiente y no afiliado a Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que el soporte comunitario y la madurez son limitados.
-- Aunque la licencia es Apache 2.0, conviene revisar `LICENSE` y `NOTICE` del repo junto con las condiciones de Cloudflare/clef-2 antes de uso comercial.
+- La ejecución práctica se limita a **2.048 tokens** entre prompt y respuesta según la propia model card; no cubre conversaciones largas ni documentos extensos.
+- La variante **BFP4 introduce degradación notable**: KL de 0.139 en WikiText-2 y top-1 de 86.28% frente al BF16 de referencia, además de un aumento de KL en chat (0.160).
+- `tensix-runner` **no puede cargar `bfp8-packed`** en la configuración de cuatro chips descrita; solo está soportado el paquete BFP4.
+- La evaluación de precisión se hizo con 4-bit en la tabla n-grama, pero la herramienta de despliegue usa 2-bit: la divergencia en producción puede ser mayor que la reportada.
+- No hay información de idiomas soportados, datos de entrenamiento, sesgos, alineación (RLHF/DPO) ni riesgos de alucinación específicos del modelo base.
+- Requiere **dependencia de software y hardware específicos** (Tenstorrent Blackhole, `tensix-runner`, `tensix-kernels`) que condicionan el uso en producción fuera de ese stack.
+- El repositorio es un proyecto comunitario independiente y no está afiliado a Tenstorrent Inc.; las marcas Tensix, Blackhole y Wormhole pertenecen a dicha compañía.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Guia de modelo en Model Zoo: https://modelzoo.xylolabs.com/m/clef-2-tenstorrent-tensix/
+- Guía de ejecución en el Model Zoo: https://modelzoo.xylolabs.com/m/clef-2-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio de cuantización BFP/GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv
+- Licencia: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/Xylolabs/clef-2-Tenstorrent-Tensix/blob/main/NOTICE

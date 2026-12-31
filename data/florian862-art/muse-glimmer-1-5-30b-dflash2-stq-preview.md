@@ -2,88 +2,86 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-DFlash2-STQ-Preview es un modelo de lenguaje publicado por el usuario florian862-art en Hugging Face el 28 de diciembre de 2026, bajo licencia Apache 2.0 y con acceso restringido (gated). Por la nomenclatura del repositorio se infiere que se trata de una variante de 30.000 millones de parametros, aparentemente cuantizada (sufijo STQ) y potencialmente construida sobre una arquitectura o tecnica denominada DFlash2, pero no hay model card ni documentacion tecnica asociada en la informacion disponible.
+Muse-Glimmer-1.5-30B-DFlash2-STQ-Preview es un parche experimental publicado por el usuario de Hugging Face florian862-art que sustituye el drafter de decodificacion especulativa DFlash 2 de los packs `.basalt` de Muse-Glimmer-1.5-30B. El parche reduce la huella en GPU del drafter de 1,74 GiB (stock NVFP4) a 0,87 GiB mediante una cuantizacion `STQ_PAIR1` aplicada a las 51 proyecciones del drafter original en BF16. No es un modelo generativo completo, sino un binario de 0,87 GiB que se inyecta en un pack `.basalt` existente mediante un script de Python.
 
-El modelo no registra descargas ni likes, el pipeline no esta declarado y los idiomas soportados no estan especificados. El unico dato objetivo adicional es el tamano del repositorio, de 0,7 GB, un valor llamativamente bajo para un modelo nominal de 30B, lo que sugiere o bien pesos altamente comprimidos, o bien un repositorio incompleto.
+El objetivo es permitir pruebas de decodificacion especulativa con menor consumo de VRAM en cualquier pack de Muse-Glimmer-1.5-30B (`NVFP4`, `MXFP8` o `STQ`). Requiere una rama no fusionada del repositorio Basalt (PR #5181, issue #4980), por lo que las versiones publicadas de Basalt no pueden cargarlo todavia.
 
-Su relevancia actual es limitada: se trata de una publicacion reciente, sin validacion de la comunidad, sin benchmarks publicados y sin documentacion que permita verificar arquitectura, datos de entrenamiento ni capacidades reales. Cualquier evaluacion en produccion exigiria inspeccionar los archivos del repositorio tras aceptar las condiciones de acceso.
+Su relevancia es acotada pero tecnica: documenta una via comunitaria para cuantizar el drafter de un esquema especulativo manteniendo coherencia de formato en las 85 tensiones (51 proyecciones STQ_PAIR1 y 34 codebooks, normas y kernels de convolucion en BF16). Al ser una preview sin descargas ni evaluaciones publicadas, debe considerarse material de experimentacion, no de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere DFlash2, sin confirmar) |
-| Parametros totales | 30B (segun el nombre del repositorio; no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el sufijo STQ sugiere cuantizacion, sin especificar) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Parche de drafter para decodificacion especulativa DFlash 2 sobre packs Basalt (no es un modelo completo) |
+| Parametros totales | No disponible (binario de 939.642.880 bytes / 0,87 GiB en GPU) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del pack Muse-Glimmer-1.5-30B base) |
+| Tipos de cuantizacion | STQ_PAIR1 en las 51 proyecciones del drafter; BF16 en 34 tensiones auxiliares (codebooks, normas, kernels de convolucion) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamano de repo: 0,7 GB) |
+| Formato de pesos | Binario `.bin` (`drafter_stq_0.87GiB.bin`) aplicable sobre packs `.basalt` (NVFP4, MXFP8, STQ) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la informacion disponible. El identificador del modelo incluye los terminos "30B", "DFlash2" y "STQ", que podrian corresponder a un modelo denso de 30.000 millones de parametros, a una tecnica de atencion o decodificacion acelerada y a un esquema de cuantizacion, respectivamente, pero no hay model card que confirme ninguna de estas interpretaciones ni que describa si se trata de un transformer denso, un MoE o una arquitectura hibrida.
+El artefacto no define una arquitectura propia: es un drafter de decodificacion especulativa DFlash 2 destinado a los packs `.basalt` de Muse-Glimmer-1.5-30B. Incluye las 85 tensiones del drafter de `meta-models/Muse-Glimmer-1.5-30B-assistant`: 51 proyecciones cuantizadas en `STQ_PAIR1` y 34 tensores en BF16 (codebooks de selector, normas y kernels base de convolucion). El autor indica que no hay mezcla de formatos de release entre BF16 y NVFP4 y que la huella en GPU se mantiene uniforme en 0,87 GiB.
 
-Tampoco existen datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre el proceso de alineacion (RLHF, DPO, RL) ni sobre innovaciones tecnicas concretas. El repositorio ocupa 0,7 GB, lo que resulta incoherente con un modelo de 30B en precision completa o incluso en FP8, y podria indicar pesos cuantizados a baja precision, un subconjunto de archivos o un repositorio en construccion.
+No hay informacion sobre datos de entrenamiento, tokens, composicion del dataset ni metodos de ajuste (RLHF, DPO). La cuantizacion se aplica sobre los pesos originales del drafter en BF16 de `Muse-Glimmer-1.5-30B-assistant`. Requiere un PR no fusionado del proyecto Basalt (PR #5181, issue #4980) para cargarse; las versiones estables de Basalt no lo soportan. El parche se aplica con `patch_drafter.py` sobre un `.basalt` existente.
 
 ## Capacidades
 
-No se han documentado capacidades especificas en la informacion disponible. No hay evidencia publicada sobre:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Capacidades multimodales (vision, audio) o modos de razonamiento extendido.
-
-La ausencia de model card impide confirmar cualquiera de estas funciones; habria que inspeccionar la configuracion del repositorio (config.json, tokenizer) tras obtener acceso.
+- Decodificacion especulativa dentro de Basalt sobre packs Muse-Glimmer-1.5-30B (NVFP4, MXFP8, STQ).
+- Reduccion de huella en GPU del drafter DFlash 2 de 1,74 GiB a 0,87 GiB.
+- Compatibilidad consistente de formatos en las 85 tensiones del drafter (sin mezcla BF16/NVFP4).
+- Aplicacion mediante script `patch_drafter.py` sobre un pack `.basalt` ya existente.
+- Verificacion de integridad con SHA-256 del binario.
+- No es un modelo de generacion de texto, codigo, vision ni agentes: esas capacidades dependen del pack Muse-Glimmer-1.5-30B base, no del drafter.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos y realistas sin documentacion tecnica verificable. A modo de orientacion condicional, y siempre sujeto a validacion previa del repositorio:
-
-- Evaluacion exploratoria en laboratorio: descargar los pesos tras aceptar las condiciones y ejecutar pruebas de perplejidad y generacion basica para caracterizar el modelo antes de considerarlo en cualquier pipeline.
-- Experimentacion con tecnicas de cuantizacion: si el sufijo STQ corresponde a un esquema de cuantizacion, el modelo podria servir como caso de estudio para medir degradacion de calidad frente a un checkpoint de referencia, aunque este ultimo no esta identificado.
-- Pruebas de infraestructura de despliegue: validar carga de pesos y rendimiento en vLLM o llama.cpp como ejercicio de integracion, sin expectativas de calidad contrastada.
-- Investigacion sobre acceso restringido: analizar el flujo de gated access de Hugging Face y sus implicaciones para distribucion de modelos.
-- Comparativas internas de cuantizacion: si se dispone del modelo base original, comparar salidas entre precisiones.
-- Docencia sobre ciclo de vida de modelos open source: ilustrar la importancia de la model card, los benchmarks reproducibles y la trazabilidad de publicaciones.
-
-Ninguno de estos casos debe entenderse como uso en produccion sin una evaluacion previa.
+- Pruebas de decodificacion especulativa en entornos con VRAM limitada: el drafter ocupa 0,87 GiB frente a 1,74 GiB del stock NVFP4, lo que libera aproximadamente 0,87 GiB para pesos del modelo principal o cache KV.
+- Evaluacion comparativa de drafters: permite confrontar calidad de aceptacion entre el drafter NVFP4 stock y el drafter STQ_PAIR1 sobre el mismo pack `.basalt`, midiendo tasa de aceptacion de tokens.
+- Integracion en pipelines internos Basalt con rama de desarrollo: util para equipos que ya trabajan sobre el PR #5181 y quieren validar el STQ_PAIR1 antes de que se fusione.
+- Despliegue en GPU de 24 GB: con un pack Muse-Glimmer-1.5-30B cuantizado a 4 bits, la reduccion de 0,87 GiB del drafter facilita que modelo, drafter y cache KV quepan simultaneamente.
+- Validacion de integridad y reproducibilidad: el SHA-256 publicado permite verificar que el binario descargado coincide con el que el autor ha testeado.
+- Investigacion sobre cuantizacion de drafters: sirve como referencia para estudiar el impacto de cuantizar proyecciones de un drafter especulativo sin degradar su tensiones auxiliares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de tasa de aceptacion, latencia ni throughput del drafter STQ_PAIR1 frente al stock NVFP4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia general, un modelo denso de 30B en FP16 requeria del orden de 60 GB de VRAM solo para pesos, y en cuantizacion de 4 bits alrededor de 15-18 GB, pero estos calculos son estimaciones genericas y no estan verificados para este repositorio, cuyo tamano de 0,7 GB no encaja con ninguna de esas cifras.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no confirmado; dependeria del formato real de los pesos, que se desconoce.
-- Opciones de despliegue: no disponible; no consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM del drafter: 0,87 GiB en GPU (frente a 1,74 GiB del drafter NVFP4 stock).
+- Debe combinarse con el pack Muse-Glimmer-1.5-30B base: la VRAM total depende de la cuantizacion del pack (NVFP4, MXFP8 o STQ) y de la longitud de contexto.
+- GPU recomendadas: no especificadas en la model card; el autor menciona solo el PR #5181 de Basalt como requisito.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Despliegue: requiere una build de Basalt con el PR #5181 aplicado y el script `patch_drafter.py` para inyectar el binario en un `.basalt` existente.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque no se dispone de datos de rendimiento, contexto ni arquitectura de este modelo. Como referencia de categoria, existirian modelos abiertos de ~30B como Qwen2.5-32B, Gemma 2 27B o Yi-34B, pero la comparacion carece de sentido sin metricas verificables del modelo evaluado.
-
-| Modelo | Parametros | Contexto | Licencia | Datos de rendimiento |
+| Artefacto | Huella en GPU | Formato | Licencia | Estado |
 |---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-DFlash2-STQ-Preview | 30B (segun nombre) | no disponible | Apache 2.0 | no disponible |
-| Alternativas de ~30B del ecosistema abierto | 27B-34B | variable | variable | publicados por sus autores |
+| drafter STQ_PAIR1 (este preview) | 0,87 GiB | STQ_PAIR1 + BF16 sobre `.basalt` | Apache 2.0 | Preview experimental (PR #5181 no fusionado) |
+| drafter NVFP4 stock DFlash 2 | 1,74 GiB | NVFP4 sobre `.basalt` | No disponible | Incluido en releases actuales de Basalt |
+| drafter BF16 original de `Muse-Glimmer-1.5-30B-assistant` | No disponible | BF16 | No disponible | Fuente del parche |
+
+No hay otros drafters comparables publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, datos de entrenamiento, sesgos ni evaluaciones.
-- Riesgo de alucinacion: no evaluado; sin benchmarks no puede acotarse.
-- Incoherencia entre el nombre (30B) y el tamano del repositorio (0,7 GB): posible cuantizacion extrema, repositorio incompleto o nomenclatura enganosa.
-- Cero descargas y cero likes: sin validacion de la comunidad ni reportes de uso.
-- Acceso restringido (gated): requiere aceptar condiciones, lo que limita su uso inmediato y su reproducibilidad.
-- Licencia Apache 2.0: permite uso comercial, pero al no haber documentacion no puede garantizarse el cumplimiento de obligaciones sobre datos de entrenamiento ni la procedencia de los pesos.
-- Idiomas y contexto desconocidos: no apto para planificacion de despliegues multilingues o de contexto largo.
-- Para produccion: no recomendable sin auditoria previa del repositorio y evaluacion independiente de calidad y seguridad.
+- Requiere el PR #5181 no fusionado de Basalt (issue #4980); las releases actuales de Basalt no lo cargan.
+- Es una preview experimental con 0 descargas y 3 likes en el momento de redactar la ficha; no hay validacion externa publicada.
+- No es un modelo completo: no tiene identidad propia de arquitectura, idiomas, contexto ni capacitades generativas; todo ello depende del pack Muse-Glimmer-1.5-30B sobre el que se aplique.
+- El autor declara que no esta afiliado ni respaldado por Meta, aunque deriva de pesos de `meta-models/Muse-Glimmer-1.5-30B-assistant`.
+- La licencia del artefacto es Apache 2.0, pero el uso de los pesos base de Muse-Glimmer-1.5-30B puede estar sujeto a condiciones adicionales que no estan documentadas en esta model card; revisar `USAGE_POLICY.md` y la licencia del pack base antes de uso comercial.
+- Al ser una cuantizacion de un drafter, la tasa de aceptacion de tokens y el rendimiento real de decodificacion especulativa no estan verificados y pueden diferir del stock NVFP4.
+- El SHA-256 del binario se proporciona para integridad, pero no hay firma criptografica del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-DFlash2-STQ-Preview
+- Repositorio en Hugging Face: https://huggingface.co/florian862-art/Muse-Glimmer-1.5-30B-DFlash2-STQ-Preview
+- PR de Basalt #5181: https://github.com/jesdga95/basalt/pull/5181
+- Issue de Basalt #4980: https://github.com/jesdga95/basalt/issues/4980
+- Organizacion `meta-models/Muse-Glimmer-1.5-30B-assistant`: no disponible como enlace directo en la informacion proporcionada
+- Documento `LICENSE` y `USAGE_POLICY.md`: referidos en la model card, sin URL directa incluida

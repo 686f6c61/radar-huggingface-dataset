@@ -1,98 +1,115 @@
 # hypervolve-ai/Samara-4B
 
 ## Resumen
+Samara-4B es un checkpoint multimodal de 4.547 millones de parámetros desarrollado por hypervolve-ai mediante un proceso que sus autores denominan M-RSI (Recursive Self-Improvement Through Meta-Research), en el que un agente "Researcher" selecciona datos, ajusta hiperparámetros, fusiona checkpoints y evalúa resultados de forma autónoma. El modelo está orientado a la toma de decisiones: responde varias preguntas sobre un mismo texto o imagen en una única pasada hacia adelante, eligiendo entre opciones, asignando valoraciones y devolviendo cajas delimitadoras (bounding boxes).
 
-Samara-4B es un modelo multimodal de 4.547 millones de parámetros desarrollado por Hypervolve AI, diseñado específicamente para responder preguntas tipadas sobre un estado compartido de texto o imagen. A diferencia de un modelo generativo convencional, produce en un único forward pass decisiones estructuradas (opciones, valoraciones y bounding boxes) para todas las preguntas incluidas en una petición, lo que lo orienta a tareas de decisión y extracción más que a generación de lenguaje libre.
+El checkpoint liberado procede de 26 líneas experimentales y 96 checkpoints congelados, con un coste acumulado de 1.427,87 horas de GPU. Según la model card, Samara-4B completó todas las peticiones de la versión pública v0.3 del Decision Index, con 70,04 en texto y 78,22 en visión (paneles Public). La relevancia del modelo reside en su enfoque de "decisión multimodal" con cabezas compartidas sobre un mismo backbone, así como en la metodología de descubrimiento automatizado de recetas de entrenamiento.
 
-El modelo se distribuye en formato safetensors bajo la librería transformers, con código personalizado (`samara_engine:Samara64K`) para su ejecución. El perfil evaluado utiliza 65.536 tokens compilados de contexto y hasta 1.638.400 píxeles por imagen, mientras que la configuración empaquetada por defecto limita el contexto a 16.384 tokens. La model card reporta un Decision Index Public v0.3 de 70,04 en texto y 78,22 en visión, con 140.178 y 12.210 peticiones exitosas respectivamente.
-
-Su relevancia actual radica en una aproximación poco común: en lugar de generar texto autoregresivamente, el modelo emite probabilidades de decisión nativas a temperatura 1.0 sobre preguntas estructuradas, lo que reduce la ambigüedad de salida en pipelines de agentes y automatización documental.
+La información disponible no detalla la arquitectura interna, los idiomas soportados ni la licencia, por lo que estos datos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal con código personalizado, `samara_4b`) |
-| Parametros totales | 4.547.291.949 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65.536 tokens en el perfil evaluado; 16.384 por defecto en la config empaquetada |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible en metadatos del Hub; la model card indica Apache 2.0 para componentes upstream de texto, pero el snapshot de pesos SingVL no declara licencia |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 9,1 GB |
-| Pipeline | feature-extraction |
-| Libreria | transformers (custom_code) |
+| Arquitectura | No disponible (backbone transformer multimodal con cabezas de decisión y grounding compartidas, segun la model card) |
+| Parametros totales | 4.547.291.949 (4,55 mil millones) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors |
+| Libreria | transformers (requiere custom_code) |
+| Pipeline declarado | feature-extraction |
+| Tamano del repositorio | 9,2 GB |
+| Descargas (a 2026-12-31) | 179 |
+| Likes | 2 |
+| Fecha de creacion | 2026-12-03 |
+| Fecha de actualizacion | 2026-12-31 |
 
 ## Arquitectura y entrenamiento
+La model card indica que el modelo comparte un backbone entre las cabezas de decisión y de grounding, y que responde múltiples preguntas sobre el mismo texto o imagen en una sola pasada hacia adelante. No se especifica el tipo exacto de arquitectura, el mecanismo de atención ni la longitud de contexto entrenada. El tag `custom-code` y la dependencia de `trust_remote_code` sugiere que la implementación no es estándar de transformers.
 
-La información disponible no detalla la arquitectura interna (tipo de transformer, mecanismo de atención o fusión multimodal). Los metadatos indican que se trata de un modelo multimodal con código personalizado y un motor de inferencia propio denominado `samara_engine:Samara64K`, que acepta un directorio de modelo, imágenes ordenadas y el conjunto completo de preguntas para un estado compartido. El modelo está adaptado a partir de componentes upstream: la configuración e interfaz se modificaron para Samara-4B y se incorpora un snapshot de pesos de SingVL (inclusionAI/SingVL_S1_4B).
-
-En cuanto al entrenamiento, la model card indica que la etapa final de entrenamiento del checkpoint utilizó 512 actualizaciones de optimizador y 2.048 presentaciones de ejemplos. Una auditoría a nivel de entrada del recetario de entrenamiento encontró coincidencias exactas con 424 peticiones Text y 453 peticiones Vision del conjunto Public, sin contar checkpoints ancestros, coincidencias parciales ni casi duplicados. El proceso de investigación de Hypervolve exploró 26 líneas de experimentos y produjo 96 checkpoints congelados a lo largo de 1.427,87 GPU-horas acumuladas. No se especifican el número total de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se realizó dentro del marco M-RSI: un agente "Researcher" ajustó el balance entre decisiones de texto, VQA y localización, seleccionó checkpoints padre, probó calendarios de entrenamiento y fusionó ramas complementarias. Se emplearon 1.427,87 horas de GPU acumuladas y la etapa final usó 512 actualizaciones del optimizador con 2.048 presentaciones de ejemplos. Los autores documentan solapamiento con el conjunto Decision Index Public: 424 peticiones de texto y 453 de visión con coincidencia exacta a nivel de entrada, excluyendo checkpoints ancestrales, coincidencias parciales y cuasi-duplicados. No se documentan detalles sobre número total de tokens, composición del dataset ni fases de RLHF o DPO.
 
 ## Capacidades
-
-- Respuesta a preguntas tipadas sobre un estado compartido de texto o imagen en un único forward pass.
-- Salidas estructuradas de decisión: selección de opciones, valoraciones (ratings) y bounding boxes.
-- Procesamiento multimodal con soporte de imágenes de hasta 1.638.400 píxeles por imagen en el perfil evaluado.
-- Decisiones con probabilidades nativas a temperatura 1.0, orientadas a pipelines deterministas.
-- Capacidades de toma de decisiones (decision-making) y extracción de información en documentos y vídeo.
-- Soporte de múltiples preguntas por petición sobre el mismo estado, evitando reprocesar la entrada.
-- No se documentan capacidades de generación de texto libre, tool calling, agentes multi-paso ni modo de razonamiento extendido.
+- Toma de decisiones multimodal: elección entre opciones, asignación de valoraciones y respuesta a varias preguntas por entrada.
+- Grounding visual: devolución de cajas delimitadoras sobre imágenes.
+- Preguntas y respuestas sobre vídeo y texto en un mismo modelo (según los demos de la model card).
+- Procesamiento de documentos e imágenes con respuestas estructuradas.
+- Evaluaciones complementarias de detección y OCR usadas durante el desarrollo para detectar regresiones.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento (etiquetas think): no disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente; la orientación es de decisión en una pasada.
 
 ## Casos de uso
-
-- Edición automática de vídeo (Video Cut): dado un brief como seguir a Artemis I desde el despegue hasta la órbita, el modelo selecciona planos, decide puntos de corte y los coloca en una línea de tiempo editable. Es adecuado porque emite decisiones discretas (selección y trim) sobre un estado visual compartido.
-- Agente de oficina (Office Agent): rellenar una hoja de cálculo en blanco a partir de un registro de recepción, localizar cifras en un estado financiero usando los encabezados existentes y sumar gastos de tres recibos. El modelo responde preguntas tipadas sobre el documento sin necesidad de generar texto libre.
-- Control de calidad documental (Filing Check): verificar que un expediente cumple campos obligatorios mediante preguntas de opción y bounding boxes que localizan cada dato en la página.
-- Preguntas y respuestas sobre vídeo (Video QA): responder cuestiones sobre clips subidos usando el estado visual compartido y el contexto de 65.536 tokens del perfil evaluado.
-- Detección y localización de elementos en imágenes: las salidas de bounding box permiten tareas de grounding y verificación visual en flujos de inspección.
-- Evaluación comparativa en entornos tipo arena (Beacon Arena): el modelo puede actuar como juez emitiendo ratings sobre pares de respuestas o estados.
-- Automatización de mesa de decisión en tiempo real (Live Decision Desk): puntuación y clasificación de solicitudes entrantes con probabilidades nativas, útil cuando se requiere trazabilidad de la decisión.
+- Triage automático de imágenes médicas o industriales: el modelo devuelve bounding boxes y valoraciones sobre una misma imagen en una sola pasada, lo que simplifica pipelines de detección con decisión integrada.
+- Filtrado y clasificación de documentos: para cada documento, elegir categoría, asignar rating de calidad y localizar regiones de interés (por ejemplo, firmas o sellos) sin múltiples llamadas.
+- Control de calidad en inspección visual: en una línea de producción, decidir si una pieza es aceptable o rechazable y localizar el defecto con bounding box.
+- Análisis de vídeo para edición: seleccionar tomas relevantes, definir puntos de recorte y asignar clips a una línea de tiempo, como en el demo Video Cut.
+- Agentes para juegos o entornos simulados: decidir acciones (atacar, esquivar, recuperarse) a partir del estado visual del juego, como en Boomerang Arena.
+- Anonimización o redacción: detectar visualmente información sensible (matrículas, rostros) y devolver bounding boxes para aplicar reducción posterior.
+- Evaluación de modelos y datasets: el propio modelo puede usarse como juez multimodal con Decision Index, devolviendo opciones y valoraciones sobre pares de respuestas o imágenes.
+- Automatización de formularios y verificaciones ("Filing Check", "Live Decision Desk"): aplicar decisiones sobre documentos escaneados en una sola pasada.
 
 ## Benchmarks y rendimiento
+Los únicos datos de benchmarks publicados en la información disponible son del Decision Index:
 
-| Benchmark | Texto | Vision |
+| Samara-4B | Public v0.3 | Peticiones completadas |
 |---|---:|---:|
-| Decision Index Public v0.3 | 70,04 | 78,22 |
-| Peticiones exitosas | 140.178 / 140.178 | 12.210 / 12.210 |
+| Texto | 70,04 | 140.178 / 140.178 |
+| Visión | 78,22 | 12.210 / 12.210 |
 
-La model card señala que el leaderboard v0.4 utiliza el conjunto Public v0.3. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las curvas Broad y Broadv2 corresponden a evaluaciones internas y no se ofrecen valores numéricos.
+| Checkpoint (Decision Index 0.4.1 Full) | Texto Full | Visión Full |
+|---|---:|---:|
+| Willow-4B | 55,84 | 69,06 |
+| Linden-4B | 56,27 | 68,87 |
+
+Los resultados Public y Full corresponden a conjuntos de evaluación distintos y no son directamente comparables. En el branch interno de desarrollo con la mitad del panel Public se registraron Texto 69,80–69,91 y Visión 77,10–77,47 según la variante. No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 4.547 millones de parámetros en safetensors (repositorio de 9,1 GB), la inferencia en precisión completa requiere del orden de 9-10 GB solo para pesos, más el estado de atención para 65.536 tokens, que puede ser sustancial.
-- GPU recomendadas: no disponibles. Por tamaño, cabría en GPUs consumer de gama alta con suficiente VRAM (por ejemplo, RTX 4090 de 24 GB) en precisión reducida, aunque no se documenta soporte de cuantización.
-- Opciones de despliegue: el autor indica usar el motor `samara_engine:Samara64K` suministrado con los resultados de evaluación. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 4,55 mil millones de parámetros, en fp16 serían aproximadamente 9–10 GB; en cuantización de 8 bits, unos 5 GB; en 4 bits, unos 3 GB (estimaciones basadas en el tamaño de parámetros, no en especificaciones del autor).
+- GPU recomendadas: A100 40 GB o H100 para inferencia en fp16 con mayor paralelismo; L40S o RTX 6000 Ada para despliegues con contexto medio; no se documenta el uso de contextos extensos ni requisitos específicos.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en fp16 y holgadamente en RTX 4080 o 4070 con cuantización de 8 o 4 bits, siempre que la implementación custom-code sea compatible con los formatos convertidos.
+- Opciones de despliegue: la model card cita explícitamente `transformers` con `custom_code`. No se documentan soportes para vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Coste de entrenamiento de referencia: 1.427,87 horas de GPU acumuladas para el bucle completo de investigación, no por inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Samara-4B | 4.547 M | 65.536 (evaluado) | Multimodal de decisión, salidas tipadas | No disponible (Apache 2.0 parcial en componentes) | Hugging Face, código personalizado |
-| inclusionAI/SingVL_S1_4B | no disponible | no disponible | Multimodal (snapshot upstream de pesos) | No declara licencia de pesos | Hugging Face |
-| Modelos generativos multimodales de ~4B | no disponible | no disponible | Generación de texto y visión | Variable | Amplia |
+| Modelo | Parametros | Contexto | Decision Index Texto | Decision Index Vision | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Samara-4B | 4,55 B | No disponible | 70,04 (Public) | 78,22 (Public) | No disponible | Hugging Face (safetensors, custom code) |
+| Willow-4B | No disponible (etiqueta 4B) | No disponible | 55,84 (Full 0.4.1) | 69,06 (Full 0.4.1) | No disponible | Hugging Face (hypervolve-ai) |
+| Linden-4B | No disponible (etiqueta 4B) | No disponible | 56,27 (Full 0.4.1) | 68,87 (Full 0.4.1) | No disponible | Hugging Face (hypervolve-ai) |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría; la categoría de modelos de decisión multimodal con salidas tipadas es poco común y no se han identificado comparables directos en la información proporcionada.
+Comparativas frente a modelos de otras familias (por ejemplo, Qwen2.5-VL o Llama 3.2 Vision de tamaño similar) no disponibles en la información proporcionada. Las puntuaciones de Samara-4B son sobre Public v0.3, mientras que Willow y Linden son sobre Full 0.4.1, por lo que la tabla refleja categorías de evaluación distintas.
 
 ## Limitaciones y advertencias
-
-- Licencia ambigua: los metadatos del Hub no declaran licencia y el snapshot de pesos SingVL upstream no declara licencia de pesos, lo que supone un riesgo legal para uso comercial.
-- La auditoría de entrenamiento detectó coincidencias exactas con 424 peticiones Text y 453 Vision del conjunto Public, lo que puede inflar las métricas reportadas; la elegibilidad y las puntuaciones privadas las determinan los mantenedores.
-- El modelo está orientado a decisión sobre preguntas tipadas, no a generación de texto libre; no debe esperarse comportamiento de chatbot.
-- El contexto por defecto de la configuración empaquetada es de 16.384 tokens, inferior a los 65.536 del perfil evaluado; es necesario usar el motor suministrado para alcanzar el límite evaluado.
-- No se documentan sesgos conocidos, idiomas soportados ni comportamiento fuera de dominio.
-- El código personalizado (`custom_code`) implica dependencia de implementaciones no estándar y posibles problemas de reproducibilidad o mantenimiento.
-- No hay información sobre cuantización, lo que limita el despliegue en hardware con poca VRAM.
+- Solapamiento con el conjunto de evaluación: la etapa final de entrenamiento usó 2.048 presentaciones de ejemplos, incluidas muestras de Decision Index Public, con coincidencia exacta en 424 peticiones de texto y 453 de visión. Las puntuaciones Public pueden estar infladas por esta contaminación.
+- Sin licencia documentada: no se puede garantizar el uso comercial ni la redistribución; hay que contactar con el autor antes de integrar el modelo en producción.
+- Implementación no estándar: `custom_code` obliga a usar `trust_remote_code=True` y revisar el código remoto antes de ejecutarlo.
+- Idiomas no documentados: no hay información sobre el soporte multilingüe ni datos de entrenamiento por idioma.
+- Contexto desconocido: no se puede garantizar el manejo de documentos o conversaciones extensas.
+- Orientado a decisión, no a generación abierta: no está pensado como un LLM generativo general; las tareas de redacción libre, código o matemáticas no están evaluadas.
+- Desarrollado de forma automatizada: la receta procede de un agente M-RSI con monitorización humana parcial; la reproducibilidad externa de la receta no está garantizada.
+- Riesgo de alucinación: no se han publicado evaluaciones de robustez o calibración; el modelo emite decisiones y cajas, que pueden ser incorrectas sin señal de confianza documentada.
+- Sesgos: no hay auditoría de sesgos publicada.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/hypervolve-ai/Samara-4B
+- Sitio del autor: https://hypervolve.ai/
+- Blog técnico M-RSI: https://hypervolve.ai/research/m-rsi
+- Trayectoria de investigación de Samara-4B: https://hypervolve.ai/research/m-rsi#samara
 - Playground interactivo: https://huggingface.co/spaces/hypervolve-ai/Samara-4B-Playground
-- Resultados y runner de reproducción: https://huggingface.co/datasets/OrilinZ/Samara-4B-Decision-Index-results
-- Snapshot de pesos upstream (SingVL): https://huggingface.co/inclusionAI/SingVL_S1_4B/tree/c0846efa6a53bd21537f0f78e262dadcdabf39f7
-- Linaje de candidatos (investigación): https://hypervolve.ai/research/system-architecture-for-autonomous-research-and-harness-evolution/?lang=en#track-decision
-- Texto de licencia Apache 2.0: licenses/Samara-Apache-2.0.txt (dentro del repositorio del modelo)
-- Demo Video Cut: https://hypervolve-ai-samara-4b-playground.static.hf.space/playgrounds/decision-model/demos/cut/index.html?lang=en
-- Demo Office Agent: https://hypervolve-ai-samara-4b-playground.static.hf.space/playgrounds/decision-model/workspace/index.html?office=receiving&lang=en
+- Leaderboard Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Resultados texto v0.3: https://huggingface.co/spaces/multimodalart/jev-decision-index/blob/283911ef15a51189f1e4d31f7d9dfeba6b45622f/data/v03.json
+- Resultados visión: https://huggingface.co/spaces/multimodalart/jev-decision-index/blob/283911ef15a51189f1e4d31f7d9dfeba6b45622f/data/vision.json
+- Pull request v0.3 Public submission: https://github.com/apolinario/decision-index/pull/579
+- Replay de la trayectoria: https://hypervolve.ai/publication/downstream-evolve/decision-model/release-replay.html
+- Demo Boomerang Arena: https://hypervolve.ai/arena/boomerang/
+- Checkpoint Willow-4B: https://huggingface.co/hypervolve-ai/Willow-4B
+- Checkpoint Linden-4B: https://huggingface.co/hypervolve-ai/Linden-4B
+- Video de linaje de candidatos: https://huggingface.co/hypervolve-ai/Samara-4B/resolve/main/media/candidate-lineage-en.mp4?download=true
+- Video Boomerang: https://huggingface.co/hypervolve-ai/Samara-4B/resolve/main/media/boomerang-en.mp4?download=true

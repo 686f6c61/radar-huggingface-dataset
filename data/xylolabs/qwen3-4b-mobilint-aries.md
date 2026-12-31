@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Qwen3-4B-Mobilint-ARIES es un paquete de pesos cuantizados del modelo base Qwen/Qwen3-4B, empaquetados en formato `.mxqpack` para su ejecucion sobre aceleradores neuronales (NPU) Mobilint ARIES MLA100. El artefacto lo publica Xylolabs Inc. y se distribuye con licencia Apache 2.0, manteniendo la relacion de derivacion "quantized" declarada sobre Qwen3-4B.
+Qwen3-4B-Mobilint-ARIES es un paquete de pesos cuantizados y compilados para el acelerador NPU Mobilint ARIES (MLA100) a partir del modelo base Qwen/Qwen3-4B. Lo publica Xylolabs bajo su licencia propietaria 1.0, con formato `.mxqpack` generado mediante `mblt-open-compiler` y soporte de ejecución a través de `aries-rt` sobre el driver `aries-open-driver` en `/dev/aries0`.
 
-El valor diferencial no es una mejora de capacidades linguisticas, sino la portabilidad a hardware especifico: los archivos se compilan con `aries-open-compiler` y se ejecutan con `aries-open-runtime` sobre `aries-open-driver`, exponiendo metricas de precision (divergencia KL, top-1), consumo energetico y velocidad medidas sobre una MLA100 real con firmware 1.2.8. La coleccion incluye seis variantes que cubren pesos de 4, 6 y 8 bits con activaciones de 8 o 16 bits, lo que permite elegir el compromiso entre huella de memoria, fidelidad numerica y latencia.
+El repositorio distribuye seis variantes con precisiones de peso entre 6 y 8 bits (incluyendo configuraciones Global8, 4-core y una variante W4A16 mixta), con tamaños de entre 3,80 GB y 4,87 GB y consumo de DRAM del NPU entre 2.927 MiB y 3.883 MiB. La ficha del autor compara calidad frente a BF16 sobre WikiText-2 (KL y top-1) y ofrece mediciones en vivo en MLA100 de prefill, throughput, potencia y energía por token.
 
-Es relevante ahora porque demuestra un flujo de despliegue completo en NPU de borde para un modelo de 4B parametros: desde 2.927 MiB de DRAM con la variante W4A16 hasta 3.883 MiB con las W8A16, con rendimientos de 11,40 a 17,06 tokens/s en decodificacion y MMLU estable en el rango 67,2-68,4 % en las cinco variantes evaluadas.
+Es relevante porque expone una vía de despliegue de un modelo abierto de 4B parámetros sobre NPU de borde con trade-offs explícitos entre precisión, tamaño, velocidad y consumo energético, algo habitual en despliegues locales. Advertencia: es un proyecto comunitario independiente, no afiliado ni respaldado por Mobilint, Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3-4B); no se detalla el tipo exacto en la informacion disponible |
+| Arquitectura | Basada en Qwen/Qwen3-4B (tipo arquitectura no detallada en la información disponible) |
 | Parametros totales | 4B (modelo base Qwen3-4B) |
-| Parametros activos | No aplica: no es un modelo MoE segun la informacion disponible |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | W6A16 Global8, W8/W6A16 Global8, W8A16 Global8 (m64/h4), W8A16 4-core, W8A8 4-core, W4A16 mixed W8/s8 |
-| Idiomas soportados | Ingles, coreano, multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.mxqpack` (paquetes para runtime ARIES / MLA100); no hay safetensors ni GGUF en el repo |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (sí se documenta ventana de lectura de prompt de 64 tokens para archivos Global8 y de 1 token para el resto) |
+| Tipos de cuantizacion | W6A16 Global8, W8/W6A16 Global8, W8A16 Global8, W8A16 4-core, W8A8 4-core y W4A16 mixta |
+| Idiomas soportados | en, ko, multilingüe |
+| Licencia | Xylolabs Proprietary License 1.0 (archivos compilados y textos); modelo original Qwen3-4B bajo Apache 2.0 |
+| Formato de pesos | `.mxqpack` (bundles para NPU Mobilint ARIES MLA100) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B y no ha sido reentrenado: el repositorio contiene unicamente artefactos cuantizados. La cuantizacion se realiza mediante herramientas de Xylolabs (se referencia el repositorio `tensix-bfp-gptq`) y se compila con `aries-open-compiler` (ficheros de 6 bits compilados con v0.2.0, el fichero Global8 de 8 bits con v0.1.1 y el resto con v0.1.0) para ejecutarse sobre `aries-open-runtime` y `aries-open-driver` en `/dev/aries0`.
+El modelo hereda la arquitectura de Qwen/Qwen3-4B, etiquetado en el repositorio como base cuantizada pero sin detalles específicos sobre capas, atención o composición del entrenamiento en la información disponible. Xylolabs no publica aquí un proceso de entrenamiento propio: el trabajo consiste en cuantizar y compilar el modelo base para el NPU ARIES (MLA100) usando `mblt-open-compiler`, con builds 6-bit asociados a `v0.2.0` (y builds de desarrollo 8-bit Global8 anteriores a `v0.1.1` y otras variantes anteriores a `v0.1.0`).
 
-Las variantes Global8 procesan 64 tokens de prompt a la vez (campo `m64`), mientras que las variantes 4-core procesan un token por paso, lo que explica las diferencias de prefill (pp128 de 462-656 ms frente a pp51 de 3.028-3.868 ms). La evaluacion de calidad compara contra BF16 sobre 2.048 tokens de WikiText-2; no se describe en la informacion proporcionada si el proceso de cuantizacion empleo calibracion adicional, dataset de calibracion ni tecnicas mas alla de la mencionada GPTQ implicita en el nombre del repositorio de herramientas. No hay datos sobre RLHF/DPO adicional ni sobre datos de entrenamiento, ya que corresponderian al modelo base y no se reproducen aqui.
+Las innovaciones prácticas documentadas son de compilación e inferencia: bundles con precisión Global8 que leen 64 tokens de prompt por ciclo, variantes 4-core para el runtime `v0.5.0` (xyloNPU v0.2.3), y una variante W4A16 mixta para reducir huella de memoria. El autor compara cada bundle frente a BF16 sobre 2.048 tokens de WikiText-2 con métrica KL y top-1, y reporta MMLU en varios archivos. No se indica en la información disponible si hubo RLHF/DPO adicional sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en ingles, coreano y otros idiomas cubiertos por el modelo base (politica multilingue).
-- Razonamiento y generacion de codigo heredados de Qwen3-4B, sujetos a la perdida por cuantizacion descrita en las metricas KL y top-1.
-- Modo conversacional (`--chat` en `aries-rt pack-llm`) con plantilla de chat del modelo base.
-- Ejecucion en el acelerador NPU MLA100 mediante los bundles `.mxqpack`.
-- Soporte de tool calling, agentes y modo de razonamiento extendido: no confirmado en la informacion proporcionada para este empaquetado concreto.
-- Capacidades de vision o audio: no disponibles; la tarea declarada es text-generation.
+- Generación de texto en inglés, coreano y multilingüe, según los metadatos del modelo.
+- Razonamiento, código y matemáticas: capacidades heredadas de Qwen3-4B (no se detallan en la ficha del autor).
+- Ejecución en NPU Mobilint ARIES (MLA100) mediante `aries-rt` y el driver `aries-open-driver` en `/dev/aries0`.
+- Modo chat a través de `aries-rt pack-llm ... --chat --prompt ... --max-tokens ...`.
+- Soporte de agentes: la ficha incluye un flujo "Quickstart with agents" con un prompt para que un agente de código ejecute el modelo en `aries-rt`.
+- Selección de trade-offs de precisión, tamaño, velocidad y energía entre seis bundles.
+- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en dispositivos con NPU Mobilint MLA100: el bundle W6A16 Global8 ocupa 2.936 MiB de DRAM y sostiene 17,06 tokens/s con 24,20 W, apto para sobremesa o appliances dedicadas al consumo de energia de 1,418 J/token.
-- Asistentes de texto embebidos en appliances de bajo consumo: la variante W4A16 mixed reduce la huella a 2.927 MiB con 22,61 W, pensada para casos donde prime el minimo consumo energetico por token en lugar de la fidelidad numerica.
-- Generacion de codigo y documentacion asistida en entornos sin GPU: el paquete funciona sobre el runtime ARIES y no exige CUDA, lo que permite integrarlo en estaciones de trabajo con la NPU dedicada.
-- Procesamiento de lotes con prefill por bloques de 64 tokens: las variantes Global8 amortiguan el coste de prefill (pp128 de 462-656 ms) y son adecuadas para aplicaciones donde entra prompt largo antes de generar.
-- Evaluacion de cuantizacion y calibracion: el repo aporta datos de KL, top-1 y MMLU por variante, utiles como referencia comparativa al diseñar pipelines de cuantizacion propios sobre Qwen3-4B.
-- Servicio multilingue ingles-coreano en edge: el soporte declarado de ambos idiomas permite desplegar tareas de traduccion o atencion basica en regiones con carga mixta.
+- Despliegue local en hardware NPU de borde: ejecutar Qwen3-4B en un MLA100 con 2.936 MiB de DRAM usando el bundle W6A16 Global8, útil cuando no hay GPU disponible o se busca bajo consumo (24,20 W medidos).
+- Asistentes conversacionales en inglés o coreano: usar el modo `--chat` de `aries-rt` con los bundles Global8, que procesan prompts de 64 tokens por ciclo para reducir latencia de prefill.
+- Entornos con presupuesto energético estricto: elegir el bundle W6A16 Global8 (1,418 J/tok) o el W4A16 mixto (1,624 J/tok) frente al W8A16 (1,771 J/tok) según la precisión aceptable.
+- Aplicaciones con restricción de memoria: los bundles con 2.927-2.936 MiB de DRAM permiten cargar el modelo en aceleradores con menos de 3 GB disponibles.
+- Evaluación y benchmarking de cuantización: reproducir las métricas KL, top-1 y MMLU documentadas con los scripts de `npu-benchmarks` para seleccionar el bundle óptimo.
+- Integración en pipelines de agentes de código: usar el prompt de inicio rápido para que un agente instale `mblt-open-runtime` v0.1.5 o superior y ejecute el modelo en `/dev/aries0`.
+- Experimentación con configuraciones 4-core: escenarios que aprovechan los archivos 4-core con `aries-rt` v0.5.0 o xyloNPU v0.2.3, con throughput de 11,40-11,72 tok/s medidos.
 
 ## Benchmarks y rendimiento
 
-Datos medidos sobre MLA100 con firmware 1.2.8, decodificacion greedy y 128 tokens generados. Calidad frente a BF16 sobre 2.048 tokens de WikiText-2.
-
-| Fichero | Precision | Tamano | DRAM NPU | Calidad | MLA100 (prefill / tg128) |
+| File | Precisión | Tamaño | NPU DRAM | Calidad (vs BF16, WikiText-2 2048 tokens) | MLA100 en vivo (fw 1.2.8, greedy, 128 tokens) |
 |---|---|---:|---:|---|---|
-| `qwen3_4b_w6a16o16_global8.mxqpack` | W6A16, Global8 | 3,87 GB | 2.936 MiB | KL 0,0107, top-1 95,31 %, MMLU 68,2 % | pp128 656 ms / 17,06 tok/s, 24,20 W, 1,418 J/tok |
-| `qwen3_4b_w8w6a16o16_global8.mxqpack` | W8/W6A16, Global8 | 4,36 GB | 3.400 MiB | KL 0,0042, top-1 96,78 %, MMLU 67,5 % | pp128 560 ms / 15,45 tok/s, 24,51 W, 1,587 J/tok |
-| `qwen3_4b_w8a16o16_global8_m64_h4.mxqpack` | W8A16, Global8 | 4,87 GB | 3.882 MiB | KL 0,0030, top-1 97,80 %, MMLU 67,2 % | pp128 462 ms / 13,95 tok/s, 24,74 W, 1,771 J/tok |
-| `qwen3_4b_w8a16_4core.mxqpack` | W8A16, 4-core | 4,85 GB | 3.883 MiB | KL 0,0023, top-1 98,00 %, 7/8 QA | pp51 3.868 ms / 11,40 tok/s |
-| `w8a8/qwen3_4b_w8a8_4core.mxqpack` | W8A8, 4-core | 4,85 GB | 3.874 MiB | KL 0,0341, top-1 89,50 %, MMLU 68,4 % | pp51 3.724 ms / 11,72 tok/s |
-| `w4a16/qwen3_4b_w4a16o16_mixedw8_s8.mxqpack` | W4A16 mixed | 3,80 GB | 2.927 MiB | KL 0,1028, top-1 88,13 %, MMLU 67,2 % | pp51 3.028 ms / 13,92 tok/s, 22,61 W, 1,624 J/tok |
+| `qwen3_4b_w6a16o16_global8.mxqpack` | W6A16, Global8 | 3,87 GB | 2.936 MiB | KL 0,0107; top-1 95,31%; MMLU 68,2% | pp128 656 ms / 17,06 tok/s; 24,20 W; 1,418 J/tok |
+| `qwen3_4b_w8w6a16o16_global8.mxqpack` | W8/W6A16, Global8 | 4,36 GB | 3.400 MiB | KL 0,0042; top-1 96,78%; MMLU 67,5% | pp128 560 ms / 15,45 tok/s; 24,51 W; 1,587 J/tok |
+| `qwen3_4b_w8a16o16_global8_m64_h4.mxqpack` | W8A16, Global8 | 4,87 GB | 3.882 MiB | KL 0,0030; top-1 97,80%; MMLU 67,2% | pp128 462 ms / 13,95 tok/s; 24,74 W; 1,771 J/tok |
+| `qwen3_4b_w8a16_4core.mxqpack` | W8A16, 4-core | 4,85 GB | 3.883 MiB | KL 0,0023; top-1 98,00%; 7/8 QA | pp51 3.868 ms / 11,40 tok/s |
+| `w8a8/qwen3_4b_w8a8_4core.mxqpack` | W8A8, 4-core | 4,85 GB | 3.874 MiB | KL 0,0341; top-1 89,50%; MMLU 68,4% | pp51 3.724 ms / 11,72 tok/s |
+| `w4a16/qwen3_4b_w4a16o16_mixedw8_s8.mxqpack` | W4A16 mixta | 3,80 GB | 2.927 MiB | KL 0,1028; top-1 88,13%; MMLU 67,2% | pp51 3.028 ms / 13,92 tok/s; 22,61 W; 1,624 J/tok |
 
-Segun el autor, la variante W6A16 Global8 decodifica un 22 % mas rapido que la W8A16 Global8 y usa un 24 % menos de DRAM; las cinco variantes con MMLU evaluado se mantienen en el mismo nivel estadistico.
+La ficha del autor recomienda empezar por el primer archivo (W6A16 Global8): indica que es un 22% más rápido que el archivo Global8 de 8 bits y usa un 24% menos de DRAM.
 
 ## Requisitos de hardware
 
-- Acelerador obligatorio: NPU Mobilint ARIES MLA100 con firmware 1.2.8 (referencia de las mediciones).
-- Memoria: de 2.927 MiB a 3.883 MiB de DRAM de la NPU segun variante; el repo pesa 26,6 GB por incluir los seis bundles.
-- Software: `aries-open-driver` y `aries-rt` de `aries-open-runtime` v0.1.5 o superior en `/dev/aries0`; versiones anteriores tokenizan incorrectamente tailandes, hindi y escrituras similares.
-- Compilador: `aries-open-compiler` (v0.2.0 para ficheros de 6 bits, v0.1.1 para Global8 de 8 bits, v0.1.0 para el resto).
-- GPU consumer (RTX 4090 y similares): no aplica; el formato `.mxqpack` no esta soportado por backends CUDA como vLLM, llama.cpp, Ollama o TGI segun la informacion disponible.
-- Rendimiento: 11,40-17,06 tokens/s en decodificacion; prefill de 462-656 ms para 128 tokens en variantes Global8 y de 3.028-3.868 ms para 51 tokens en variantes 4-core.
-- Inicio rapido: `hf download Xylolabs/Qwen3-4B-Mobilint-ARIES --local-dir qwen3-4b-aries` y `aries-rt pack-llm qwen3-4b-aries/qwen3_4b_w6a16o16_global8.mxqpack --chat --prompt "..." --max-tokens 32`.
+- Acelerador: NPU Mobilint ARIES (MLA100). No es un modelo ejecutable en GPU convencional; los pesos están compilados en formato `.mxqpack`.
+- DRAM del NPU: entre 2.927 MiB (W4A16 mixta) y 3.883 MiB (W8A16 4-core), según el bundle elegido.
+- Tamaño en disco del repositorio: 26,6 GB (incluye todos los bundles).
+- Software requerido: `aries-open-driver` y `aries-rt` de `mblt-open-runtime` v0.1.5 o superior en `/dev/aries0`; los archivos 4-core requieren v0.5.0 o xyloNPU v0.2.3.
+- Throughput medido en MLA100 (fw 1.2.8, greedy, 128 tokens): 11,40-17,06 tok/s según bundle.
+- Latencia de prefill medida: pp128 entre 462 ms y 656 ms en bundles Global8; pp51 entre 3.028 ms y 3.868 ms en bundles 4-core.
+- Potencia medida: 22,61 W (W4A16 mixta) y 24,20-24,74 W (bundles Global8); no se reporta para los 4-core.
+- Opciones de despliegue: `aries-rt` (comando `pack-llm`) y `mblt-open-compiler`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3-4B-Mobilint-ARIES | 4B (cuantizado W4-W8) | No disponible | `.mxqpack` | Apache 2.0 | NPU Mobilint MLA100 |
-| Qwen/Qwen3-4B | 4B | No disponible | safetensors | Apache 2.0 | GPU convencional (CUDA) |
-| Otras cuantizaciones de Qwen3-4B (GGUF, AWQ, GPTQ) | 4B | No disponible | GGUF, safetensors | Apache 2.0 | CPU, GPU, Apple Silicon |
+| Modelo | Parámetros | Contexto | Precisión | Hardware | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|---|
+| Qwen3-4B-Mobilint-ARIES | 4B | no disponible | W4A16 a W8A8 (`.mxqpack`) | NPU Mahmobilint ARIES (MLA100) | Xylolabs Proprietary 1.0 (compilados) | Hugging Face, 0 descargas, 0 likes |
+| Qwen/Qwen3-4B (original) | 4B | no disponible en la informaciónConsulta | BF16 | GPU/CPU | Apache 2.0 | Hugging Face |
+| Otros bundles de la misma familia | 4B | no disponible | W6A16/W8A16/W8A8 | NPU ARIES | Xylolabs Proprietary 1.0 | incluidas en este repositorio |
 
-La comparativa detallada con alternativas de cuantizacion para NPU no esta disponible en la informacion proporcionada; no se dispone de benchmarks cruzados frente a otros bundles del mismo formato.
+No se dispone en la información proporcionada de otros modelos cuantizados para NPU comparables.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de hardware y runtime propietarios o especificos (MLA100, `aries-open-driver`, `aries-rt`); el modelo no es portable a stacks habituales de inferencia.
-- Las variantes con cuantizacion agresiva pierden fidelidad: la W4A16 mixed alcanza KL 0,1028 y top-1 88,13 %, frente a KL 0,0023 y top-1 98,00 % de la W8A16 4-core.
-- Las variantes 4-core tienen un prefill mucho mas lento (uno a 51 tokens frente a bloques de 64 en Global8), lo que penaliza prompts largos.
-- Requiere `aries-open-runtime` v0.1.5 o superior: versiones anteriores producen tokenizacion incorrecta en escrituras como tailandes e hindi.
-- La evaluacion de calidad se limita a 2.048 tokens de WikiText-2 y MMLU; no hay datos publicados de HumanEval, GSM8K ni otras tareas en la informacion proporcionada.
-- Riesgo de alucinacion y sesgos: heredados de Qwen3-4B y potencialmente amplificados por la cuantizacion; no se detallan estudios de sesgo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las marcas Mobilint y ARIES son propiedad de Mobilint, Inc.; el proyecto declara no estar afiliado, respaldado ni patrocinado por dicha empresa.
-- La fecha de ultima actualizacion muestra anadidos recientes (2026-12-22) con dos ficheros de 6 bits, uno de ellos nuevo predeterminado; conviene fijar la version del bundle en produccion.
+- Licencia propietaria: los archivos compilados y los textos están sujetos a Xylolabs Proprietary License 1.0; hay que revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial.
+- Solo ejecutable en NPU Mahmobilint ARIES (MLA100) con el runtime y el driver de Xylolabs; no es portable a GPU o CPU estándar.
+- No es un proyecto oficial de Mobilint: "Independent community project; not affiliated with, endorsed by, or sponsored by Mobilint, Inc."
+- Riesgo de alucinación y sesgos propios de Qwen3-4B: no se documentan en esta ficha.
+- Contexto y ventana de lectura: los archivos Global8 leen 64 tokens de prompt por ciclo y los demás solo 1, lo cual afecta a la latencia de prefill en prompts largos.
+- Precisión variable: el bundle W4A16 mixta presenta KL 0,1028 y top-1 88,13% frente a BF16, muy por debajo de los bundles W8 (top-1 hasta 98,00%).
+- Compatibilidad de runtime: los 4-core requieren `aries-rt` v0.5.0 o xyloNPU v0.2.3; los 6-bit se construyeron con `mblt-open-compiler` v0.2.0.
+- Repositorio recién creado (17-12-2026) con 0 descargas y 0 likes: ecosistema y validación comunitaria aún incipientes.
+- No se documentan capacidades de tool calling, agentes o multimodalidad; no asumirlas sin verificar.
+- La fecha de última actualización (30-12-2026) indica cambios recientes en los `.mxqpack`; revisar el changelog antes de fijar versiones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Mobilint-ARIES
-- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio aries-open-runtime: https://github.com/XylolabsInc/aries-open-runtime
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio npu-benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- Detalle de benchmarks del repositorio: https://huggingface.co/Xylolabs/Qwen3-4B-Mobilint-ARIES/blob/main/BENCHMARKS.md
-- Aviso legal del repositorio: https://huggingface.co/Xylolabs/Qwen3-4B-Mobilint-ARIES/blob/main/NOTICE
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3-4b-mobilint-aries/
+- Runtime: https://github.com/XylolabsInc/mblt-open-runtime
+- Benchmarks del repositorio: https://huggingface.co/Xylolabs/Qwen3-4B-Mobilint-ARIES/blob/main/BENCHMARKS.md
+- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de assets y compilador: https://github.com/XylolabsInc/tensix-bfp-gptq

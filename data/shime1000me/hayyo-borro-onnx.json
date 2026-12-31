@@ -5,7 +5,7 @@
   "author": "Shime1000me",
   "url": "https://huggingface.co/Shime1000me/hayyo-borro-onnx",
   "created_at": "2026-12-30T06:36:22.000Z",
-  "updated_at": "2026-12-30T06:36:28.000Z",
+  "updated_at": "2026-12-30T08:10:46.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,7 +16,7 @@
     "hubert",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

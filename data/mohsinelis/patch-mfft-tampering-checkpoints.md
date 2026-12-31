@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Patch-MFFT es un modelo de visión por computador orientado a forensia de imágenes: detección y localización de manipulaciones como *inpainting* generativo, *splicing* (inserción de regiones de otras imágenes) y *style tampering* (alteración de estilo o atributos). Lo desarrollan Mohsin Ibna Hossain, MD. Muttakin y Mohammad Mahmudul Hasan, y el repositorio de Hugging Face lo publica MohsinElis como material experimental asociado al artículo *Patch-MFFT: Dual-Branch Frequency Attention for Generative Inpainting, Composite Blackmail Forgery, and Style Tampering Detection*.
+Patch-MFFT y TriaLoc son dos familias de modelos de visión por computador orientadas a la forense de imágenes, desarrolladas por MohsinElis y publicadas junto al código y los resultados de un artículo en revisión. El repositorio aloja los checkpoints entrenados, las predicciones por imagen, los ficheros del corpus y los resultados derivados de dos estudios experimentales. La tarea que resuelven es triple: clasificar una imagen como auténtica, completamente generada por IA o editada localmente, y en este último caso localizar los píxeles manipulados mediante una máscara.
 
-El interés técnico está en el enfoque: un modelo de dos ramas que combina atención en el dominio frecuencial (transformada de Fourier, de ahí la nomenclatura MFFT) con análisis por parches, de forma que no solo emite una decisión global de "imagen manipulada", sino que produce localizaciones a nivel de píxel evaluadas con mIoU. Es relevante ahora porque las técnicas de edición generativa (difusión, inpainting) dejan trazas cada vez menos visibles en el dominio espacial pero a menudo persistentes en el espectral.
-
-El repositorio no es un modelo listo para producción: contiene pesos (last.pt, best.pt), métricas, predicciones y figuras de un experimento concreto, sin model card de uso, sin pipeline declarado y sin código de inferencia listado. Cualquier adopción requiere reconstruir el preprocesado y el *forward pass* a partir del paper o del código del autor.
+El modelo Patch-MFFT se publica en tres escalas (Tiny, Base y Large) entrenadas sobre un corpus de 60.000 imágenes, mientras que TriaLoc se evalúa en un segundo corpus de 59.998 imágenes a 384 px y 640 px, con y sin bandas de Fourier. La motivación central del trabajo es medir hasta qué punto el rendimiento observado depende de atajos (shortcut learning) presentes en las colecciones de entrenamiento en lugar de las señales reales de edición, un problema crítico en detección de manipulaciones. El repositorio tiene un tamaño de 259,5 GB, incluye pesos en formato PyTorch (`.pt`) y se distribuye bajo licencia MIT.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de dos ramas (dual-branch) con atención en dominio frecuencial (Fourier/MFFT) y análisis por parches; detalles de capas y bloques no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de visión, no procesa secuencias de texto) |
-| Tipos de cuantización | no disponible (los pesos publicados son checkpoints PyTorch; no se documentan versiones cuantizadas ni GGUF/ONNX) |
-| Idiomas soportados | no disponible (no aplica: la entrada es imagen, no texto) |
+| Arquitectura | Patch-MFFT (red de parches con transformada rápida de Fourier, FFT) y TriaLoc; redes neuronales en PyTorch, detalles exactos no disponibles |
+| Parámetros totales | No disponible (tres escalas: Tiny, Base y Large) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de imagen a 384 px y 640 px en TriaLoc) |
+| Tipos de cuantización | No disponible (pesos en punto flotante PyTorch; no se documenta cuantización) |
+| Idiomas soportados | No disponible (modelo de visión, sin capacidades de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch `.pt` (`last.pt`, `best.pt`) dentro de `uns/<job_id>/checkpoints/` |
+| Formato de pesos | `.pt` (checkpoints PyTorch: `best.pt`, `last.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe únicamente un esquema de dos ramas con atención frecuencial aplicada sobre parches de imagen, orientado a tres familias de manipulación: inpainting generativo, *splicing* compuesto (el artículo lo denomina "composite blackmail forgery") y alteración de estilo. La componente frecuencial (MFFT, transformada de Fourier) se usa como señal complementaria al dominio espacial, algo habitual en forensia de imágenes porque las operaciones de edición y las redes generativas alteran la distribución de alta frecuencia, las correlaciones de fase o el espectro local de forma detectable aunque visualmente la imagen sea convincente. El modelo produce, además de la clasificación, mapas de localización evaluados con mIoU a nivel de píxel, según se deduce de la estructura del repositorio (`test_predictions.csv` con "pixel-level mIoU" y matrices de confusión).
+El repositorio incluye dos arquitecturas. Patch-MFFT combina procesamiento por parches con la transformada rápida de Fourier, lo que permite capturar artefactos espectrales asociados a la generación por IA y a la manipulación local. Se entrenaron versiones Tiny, Base y Large con varias semillas, junto a nueve modelos de referencia (baselines) y diez ablaciones, sobre el Corpus A (60.000 imágenes) con cuatro fuentes retenidas para evaluación (held-out). TriaLoc se diseña mediante una búsqueda de hiperparámetros evaluada solo en la partición de validación y se entrena después sobre el Corpus B (59.998 imágenes), en configuraciones a 384 px, con bandas de Fourier añadidas y a 640 px, cada una con semillas 42, 123 y 456.
 
-No se dispone de datos sobre volumen del conjunto de entrenamiento, composición del dataset, número de épocas, estrategia de aumento de datos, función de pérdida ni si hubo etapas de ajuste fino supervisado con anotaciones a nivel de píxel. Tampoco se documenta si el entrenamiento usó imágenes generadas por modelos de difusión concretos, ni si se aplicaron fases de *curriculum* o *hard negative mining*. La carpeta `coordinator/leases/` sugiere que el autor organizó el entrenamiento como un *swarm* de trabajadores con coordinación de *leases*, pero es un detalle de infraestructura, no del algoritmo.
+La innovación metodológica del trabajo es el análisis de shortcut learning: se incluía una sonda (probe) sobre espectros para comprobar si las predicciones se apoyan en señales del conjunto de entrenamiento más que en la edición en sí. El repo alberga ese material en `data_v3/audit_v3.json` y `spectra_v3.npz`, y además los resultados de los localizadores TruFor y PSCC-Net ejecutados con su código y pesos oficiales. El entrenamiento se selecciona por macro-F1 en validación (`val_macro_f1`). No se especifican detalles sobre composición detallada del dataset, número de tokens (no aplica) ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Detección binaria de imagen manipulada frente a imagen auténtica, con métricas de clasificación reportadas en las matrices de confusión del repositorio.
-- Localización a nivel de píxel de la región manipulada, evaluada con mIoU (métrica de solapamiento entre máscara predicha y máscara real).
-- Detección específica de *inpainting* generativo, es decir, regiones sintetizadas o rellenadas por modelos generativos.
-- Detección de *splicing*: regiones copiadas de otra imagen e integradas en la escena.
-- Detección de *style tampering*: alteraciones de estilo, color o atributos globales/locales de la imagen.
-- Análisis en dominio frecuencial mediante transformada de Fourier aplicada por parches, lo que permite explotar trazas espectrales de la edición.
-- Salida de mapas de predicción por imagen exportables a CSV, aptos para *scoring* por región y umbralización posterior.
-- No soporta *tool calling*, ni razonamiento multi-paso, ni capacidades multilingües, ni generación de texto: es un modelo discriminativo de visión.
+- Clasificación de imágenes en tres clases: auténtica, completamente generada por IA y editada localmente.
+- Localización de la zona manipulada mediante máscaras de píxeles (detección de inpainting y edición local).
+- Detección de imágenes generadas por IA, con atención explícita a artefactos espectrales vía FFT.
+- Evaluación robusta frente a degradaciones: el repositorio incluye conjuntos de prueba con JPEG, desenfoque, ruido y reescalado.
+- Comparación con localizadores publicados (TruFor, PSCC-Net) y análisis de dependencia de atajos del corpus (shortcut probe).
+- Reproducibilidad completa: `analysis/reproduce.py` recompone todas las tablas y figuras del artículo desde las predicciones por imagen, sin GPU.
+- No tiene capacidades de generación de texto, tool calling, agentes ni multilingües: es un modelo exclusivamente de visión y clasificación de imágenes.
 
 ## Casos de uso
 
-- Verificación de integridad en redacción periodística: antes de publicar una imagen recibida de terceros, el modelo genera un mapa de calor de regiones sospechosas que el equipo puede contrastar con la fuente original; el análisis frecuencial ayuda cuando el retoque es sutil y no deja bordes visibles.
-- Peritaje forense y fraude documental: en un expediente de seguros o un procedimiento judicial, el modelo actúa como herramienta de apoyo para señalar qué zonas de una fotografía (por ejemplo, daños en un vehículo o un inmueble) presentan indicios de haber sido insertadas o regeneradas, aportando la máscara de localización como evidencia cuantificable (mIoU frente a anotación manual del perito).
-- Detección de *deepfakes* y montajes de identidad: en un flujo de verificación de identidad remota, el modelo se sitúa como filtro previo sobre el *selfie* o el documento de identidad subido, marcando regiones faciales o de fondo con trazas de generación antes de pasar al motor de reconocimiento facial.
-- Moderación de contenido y abuso: plataformas que reciben imágenes de usuarios pueden usar el modelo como clasificador de cuarentena para imágenes compuestas con fines de extorsión ("composite blackmail forgery"), derivando a revisión humana los casos con alta puntuación en la región detectada.
-- Comercio electrónico y catálogo de producto: detección de imágenes de producto manipuladas (añadir accesorios, borrar defectos, sustituir el fondo) en marketplaces donde la fidelidad visual es una promesa al comprador.
-- Investigación académica y reproducción: los checkpoints `best.pt` y `last.pt` junto con `metrics.csv` y `test_metrics.json` permiten reproducir la tabla de resultados del paper, hacer ablaciones sobre la rama frecuencial y comparar contra detectores forenses previos.
-- Construcción de un *dataset* de entrenamiento para otros detectores: usar las máscaras predichas como preetiquetado débil sobre grandes volúmenes de imágenes y refinarlas con revisión humana, reduciendo el coste de anotación a nivel de píxel.
-- *Pipeline* de ingestión en archivo digital o biblioteca: clasificación automática de fondos de imágenes históricas o de prensa para señalar piezas restauradas digitalmente, evitando que una restauración generativa se catalogue como original.
+- Verificación de autenticidad en medios de comunicación: comprobar si una imagen editorial es original antes de publicarla, con salida de máscara que señala la zona retocada para revisión humana.
+- Moderación de contenido en redes sociales: filtrar imágenes completamente generadas por IA o editadas localmente a escala masiva; la triple clase permite enrutar cada imagen a la cola de revisión adecuada.
+- Peritaje forense visual: aportar una máscara de píxeles manipulados a un informe pericial; dispone de evaluación específica con conjuntos degradados (JPEG, ruido, reescalado) que aproxima condiciones reales de compresión.
+- Detección de fraude documental o en seguros: localizar alteraciones locales en fotografías de siniestros o recibos, usando la capacidad de las bandas de Fourier para detectar inpainting.
+- Investigación en detección de manipulaciones: reproducir los experimentos del artículo y usar el corpus y los checkpoints como línea base frente a TruFor y PSCC-Net con datos de evaluación auditados.
+- Auditoría de datasets de entrenamiento: la sonda de shortcut learning del repo permite analizar si un modelo de detección aprende sesgos de colección antes de desplegarlo en producción.
+- Control de autenticidad en plataformas de contenido generado: combinar la clasificación de tres clases con la máscara para separar material puramente sintético de material editado en un pipeline de ingesta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye ficheros de métricas (`metrics.csv`, `test_metrics.json`, matrices de confusión, `test_predictions.csv` con mIoU a nivel de píxel) y figuras de publicación, pero sus valores no se han incluido en la información proporcionada, por lo que no se reproducen cifras.
+No se han publicado resultados de benchmarks numéricos en la información disponible. El repositorio almacena las métricas completas (`metrics/metrics.csv` por época, `results.json`, `analysis/analysis.json`, intervalos de confianza en `auc_ci.json` y `area_ci.json`) y el script que recomputa las tablas del artículo, pero los valores concretos no se incluyen en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma confirmada. El repositorio completo ocupa 0,6 GB, lo que acota el orden de magnitud de los pesos a unos cientos de MB, pero ese tamaño incluye además métricas, predicciones y figuras de alta resolución; la cifra real de parámetros no está publicada.
-- Estimación orientativa (inferencia a partir del tamaño del repositorio, no confirmada por el autor): si los pesos rondan los 150-300 MB en FP32, el modelo cabría con holgura en GPUs de consumo con 8-12 GB de VRAM, incluso procesando parches a resolución moderada con *batch* pequeño.
-- GPU recomendadas: no disponibles. Por el tipo de carga (procesamiento por parches de una CNN/transformer de visión), una RTX 3060/4060 o superior sería suficiente para inferencia interactiva; A100/H100 solo tendrían sentido para evaluar datasets completos en paralelo.
-- Cabe en GPU de consumo: probablemente sí, con la salvedad de que la VRAM depende del tamaño de parche y del *batch*, parámetros no documentados.
-- Opciones de despliegue: los checkpoints son `.pt`, por lo que el camino natural es PyTorch (`torch.load` + definición del modelo en código propio). No hay pesos GGUF, ONNX ni TensorRT publicados, así que llama.cpp, Ollama, vLLM o TGI no son aplicables sin una conversión previa que el autor no documenta.
-- Latencia y *throughput*: no disponibles.
+- VRAM estimada para inferencia: no disponible; dependiente de la escala (Tiny, Base, Large) y de la resolución de entrada (384 px o 640 px en TriaLoc).
+- GPU recomendadas: no disponible; PyTorch estándar, soporte CUDA en GPU como A100, H100 o RTX 4090 previsible pero no documentado.
+- ¿Cabe en GPU de consumo?: no confirmado; las variantes Tiny/Base probablemente sí, pero no hay estimaciones publicadas.
+- Opciones de despliegue: carga directa con `torch.load` mediante `huggingface_hub.hf_hub_download` (ejemplo en la model card); no se documentan exportaciones a ONNX, TensorRT, vLLM ni Ollama.
+- Latencia y throughput: no disponibles.
+- Espacio en disco: el repositorio completo ocupa 259,5 GB, pero se puede descargar únicamente el checkpoint deseado para reducir uso.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de parámetros, contexto ni rendimiento de alternativas dentro de la información proporcionada, por lo que no se pueden comparar cifras. Cualitativamente, el modelo se sitúa en la categoría de detectores forenses de manipulación localizada con localización a nivel de píxel, donde las familias de referencia habituales son detectores basados en trazas de compresión (CAT-Net), en anomalías de ruido/PRNU (Noiseprint), en *self-correlation* (PSCC-Net) o en fusión de múltiples pistas (TruFor). Frente a ellos, la aportación declarada de Patch-MFFT es una rama dedicada de atención frecuencial sobre parches, con evaluación específica sobre inpainting generativo y *style tampering*.
+| Modelo | Tarea | Parámetros | Licencia | Notas |
+|---|---|---|---|---|
+| Patch-MFFT / TriaLoc | Clasificación + localización de edición | No disponible (Tiny/Base/Large) | MIT | Repo con pesos, predicciones y auditoría de atajos |
+| TruFor | Localización de manipulación (forense) | No disponible | Licencia del autor (no redistribuida) | Evaluado en el propio repo como referencia |
+| PSCC-Net | Localización de manipulación | No disponible | Licencia del autor (no redistribuida) | Evaluado en el propio repo como referencia |
 
-| Modelo | Tarea | Enfoque declarado | Parámetros | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Patch-MFFT | Detección y localización de inpainting, splicing y style tampering | Doble rama con atención frecuencial (MFFT) por parches | no disponible | MIT | Checkpoints `.pt` en Hugging Face |
-| CAT-Net | Localización de manipulación | Artefactos de compresión JPEG y RGB | no disponible | no disponible en esta información | No verificada en esta información |
-| Noiseprint | Detección de manipulación | Huella de ruido del sensor | no disponible | no disponible en esta información | No verificada en esta información |
-| PSCC-Net | Localización de manipulación | Self-correlation progresiva | no disponible | no disponible en esta información | No verificada en esta información |
+No se dispone de tablas numéricas de comparación en la información proporcionada; la comparativa de resultados frente a TruFor y PSCC-Net está en `data_v3/results/` del repositorio, pero sus valores no se citan en la model card.
 
 ## Limitaciones y advertencias
 
-- Repositorio de investigación: no incluye código de inferencia, preprocesado documentado ni model card de uso; hay que reconstruir el *forward pass* y la normalización a partir del paper o del código del autor.
-- Sin pipeline declarado en Hugging Face y con 0 descargas y 0 *likes*: no hay evidencia de uso externo ni de validación por terceros.
-- Sin datos publicados sobre el conjunto de entrenamiento, no se puede evaluar el sesgo: se desconoce la distribución de géneros fotográficos, resoluciones, compresiones y orígenes (cámaras, móviles, imágenes generadas) cubiertos.
-- Riesgo de falsos positivos en imágenes legítimamente retocadas (revelado RAW, filtros de móvil, reducción de ruido, recortes y recomposición). El análisis frecuencial es sensible a la recompresión y al reescalado, que pueden degradar la señal tanto como la manipulación.
-- Falsos negativos esperables frente a generadores no representados en el entrenamiento: la detección de inpainting depende de las trazas que deje el modelo generativo concreto.
-- Fragilidad ante adversarial: no se documentan evaluaciones de robustez frente a perturbaciones deliberadas, un requisito habitual en forensia real.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía alguna; no impone restricciones de uso, lo que también implica que el autor no ofrece cláusulas de responsabilidad ni soporte.
-- Uso responsable: los resultados no constituyen prueba pericial por sí mismos; deben acompañarse de metodología validada, control de cadena de custodia y revisión por un experto humano.
-- Advertencia operativa: al no haber pesos en formatos de despliegue estándar (ONNX, GGUF), integrar el modelo en producción exige trabajo de conversión y de fijado de versiones de PyTorch.
+- El propio artículo demuestra que parte del rendimiento medido depende de señales de las colecciones de entrenamiento (shortcut learning); los resultados pueden degradarse en imágenes fuera de la distribución del corpus.
+- El repositorio no redistribuye las imágenes originales (CASIA v2.0, DEFACTO, SAGI-D, COCO 2017, Places365, OpenImages, CocoGlide y colecciones de imágenes generadas), que mantienen sus propios términos; reproducir el entrenamiento exige obtener esos datasets por separado.
+- El artículo está en revisión y no hay referencia bibliográfica publicada ni resultados formales consolidados.
+- No hay modelo card con métricas, detalles de arquitectura ni instrucciones de uso en producción más allá del ejemplo de carga.
+- Licencia MIT del repositorio; las dependencias de terceros (TruFor, PSCC-Net y datasets) quedan fuera de esa licencia y deben revisarse aparte.
+- Es un modelo solo de visión; no sirve para texto, agentes ni tareas multilingües.
+- Repositorio de 259,5 GB: descargar el repo completo es costoso; conviene seleccionar ficheros concretos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MohsinElis/patch-mfft-tampering-checkpoints
-- Estructura interna del repositorio: `uns/<job_id>/checkpoints/` (last.pt, best.pt), `uns/<job_id>/metrics/` (metrics.csv, test_metrics.json, matrices de confusión), `uns/<job_id>/predictions/` (test_predictions.csv con mIoU a nivel de píxel), `uns/<job_id>/figures/` (figuras de publicación), `coordinator/leases/` (coordinador de *leases* del *swarm* de entrenamiento)
-- Paper de referencia citado en la model card: *Patch-MFFT: Dual-Branch Frequency Attention for Generative Inpainting, Composite Blackmail Forgery, and Style Tampering Detection* (Mohsin Ibna Hossain, MD. Muttakin, Mohammad Mahmudul Hasan). Enlace al paper: no disponible en la información proporcionada.
-- Repositorio de código, demo o blog del autor: no disponible en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/MohsinElis/patch-mfft-tampering-checkpoints
+- Código y pipelines: https://github.com/MIHMahmudEli/patch-mfft-trialoc
+- Script de reproducción: https://github.com/MIHMahmudEli/patch-mfft-trialoc (comando `python analysis/reproduce.py`)
+- Definición de Patch-MFFT: `model/patch_mfft.py` en el repo de código
+- Baselines: `first_study/pipeline_v2.py` en el repo de código
+- Definición de TriaLoc: `pilot/pilot_jobs.py` en el repo de código

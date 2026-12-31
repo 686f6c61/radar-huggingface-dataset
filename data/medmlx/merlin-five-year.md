@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Merlin five-year disease risk es un modelo de clasificación de imagen médica que estima la probabilidad de diagnóstico de seis enfermedades crónicas (cardiovascular, cardiopatía isquémica, hipertensión, diabetes mellitus, enfermedad renal crónica y osteoporosis) en los cinco años siguientes a la adquisición de un TC abdominal. Desarrollado originalmente por Louis Blankemeier, Ashwin Kumar y colegas de Stanford dentro del proyecto Merlin, este repositorio de MedMLX contiene una conversión a MLX del checkpoint FP32 original para su ejecución en Apple Silicon.
+Merlin five-year disease risk es un modelo de clasificacion de imagenes medicas derivado de Merlin, el modelo multimodal desarrollado por Louis Blankemeier, Ashwin Kumar y colegas en Stanford (MIMI Lab) y publicado en Nature en 2026. Concretamente, este repositorio contiene el codificador de imagenes de Merlin afinado para predecir, a partir de una tomografia computarizada (CT) abdominal en unidades Hounsfield, la probabilidad de que un paciente sea diagnosticado en los cinco anos siguientes con cada una de seis enfermedades crónicas: enfermedad cardiovascular, cardiopatia isquémica, hipertension, diabetes mellitus, enfermedad renal crónica y osteoporosis.
 
-El modelo combina un codificador de imagen ResNet tridimensional para el volumen TC con un codificador de texto tipo Longformer para el contexto clínico, y una cabeza lineal que produce una probabilidad independiente por enfermedad. Cuenta con 117.517.632 parámetros en FP32 y un repo de 0,5 GB, con pesos en safetensors. Es relevante ahora porque permite ejecutar localmente en hardware Apple un modelo médico entrenado en Stanford y publicado en Nature en 2026, orientado a investigación y a la exploración de predicción de riesgo a partir de imagen.
+El modelo no genera texto ni conversa: es un clasificador de imagen 3D que produce seis probabilidades independientes. Su interes practico radica en que convierte una exploracion ya adquirida para otro proposito en una herramienta de estratificacion de riesgo poblacional, sin necesidad de pruebas adicionales.
 
-## Especificaciones técnicas
+La version distribuida aqui es una conversion a MLX del checkpoint original en FP32 de Stanford para ejecutarse en Apple Silicon. El repositorio pesa unos 0,5 GB, con 117.517.632 parametros, licencia MIT y mas de 97 descargas en el Hub en apenas dos semanas desde su publicacion.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet 3D (codificador de imagen) + Longformer (codificador clínico) + cabeza lineal |
-| Parámetros totales | 117.517.632 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen; el texto se procesa con Longformer) |
-| Tipos de cuantización | FP32 (conversión MLX); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible |
+| Arquitectura | Codificador convolutional (tensores de convolucion y normalizacion por lotes congelada) con cabeza lineal de clasificacion; derivado del codificador de imagenes de Merlin (arquitectura con componente ResNet) |
+| Parametros totales | 117.517.632 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de lenguaje; entrada de imagen 3D de CT) |
+| Tipos de cuantizacion | No disponible; el repo distribuye pesos FP32 |
+| Idiomas soportados | No disponible (sin componente de texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX); `model.safetensors` (470 MB) y `classifier.safetensors` |
-| Entrada | TC 3D en unidades Hounsfield (HU) y milímetros, más metadatos (`ct.json`) |
-| Salida | Probabilidad independiente para 6 enfermedades a 5 años |
-| Librería | mlx |
+| Formato de pesos | safetensors (MLX): `model.safetensors` (470 MB FP32) y `classifier.safetensors` (cabeza lineal FP32); configuracion en `config.json` |
 | Pipeline | image-classification |
+| Modelo base | stanfordmimi/Merlin (`resnet_clinical_longformer_five_year_disease_prediction.pt`) |
+| Entrada | CT 3D en Hounsfield (HU) y milimetros, con metadatos `{"Modality":"CT","IntensityUnits":"HU","SpatialUnits":"mm"}` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo multimodal de imagen y clínica: un codificador de imagen ResNet 3D procesa el TC abdominal en unidades Hounsfield y un Longformer procesa la información clínica asociada; sobre las representaciones combinadas se aplica una cabeza lineal FP32 con una salida por enfermedad. La conversión a MLX cambia únicamente el layout de los tensores respecto al checkpoint original de Stanford (`resnet_clinical_longformer_five_year_disease_prediction.pt`).
+El modelo es el codificador de imagenes de Merlin (arquitectura ResNet, segun el nombre del checkpoint original `resnet_clinical_longformer_five_year_disease_prediction.pt`) al que se le ha acoplado una cabeza lineal con una salida por enfermedad. Para esta conversion a MLX se ha reordenado el layout de tensores y se ha mantenido el modelo en FP32, con las normalizaciones por lotes congeladas; el repo separa pesos del codificador y de la cabeza en dos ficheros safetensors.
 
-El entrenamiento se realizó sobre pacientes que no tenían el diagnóstico de la enfermedad en el momento de la adquisición del TC, de modo que cada probabilidad se interpreta como el riesgo de ser diagnosticado en los cinco años siguientes. No se detallan en la información disponible el número de tokens, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento original lo realizo el equipo de Stanford: Merlin se introdujo en Nature (2026) y fue afinado para predecir el diagnostico de seis enfermedades cronicas en los cinco anos posteriores a una CT abdominal. Cada enfermedad se aprendio exclusivamente con pacientes que no tenian ese diagnostico en el momento de la adquisicion, de modo que la probabilidad predicha se refiere a una persona aun no diagnosticada. Las seis salidas son independientes. No se proporcionan en la informacion disponible detalles sobre numero de tokens, composicion del dataset de afinado ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de riesgo a cinco años para seis enfermedades crónicas: enfermedad cardiovascular, cardiopatía isquémica, hipertensión, diabetes mellitus, enfermedad renal crónica y osteoporosis.
-- Procesamiento de TC abdominal 3D en unidades Hounsfield con metadatos de modalidad, unidades de intensidad y unidades espaciales.
-- Clasificación de imagen médica con probabilidades independientes por enfermedad.
-- Integración con el ecosistema MedMLX y ejecución en Apple Silicon vía MLX.
-- Exposición mediante CLI (`medmlx run`) y API Python (`merlin_mlx.five_year.run`).
-- No se documentan capacidades de generación de texto, tool calling, agentes ni visión general fuera del dominio médico.
+- Prediccion de riesgo a cinco anos para seis enfermedades cronicas (cardiovascular, cardiopatia isquemica, hipertension, diabetes mellitus, enfermedad renal crónica y osteoporosis) a partir de una CT abdominal 3D en HU.
+- Salida de probabilidades independientes por enfermedad (rango 0 a 1).
+- Funcionamiento sobre pacientes no diagnosticados previamente de la enfermedad evaluada.
+- Conversion y ejecucion nativa en Apple Silicon mediante MLX.
+- Integracion con la CLI `medmlx` y el paquete `merlin-mlx` (Python >= 3.13; `medmlx[mcp]>=0.15.0`), con soporte de metadatos MCP en la herramienta.
+- No presenta capacidades de generacion de texto, razonamiento conversacional, codigo, tool calling de agente ni vision multimodal general: es un clasificador especializado.
 
 ## Casos de uso
 
-- Investigación en predicción de riesgo clínico: estimar la probabilidad de diagnóstico a cinco años para cohortes de pacientes con TC abdominal ya adquirido, usando el modelo como herramienta de análisis retrospectivo.
-- Reproducibilidad académica: validar y reproducir los resultados del artículo de Merlin en Nature (2026) sobre hardware Apple local, gracias a la conversión MLX y a la licencia MIT.
-- Triaje de población en estudios de imagen: priorizar pacientes con TC abdominal existente para seguimiento según las probabilidades de riesgo de enfermedad cardiovascular o diabetes.
-- Desarrollo de prototipos en Apple Silicon: prototipar herramientas clínicas locales sin GPU dedicada, mediante la librería `merlin-mlx` y el formato safetensors.
-- Integración en pipelines de investigación: incorporar la predicción de riesgo en flujos con MCP (`medmlx[mcp]`) para automatizar el análisis por lotes de estudios TC.
-- Validación externa en datasets públicos: aplicar el modelo sobre datasets como HCC-TACE-Seg (TCIA) para comparar tasas de riesgo estimadas con resultados clínicos observados.
+- **Estratificacion de riesgo en estudios retrospectivos de imagen**: sobre cohortes ya escaneadas con CT abdominal, el modelo puntua a cada paciente en las seis enfermedades en una sola inferencia, permitiendo priorizar seguimiento sin nuevas adquisiciones.
+- **Sistemas de alerta de salud poblacional**: enriquece registros de imagen existentes con probabilidades de riesgo a cinco anos para identificar subgrupos que se beneficiarian de cribados dirigidos (por ejemplo, diabetes o enfermedad renal crónica).
+- **Investigacion clínica y seleccion de cohortes**: permite filtrar pacientes con alto riesgo predicho para ensayos o analisis secundarios, gracias a que el modelo es reproducible en local con licencia MIT.
+- **Apoyo al radiologo en informes de hallazgos incidentales**: la CT abdominal suele adquirirse por otros motivos; las seis probabilidades pueden incorporarse como dato adicional en el informe junto a los hallazgos habituales.
+- **Prototipado de pipelines de imagen medica en Mac**: es una de las pocas opciones de este tipo distribuidas en MLX, ideal para desarrolladores en Apple Silicon que quieran experimentar con modelos Stanford MIMI sin GPU NVIDIA.
+- **Validacion de modelos de riesgo en entornos academicos**: sirve como referencia (baseline) para comparar nuevos modelos pronosticos sobre el mismo esquema de seis enfermedades a cinco anos.
+- **Investigacion sanitaria poblacional con datos TCIA**: el ejemplo oficial del repo puntua CT del conjunto HCC-TACE-Seg de TCIA (CC BY 4.0), lo que ilustra su uso en datasets publicos sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card muestra un único ejemplo de salida de probabilidades sobre un TC concreto (HCC_063 del dataset HCC-TACE-Seg): enfermedad cardiovascular 0,40; cardiopatía isquémica 0,34; hipertensión 0,59; diabetes mellitus 0,38; enfermedad renal crónica 0,37; osteoporosis 0,30. Se trata de un ejemplo ilustrativo, no de una métrica de rendimiento agregada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye un ejemplo ilustrativo de salida (probabilidades para la CT HCC_063 de HCC-TACE-Seg: cardiovascular 0,40; cardiopatia isquemica 0,34; hipertension 0,59; diabetes 0,38; enfermedad renal crónica 0,37; osteoporosis 0,30), que no constituye un benchmark.
 
 ## Requisitos de hardware
 
-- Modelo diseñado para Apple Silicon mediante MLX; el repositorio ocupa 0,5 GB y los pesos suman 470 MB en FP32.
-- VRAM/memoria estimada para inferencia en FP32: aproximadamente 0,5 GB solo de pesos, más el volumen TC 3D y los buffers intermedios de convolución, no disponibles con precisión.
-- GPU recomendadas: hardware Apple Silicon (series M); no se documenta soporte en GPU NVIDIA.
-- No se documenta compatibilidad con GPU de consumo NVIDIA (RTX 4090, etc.) ni con vLLM, llama.cpp, Ollama o TGI, que no aplican a este formato MLX.
-- Despliegue: paquete `merlin-mlx>=0.2.2` con `medmlx[mcp]>=0.15.0` vía `uv tool install --python 3.13`; CLI `medmlx run` o API Python.
-- Latencia y throughput: no disponibles.
+- **VRAM/memoria unificada estimada**: ~0,5 GB de pesos FP32; con activaciones y buffer de entrada CT, unos 2-4 GB de memoria en inferencia (estimacion aproximada, no publicada por el autor).
+- **GPU recomendadas**: hardware Apple Silicon con soporte MLX (M1 o posterior; el autor no especifica una configuracion minima).
+- **Consumer GPU**: no aplica a CUDA; este repo es especificamente MLX/Apple. Para NVIDIA habria que usar el checkpoint original de Stanford (`stanfordmimi/Merlin`).
+- **Opciones de despliegue**: `merlin-mlx` (paquete Python `>=0.2.2`), CLI `medmlx run` con soporte MCP (`medmlx[mcp]`), ejecucion en notebook/script via `merlin_mlx.five_year.run`. No se menciona vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- **Latencia y throughput**: no disponibles.
+- **Descarga**: los pesos se descargan en el primer uso; el repo ocupa 0,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedMLX merlin-five-year | 117,5 M (FP32) | TC 3D en HU + Longformer | Riesgo a 5 años de 6 enfermedades | MIT | MLX safetensors |
-| Stanford MIMI Merlin (checkpoint original) | Misma arquitectura | TC 3D + clínica | Riesgo a 5 años de 6 enfermedades | MIT | PyTorch `.pt` |
-| Modelos explicables de predicción de riesgo por TC (Fleming et al.) | no disponible | TC abdominal | Predicción de riesgo clínico | no disponible | PyTorch |
+| MedMLX/merlin-five-year | 117,5 M | CT abdominal 3D en HU | 6 probabilidades de riesgo a cinco anos | MIT | Hugging Face (97 descargas) |
+| stanfordmimi/Merlin (checkpoint original) | No disponible | CT abdominal 3D en HU | Las mismas 6 probabilidades (segun el fichero `resnet_clinical_longformer_five_year_disease_prediction.pt`) | MIT | Hugging Face |
+| Merlin (modelo completo multimodal, Stanford) | No disponible | Imagenes y texto clinico | Descripciones e informes | MIT | Stanford MIMI |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de mas modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cada probabilidad es independiente y corresponde a pacientes sin ese diagnóstico en el momento del TC; no debe interpretarse como un diagnóstico.
-- Modelo concebido para investigación; no se documenta validación clínica prospectiva ni aprobación regulatoria.
-- Requiere TC en unidades Hounsfield y milímetros declarados en metadatos (`ct.json`); entradas fuera de ese formato pueden producir resultados no fiables.
-- No se documentan sesgos, pero al entrenarse con datos clínicos de un entorno concreto puede heredar sesgos de población y de adquisición.
-- Las probabilidades de salida no están calibradas por enfermedad con datos publicados en la información disponible; riesgo de sobreconfianza.
-- Licencia MIT: uso comercial permitido, pero con la responsabilidad de no presentar el resultado como dispositivo médico.
-- La conversión a MLX solo está documentada en FP32 y para Apple Silicon; no se ofrecen cuantizaciones ni despliegue estándar en servidor.
+- **Uso exclusivamente de investigacion**: los tags del repositorio incluyen `research`; no se documenta validacion regulatoria ni certificacion clinica. No debe usarse para decisiones asistenciales sin evaluacion externa.
+- **Requisitos estrictos de entrada**: la CT debe estar en HU y en milimetros, con metadatos `Modality: CT`, `IntensityUnits: HU`, `SpatialUnits: mm`. Otras modalidades, unidades o escalas produciran salidas no validas.
+- **Sesgos no cuantificados**: no se publica analisis de equidad por edad, sexo, etnia ni origen del dataset de afinado; el riesgo de que las probabilidades no generalicen entre hospitales o paises es real.
+- **Probabilidades independientes**: cada enfermedad se predice por separado; no hay restricciones de coherencia entre ellas (por ejemplo, comorbilidades correlacionadas).
+- **Paciente naive a diagnostico**: el modelo se entreno con pacientes sin diagnostico previo; aplicar las probabilidades a pacientes ya diagnosticados no es el uso previsto.
+- **Sin componente de lenguaje**: no explica las probabilidades ni genera justificaciones clínicas; cualquier interpretacion debe venir del profesional.
+- **Riesgo de alucinacion**: no aplica a generacion de texto, pero si a la interpretacion: una probabilidad alta no es un diagnostico.
+- **Licencia MIT**: permite uso comercial; no obstante, hay que citar Blankemeier et al., Nature (2026) al usar Merlin.
+- **Conversion MLX**: cambia el layout de tensores respecto al checkpoint original; validar paridad numerica si se compara con la version PyTorch.
+- **Cobertura de idiomas**: sin aplicacion (modelo de vision).
+- **Escasa trazabilidad**: 0 likes y 97 descargas; poca comunidad, issues y validacion independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MedMLX/merlin-five-year
-- Archivos del repo: https://huggingface.co/MedMLX/merlin-five-year/tree/main
-- Licencia: https://huggingface.co/MedMLX/merlin-five-year/blob/main/LICENSE
-- Guía del modelo: https://medmlx.org/models/merlin-mlx/
-- Inicio con MedMLX: https://medmlx.org/get-started/
-- Repositorio GitHub: https://github.com/MedMLX/merlin-mlx
-- Paper de MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- Paper original (Nature): https://doi.org/10.1038/s41586-026-10181-8
-- Checkpoint original de Stanford MIMI: https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c
-- Código original: https://github.com/StanfordMIMI/Merlin
-- Dataset HCC-TACE-Seg (TCIA): https://doi.org/10.7937/TCIA.5FNA-0924
-- Portal de modelos MedMLX: https://medmlx.org/models/
+- Hugging Face: https://huggingface.co/MedMLX/merlin-five-year
+- Ficheros del repo: https://huggingface.co/MedMLX/merlin-five-year/tree/main
+- Modelo base (Stanford MIMI): https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c
+- Codigo original Stanford MIMI: https://github.com/StanfordMIMI/Merlin
+- Guia del modelo MedMLX: https://medmlx.org/models/merlin-mlx/
+- Get started MedMLX: https://medmlx.org/get-started/
+- Repositorio merlin-mlx: https://github.com/MedMLX/merlin-mlx#five-year-disease-risk
+- Paper MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- Paper Nature 2026 (Merlin): https://doi.org/10.1038/s41586-026-10181-8
+- Dataset HCC-TACE-Seg (TCIA, CC BY 4.0): https://doi.org/10.7937/TCIA.5FNA-0924

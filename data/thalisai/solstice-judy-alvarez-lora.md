@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Solstice Judy Alvarez LoRA es un adaptador LoRA de bajo rango para generacion de pixel art en text-to-image, desarrollado por ThalisAI. Se entrena sobre el modelo base propio ThalisAI/solstice-62m-pixel-art, un generador de sprites de 62 millones de parametros, y permite renderizar al personaje Judy Alvarez (de Cyberpunk 2077) en resoluciones de 32x32 pixeles, tanto en formato sprite de cuerpo completo como en retrato.
+Solstice Judy Alvarez LoRA es un adaptador de bajo rango (LoRA) para generacion de texto a imagen en pixel art, desarrollado por ThalisAI y entrenado sobre el modelo base Solstice 62M, un difusor ligero de 62 millones de parametros especializado en sprites de 32x32 pixeles. El adaptador permite generar la personaje Judy Alvarez en estilo pixel art, con fidelidad de identidad lo suficientemente consistente como para sostener un rasgo caracteristico a 32 pixeles de resolucion: el flequillo rosado y verde.
 
-El adaptador funciona con las variantes Regular (normal) y Turbo del modelo base, y se distribuye en dos formatos: fp32 y bf16. El entrenamiento se realizo con imagenes sinteticas generadas mediante Krea 2, el LoRA de pixel art de ThalisAI y adaptadores de personaje de la comunidad, con un 50% de preservacion previa (prior preservation) para limitar la deriva en prompts no relacionados.
+El problema que resuelve es la generacion de personajes concretos con identidad estable en un modelo de tamano muy reducido, donde los adaptadores tradicionales suelen perder los rasgos distintivos. El LoRA se entreno con el metodo de preservacion previa al 50 por ciento, de modo que el modelo base mantiene su comportamiento en prompts no relacionados, y es compatible simultaneamente con las variantes Regular y Turbo del modelo base, asi como con tres codificadores de texto distintos (Prism 60M, Prism 140M y T5Gemma 2B).
 
-Es relevante porque se publica como adaptador autonomo sin pesos fusionados, con configuracion de entrenamiento y registros de validacion verificables, y porque da soporte a un personaje concreto con seis conjuntos de ropa, varias poses y vistas, todo en 32x32 pixeles, algo poco habitual en el ecosistema de modelos generativos tan pequenos.
+Es relevante ahora porque demuestra que es posible obtener control de personaje en un difusor de 62M parametros con un adaptador publicado en safetensors a rango 16 completo, algo poco habitual en el ecosistema, y porque abre la puerta a pipelines de generacion de assets pixel art en hardware muy modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de bajo rango sobre el modelo base ThalisAI/solstice-62m-pixel-art (rank 8 tras reduccion; entrenado a rank y alpha 16) |
-| Parametros totales | No disponible (solo pesos del adaptador LoRA; el modelo base tiene 62M de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de texto a imagen) |
-| Tipos de cuantizacion | fp32 y bf16 (dos ficheros safetensors) |
-| Idiomas soportados | No disponible (pipelines textuales en ingles segun los prompts de ejemplo) |
-| Licencia | Apache 2.0 (sobre los pesos del adaptador) |
-| Formato de pesos | safetensors (`judy-alvarez.safetensors` fp32 y `judy-alvarez.bf16.safetensors`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre difusor de pixel art Solstice 62M; rango y alpha 16 en capas de atencion y MLP, incluyendo dos bloques de pixel 32x32 |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62M) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (modelo text-to-image; la longitud depende del codificador de texto) |
+| Tipos de cuantizacion | No disponible; pesos publicados en fp32 y bf16 |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`judy-alvarez.safetensors` en fp32 y `judy-alvarez.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de bajo rango aplicado sobre las capas de atencion (attention) y MLP del modelo base, incluyendo los dos bloques de pixeles de 32x32 (`all+pix`). Se entrenado a rank y alpha 16 y posteriormente reducido a rank 8 con el comando `reduce` del trainer de publicacion. La clave de trigger es el texto `Judy Alvarez`, preferentemente al inicio del prompt. El modelo base añade automaticamente un prefijo de pixel art; los prompts de control `game proportions` y `film proportions` ajustan la proporcion de la figura, y ambos se omiten para retratos.
+El adaptador se aplica sobre Solstice 62M, un modelo de difusion text-to-image de 62 millones de parametros orientado a sprites y retratos de 32x32 pixeles. El LoRA se entreno con rango y alpha 16 sobre capas de atencion y MLP, incluyendo dos bloques de pixel de 32x32 (configuracion denominada `all+pix`), y se publica a su rango completo de entrenamiento sin compresion posterior. El objetivo de entrenamiento combino preservacion previa al 50 por ciento: la mitad de las muestras eran sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje.
 
-Los datos de entrenamiento son imagenes sinteticas: sprites de cuerpo completo y retratos generados con Krea 2, el LoRA de pixel art de ThalisAI y adaptadores de personaje de la comunidad, sin fusionar estos pesos en el LoRA publicado. Aproximadamente un 10% se reservo para validacion. El entrenamiento uso AdamW a 2e-4 (100 pasos de warmup y luego tasa constante), batch de 16, espejado (mirroring) activado y 50% de preservacion previa con sprites ordinarios del modelo base sin el nombre. Se ejecutaron 5000 de 5000 pasos; la perdida de validacion paso de 0.1638 a 0.1024 (minimo de 0.1021 en el paso 3500). Sobre 156 sprites ordinarios retenidos y generados por el base 1.0, la perdida cambio un +0.3% respecto al base, lo que mide deriva y no fidelidad de semejanza. Existe una version beta `d62-1211` en el paso 3750 de 10000.
+Los datos de entrenamiento son sprites y retratos sinteticos generados con Krea 2, con aproximadamente un diez por ciento reservado para validacion. El optimizador fue AdamW con tasa de aprendizaje 2e-4, 100 pasos de calentamiento y decaimiento constante despues, tamano de lote 16 y aumento por espejo activado. Cada leyenda de entrenamiento se codifico con uno de tres codificadores de texto elegido al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para una cuarta parte y Prism 140M para la otra cuarta parte. El entrenamiento se completo hasta el paso 5.000 de 5.000, con una perdida de validacion que descendio de 0,1638 a 0,1026 (minimo de 0,1019 en el paso 4.500). Sobre 156 sprites ordinarios del modelo base sin el nombre, la perdida cambio un +1,5 por ciento respecto al base.
 
 ## Capacidades
 
-- Generacion de pixel art de 32x32 pixeles: sprites de cuerpo completo y retratos.
-- Renderizado del personaje Judy Alvarez a partir de una clave textual (`Judy Alvarez`).
-- Seis conjuntos de ropa definidos: camiseta blanca y mono negro, chaleco negro y pantalon oscuro, chaqueta bomber turquesa y vaqueros grises, sudadera morada y pantalon corto negro, minivestido de cuero negro y bikini azul de dos piezas.
-- Control de proporciones mediante `game proportions` (cabeza mas grande y cuerpo mas corto) y `film proportions` (figura mas alta); ninguno para retratos.
-- Diferentes vistas y poses: frontal, de lado mirando a izquierda, de pie, cuerpo completo.
-- Prompt de retrato para busto (no un recorte ajustado de la cara) y una variante con camiseta blanca y sonrisa.
-- Objetos accesorios en el prompt: tableta en la mano (mejor a la altura de la cintura) y cambio de vestuario manteniendo la semilla.
-- Compatible tanto con la variante Regular como con Turbo del modelo base, con intensidad recomendada de 1.0.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento (el pipeline es `text-to-image`).
+- Generacion de sprites pixel art de cuerpo completo y retratos a 32x32 pixeles con la identidad de Judy Alvarez.
+- Control de proporciones mediante prefijos de prompt: `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) y ningun prefijo para retratos.
+- Seis conjuntos de vestuario documentados: camiseta blanca y peto negro, chaleco negro y pantalon oscuro, chaqueta bomber turquesa y vaqueros grises, sudadera morada y pantalon corto negro, minivestido negro de cuero y bano azul de dos piezas.
+- Vistas controlables por prompt: frontal, trasera, lateral izquierdo y retrato.
+- Generacion con el objeto tableta en las manos del personaje, con mejor resultado a la altura de la cintura.
+- Compatibilidad con las variantes Regular y Turbo del modelo base, con y sin pasos reducidos.
+- Compatibilidad con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- Fuerza de adaptador recomendada de 1.0 como punto de partida, con la etiqueta `Judy Alvarez` en primera posicion del prompt.
+- No disponible: capacidades multilingues, tool calling, agentes y razonamiento multi-paso, por tratarse de un modelo text-to-image.
 
 ## Casos de uso
 
-- Generacion de hojas de sprites para videojuegos retro: con prompts y semillas fijas (por ejemplo `seed 0` y `seed 1`), el modelo produce sprites de 32x32 de cuerpo completo en vista frontal, de pie, para poblar un atlas de texturas sin trabajo manual de pixel art.
-- Retratos de personaje para dialogos y menus: el prompt de retrato (`Judy Alvarez, white tank top, smiling, portrait, front view, facing the viewer`) devuelve un busto util como avatar de 32x32 en pantallas de conversacion.
-- Variantes de vestuario para un mismo personaje: la tabla de seis conjuntos permite generar el mismo personaje en chaqueta bomber, sudadera, vestido, bikini o mono con cambios minimos de prompt, util para hojas de personaje o enemigos.
-- Consistencia visual controlada por semilla: al fijar la semilla y cambiar solo la ropa o la pose (el ejemplo de la tableta y la chaqueta de la lado), se generan variaciones coherentes en color de pelo (franja rosa y verde) y proporciones.
-- Prototipado rapido en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes, el flujo permite iterar en un grafo antes de exportar sprites finales o comparar con la variante Turbo para generacion mas rapida.
-- Probar deriva en modelos base: el repositorio publica 156 sprites retenidos y comparaciones con el base sin el nombre para verificar que el LoRA no altera prompts no relacionados; sirve como plantilla de evaluacion para otros adaptadores.
-- Generacion de recursos de moda o merchandising artistico con peso reducido: el fichero bf16 y la carga con `generate.py` permiten ejecutar el flujo en maquinas modestas, sin requisitos de GPU de gama alta.
+- Generacion de hojas de personaje para videojuegos indie: el adaptador produce la misma identidad en cinco vistas (frontal, trasera, lateral y retrato) y en seis vestuarios, lo que permite montar sprite sheets coherentes con el mismo seed y prompt base cambiando solo el vestuario.
+- Prototipado rapido de assets pixel art en 32x32: al ser un modelo de 62M parametros y usar la variante Turbo de 20 pasos, permite iterar sobre prompts en hardware de consumo en cuestion de segundos y validar direcciones visuales antes de encargar arte final.
+- Integracion en ComfyUI: el nodo LoRA de Pixel Art Nodes permite cargar el adaptador dentro de un grafo de nodes existente, habilitando flujos de generacion por lotes con control de seed y de vestuario.
+- Generacion de retratos para fichas de personaje: el prompt de retrato devuelve un busto mas que un recorte facial ajustado, adecuado para avatares y dialogos de juego en pixel art.
+- Pruebas de preservacion de estilo en notebooks: el entrenamiento con preservacion previa al 50 por ciento hace que la perdida sobre sprites no relacionados solo cambie un +1,5 por ciento, lo que permite usar este adaptador como ejemplo de referencia para evaluar el impacto de LoRA sobre un modelo base pequeno.
+- Investigacion sobre control de personaje en modelos de baja capacidad: el rango 16 publicado sin compresion y las metricas de validacion publicadas lo hacen util como linea base para comparar estrategias de LoRA en difusores de decenas de millones de parametros.
+- Generacion de assets con vestuario especifico: los seis vestuarios documentados cubren escenarios de juego, cine y piscina, de modo que un pipeline puede seleccionar vestuario por etiqueta de prompt sin reentrenar el adaptador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni metricas FID o CLIP) en la informacion disponible. El autor solo reporta metricas de entrenamiento y validacion sobre el propio conjunto sintetico:
-
-| Metrica | Base | Adaptador | Notas |
-|---|---|---|---|
-| Perdida de validacion (inicio) | No disponible | 0.1638 | 5000 pasos, d62-1224 |
-| Perdida de validacion (final) | No disponible | 0.1024 | Minimo 0.1021 en paso 3500 |
-| Deriva en 156 sprites ordinarios sin el nombre | Referencia | +0.3% | Medida de deriva, no de semejanza |
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos de la model card son de entrenamiento: perdida de validacion de 0,1638 a 0,1026 (minimo de 0,1019 en el paso 4.500) y un cambio de +1,5 por ciento sobre 156 sprites del modelo base sin el nombre del personaje.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0.0 GB segun el repo (ficheros fp32 y bf16); los requisitos reales dependen del modelo base de 62M de parametros.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con un base de 62M de parametros y dos ficheros safetensors es previsible que quepa en GPUs de consumo, pero no se publica una cifra explicita.
-- GPU recomendadas: no disponibles; ejecucion documentada via cuaderno del repo base y nodo LoRA de Pixel Art Nodes en ComfyUI.
-- Opciones de despliegue: script `generate.py` del checkout del modelo base, con los argumentos `--lora`, `--prompt`, `--seed` y `--output`; la integracion en ComfyUI se hace mediante Pixel Art Nodes (`thalismind/comfyui-pixel-art-nodes`).
-- Latencia y throughput: no disponibles.
-- Variante Turbo: disponible en el modelo base para reducir el tiempo de generacion, aunque no se publican numeros.
+- VRAM estimada: el modelo base tiene 62M parametros, por lo que la inferencia cabe en cualquier GPU de consumo; el adaptador LoRA en fp32 o bf16 supone un incremento minimo sobre el base. No se publican cifras exactas de VRAM.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU de consumo con soporte PyTorch es suficiente.
+- GPU de consumo: cabe previsiblemente en GPU de consumo de gama media y baja; no disponible la lista concreta.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y nodo LoRA de Pixel Art Nodes para ComfyUI. No se documenta vLLM, llama.cpp, Ollama ni TGI (el modelo es text-to-image, no un LLM).
+- Latencia y throughput: no disponible; la model card indica que la variante Turbo usa 20 pasos y es mas rapida que la variante Regular con T5Gemma 2B.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados frente a otros adaptadores de personaje o modelos de pixel art de tamano similar. La unica comparacion incluida en el repositorio es frente del propio modelo base sin el LoRA:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Judy Alvarez LoRA (ThalisAI) | Adaptador LoRA rango 16 sobre base de 62M | No disponible | Sin benchmarks publicados; perdida de validacion de 0,1026 | apache-2.0 | Hugging Face |
+| Solstice 62M pixel art (ThalisAI) | 62M | No disponible | Sin benchmarks publicados; es el modelo base sobre el que se mide el +1,5 por ciento de la perdida | No disponible en la informacion proporcionada | Hugging Face |
+| No disponibles | - | - | - | - | - |
 
-| Aspecto | Solstice Judy Alvarez LoRA | Base Solstice 62M sin LoRA |
-|---|---|---|
-| Parametros del base | 62M | 62M |
-| Contexto | No aplica | No aplica |
-| Resolucion | 32x32 | 32x32 |
-| Rendimiento | Perdida de validacion 0.1024; deriva +0.3% sobre base | Referencia |
-| Licencia | Apache 2.0 (adaptador) | No disponible en la informacion |
-| Disponibilidad | Hugging Face, 0 descargas, 0 likes (a fecha del dato) | Repositorio ThalisAI/solstice-62m-pixel-art |
+No se dispone de informacion sobre modelos comparables alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el entrenamiento es sintetico y limitado a un unico personaje con seis conjuntos de ropa.
-- Riesgo de alucinacion: el LoRA puede mezclar accesorios o ropa cuando se combinan prompts; el autor asi lo advierte buscando cambios de vestuario con la misma semilla. Las proporciones no se garantizan en todos los prompts (por ejemplo `game proportions` y `film proportions` actuan como control aproximado).
-- Limitaciones de resolucion: todas las imagenes son de 32x32; el retrato produce un busto y no un recorte ajustado de cara, y la tableta solo se lee bien a la altura de la cintura.
-- Limitaciones de idioma: los prompts documentados estan en ingles; no se declara soporte multilingue.
-- Restricciones de licencia: la licencia Apache 2.0 cubre solo los pesos del adaptador. Judy Alvarez es un personaje de Cyberpunk 2077 y el repositorio no esta afiliado ni respaldado por CD PROJEKT RED; la licencia Apache no otorga derechos sobre el personaje, el nombre ni la imagen. Revisar las normas aplicables, especialmente para uso comercial. Las licencias de Krea 2 y del LoRA de pixel art aplican por separado a esas herramientas.
-- Caveats de produccion: el repo no contiene fotogramas de juego ni imagenes originales de origen; todo es sintetico. Los resultados dependen de la variante del modelo base (Regular o Turbo) y de la semilla; la version beta `d62-1211` quedo en el paso 3750 de 10000, por lo que no es la version final recomendada.
-- Estado del repo: 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad publicada.
+- Sesgos conocidos: no se documentan sesgos especificos. El entrenamiento usa sprites sinteticos generados por Krea 2, lo que introduce el sesgo del generador de datos.
+- Riesgo de alucinacion: no se reporta. En generacion de imagen el riesgo equivale a deriva de identidad cuando se usa una fuerza de adaptador distinta de 1.0.
+- Fuga de atributos a prompts no relacionados: la propia model card documenta que, sin el nombre del personaje en el prompt, la mujer anonima con peto negro adquiere una mecha verde en el pelo y la segunda manzana gana motas verdes. Es un efecto medible del adaptador y debe tenerse en cuenta en prompts generales.
+- Limitacion de resolucion: el modelo esta pensado para 32x32 pixeles, por lo que no es adecuado para resoluciones mayores sin reentrenamiento o superresolucion.
+- Limitacion del prompt de retrato: devuelve un busto y no un recorte facial ajustado.
+- Limitacion del objeto tableta: solo da un resultado correcto a la altura de la cintura.
+- Hebras rosadas y verdes: el rasgo distintivo del personaje se mantiene entre vestuarios, pero no se documenta su tasa de exito.
+- Restricciones de licencia: apache-2.0, uso comercial permitido con atribucion. El codificador de texto T5Gemma 2B es una descarga con acceso restringido (gated), por lo que su uso en produccion requiere aceptar la licencia correspondiente.
+- Advertencias de produccion: el adaptador se publica a rango 16 completo sin compresion; la calidad con el modelo Regular y T5Gemma 2B es superior a la del Turbo con Prism 60M, a costa de velocidad y de una dependencia adicional con acceso restringido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-judy-alvarez-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=judy-alvarez
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=judy-alvarez
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodo LoRA de ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRA de pixel art base usado en la generacion de datos: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes

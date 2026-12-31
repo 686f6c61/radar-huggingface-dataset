@@ -2,89 +2,98 @@
 
 ## Resumen
 
-MiniCPM5-1B-i1-GGUF es la version cuantizada en formato GGUF del modelo base openbmb/MiniCPM5-1B, publicada por el usuario ggufvault. Se trata de un modelo de lenguaje de 1.080.632.832 parametros (aproximadamente 1,08B) con arquitectura LlamaForCausalLM y una ventana de contexto maxima de 131.072 tokens, orientado a generacion de texto conversacional, tool calling y despliegue en dispositivos locales.
+MiniCPM5-1B-i1-GGUF es el paquete de cuantizaciones GGUF en formato IQ (iMatrix) del modelo MiniCPM5-1B de OpenBMB, publicado por el usuario ggufvault. El modelo base es un transformer denso de 1.080.632.832 parámetros (aproximadamente 1,08B) con arquitectura LlamaForCausalLM, orientado a despliegue local en dispositivos con recursos limitados (edge-AI, on-device) y con una ventana de contexto declarada de 131.072 tokens.
 
-La relevancia de esta publicacion radica en que ofrece cuantizaciones no lineales del tipo IQ (IQ4_NL, IQ4_XS e IQ3_M) calibradas con la metodologia iMatrix y una corpus de calibracion hibrido (chat, tool calling, codigo y cadena de pensamiento), lo que permite ejecutar un modelo de 1B con contexto largo en hardware de consumo mediante llama.cpp, Ollama, LM Studio, Jan o Open WebUI.
+Este repositorio no contiene el modelo original, sino sus versiones cuantizadas en GGUF generadas con llama.cpp mediante el método iMatrix (calibración importanza de tensores), con protección de tensores de salida y embeddings en Q8_0. Incluye los perfiles IQ4_NL, IQ4_XS e IQ3_M, pensados para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El modelo base está entrenado sobre datasets de OpenBMB (Ultra-FineWeb, Ultra-FineWeb-L3, UltraData-Math y UltraData-SFT-2605) y soporta inglés y chino.
 
-El modelo esta distribuido bajo licencia Apache 2.0, soporta ingles y chino, emplea plantilla de chat ChatML compatible con modo de razonamiento y sigue el esquema de tool calling con etiquetas XML. El repositorio ocupa 2,4 GB y acumula 2.320 descargas desde su creacion el 21 de diciembre de 2026.
+Su relevancia actual reside en que permite ejecutar un modelo conversacional de ~1B con contexto largo y soporte de tool calling en hardware de consumo, incluso en entornos sin GPU dedicada, con licencia Apache 2.0 que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
-| Parametros totales | 1.080.632.832 (aprox. 1,08B) |
+| Arquitectura | Transformer denso, LlamaForCausalLM |
+| Parametros totales | 1.080.632.832 (~1,08B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (edicion i1-GGUF con proteccion de tensores de salida/embedding en Q8_0) |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix); los K-Quants estáticos (Q8_0, Q6_K, Q5_K_M, Q4_K_M) están en un repositorio aparte |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
+| Metodo de cuantizacion | IQ no lineal con proteccion de tensores de salida/embeddings en Q8_0 (perfil tensor-protected, sota_protect) |
+| Corpus de calibracion | bartowski_v6 (mezcla de chat, tool calling, codigo y chain-of-thought) |
+| Plantilla de chat | ChatML (Qwen / lista para thinking), compatible con --jinja |
+| Tokens EOS | `<|im_end|>`, `<|im_start|>` |
+| Parametros de generacion por defecto | temperature=0.9, top_p=0.95 |
+| Tamano del repositorio | 2.4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de transformer decoder-only de tipo LlamaForCausalLM, con 1,08B de parametros densos (no Mixture of Experts). La plantilla de chat es ChatML, tomada del modelo base openbmb/MiniCPM5-1B, con 9.061 caracteres y lista para `--jinja`, e incluye tokens de parada `<|im_end|>` y `<|im_start|>`.
+El modelo base MiniCPM5-1B emplea una arquitectura transformer densa clásica implementada como LlamaForCausalLM, sin mezcla de expertos ni mecanismos SSM/híbridos. Con 1,08B de parámetros y 128K tokens de contexto, el modelo está diseñado para inferencia en dispositivos de borde. La model card no detalla el número de capas, dimensiones ocultas ni el número exacto de tokens de entrenamiento.
 
-Los datos de entrenamiento del modelo base, segun los metadatos del repositorio, incluyen openbmb/Ultra-FineWeb, openbmb/Ultra-FineWeb-L3, openbmb/UltraData-Math y openbmb/UltraData-SFT-2605. La model card del modelo base menciona un pipeline de RL en dos etapas (imagen `rl_two_stage_overview.png`), aunque no se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni los metodos concretos de alineacion. Las cuantizaciones de esta edicion se calibraron con el corpus `bartowski_v6` (mezcla hibrida de chat, tool calling, codigo y CoT compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`) y aplican proteccion de tensores (`sota_protect`) con salida y embeddings en Q8_0.
+En cuanto a los datos de entrenamiento, la model card referencia los datasets Ultra-FineWeb, Ultra-FineWeb-L3, UltraData-Math y UltraData-SFT-2605 (gestionados por OpenBMB), lo que indica un entrenamiento en fases de preentrenamiento con datos web filtrados, refuerzo de capacidades matemáticas y ajuste supervisado. Las imágenes de la model card del autor original mencionan un pipeline de RL en dos etapas, aunque no se proporcionan detalles numéricos sobre el número de tokens o la composición exacta del dataset. La cuantización IQ de este repositorio utiliza iMatrix: asignación de importancia por tensor calculada sobre un corpus de calibración estratificado multi-dominio (chat multi-turno, function calling, matemáticas GSM8K y código Python), con tensores de salida y embeddings protegidos a Q8_0 para minimizar la degradación.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con ventana de 131.072 tokens.
-- Tool calling / function calling con formato XML (`<function name="...">` con parametros y soporte de CDATA para valores multilinea).
-- Soporte de modo de razonamiento mediante plantilla ChatML "thinking-ready" (etiquetas think en la plantilla; no se documenta el comportamiento interno).
-- Razonamiento matematico y de cadena de pensamiento, reforzado por la inclusion de gsm8k en la calibracion.
-- Generacion de codigo y manejo de instrucciones de programacion (corpus python_code_instructions_18k_alpaca).
-- Capacidades multilingues limitadas a ingles y chino.
-- Ejecucion en dispositivo (on-device) y edge AI gracias al tamano reducido y a las cuantizaciones IQ.
-- Compatibilidad con motores llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Generación de texto conversacional multi-turno con plantilla ChatML.
+- Razonamiento y modo "thinking" compatible con la plantilla heredada del modelo base (etiquetas think en la plantilla).
+- Soporte de tool calling / function calling mediante el formato XML `<function name="..."><param name="...">...</param></function>` descrito en la plantilla Jinja.
+- Soporte de trayectorias multi-paso con cero o más llamadas a funciones por turno.
+- Capacidades matemáticas reforzadas mediante los datasets UltraData-Math y la inclusión de GSM8K en la calibración.
+- Capacidades de generación de código, reforzadas por la calibración con iamtarun/python_code_instructions_18k_alpaca.
+- Multilingüe limitado a inglés y chino.
+- Ventana de contexto de 128K tokens para instrucciones largas y documentos extensos.
+- Ejecución local en hardware limitado gracias a las cuantizaciones IQ3_M e IQ4_XS/NL.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo: el modelo gestiona dialogos multi-turno con hasta 131.072 tokens de contexto, lo que permite mantener historiales largos o documentos extensos cargados en memoria sin salir del equipo.
-- Agente de automatizacion con tool calling: la plantilla ChatML con bloque `<tools>` y llamadas `<function>` permite integrar el modelo en pipelines que invocan APIs o funciones de sistema, con capacidad de encadenar varias llamadas.
-- Generacion de codigo asistida en IDE: el modelo puede completar y explicar fragmentos de codigo en Python y otros lenguajes, ejecutandose en local mediante Ollama o llama.cpp sin depender de la nube.
-- Resolucion de problemas matematicos paso a paso: la combinacion de modo de razonamiento y entrenamiento sobre UltraData-Math y gsm8k lo hace adecuado para tutoria o verificacion de ejercicios.
-- Procesamiento de documentos largos en el borde: con 128K de contexto puede resumir, extraer entidades o responder preguntas sobre contratos, informes o registros de sesiones extensos en entornos con recursos limitados.
-- Chatbot de atencion al cliente en chino o ingles: su bajo coste de inferencia y su plantilla ChatML estandar facilitan desplegarlo en servidores modestos o en dispositivos empotrados.
-- Prototipado de agentes multi-paso en investigacion: el modelo sirve como baseline ligero para experimentar con razonamiento encadenado y uso de herramientas antes de escalar a modelos mayores.
+- Asistentes locales en dispositivos de borde: con cuantización IQ4_XS el modelo ocupa menos de 1 GB de memoria, lo que permite ejecutarlo en portátiles sin GPU o en mini-PC para asistentes personales offline con contexto largo de hasta 128K tokens.
+- Atención al cliente automatizada en entornos con baja latencia: el soporte de ChatML y tool calling permite integrar el modelo en flujos conversacionales multi-turno que consulten APIs de pedidos o devoluciones sin salir del dispositivo.
+- Enrutamiento y clasificación de intenciones en pipelines de agentes: con 1,08B de parámetros, puede actuar como capa de decisión rápida antes de invocar modelos mayores, usando el formato de function calling incluido en la plantilla.
+- Generación y autocompletado de código en editores locales (dentro del campo de acción descrito para LM Studio y Jan), aprovechando la calibración con instrucciones de Python y las instrucciones largas de 128K.
+- Tutor matemático offline: los datasets UltraData-Math y la mezcla de calibración con GSM8K lo hacen adecuado para resolver y explicar problemas aritméticos y de paso a paso en entornos educativos sin conexión.
+- Asistentes sobre documentos extensos en entornos privados: los 128K tokens de ventana permiten resumir y responder preguntas sobre manuales o contratos en un dispositivo local con Ollama, evitando enviar datos a servicios en la nube.
+- Integración en pipelines de procesamiento por lotes: mediante llama.cpp con proxys de servidor locales (Open WebUI), puede generar contenido repetitivo como resúmenes o extracción de entidades con coste marginal mínimo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye imagenes del leaderboard publico de MiniCPM5-1B (radar de capacidades por dominio y leaderboard publico) y del pipeline de RL en dos etapas, pero no se proporcionan valores numericos de benchmarks en la informacion disponible. No se han publicado resultados de benchmarks cuantitativos en la informacion disponible.
+La model card de este repositorio no incluye resultados numéricos de benchmarks propios; únicamente enlaza dos imágenes de la model card del modelo base (un radar de capacidades por dominio y una tabla de leaderboard pública) sin transcribir sus cifras. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6-0,7 GB en IQ3_M, 0,7-0,8 GB en IQ4_XS y 0,8-0,9 GB en IQ4_NL, sin contar la cache KV, que crece con el contexto (hasta 131.072 tokens).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM para contexto corto; para contexto muy largo se recomienda una GPU con 8-16 GB (RTX 3060, RTX 4070, RTX 4090) o inferencia en CPU con suficiente RAM.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1650, RTX 3050, RTX 4060, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; los archivos GGUF son compatibles con la libreria transformers mediante el runtime GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,6-0,7 GB con IQ3_M (los pesos comprimidos de 1,08B oscilan entre ~0,5 y ~0,8 GB según el perfil IQ), y ~0,8-1,0 GB con IQ4_XS/NL, más el espacio KV cache proporcional a la longitud de contexto efectiva.
+- GPU recomendadas: cualquier GPU con más de 2 GB de VRAM es suficiente; se beneficia de GPUs de consumo como GTX 1650, RTX 3050, RTX 4060 o RTX 4090 por margen de latencia, y de aceleradores de borde con soporte llama.cpp.
+- Cabe holgadamente en GPU de consumo actual (RTX 3060 12 GB, RTX 4060 8 GB) y en portátiles integrados con memoria unificada; incluso puede ejecutarse solo en CPU con moderada velocidad de generación.
+- Opciones de despliegue: llama.cpp (incluido `llama-server`), Ollama, LM Studio, Jan y Open WebUI; la plantilla Jinja embebida requiere `--jinja` en llama.cpp para tool calling.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MiniCPM5-1B-i1-GGUF (este) | 1,08B | 131.072 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Cuantizacion iMatrix con proteccion de tensores |
-| MiniCPM5-1B-GGUF (ggufvault) | 1,08B | 131.072 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Cuantizaciones K estaticas estandar del mismo modelo base |
-| openbmb/MiniCPM5-1B | 1,08B | 131.072 | Apache 2.0 | Pesos originales (transformers) | Modelo base sin cuantizar; referencia de benchmarks |
-| Otros modelos de 1B con contexto largo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato | Soporte tool calling | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MiniCPM5-1B-i1-GGUF (este) | 1,08B | 131.072 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Sí (ChatML con `<tool_call>`) | Hugging Face |
+| MiniCPM5-1B (base, openbmb) | 1,08B | 131.072 | Apache 2.0 | Safetensors / transformers | Sí (plantilla ChatML) | Hugging Face |
+| ggufvault/MiniCPM5-1B-GGUF (K-Quants) | 1,08B | 131.072 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Sí | Hugging Face |
+| Otros modelos ~1B comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado principalmente en ingles y chino, el rendimiento en otros idiomas sera limitado.
-- Riesgo de alucionacion: propio de modelos de 1B; conviene validar salidas en tareas factuales o de codigo en produccion.
-- Limitaciones de contexto e idioma: solo se declaran ingles y chino; el contexto de 131.072 tokens es teorico y su uso efectivo depende de la memoria disponible y de la degradacion habitual en ventanas muy largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y aviso de licencia; no hay restricciones adicionales documentadas.
-- Caveats de produccion: las cuantizaciones IQ3_M e IQ4_XS introducen perdida de precision frente al modelo base; la calibracion se realizo con un corpus generico (bartowski_v6) que puede no representar dominios muy especializados. La plantilla de chat debe usarse con `--jinja` para que el tool calling funcione correctamente.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
+- Riesgo de alucinación inherente a un modelo de 1,08B de parámetros: la ventana de 128K no implica mayor precisión factual, y las respuestas largas pueden derivar en contenidos inventados.
+- Las cuantizaciones IQ3_M introducen pérdida adicional de calidad frente al modelo en punto flotante; para tareas sensibles se recomienda IQ4_XS/NL o los K-Quants del repositorio hermano.
+- La plantilla de tool calling basada en XML y `<tool_call>` requiere que el runtime respete la plantilla Jinja embebida (`--jinja` en llama.cpp); otras herramientas pueden esperar formatos JSON nativos.
+- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base pertenece a OpenBMB y conviene verificar los términos de la licencia del modelo original en su repositorio.
+- No se han publicado cifras de benchmarks del modelo base en la información disponible, por lo que las afirmaciones de rendimiento no están verificadas numéricamente.
+- El modelo puede no seguir instrucciones complejas o de razonamiento extenso con la misma fiabilidad que modelos de mayor tamaño; para tareas críticas se recomienda validación humana o modelos superiores.
+- Aunque el contexto soporta 128K tokens, el KV cache y la degradación de atención a largas distancias pueden afectar la calidad en dicha ventana.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/MiniCPM5-1B-i1-GGUF
+- Repositorio Hugging Face de la cuantización: https://huggingface.co/ggufvault/MiniCPM5-1B-i1-GGUF
+- Perfil de ggufvault: https://huggingface.co/ggufvault
+- Repositorio K-Quants hermano: https://huggingface.co/ggufvault/MiniCPM5-1B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
-- Cuantizaciones K estaticas: https://huggingface.co/ggufvault/MiniCPM5-1B-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
 - Repositorio OpenBMB MiniCPM: https://github.com/OpenBMB/MiniCPM
-- Leaderboard publico (imagen): https://raw.githubusercontent.com/OpenBMB/MiniCPM/main/assets/minicpm5/public_leaderboard_en.png
-- Radar de capacidades (imagen): https://raw.githubusercontent.com/OpenBMB/MiniCPM/main/assets/minicpm5/public_leaderboard_radar_en.png
-- Pipeline de RL en dos etapas (imagen): https://raw.githubusercontent.com/OpenBMB/MiniCPM/main/assets/minicpm5/rl_two_stage_overview.png
+- Datasets de entrenamiento: https://huggingface.co/datasets/openbmb/Ultra-FineWeb , https://huggingface.co/datasets/openbmb/Ultra-FineWeb-L3 , https://huggingface.co/datasets/openbmb/UltraData-Math , https://huggingface.co/datasets/openbmb/UltraData-SFT-2605
+- Imágenes de referencia del modelo base: https://raw.githubusercontent.com/OpenBMB/MiniCPM/main/assets/minicpm5/public_leaderboard_radar_en.png , https://raw.githubusercontent.com/OpenBMB/MiniCPM/main/assets/minicpm5/public_leaderboard_en.png , https://raw.githubusercontent.com/OpenBMB/MiniCPM/main/assets/minicpm5/rl_two_stage_overview.png

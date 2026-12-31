@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "TandK-Cybernetics/Junior-6-GGUF",
+  "slug": "tandk-cybernetics-junior-6-gguf",
+  "author": "TandK-Cybernetics",
+  "url": "https://huggingface.co/TandK-Cybernetics/Junior-6-GGUF",
+  "created_at": "2026-12-31T09:10:14.000Z",
+  "updated_at": "2026-12-31T09:11:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "base_model:TandK-Cybernetics/Junior-6",
+    "base_model:quantized:TandK-Cybernetics/Junior-6",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5032448,
+  "parameters_human": "5.0M",
+  "storage_bytes": 20226464,
+  "storage_human": "20 MB",
+  "context_length": 128,
+  "base_model": "TandK-Cybernetics/Junior-6",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

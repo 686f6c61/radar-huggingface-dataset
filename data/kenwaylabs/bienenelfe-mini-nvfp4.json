@@ -5,7 +5,7 @@
   "author": "kenwaylabs",
   "url": "https://huggingface.co/kenwaylabs/Bienenelfe-Mini-NVFP4",
   "created_at": "2026-12-26T01:40:55.000Z",
-  "updated_at": "2026-12-29T22:07:38.000Z",
+  "updated_at": "2026-12-30T23:23:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

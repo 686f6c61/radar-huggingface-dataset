@@ -2,92 +2,102 @@
 
 ## Resumen
 
-Wstf-Odin-Bifröst es un motor de generación de vídeo cinematográfico de código abierto publicado por Wasserstoff Innovation bajo licencia Apache 2.0. No es un modelo único entrenado desde cero, sino una orquestación de tuberías (`diffusers`) que combina varios modelos de la familia Wan (Wan2.1-VACE-14B, Wan2.2-I2V-A14B, Wan2.2-S2V-14B y Wan2.2-TI2V-5B) para cubrir texto-a-vídeo, imagen-a-vídeo, vídeo-a-vídeo con control 3D, sincronización labial guiada por audio y superresolución (FlashVSR-v1.1). El repositorio pesa 3,9 GB, lo que indica que distribuye pesos parciales, LoRAs y código de orquestación más que un checkpoint monolítico.
+Odin-Bifröst es un motor de generación de vídeo de código abierto publicado por Wasserstoff Innovation bajo licencia Apache 2.0, disponible en Hugging Face como `Wasserstoff-AI/odin-bifrost`. No es un modelo entrenado desde cero, sino un pipeline orquestado sobre pesos base de la familia Wan (Wan2.2-I2V-A14B, Wan2.2-S2V-14B, Wan2.1-VACE-14B y Wan2.2-TI2V-5B) que combina generación de vídeo, imagen-a-vídeo, lip-sync guiado por audio, superresolución y control 3D.
 
-La relevancia del proyecto reside en su enfoque "keyframe-first" y en la eliminación de la máscara 2D en boca para la sincronización labial: la variante `Wan2.2-S2V-14B` con `wav2vec2-large-xlsr-53` impulsa el rendimiento facial completo (labios, dientes, ojos, movimiento de cabeza) sin pegado de caja. Además, integra un componente en Rust con Vulkan (`bifrost-stage-rs`) para rigs de 96 huesos y física de movimiento, y una pasada de auditoría por fotograma (`stage1_audit.py`) para control de calidad.
+La versión `v2.0-wip` (Path B) sustituye el flujo anterior de marioneta 3D por fotograma y máscara bucal 2D por un pipeline "keyframe-first" de 14B: Wan2.2-I2V-A14B para locomoción y acción (MoE de 27B con 14B activos, cuantizado en FP8 con swap perezoso de expertos) y Wan2.2-S2V-14B para diálogo sin máscara facial, usando `wav2vec2-large-xlsr-53` como codificador de audio.
 
-El proyecto se encuentra en estado `v2.0-wip`/`v1.0`, con foco declarado en contenido estilizado (animación 3D, anime 2D, claymation) y en conversación multilingüe con soporte de hindi e inglés. La model card reconoce limitaciones activas como audio de relleno en algunos planos y necesidad de más trabajo de identidad con LoRA.
+Su relevancia radica en que empaqueta en un único repositorio (3,9 GB) herramientas que normalmente se despliegan por separado: control de primer y último fotograma, lip-sync de cuadro completo, auditoría automática de rostro/boca/manos, superresolución FlashVSR y puntuación de atención multimodal para 1080p a 24 fps. Está orientado a escenas estilizadas (cartoon 3D, anime 2D, claymation) y a contenido en hindi, con soporte declarado de inglés, hindi y multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión de vídeo basada en transformer (familia Wan) con orquestación multi-modelo; componentes MoE en Wan2.2-I2V-A14B (27B totales / 14B activos) |
-| Parametros totales | No disponible como cifra única; componentes de 14B (Wan2.1-VACE-14B, Wan2.2-S2V-14B), 27B MoE (Wan2.2-I2V-A14B) y 5B (Wan2.2-TI2V-5B) |
-| Parametros activos | 14B en Wan2.2-I2V-A14B (27B MoE) |
-| Longitud de contexto | No disponible (modelo de vídeo; la ventana relevante es de fotogramas, con ejemplos de 70 a 81 fotogramas por plano) |
-| Tipos de cuantizacion | FP8 con dequantización en GPU (mencionado para Wan2.2-I2V-A14B); otros formatos no disponibles |
-| Idiomas soportados | Inglés (en), hindi (hi), multilingüe |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería `diffusers`), LoRA |
+| Arquitectura | Mezcla de difusión vídeo sobre Wan (Wan2.2-I2V-A14B MoE, Wan2.2-S2V-14B, Wan2.2-TI2V-5B, Wan2.1-VACE-14B) con LoRA y codificador de audio `wav2vec2-large-xlsr-53` |
+| Parametros totales | 27B en el componente Wan2.2-I2V-A14B (MoE); 14B en Wan2.2-S2V-14B; 5B en Wan2.2-TI2V-5B |
+| Parametros activos | 14B (Wan2.2-I2V-A14B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 con dequantizacion en GPU (componente I2V-A14B); no se detallan otras |
+| Idiomas soportados | en, hi, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, PyTorch (`library_name: pytorch`) |
 
 ## Arquitectura y entrenamiento
 
-Odin-Bifröst no documenta un entrenamiento propio desde cero; actúa como capa de orquestación sobre modelos base entrenados por Wan-AI: `Wan2.2-I2V-A14B-Diffusers`, `Wan2.2-S2V-14B`, `Wan2.1-VACE-14B` y `Wan2.2-TI2V-5B-Diffusers`. El flujo "Path B" (`bifrost/pathb/pipeline.py`) es keyframe-first: `Wan2.2-I2V-A14B` gestiona acción y locomoción con bloqueo de primer y último fotograma, decodificación VAE por tiles y un intercambio perezoso de expertos pensado para GPUs de 48 GB de VRAM; `Wan2.2-S2V-14B` gestiona el diálogo sin máscara usando `wav2vec2-large-xlsr-53` como codificador de audio para impulsar la actuación facial de fotograma completo. La versión anterior empleaba un flujo con muñeco 3D por fotograma, `Wan2.1-VACE-1.3B` y una máscara 2D de boca, ahora reemplazados.
+El modelo se organiza como un pipeline modular (`bifrost/pathb/pipeline.py`) que delega cada tarea en un especialista neuronal. Para acción y locomoción emplea Wan2.2-I2V-A14B, un modelo de difusión vídeo con arquitectura mixture-of-experts de 27B parámetros totales y 14B activos, cargado en FP8 con dequantización en GPU y swap perezoso de expertos para encajar en 48 GB de VRAM; incluye decodificación VAE por teselas y bloqueo de primer y último fotograma. Para diálogo emplea Wan2.2-S2V-14B, que toma audio codificado con `wav2vec2-large-xlsr-53` y genera movimiento facial completo (ojos, dientes, boca y cabeza) sin pegar una máscara bucal 2D sobre el fotograma. El nivel rápido usa Wan2.2-TI2V-5B a 1280×704 y 24 fps, con ampliación posterior a 1920×1056 mediante FlashVSR-v1.1.
 
-El proyecto incorpora piezas adicionales: `bifrost-stage-rs`, implementación en Rust con Vulkan para rigs de 96 huesos con ropa y física de movimiento (`motion_physics_v3`), superresolución con `FlashVSR-v1.1` para escalar a 1080p, y `stage1_audit.py` para auditar cada fotograma (cara, boca, manos). No se publican detalles de composición del dataset, número de tokens de entrenamiento ni si esta capa de orquestación implicó ajuste con RLHF o DPO.
+No se documenta en la información disponible el volumen de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO; el autor no entrena los modelos base, sino que aporta LoRA, herramientas de control y verificación. Entre las innovaciones técnicas declaradas destacan el arnés de auditoría por fotograma (`bifrost/qa/stage1_audit.py`) para rostro, boca y manos, la representación 3DGS de escena neutral (`bifrost/scene3d/rendered_scene_3dgs.py`), el control de esqueleto de 96 huesos implementado en Rust con Vulkan (`bifrost-stage-rs`) para corregir artefactos de marcha y, en la versión 1.0, gestos de cuerpo y manos a partir de un único fotograma de plano medio.
 
 ## Capacidades
 
-- Generación de texto a vídeo y vídeo a vídeo con modelos Wan2.2-TI2V-5B y Wan2.2-I2V-A14B.
-- Edición y control de vídeo con Wan2.1-VACE-14B (control 3D, escenas 3DGS).
-- Sincronización labial guiada por audio sin máscara 2D mediante Wan2.2-S2V-14B y `wav2vec2-large-xlsr-53`.
-- Generación de lenguaje corporal y gestos de mano, parpadeo y movimiento de cabeza en planos de medio cuerpo o plano medio.
-- Superresolución y mejora a 1080p con FlashVSR-v1.1.
-- Control de movimiento biomecánico mediante rigs de 96 huesos y física de movimiento implementada en Rust.
-- Soporte multilingüe con énfasis en inglés y hindi (ejemplos con diálogo hablado en hindi).
-- Auditoría por fotograma de cara, boca y manos mediante `bifrost/api stage1_audit.py`.
-- Estilos estilizados: animación 3D tipo Pixar, anime 2D y stop-motion claymation.
+- Generación de texto a vídeo y de imagen a vídeo con bloqueo simultáneo de primer y último fotograma.
+- Generación de vídeo guiada por audio con lip-sync de cuadro completo y sin máscara facial, incluyendo dientes, ojos y movimiento de cabeza.
+- Sincronización labial y de habla en hindi, con soporte declarado de inglés y multilingüe.
+- Superresolución de vídeo a 1080p mediante FlashVSR-v1.1.
+- Control de movimiento y locomoción con esqueletos articulados de 96 huesos (rigs vestidos) implementados en Rust y Vulkan.
+- Control 3D y representación de escenas mediante gaussianas 3D (3DGS).
+- Auditoría automática de calidad por fotograma (rostro, boca, manos).
+- Ajuste fino mediante LoRA sobre los modelos base Wan.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso: es un modelo generativo de vídeo, no un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Producción de vídeo publicitario y teasers: se puede generar un plano corto (70-81 fotogramas a 24 fps) desde una imagen clave, bloquear el primer y último fotograma y escalar a 1080p con FlashVSR-v1.1, lo que encaja en flujos de previsualización rápida de campañas.
-- Doblaje y localización con sincronización labial: la variante S2V sin máscara permite reemplazar voz en inglés por hindi manteniendo consonancia de labios, dientes y gestos sin pegado de caja visible.
-- Contenido educativo y formativo en hindi: ejemplo directo mostrado con una conversación de mercado a 1440×832 @ 25 fps, útil para vídeos didácticos dirigidos a audiencias indic.
-- Animación estilizada para series web o videojuegos: los ejemplos de anime 2D, cartoon 3D y claymation a 1080p/24 fps validan el uso para cortinillas, intros o cinemáticas de bajo presupuesto.
-- Creación de avatares y presentadores virtuales: el soporte de plano medio con gestos de brazos, parpadeo y sincronización labial permite generar presentaciones corporativas sin croma ni rodaje.
-- Investigación en generación de vídeo condicionada por audio y control 3D: el código de orquestación, el rigging en Rust y los scripts de auditoría sirven como plataforma reproducible para comparar variantes Wan y metodologías de sincronización.
-- Postproducción y reescalado de material existente: el componente FlashVSR-v1.1 permite subir resolución de planos 720p a 1080p en cuestión de minutos (ejemplo de 1280×704 a 1920×1056 en aproximadamente 2 minutos 47 segundos).
+- Producción de diálogo sincronizado en hindi: el pipeline toma una imagen de personaje y una pista de voz y genera un plano con movimiento facial y labial completo sin máscara bucal, adecuado para doblaje de escenas ya rodadas o generadas.
+- Series animadas y contenido infantil estilizado: los dominios cartoon 3D, anime 2D y claymation obtienen resultados limpios sin el efecto de valle inquietante típico del fotorrealismo humano, con identidad de personaje bloqueada y 73 a 81 fotogramas auditados en los ejemplos publicados.
+- Previsualización rápida de planos (animática): el nivel de 5B a 1280×704 y 24 fps con ampliación FlashVSR permite iterar sobre un plano de 3,4 s en aproximadamente 2 minutos 47 segundos, útil para validar encuadre antes de gastar cómputo con el modelo de 14B.
+- Publicidad y vídeo de producto con superresolución: el bloque FlashVSR-v1.1 lleva salidas de 1280×720 a 1080p, lo que permite generar en resolución moderada y entregar piezas Full HD.
+- Locomoción y animación de personajes: el control con rigs de 96 huesos y `motion_physics_v3` corrige articulaciones invertidas y marcha robótica, pensado para secuencias de caminar, girar y sentarse con continuidad de identidad.
+- Prototipado de escenas multi-plano: el repositorio incluye un ejemplo de historia de parque en 1080p con transición de plano abierto a primer plano con diálogo sincronizado, reutilizable como plantilla para cortometrajes.
+- Investigación en vídeo generativo: la inclusión de arneses de auditoría por fotograma y de scripts de verificación facilita medir artefactos de boca, manos y rostro de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card aporta métricas operativas como conteos de fotogramas auditados limpios (81/81, 73/73, 70/70 en los ejemplos estilizados) y tiempos de escalado (aproximadamente 2 minutos 47 segundos para llevar Wan2.2-TI2V-5B de 1280×704 a 1920×1056 con FlashVSR-v1.1), pero no cifras como MMLU, VBench o FVD.
+No se han publicado resultados de benchmarks en la información disponible. El autor reporta métricas internas de sus demos, no comparables con suites estándar:
+
+| Métrica interna | Valor reportado |
+|---|---|
+| Fotogramas auditados, cartoon 3D (Wan2.2-I2V-A14B, 1080p 24 fps) | 81/81 limpios |
+| Fotogramas auditados, anime 2D (Wan2.2-S2V-14B, 24 fps) | 73/73 |
+| Fotogramas auditados, claymation (Wan2.2-S2V-14B, 24 fps) | 70/70 |
+| Tiempo de generación, nivel 5B + FlashVSR a 1920×1056 | ~2 min 47 s para 81 fotogramas (3,4 s) |
+| Resolución y duración del clip de referencia 5B | 1280×704 @ 24 fps, 81 fotogramas |
 
 ## Requisitos de hardware
 
-- VRAM: el flujo Path B con Wan2.2-I2V-A14B está diseñado con "intercambio perezoso de expertos" para GPUs de 48 GB de VRAM, con decodificación VAE por tiles.
-- GPUs recomendadas: GPUs profesionales con 48 GB o más (A40, A6000, L40S, A100-80GB, H100) para el tier de 14B/27B MoE en FP8. La variante Wan2.2-TI2V-5B y el tier estilizado son más ligeros, aunque no se especifican mínimos exactos.
-- GPU de consumo: no disponible; el requisito declarado de 48 GB para el camino principal excluye tarjetas de consumo de 24 GB sin cuantización adicional no documentada.
-- Despliegue: paquete `diffusers` (pipeline en Python), piezas en Rust con Vulkan (`bifrost-stage-rs`), scripts de auditoría (`stage1_audit.py`) y superresolución con FlashVSR-v1.1. No se documenta soporte oficial para vLLM, llama.cpp u Ollama, dado que no es un LLM.
-- Latencia y throughput: no disponibles en términos generales; el único dato concreto es el tiempo de escalado 720p a 1080p (aproximadamente 2 minutos 47 segundos para 81 fotogramas en el tier 5B).
+- VRAM estimada: el pipeline Path B está diseñado para 48 GB de VRAM mediante FP8 con dequantización en GPU y swap perezoso de expertos para Wan2.2-I2V-A14B (27B totales, 14B activos); Wan2.2-S2V-14B y el nivel 5B requieren menos, aunque el autor no publica cifras exactas por componente.
+- GPU recomendadas: A100 80 GB o H100 80 GB para el pipeline de 14B con holgura; A6000 o L40S de 48 GB como mínimo para el modo con swap de expertos. No se confirma funcionamiento en GPU de consumo.
+- GPU de consumo: no hay datos que confirmen ejecución en RTX 4090 (24 GB) u otras tarjetas de consumo para los componentes de 14B; el componente Wan2.2-TI2V-5B es el candidato más razonable, pero no se documenta su consumo de VRAM.
+- Opciones de despliegue: PyTorch con los módulos propios del repositorio (`bifrost/fill/wan22_i2v_14b.py`, `bifrost/fill/wan22_s2v_14b.py`, `bifrost/pathb/pipeline.py`), FlashVSR-v1.1 para superresolución y el componente `bifrost-stage-rs` en Rust sobre Vulkan para el control de esqueletos. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, coherente con un modelo de difusión vídeo y no de lenguaje.
+- Latencia y throughput: única cifra publicada, ~2 min 47 s para un clip de 81 fotogramas a 1920×1056 con el nivel 5B más FlashVSR.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Wstf-Odin-Bifröst | Multi-modelo (5B a 27B MoE) | 70-81 fotogramas por plano; salida 1080p tras escalado | Sin benchmarks publicados; auditoría por fotograma propia | Apache 2.0 | Hugging Face, repo de 3,9 GB |
-| Wan2.2-I2V-A14B (base) | 27B MoE / 14B activos | No disponible | No disponible | Apache 2.0 | Hugging Face (Wan-AI) |
-| Wan2.2-S2V-14B (base) | 14B | No disponible | No disponible | Apache 2.0 | Hugging Face (Wan-AI) |
-| Wan2.2-TI2V-5B (base) | 5B | No disponible | No disponible | Apache 2.0 | Hugging Face (Wan-AI) |
+| Modelo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Odin-Bifröst (este) | 27B MoE / 14B activos + 14B S2V + 5B TI2V | 1080p @ 24 fps; contexto no disponible | Apache 2.0 | Hugging Face, 15 descargas, 0 likes |
+| Wan2.2-I2V-A14B (base, Wan-AI) | 27B MoE / 14B activos | no disponible en esta ficha | según model card de Wan-AI | Hugging Face |
+| Wan2.2-S2V-14B (base, Wan-AI) | 14B | audio a vídeo, no disponible | según model card de Wan-AI | Hugging Face |
+| Wan2.2-TI2V-5B (base, Wan-AI) | 5B | 1280×704 @ 24 fps en los ejemplos | según model card de Wan-AI | Hugging Face |
 
-Odin-Bifröst añade sobre los Wan base la orquestación multi-etapa, la sincronización labial sin máscara, la superresolución FlashVSR, el rigging 3D en Rust y el pipeline de auditoría por fotograma.
+Frente a sus modelos base, Odin-Bifröst no mejora la arquitectura generativa, sino que añade orquestación, auditoría de calidad, superresolución, control 3D y una capa de LoRA orientada al hindi y a estilos estilizados. No se dispone de datos de rendimiento objetivo que permitan afirmar ventaja cuantitativa sobre los modelos base.
 
 ## Limitaciones y advertencias
 
-- Estado `v2.0-wip`: el propio autor reconoce audio de relleno en el plano 2 del benchmark fotorrealista, falta de continuidad de atrezzo (libro en primer plano), desenfoque de movimiento de manos a la velocidad base de 16 fps y necesidad de más ajuste de identidad con LoRA.
-- Riesgo de artefactos en fotorrealismo humano: la model card indica explícitamente que los dominios estilizados evitan el "uncanny valley" y ofrecen resultados limpios "out of the box", lo que sugiere mayor fragilidad en retratos realistas.
-- Dependencia de múltiples modelos base con distintos tamaños y licencias Apache 2.0: el cumplimiento debe verificarse también sobre los checkpoints Wan subyacentes y el codificador `wav2vec2-large-xlsr-53`.
-- Idiomas: solo se declaran inglés, hindi y multilingüe; no hay soporte explícito de castellano documentado.
-- Cobertura de calidad: las métricas de auditoría provienen de ejemplos propios del autor, no de evaluaciones independientes; no hay benchmarks comparativos publicados.
-- Requisito de hardware exigente (48 GB de VRAM para el flujo principal FP8), lo que limita su uso en entornos de consumo.
-- El repositorio pesa 3,9 GB y no contiene un modelo único autocontenido; desplegarlo exige también descargar los checkpoints Wan base desde Hugging Face.
-- Etiquetas `think`: no aplican; la model card no menciona modo de razonamiento.
+- Estado del proyecto: la versión vigente es `2.0-wip` (trabajo en progreso); el propio autor reconoce limitaciones abiertas.
+- Continuidad de atrezo: en sus ejemplos fotorrealistas falta continuidad de objetos entre planos (un libro en el primer plano).
+- Movimiento de manos: desenfoque en movimiento rápido de manos a la tasa base de 16 fps.
+- Identidad de personaje: necesita más ajuste fino y trabajo de LoRA para mantener la identidad entre planos.
+- Audio de ejemplo: la demo del plano 2 usa audio de marcador de posición.
+- Fotorrealismo humano: los dominios estilizados se recomiendan explícitamente porque el fotorrealismo humano produce artefactos de valle inquietante.
+- Riesgo de alucinación y sesgo: no se documentan evaluaciones de sesgo ni tasas de error; al ser un modelo generativo de vídeo, puede producir anatomías, texto en escena y físicas incoherentes.
+- Idioma: la documentación y las demos se centran en hindi e inglés; otros idiomas no están validados.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las licencias y condiciones de los modelos base Wan y del codificador `wav2vec2-large-xlsr-53` antes de desplegar.
+- Cómputo: el pipeline principal exige 48 GB de VRAM, lo que excluye GPUs de consumo para el nivel de 14B.
+- Madurez: 15 descargas y 0 likes indican un proyecto muy reciente sin validación de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Wasserstoff-AI/odin-bifrost
-- Modelo base Wan2.1-VACE-14B: https://huggingface.co/Wan-AI/Wan2.1-VACE-14B
-- Modelo base Wan2.2-I2V-A14B-Diffusers: https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B-Diffusers
-- Modelo base Wan2.2-S2V-14B: https://huggingface.co/Wan-AI/Wan2.2-S2V-14B
-- Modelo base Wan2.2-TI2V-5B-Diffusers: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
-- Sitio del autor: https://thewasserstoff.com
+- Web del autor: https://thewasserstoff.com
+- Modelos base: https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B-Diffusers, https://huggingface.co/Wan-AI/Wan2.2-S2V-14B, https://huggingface.co/Wan-AI/Wan2.1-VACE-14B, https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Recursos y demos del repositorio (rutas relativas de la model card): `assets/pathb_v2/stylized/odin_bifrost_v2_stylized_reel_1080p_24fps.mp4`, `assets/pathb_v2/park_story_pathb_final_1080p.mp4`, `assets/pathb_v2/shot01_flf_720p.mp4`, `assets/pathb_v2/shot02_ananya_cu_1080p.mp4`, `assets/v5_3_market_scene_hindi_conversation_25fps_FlashVSR_1080p.mp4`, `assets/v5_fast5b_market_720p_24fps_FlashVSR_HD.mp4`
+- No se han encontrado paper, blog técnico ni repositorio independiente en la información disponible.

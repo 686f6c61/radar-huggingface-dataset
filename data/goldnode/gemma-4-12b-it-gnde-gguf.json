@@ -5,7 +5,7 @@
   "author": "goldnode",
   "url": "https://huggingface.co/goldnode/gemma-4-12B-it-gnde-GGUF",
   "created_at": "2026-12-18T21:06:19.000Z",
-  "updated_at": "2026-12-30T00:53:47.000Z",
+  "updated_at": "2026-12-30T13:45:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2685,
+  "downloads_30d": 2692,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

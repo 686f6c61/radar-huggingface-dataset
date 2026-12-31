@@ -5,9 +5,9 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/MiniCPM5-1B-Mobilint-ARIES",
   "created_at": "2026-12-20T10:54:54.000Z",
-  "updated_at": "2026-12-29T10:09:47.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-30T09:00:32.000Z",
+  "license": "xylolabs-proprietary-1.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
   "library": "mobilint",
   "languages": [
@@ -35,7 +35,7 @@
     "arxiv:2604.13016",
     "base_model:openbmb/MiniCPM5-1B",
     "base_model:quantized:openbmb/MiniCPM5-1B",
-    "license:apache-2.0",
+    "license:other",
     "region:us"
   ],
   "likes": 0,

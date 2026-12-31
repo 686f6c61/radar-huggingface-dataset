@@ -1,90 +1,96 @@
 # ambitionmagician/drbrentallenjensen-hydroponics
 
 ## Resumen
-"drbrentallenjensen-hydroponics" es un modelo de lenguaje especializado en hidroponía desarrollado por Dr. Brent Allen Jensen (Radical Blueprinting Research, investigador independiente) y publicado en Hugging Face por el usuario "ambitionmagician". Se trata de una adaptación del modelo base SmolLM2-1.7B de Hugging Face, sobre el que se ha aplicado un ajuste fino con un adaptador especializado en hidroponía que después se ha fusionado con el modelo base y se ha cuantizado a GGUF Q4_K_M para ejecución local.
 
-El modelo resuelve un problema muy concreto: ofrecer un asistente técnico offline, sin dependencia de la nube ni de APIs, sobre temas de cultivo hidropónico como el ajuste de pH y conductividad eléctrica (EC), la comparación entre sistemas (NFT, DWC, riego por goteo), el diagnóstico de deficiencias nutricionales a partir de patrones de hojas y el diseño de sistemas. Está orientado a estudiantes, aficionados y responsables de instalaciones que quieren un accesorio de consulta rápida en hardware convencional.
+El modelo `ambitionmagician/drbrentallenjensen-hydroponics` es un especialista compacto de generacion de texto en ingles centrado en hidroponia y cultivo sin suelo. Lo publica ambitionmagician, atribuido en la model card a Dr. Brent Allen Jensen, investigador independiente de Radical Blueprinting Research, y deriva de SmolLM2-1.7B, al que se le ha fusionado un adaptador especifico del dominio y se ha cuantizado a GGUF Q4_K_M.
 
-Su relevancia actual reside en el patrón de "especialista pequeño y cuantizado": un modelo de 1,7 mil millones de parámetros que ocupa alrededor de 1,1 GB en disco, se ejecuta completamente offline en GPUs de consumo o incluso en CPU, y permite a un autor independiente publicar un modelo de dominio acotado con una licencia permisiva Apache-2.0. La model card reporta una mejora medible sobre el modelo base en un examen sintético de hidroponía: F1 de 0,1716 en el modelo base a 0,2486 en el modelo ajustado (delta de +0,0770 en F1 de conjunto de tokens).
+Resuelve un problema muy acotado: responder preguntas tecnicas sobre soluciones nutritivas, pH, conductividad electrica (EC), iluminacion, oxigeno en la zona radicular y comparacion de sistemas (NFT, DWC, riego por goteo). Su relevancia practica es que funciona completamente en local, sin nube ni cuentas, con un unico archivo de unos 1,1 GB, lo que permite desplegarlo en portatiles y hardware modesto.
 
-## Especificaciones técnicas
+Con 1,71 mil millones de parametros y cuantizacion de 4 bits, la model card destaca un incremento de F1 en un examen sintetico cerrado de hidroponia (de 0,1716 a 0,2486, delta +0,0770), pero advierte explicitamente de que esto demuestra aprendizaje sobre una distribucion sintetica, no dominio real de la materia. El contexto no esta declarado en la informacion disponible.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B), adaptador fusionado y cuantizado |
-| Parámetros totales | 1.711.376.384 (1,7 mil millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (GGUF) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer derivado de SmolLM2-1.7B (especificaciones internas no detalladas en la model card) |
+| Parametros totales | 1.711.376.384 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica variante publicada) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
-## Arquitectura y entrenamiento
-El modelo parte de HuggingFaceTB/SmolLM2-1.7B, un transformer decoder-only de 1,7 mil millones de parámetros desarrollado por Hugging Face. Sobre ese modelo base se entrenó un adaptador especializado en hidroponía (el autor lo denomina "Hydroponics specialist adapter") que posteriormente se fusionó con el modelo base y se cuantizó a GGUF en formato Q4_K_M. La model card no detalla la arquitectura interna del adaptador ni la configuración exacta del ajuste fino.
+Datos adicionales: tamano del repositorio 1,1 GB; biblioteca `gguf`; compatibilidad con endpoints; categorias en la model card: hydroponics, specialist, llama.cpp, quantized, offline.
 
-El entrenamiento se realizó sobre un conjunto de preguntas y respuestas sintéticas y variadas, no sobre ejercicios plantillados. El autor reporta una evaluación "a libro cerrado" realizada antes del entrenamiento con un examen de hidroponía congelado, en el que el F1 de conjunto de tokens mediante coincidencia exacta de conjunto de tokens pasa de 0,1716 en el modelo base a 0,2486 en el modelo ajustado (+0,0770). El propio autor advierte que este delta demuestra aprendizaje sobre esa distribución sintética, no dominio real de la materia. No se indica el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+## Arquitectura y entrenamiento
+
+El modelo parte de `HuggingFaceTB/SmolLM2-1.7B`, un modelo transformer causal de 1,7 mil millones de parametros. Segun la model card, se le ha fusionado un adaptador de especialista en hidroponia y posteriormente se ha cuantizado a GGUF Q4_K_M. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset del adaptador, ni si se empleo RLHF o DPO.
+
+La unica informacion de entrenamiento y evaluacion disponible es el resultado de un "examen sellado" de hidroponia con preguntas y respuestas sinteticas variadas (no plantillas repetitivas): F1 base 0,1716 frente a F1 ajustado 0,2486, delta +0,0770 en F1 de conjuntos de tokens, mayor que el umbral de +0,05 fijado antes del entrenamiento. El propio autor aclara que el delta prueba aprendizaje sobre esa distribucion sintetica y no dominio real de la materia. No se mencionan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generación de texto en inglés orientada a consultas técnicas de hidroponía.
-- Ajuste de pH y EC según la fase de cultivo.
-- Comparación de sistemas hidropónicos: NFT, DWC y riego por goteo.
-- Diagnóstico orientado de deficiencias nutricionales a partir de patrones de hojas e historial de cultivo.
-- Iluminación: respuestas sobre necesidades lumínicas de cultivos, como la lechuga.
-- Oxígeno en la zona radicular y calidad del agua en solución nutritiva.
-- Diseño de sistemas hidropónicos a nivel conceptual.
-- Ejecución completamente offline en hardware convencional, sin cuentas ni servicios en la nube.
-- Compatible con endpoints y con runners compatibles con llama.cpp.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+
+- Generacion de texto en ingles sobre hidroponia: ajuste de pH y EC por fase de cultivo, comparacion de sistemas NFT, DWC y goteo, diagnostico de carencias a partir del patron de hojas y del historial del cultivo.
+- Ejemplos de consulta que la model card propone: "Why does pH drift upward in a reservoir?", "How much light does lettuce actually want?" y "What kills roots in warm nutrient solution?".
+- Ejecucion totalmente offline en hardware convencional, sin nube ni cuenta.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Etiquetas think: no se mencionan en la model card.
 
 ## Casos de uso
-- Consulta de parámetros de solución nutritiva: el modelo responde preguntas sobre rangos de pH y EC por fase de cultivo, útil como referencia rápida en invernaderos con conectividad limitada.
-- Diagnóstico preliminar de deficiencias: el usuario describe el patrón de las hojas y el historial de la solución nutritiva, y el modelo sugiere causas plausibles como punto de partida para una verificación con fuentes primarias.
-- Comparación de sistemas dudosos: ayuda a plantear ventajas e inconvenientes de NFT, DWC y riego por goteo para decisiones de diseño docente o de pequeño proyecto.
-- Formación y material de estudio: sirve como asistente de preguntas y respuestas en cursos de cultivo hidropónico, ejecutándose localmente sin enviar datos a terceros.
-- Gestión de iluminación: respuestas orientativas sobre requerimientos lumínicos de hortalizas de hoja en instalaciones de interior.
-- Operación de sistemas en zonas sin conectividad: al ejecutarse offline con un archivo GGUF de 1,1 GB, puede desplegarse en equipos locales de campo, como un portátil en un vivero o una granja vertical.
-- Avisos sobre calidad del agua: razonamiento sobre temperatura de la solución, oxígeno disuelto y problemas asociados al agua caliente en el depósito.
+
+- Consulta de pH y EC por fase de cultivo: el modelo esta ajustado para recomendar rangos de pH y conductividad electrica segun la etapa (germinacion, vegetativo, floracion); util como primera referencia en cuadernos de operacion de cultivos hidroponicos caseros o de pequena escala.
+- Diagnostico orientativo de carencias: a partir del patron visual de hojas y el historial del deposito, el modelo puede proponer hipotesis de deficit o exceso de nutrientes para que el operador las verifique contra fuentes primarias.
+- Comparacion de sistemas de cultivo: permite contrastar NFT, DWC y riego por goteo en funcion de coste, mantenimiento y riesgo de patologias radiculares, por ejemplo para elegir el diseno de un invernadero pequeno.
+- Herramienta educativa de estudio: al ser un especialista de 1,7 B en GGUF, se puede usar en aulas o talleres sin conexion para repasar conceptos de quimica de soluciones nutritivas y diseno de sistemas.
+- Asistente local en equipos de campo o invernaderos sin conectividad: su formato GGUF y su tamano de 1,1 GB permiten ejecutarlo en un portatil o mini-PC junto al puesto de cultivo, consultando dudas sobre oxigeno en la zona radicular o problemas de raices en solucion caliente.
+- Punto de partida para especializaciones derivadas: al publicarse los datos de quantizacion y el modelo base, otros desarrolladores pueden reutilizar el flujo (adaptador + fusion + GGUF Q4_K_M) para crear especialistas de otros dominios con el mismo enfoque offline.
+- Filtrado o generacion de FAQ en ingles para comunidades de hidroponia: puede redactar respuestas iniciales a las preguntas frecuentes listadas en la model card (deriva del pH, iluminacion de la lechuga, patologias radiculares), que luego un humano revisaria.
 
 ## Benchmarks y rendimiento
-La model card solo incluye un resultado propio en el examen sintético de hidroponía (F1 de conjunto de tokens):
 
-| Métrica | Modelo base (SmolLM2-1.7B) | Modelo ajustado | Delta |
+| Metrica | Base (SmolLM2-1.7B) | Ajustado (este modelo) | Delta |
 |---|---|---|---|
-| F1 de conjunto de tokens (examen sintético de hidroponía) | 0,1716 | 0,2486 | +0,0770 |
+| F1 de conjuntos de tokens en examen sellado de hidroponia (sintetico) | 0,1716 | 0,2486 | +0,0770 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica que el examen sintetico mide aprendizaje sobre distribucion sintetica, no dominio real de la materia.
 
 ## Requisitos de hardware
-- El archivo GGUF Q4_K_M ocupa aproximadamente 1,1 GB en disco, lo que da una estimación de VRAM en el rango de 1,5 a 2,5 GB para inferencia con contexto moderado.
-- Cabe en GPUs de consumo, incluidas tarjetas con 4 GB o más de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 3060); también puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
-- El modelo base de 1,7 mil millones de parámetros en Q4_K_M es adecuado para equipos portátiles sin GPU dedicada, siempre que se ejecute en CPU con memoria RAM suficiente (orientativamente 2 GB libres).
-- Opciones de despliegue: llama.cpp y cualquier runner compatible con GGUF, incluido Ollama (el autor publica el comando `ollama run ambitionmagician/drbrentallenjensen-hydroponics`); no se documenta soporte para vLLM, TGI ni otros motores.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: con Q4_K_M y 1,71 B de parametros, el archivo pesa unos 1,1 GB; en la practica se recomienda al menos 2-3 GB de memoria disponible para el modelo mas la cache KV (dependiente del contexto, no declarado).
+- GPUs recomendadas: funciona en GPUs consumer de gama media y baja (por ejemplo, tarjetas con 6 GB o mas); en GPUs de datacenter como A100 o H100 no aporta ventaja significativa por su tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4-6 GB de VRAM; tambien ejecuta en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-hydroponics`), cualquier runner compatible con llama.cpp, y descarga directa del GGUF desde Hugging Face. La tag de endpoints compatible sugiere integracion con API al estilo OpenAI.
+- Latencia y throughput estimados: no disponible (no publicados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-hydroponics | 1,7 mil millones | no disponible | inglés | Apache-2.0 | Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM2-1.7B (base) | 1,7 mil millones | no disponible en esta ficha | inglés | Apache-2.0 | Hugging Face |
-| SmolLM2-360M (base, menor) | 360 millones | no disponible en esta ficha | inglés | Apache-2.0 | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7 mil millones | no disponible en esta ficha | inglés | Apache-2.0 | Hugging Face |
+| drbrentallenjensen-hydroponics | 1,71 B | No disponible | Hidroponia (ingles) | Apache-2.0 | GGUF Q4_K_M en HF y Ollama |
+| SmolLM2-1.7B (base) | 1,71 B | No disponible en este documento | Generalista (ingles y otros) | Apache-2.0 | HF, multiples formatos |
+| Llama 3.2 1B Instruct | 1,2 B | No disponible en este documento | Generalista | Licencia Llama 3.2 | HF, GGUF, Ollama |
 
-No se dispone de otros modelos especializados en hidroponía en la información proporcionada; la comparación se limita al modelo base y sus variantes de la familia SmolLM2.
+No se dispone de datos para comparar rendimiento numerico entre estos modelos dentro de la informacion proporcionada. Frente a SmolLM2-1.7B base, el especialista solo puede superar en la tarea de hidroponia segun el examen sintetico propio; no se han publicado comparaciones directas con modelos generalistas.
 
 ## Limitaciones y advertencias
-- El autor reconoce explícitamente que es un modelo compacto especializado que "puede ser fluido y estar equivocado": el riesgo de alucinación en datos técnicos (dosis de nutrientes, valores de pH, tiempos de riego) es alto y debe verificarse con fuentes primarias.
-- El delta de rendimiento reportado (+0,0770 de F1) se midió sobre un examen sintético congelado; el autor aclara que demuestra aprendizaje sobre esa distribución sintética, no dominio real de la materia.
-- Solo soporta inglés, lo que limita su uso directo en contextos en castellano.
-- La longitud de contexto no está documentada, por lo que no es posible garantizar conversaciones multi-turno largas ni el análisis de documentos extensos.
-- Uso educativo o como ayuda de estudio únicamente: el autor indica seguir las directrices de seguridad alimentaria, eléctrica y de nutrientes para cualquier sistema real.
-- Sin datos de sesgos conocidos ni de evaluaciones de seguridad independientes.
-- La licencia Apache-2.0 permite uso comercial y modificación con atribución, pero no se documentan garantías ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación de la comunidad.
+
+- El autor advierte que el modelo es compacto y puede ser "fluent and wrong": puede sonar convincente y estar equivocado; cualquier dato critico debe verificarse contra fuentes primarias.
+- El delta de F1 se midio sobre preguntas y respuestas sinteticas; no demuestra conocimiento real de hidroponia.
+- Uso declarado como ayuda educativa o de estudio: para sistemas reales hay que seguir la normativa de nutrientes, seguridad electrica y seguridad alimentaria.
+- Solo ingles: no hay soporte declarado para castellano ni otros idiomas.
+- Riesgo de alucinacion en cifras concretas (dosis de nutrientes, rangos de pH/EC, intensidades luminicas) no verificadas.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; cabria esperar los del modelo base SmolLM2-1.7B, no detallados aqui.
+- Licencia Apache-2.0: uso comercial permitido con atribucion y avisos; conviene revisar tambien los terminos del modelo base SmolLM2 que hereda.
+- En produccion, tratarlo como asistente orientativo con revision humana, no como fuente de decisiones agronomicas autonomas.
+- El modelo depende de un unico repositorio y autor; no hay garantias de mantenimiento ni de versiones adicionales de cuantizacion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-hydroponics
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-hydroponics
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Productos del autor: https://drbrentallenjensen.gumroad.com
+- Pro kits del autor: https://drbrentallenjensen.gumroad.com

@@ -2,92 +2,125 @@
 
 ## Resumen
 
-rdt2-base-p150 es un paquete de despliegue, publicado por el usuario changh95, que permite ejecutar los modelos RDT2 (Robotics Diffusion Transformer 2) sobre hardware Tenstorrent p150. No se trata de un modelo nuevo con pesos propios, sino de una adaptación de inferencia de los checkpoints oficiales del equipo RDT2: RDT2-FM (experto de acciones por flow matching) y RDT2-VQ (Qwen2.5-VL-7B con tokenizador de acciones RVQ). Los pesos se incluyen sin modificar.
+`rdt2-base-p150` es un paquete de despliegue para Tenstorrent Blackhole del modelo robótico RDT2-FM (Robotics Diffusion Transformer 2), un VLA (vision-language-action) bimanual con entrada estéreo de 4,75 mil millones de parámetros. Lo publica el usuario `changh95` como port optimizado del modelo base de `robotics-diffusion-transformer`, e incluye un megakernel persistente de tres etapas, una imagen OCI y un servidor FastAPI para inferencia sobre chips Tenstorrent `p150` y QuietBox 2 `p300c`.
 
-El modelo subyacente es un modelo visión-lenguaje-acción (VLA) para manipulación bimanual. La torre de visión (0,68B parámetros) y las primeras 13 capas del modelo de lenguaje de Qwen2.5-VL-7B procesan las imágenes de dos cámaras de muñeca y una instrucción en lenguaje natural; sus cachés clave/valor condicionan un experto de acciones de 0,49B parámetros (14 bloques, dimensión oculta 1024) que genera un chunk de acciones mediante pasos de flow matching de Euler.
+El modelo resuelve el problema de generar trayectorias de acción continuas para robots de doble brazo a partir de observaciones visuales estéreo y una instrucción en lenguaje natural. Para ello combina el vision tower de Qwen2.5-VL-7B, un backbone prefill de 14 capas derivado de RDT2-VQ y un experto de acciones de 14 capas con flow matching que predice pose relativa de 20 grados de libertad y estado de pinza.
 
-La relevancia de este paquete es de infraestructura: demuestra el despliegue de un VLA de robótica sobre aceleradores Tenstorrent, con preprocesado oficial incluido (concatenación de cámaras, redimensionado de Qwen2.5-VL, plantilla de chat) y desnormalización de acciones. El repo ocupa 3,4 GB y la licencia es Apache 2.0.
+Su relevancia radica en que demuestra inferencia robótica en hardware no GPU (Tenstorrent Blackhole) con latencia de extremo a extremo de unos 30 ms para 5 pasos de integración, una paridad de correlación de Pearson de 0,999989 frente a PyTorch FP32 y un kernel de trazas selladas que evita recaptura en tiempo de ejecución al variar el número de pasos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VLA híbrida: Qwen2.5-VL-7B (visión + LM) como backbone y experto de acciones RDT con flow matching; perfil alternativo RDT2-VQ con tokenizador RVQ |
-| Parametros totales | 7B en el backbone Qwen2.5-VL; 0,68B torre de visión + 3,58B LM (hasta capa 13, con embedding) + 0,49B experto de acciones en el perfil por defecto |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | instrucción de hasta 112 tokens; buckets de prompt de 416, 448 o 512 tokens |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | VLA modular de tres etapas: vision tower Qwen2.5-VL-7B + backbone prefill de 14 capas (Qwen2.5-VL) + experto de acciones de 14 capas con flow matching |
+| Parámetros totales | 4,75 mil millones (modelo base RDT2-FM) |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible; buckets de prompt compilados de 416, 448 y 512 tokens |
+| Tipos de cuantización | `bfp8` en 8 bancos para el megakernel en Blackhole; no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (shards de RDT2-VQ y del experto de acciones RDT2-FM), servidos mediante contenedor Docker de tt-model-manager |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible en la información proporcionada (el repo ocupa 4,3 GB e incluye imagen OCI y código del megakernel) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un backbone visión-lenguaje Qwen2.5-VL-7B con un experto de acciones específico de robótica. En el perfil por defecto, solo se ejecutan la torre de visión y las capas 0 a 13 del LM; sus cachés KV condicionan el experto de acciones RDT (14 bloques, hidden size 1024), que transforma ruido gaussiano en un chunk de acciones mediante flow matching de Euler. La inferencia consume aproximadamente 4,6 TFLOP por llamada con 5 pasos. El perfil `vq` ejecuta las 28 capas completas de Qwen2.5-VL-7B para generar 27 tokens de acción que un tokenizador RVQ decodifica al mismo chunk de 24x20.
+La arquitectura es un VLA de tres módulos ejecutados como etapas persistentes con `ttnn.generic_op` sobre una rejilla Tensix de 11×10. La etapa 1 (`RDT2_VISION`) ejecuta el vision tower de Qwen2.5-VL-7B sobre cámaras estéreo de muñeca colocadas lado a lado a resolución 392×756, con 14,51 ms por inferencia. La etapa 2 (`RDT2_PREFIX`) es un prefill de 14 capas de Qwen2.5-VL-7B con `rpb=2` uniforme y buckets de 416, 448 y 512 tokens, en 12,42–13,00 ms. La etapa 3 (`RDT2_EXPERT`) es el experto de acciones de RDT con flow matching, anchura `H=1024`, que genera pose relativa de doble brazo de 20 DoF más pinza con `N=1..16` pasos Euler en tiempo de ejecución sin recaptura, en 4,34 ms con `N=5`.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada; la model card remite a las fichas originales de RDT2-FM y RDT2-VQ. La innovación técnica de este paquete es de despliegue: la torre de visión y el experto de acciones corren cada uno como un programa de dispositivo persistente, el LM se implementa con operaciones tt-nn y tres programas fusionados por capa (suma residual con RMSNorm, split de cabeza con rotary embedding, proyecciones gate/up del MLP con su producto SiLU), y cada bucket de longitud de prompt se reproduce desde su propia traza capturada.
+El modelo base RDT2-FM combina el vision tower de Qwen2.5-VL-7B, un backbone de 14 capas tomado de RDT2-VQ y un experto de acciones de 14 capas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La innovación técnica destacable en este port es el megakernel persistente de trazas selladas en Metal con anillos ELF de 5 RISC (102,9 / 82,9 / 88,9 KiB, todos por debajo de 128 KiB) y digest de kernel `bfcaea64e9168fe9`, que permite reproducir de forma bit-exacta 30 ejecuciones consecutivas de `b512` sin cuelgues.
 
 ## Capacidades
 
-- Generación de chunks de acciones para manipulación bimanual: 24 pasos futuros a 30 Hz con 20 valores por paso para dos brazos UR5e (posición del efector final, rotación 6D relativa a la pose actual y anchura de pinza por brazo).
-- Comprensión de instrucciones en lenguaje natural de hasta 112 tokens combinadas con imágenes de dos cámaras de muñeca.
-- Procesamiento de imágenes estéreo 384x384 por cámara, concatenadas lado a lado y redimensionadas a 392x756.
-- Integración opcional de estado propioceptivo de 20 valores.
-- Dos perfiles de servicio: flow matching (RDT2-FM) con 1 a 16 pasos configurables al arrancar el servidor (5 por defecto) y VQ (RDT2-VQ) con generación autorregresiva de tokens de acción.
-- Servidor HTTP propio con endpoint `/predict` que acepta imágenes en base64, instrucción y semilla.
-- Soporte de tool calling, agentes, multilingüismo o modos de razonamiento: no disponible en la información proporcionada.
+- Generación de trayectorias de acción robótica bimanual: pose relativa de doble brazo de 20 DoF y estado de pinza a partir de observaciones estéreo.
+- Procesamiento visual estéreo con dos cámaras de muñeca en disposición side-by-side a 392×756.
+- Condicionamiento por instrucción en lenguaje natural mediante el backbone Qwen2.5-VL.
+- Generación de acciones con flow matching en 1 a 16 pasos Euler configurables en tiempo de ejecución.
+- Inferencia de un solo chip Tenstorrent Blackhole con rejilla Tensix 11×10 y megakernel persistente.
+- Servidor HTTP FastAPI con endpoints `/health`, `/info` y `/predict` para integración en bucles de control.
+- Soporte de ejecución offline verificada en RISC-V (15/15 pruebas offline) y en silicio real Blackhole.
+- Compatibilidad con el dataset de evaluación `BimanualUR5eExample` (tareas `pour_1`, `stack_2`, `fold_3`, `pour_4`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros idiomas.
 
 ## Casos de uso
 
-- Investigación en políticas VLA: inspeccionar el comportamiento de los checkpoints RDT2-FM y RDT2-VQ sobre hardware Tenstorrent, comparando implementaciones y verificando que los chunks generados coinciden con la salida del código oficial (el smoke test del repo hace exactamente esta comparación).
-- Evaluación offline de políticas: ejecutar peticiones una a una contra el endpoint `/predict` con grabaciones bimanuales de UR5e para medir la calidad de los chunks de acción sin necesidad de un robot físico.
-- Reproducción de experimentos: el paquete fija los commits de los checkpoints (`f803808e` para RDT2-FM, `ec7e7f3a` para RDT2-VQ), lo que permite reproducir resultados con pesos verificables.
-- Desarrollo de pipelines de robótica: el servidor incluye el preprocesado oficial completo (concatenación de cámaras, normalización de imagen, plantilla de chat) y la desnormalización de acciones, de modo que un integrador solo necesita enviar imágenes e instrucción.
-- Comparación de estrategias de decodificación de acciones: alternar entre el perfil de flow matching (con 1 a 16 pasos) y el perfil VQ permite estudiar el compromiso entre coste computacional y fidelidad del chunk.
-- Prototipado sobre aceleradores alternativos: servir un VLA de 7B en p150 como alternativa a GPU, con unos 11 GB de pesos en caché y 4,1 GB de imagen de contenedor, para validar flujos de despliegue en hardware Tenstorrent.
+- Evaluación de modelos robóticos VLA en hardware Tenstorrent: permite ejecutar RDT2-FM en un chip Blackhole `p150` o QuietBox 2 `p300c` con latencia de ~30 ms por paso de acción y comparar directamente contra la referencia PyTorch FP32 usando la métrica PCC.
+- Investigación en manipulación bimanual con cámaras estéreo: el modelo consume dos vistas de muñeca a 392×756 y produce comandos de doble brazo de 20 DoF, lo que encaja con bancos de prueba tipo UR5e de dos brazos.
+- Validación offline antes de despliegue en robot: la imagen OCI incluye una prueba de humo con 15/15 verificaciones offline en RISC-V y comprobaciones en vivo (`b416` en 32,40 ms, `b512` en 32,85 ms), útil en pipelines de CI para hardware no GPU.
+- Bucle de control de baja latencia con número de pasos adaptativo: al variar `num_steps` de 1 a 16 sin recaptura, se puede reducir latencia (27,39 ms con `N=1`) o aumentar precisión de la trayectoria según la tarea.
+- Reproducción de experimentos del paper arXiv:2602.03310: el paquete incluye los clips, el manifiesto y los datos de latencia sobre 600 cuadros del dataset `BimanualUR5eExample`, lo que facilita replicar resultados con paridad numérica casi exacta (PCC 0,999989).
+- Integración en servidores de robótica mediante API HTTP: el servidor FastAPI expone `/predict` con un contrato documentado en `SERVING.md`, permitiendo conectar el modelo a un planificador de alto nivel sin recompilar el kernel.
+- Empaquetado reproducible con contenedores OCI y caché de modelos: la imagen `tt-model/rdt2-base-p150:ba6372e6a82f` y las herramientas `tt-model-manager` simplifican el despliegue en clústeres con Blackhole.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Rendimiento medido en un chip Blackhole con rejilla Tensix 11×10 (model card del autor):
+
+| Preset | Mediana de repetición | p10 | p90 | Ancho de banda efectivo de DRAM |
+|---|---|---|---|---|
+| `b416_n1` | 27,39 ms | 27,30 ms | 27,52 ms | 153,5 GB/s |
+| `b416_n5` (por defecto) | 30,19 ms | 30,34 ms | 30,53 ms | 166,1 GB/s |
+| `b416_n10` | 34,57 ms | 34,52 ms | 34,66 ms | 177,2 GB/s |
+| `b448_n5` | 30,34 ms | no disponible | no disponible | no disponible |
+| `b512_n5` | 30,75 ms (30/30 stress PASS) | no disponible | no disponible | no disponible |
+
+Latencia por etapa y paridad numérica:
+
+| Métrica | Valor |
+|---|---|
+| Etapa 1 (visión, 392×756) | 14,51 ms |
+| Etapa 2 (prefill, buckets 416/448/512) | 12,42–13,00 ms |
+| Etapa 3 (experto, `N=5`) | 4,34 ms |
+| Latencia total (`N=5`) | 30,19 ms (`b416`), 30,34 ms (`b448`), 30,75 ms (`b512`) |
+| Latencia mediana de trayectoria en vivo | 30,98 ms dev / 32,89 ms extremo a extremo |
+| PCC medio frente a PyTorch FP32 | 0,999989 |
+| PCC en vivo `b512` (471 tokens) | 0,999993 (error máximo de posición 2,81 mm, pinza 0,27 mm) |
+| Estabilidad `b512` | 30/30 repeticiones consecutivas sin cuelgues, `bit_exact = True` |
+| Prueba de humo en contenedor OCI, chip 3 | `b416` 32,40 ms, `b512` 32,85 ms, `N=10` 200 OK |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent p150 (requisito explícito, no hay soporte GPU documentado en este paquete).
-- Disco: unos 16 GB libres para el perfil por defecto (11 GB de pesos en caché de Hugging Face y 4,1 GB de imagen de contenedor, con 0,9 GB de descarga). El perfil `vq` descarga 8,3 GB adicionales en su primer arranque (dos shards más, 6,6 GB, y el tokenizador RVQ, 1,7 GB).
-- VRAM: no disponible (el paquete está orientado a aceleradores Tenstorrent, no a GPU).
-- GPU recomendadas: no disponible para este paquete; los checkpoints originales RDT2 pueden requerir GPU, pero la información proporcionada no detalla requisitos.
-- Despliegue: `tt serve changh95/rdt2-base-p150` mediante la CLI de Tenstorrent (`uv tool install tenstorrent`) o `tt-model serve`; requiere Docker y acceso a huggingface.co en el primer arranque.
-- Latencia y throughput: no disponibles. El primer arranque compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`. El servidor atiende una petición a la vez según el uso previsto.
-- vLLM, llama.cpp, Ollama o TGI: no disponibles para este paquete.
+- Hardware objetivo: un chip Tenstorrent Blackhole (`p150` o QuietBox 2 `p300c`) con rejilla Tensix 11×10; no requiere GPU NVIDIA.
+- No cabe en GPU de consumo: el paquete está compilado específicamente para el backend `ttnn`/`tt-metal` de Tenstorrent y no se documenta ejecución en RTX, A100 ni H100.
+- Memoria: el repositorio ocupa 4,3 GB; el despliegue usa `--mount type=bind,src=/dev/hugepages-1G,dst=/dev/hugepages-1G` y `-e TT_METAL_PINNED_MEMORY_CACHE_LIMIT_BYTES=0`.
+- Opciones de despliegue: imagen OCI `tt-model/rdt2-base-p150:ba6372e6a82f` con `docker run` y dispositivo `/dev/tenstorrent/0`, o servidor FastAPI directo desde el repositorio `changh95/tt-lerobot` (`python code/server/app.py --port 20000`), más `tt-model serve changh95/rdt2-base-p150` vía `tt-model-manager`.
+- Latencia y throughput: mediana de 27,39–34,57 ms según preset `b416_n1` a `b416_n10`, con p10 y p90 dentro de ±0,2 ms en los presets informados; ancho de banda efectivo de DRAM de 153,5 a 177,2 GB/s.
+- Restricciones de recursos del kernel: anillos ELF de 5 RISC de 102,9 / 82,9 / 88,9 KiB, todos por debajo del límite de 128 KiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rdt2-base-p150 | 7B backbone + 0,49B experto | 512 tokens de prompt | Tenstorrent p150 | apache-2.0 | Hugging Face (este repo) |
-| RDT2-FM (original) | 7B backbone + 0,49B experto | no disponible | no disponible | no disponible en la informacion | Hugging Face (robotics-diffusion-transformer/RDT2-FM) |
-| RDT2-VQ (original) | Qwen2.5-VL-7B | no disponible | no disponible | no disponible en la informacion | Hugging Face (robotics-diffusion-transformer/RDT2-VQ) |
+No se dispone de datos comparativos de otros modelos del mismo tipo en la información proporcionada. La única referencia numérica interna es la comparación contra la implementación PyTorch FP32 del propio RDT2-FM (PCC 0,999989), no frente a otros VLA.
 
-No se dispone de datos de benchmarks ni de especificaciones de hardware de los checkpoints originales en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `rdt2-base-p150` | 4,75 B | no disponible (buckets 416–512 tokens) | 30,19 ms con `N=5` en Blackhole 11×10 | Apache 2.0 | Hugging Face y OCI |
+| `robotics-diffusion-transformer/RDT2-FM` | 4,75 B | no disponible | referencia PyTorch FP32 | no disponible | Hugging Face |
+| `robotics-diffusion-transformer/RDT2-VQ` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El paquete está diseñado para investigación y evaluación offline, una petición a la vez; no se documenta soporte para producción concurrente.
-- Requiere hardware Tenstorrent p150; no es desplegable en GPU ni en CPU según la información disponible.
-- El número de cámaras está fijado en dos cámaras de muñeca; no admite otras configuraciones de sensores.
-- La instrucción está limitada a 112 tokens y el prompt se agrupa en buckets fijos de 416, 448 o 512 tokens.
-- El chunk de acciones está especializado en una configuración bimanual UR5e concreta (20 valores por paso, 24 pasos a 30 Hz); no es un modelo general de robótica para otras morfologías sin reentrenamiento.
-- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe; los idiomas soportados figuran como no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero los checkpoints base pueden tener condiciones propias que no se detallan en la información proporcionada; conviene revisar las fichas originales antes de un uso comercial.
-- El primer arranque requiere red y compilación de kernels (varios minutos); en entornos sin acceso a huggingface.co hay que precargar los ficheros en los commits indicados.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria documentada.
+- El benchmark publicado es de bucle abierto sobre un dataset de robot real (evaluación cuadro a cuadro), no de bucle cerrado en simulación ni de despliegue robótico real en producción.
+- Las métricas de latencia se han medido en un chip Blackhole y un entorno concreto (Chip 0 y Chip 3); no hay datos sobre escalado a múltiples chips ni sobre latencia bajo carga concurrente.
+- La única precisión documentada es `bfp8` en el megakernel; no se detallan efectos de esa cuantización en tareas fuera del benchmark `BimanualUR5eExample`.
+- El modelo base es un VLA entrenado para manipulación bimanual con UR5e y cámaras estéreo de muñeca; no está pensado para tareas de texto generalista ni para otros robots sin reentrenamiento o ajuste.
+- No se documenta soporte multilingüe ni composición de idiomas del dataset de entrenamiento; la elección de idioma de las instrucciones no está verificada.
+- Licencia Apache 2.0 en el paquete publicado; no se especifica en la información disponible la licencia del modelo base RDT2-FM ni de RDT2-VQ, por lo que conviene verificar los términos de los modelos subyacentes antes de uso comercial.
+- Riesgo de alucinación y sesgos: no se documentan análisis de sesgo ni evaluación de robustez frente a entradas visuales atípicas o instrucciones fuera de distribución.
+- El despliegue requiere drivers y entorno Tenstorrent (`tt-metal`, `ttnn`), imágenes OCI y montaje de hugepages de 1 GB; no es portable a hardware convencional sin portar las operaciones.
+- El número de pasos de flow matching tiene; `N=1` baja la latencia a 27,39 ms pero no hay datos publicados de calidad de trayectoria para pasos bajos.
 
 ## Enlaces
 
-- [Hugging Face: changh95/rdt2-base-p150](https://huggingface.co/changh95/rdt2-base-p150)
-- [RDT2-FM (modelo base)](https://huggingface.co/robotics-diffusion-transformer/RDT2-FM)
-- [RDT2-VQ (modelo base)](https://huggingface.co/robotics-diffusion-transformer/RDT2-VQ)
-- [Paper arXiv:2602.03310](https://arxiv.org/abs/2602.03310)
-- [Código thu-ml/RDT2](https://github.com/thu-ml/RDT2)
-- [tt-model-manager](https://github.com/tenstorrent/tt-model-manager)
-- [Requisitos de la CLI de Tenstorrent](https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md)
+- Modelo en Hugging Face: https://huggingface.co/changh95/rdt2-base-p150
+- Modelo base RDT2-FM: https://huggingface.co/robotics-diffusion-transformer/RDT2-FM
+- Modelo base RDT2-VQ: https://huggingface.co/robotics-diffusion-transformer/RDT2-VQ
+- Paper: https://arxiv.org/abs/2602.03310
+- Port y servidor: https://github.com/changh95/tt-lerobot
+- Dataset de evaluación: https://huggingface.co/datasets/robotics-diffusion-transformer/BimanualUR5eExample
+- Vídeo de demostración: https://huggingface.co/changh95/rdt2-base-p150/resolve/main/demo/rdt2_bimanual_ur5e_benchmark.mp4
+- Póster de la demo: https://huggingface.co/changh95/rdt2-base-p150/resolve/main/demo/rdt2_bimanual_ur5e_benchmark_poster.png
+- Documentación de demo: https://huggingface.co/changh95/rdt2-base-p150/blob/main/demo/README.md
+- Manifiesto de demo: https://huggingface.co/changh95/rdt2-base-p150/blob/main/demo/manifest.json
+- Contrato de servicio HTTP: https://huggingface.co/changh95/rdt2-base-p150/blob/main/SERVING.md
+- Presets de rendimiento: https://huggingface.co/changh95/rdt2-base-p150/blob/main/PERF_PRESETS.md
+- Manifiesto del kernel: https://huggingface.co/changh95/rdt2-base-p150/blob/main/tt_kernel_manifest.json
+- Resultado de la prueba de humo: https://huggingface.co/changh95/rdt2-base-p150/blob/main/smoke_result.json

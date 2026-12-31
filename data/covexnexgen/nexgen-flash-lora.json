@@ -23,8 +23,8 @@
     "base_model:Qwen/Qwen3.5-9B",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 15,
+  "likes": 1,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

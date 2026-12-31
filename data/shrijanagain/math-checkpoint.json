@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Shrijanagain/Math-CHECKPOINT",
+  "slug": "shrijanagain-math-checkpoint",
+  "author": "Shrijanagain",
+  "url": "https://huggingface.co/Shrijanagain/Math-CHECKPOINT",
+  "created_at": "2026-12-31T10:24:05.000Z",
+  "updated_at": "2026-12-31T10:24:05.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Zetamac",
+      "url": "https://zetamac.vercel.app/",
+      "snippet": "Zetamac Zetamac is a fast-paced math speed drill where you are given two minutes to solve as many arithmetic problems as you can."
+    },
+    {
+      "title": "Zetamac+",
+      "url": "https://zetamacplus.com/",
+      "snippet": "A upgraded version of the popular quant interview math speed game arimetic zetamac. Practice your mental math with adaptive …"
+    }
+  ]
+}

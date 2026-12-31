@@ -28,10 +28,10 @@
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
-    "conversational"
+    "feature-extraction"
   ],
   "likes": 2,
-  "downloads_30d": 496,
+  "downloads_30d": 495,
   "trending_score": 0,
   "parameters": 3759594944,
   "parameters_human": "3.76B",
@@ -43,7 +43,7 @@
     "gguf",
     "safetensors"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,

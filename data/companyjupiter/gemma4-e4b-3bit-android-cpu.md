@@ -2,97 +2,117 @@
 
 ## Resumen
 
-Gemma4-E4B-3bit-Android-CPU es un empaquetado no oficial de Gemma 4 E4B, reconstruido por el usuario companyjupiter (Team Jupiter) a partir del checkpoint original `google/gemma-4-E4B-it` en BF16 (15,99 GB). El objetivo es la inferencia completamente local en CPU ARM64 sobre Android 8.0+, sin GPU, NPU ni frameworks externos: el paquete incluye una aplicación APK de 369 KB con tres binarios PIE propios (225 KB) que seleccionan automaticamente el juego de instrucciones ARM64 disponible (i8mm, dotprod o NEON base).
+Jupiter Offline — Universal Android ARM64 CPU Edition es un paquete de inferencia en dispositivo, distribución no oficial de la comunidad (Team Jupiter), del modelo text-only Gemma 4 E4B reconstruido a partir del checkpoint original `google/gemma-4-E4B-it` en BF16 (15,99 GB). No está afiliado ni respaldado por Google ni por Samsung. Su objetivo es ejecutar el modelo íntegramente en CPU ARM64 de teléfonos Android 8.0+ (API 26+), sin NPU, GPU ni runtime externo (ni LiteRT-LM ni llama.cpp), mediante un motor propio de 225 KB y 369 KB de APK.
 
-El modelo conserva la estructura de ~8.000 millones de parametros totales del original (nucleo computacional activo de ~4,5B y ~3,5B de embeddings y Per-Layer Embeddings) pero aplica una cuantizacion mixta agresiva: 3 bits para las capas MLP y 4 bits para la atencion del nucleo activo (1,68 GB), mientras que los embeddings y PLE se mantienen en INT8 (3,56 GB, mapeados con mmap desde disco). El resultado ocupa 5,44 GB en almacenamiento pero solo 1,80–1,86 GB de RAM residente.
+La arquitectura conserva la estructura del checkpoint original de Gemma 4 E4B: aproximadamente 8.000 millones de parámetros totales, con un núcleo de cómputo activo de unos 4,5B parámetros y unos 3,5B en embeddings por capa (PLE, Per-Layer Embeddings) y vocabulario. El núcleo activo se cuantiza a PhaseGPTQ INT4 (2,09 GB residentes en RAM) y los embeddings se mantienen en INT8 sobre disco con `mmap` (3,56 GB), lo que deja el footprint activo en unos 2,20 GB de `VmRSS`.
 
-Su relevancia practica reside en el rendimiento medido sobre hardware de consumo: 47,48–50,43 tok/s en un Galaxy S26 con decodificacion especulativa activada (MTP, drafter de 28 MB) y 22,73 tok/s sin ella, con una carga en caliente de 0,13 s. En un Galaxy S21 de 2021 alcanza 13,05–13,54 tok/s con 1,80 GB de RAM en modo avion, lo que lo hace util como respaldo de IA totalmente offline en escenarios de perdida de conectividad.
+La relevancia actual radica en el equilibrio entre calidad, tamaño y velocidad: según el autor, la actualización del 31 de diciembre de 2026 desde 3-bit MLP a PhaseGPTQ INT4 reduce la KL de vocabulario completo de 0,300 a 0,066 (4,55× mejor), sube el Top-1 en 9,69 puntos hasta el 92,37 % y acelera la decodificación sostenida un 23,1 % en Galaxy S26, alcanzando 66,96 tok/s con `i8mm` y 43,62 tok/s con `dotprod`. El repositorio ocupa 9,4 GB y la descarga total de los 8 ficheros de modelo es de 5,85 GB (~5,8 bpw sobre los 8B parámetros), con una licencia declarada Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Per-Layer Embeddings (PLE); nucleo de 42 capas, empaquetado para CPU ARM64 |
-| Parametros totales | ~8.0B (~4.5B nucleo activo + ~3.5B embeddings/PLE) |
-| Parametros activos | ~4.5B (nucleo computacional activo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 3 bits MLP / 4 bits atencion en el nucleo (~5.4 bpw global); INT8 en embeddings/PLE; cabezal de 64K tokens en 172 MB |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Paquete propietario dividido en 8 archivos (5,44 GB total) para la app TJ_E4B_Public; también APK distribuible (369 KB) |
+| Arquitectura | Transformer basado en Gemma 4 E4B; núcleo de cómputo de 42 capas con PLE (Per-Layer Embeddings) y embeddings de vocabulario |
+| Parametros totales | ~8.000 millones (~8,0B) |
+| Parametros activos | ~4,5B (núcleo de cómputo activo); ~3,5B en embeddings + PLE + vocabulario, consultados por token |
+| Longitud de contexto | No disponible en la documentación proporcionada |
+| Tipos de cuantizacion | PhaseGPTQ INT4 (FWHT-256 + offline D=±1 Fold + Slim/GPTAQ Q4_G128) para el núcleo; INT8 para embeddings y PLE; head de 64K (172 MB); MTP drafter de 28 MB; vocabulario 9 MB |
+| Idiomas soportados | No disponible (la model card indica text-only y paquete multilingüe citado en transcripciones en coreano; los idiomas declarados en el repositorio figuran como no disponibles) |
+| Licencia | Apache 2.0 (licencia declarada en el repositorio; el modelo base pertenece a Google) |
+| Formato de pesos | Paquete propio de 8 ficheros descargados por la app APK; el núcleo se denomina `model/e4b_core.bin`; no se usa safetensors ni GGUF en esta distribución |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es `google/gemma-4-E4B-it`, un transformer de ~8.000 millones de parametros totales que combina un nucleo activo de ~4,5B con ~3,5B parametros en embeddings de vocabulario y Per-Layer Embeddings (PLE). No se dispone en la informacion proporcionada de detalles sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO.
+El modelo reconstruye el checkpoint BF16 original `google/gemma-4-E4B-it` (15,99 GB) separando dos bloques con estrategias de cuantización distintas: los 42 capas del núcleo de cómputo (~4,5B parámetros), que se cuantizan a PhaseGPTQ INT4 (2,09 GB residentes en RAM), y el conjunto de embeddings + PLE + vocabulario (~3,5B), que se preserva en INT8 (3,56 GB) sobre disco y se mapea en memoria con `mmap`. A ello se suman 0,20 GB para head de 64K, drafter MTP y vocabulario. La suma total es de 5,85 GB (~5,8 bpw) frente a los 15,99 GB originales.
 
-La innovacion tecnica de este empaquetado no esta en el modelo base sino en la reconstruccion para CPU: las capas MLP se cuantizan a 3 bits y la atencion a 4 bits (1,68 GB, residente en RAM), mientras que los embeddings y PLE se preservan en INT8 (3,56 GB) y se acceden mediante mmap desde disco, de modo que no consumen RAM residente de forma permanente. El paquete incorpora ademas un cabezal de vocabulario de 64K entradas (172 MB), un vocabulario de 9 MB y un drafter MTP de 28 MB para decodificacion especulativa con K=3 y una aceptacion media de 2,17 tokens. El motor de ejecucion es un binario PIE personalizado de 225 KB que solo enlaza `libc.so` y `libdl.so`, sin simbolos `socket`, `connect` ni `execve`.
+La innovación técnica reciente es la sustitución del esquema 3-bit MLP por PhaseGPTQ INT4 con transformada FWHT-256, plegado offline D=±1 y cuantización Slim/GPTAQ Q4_G128. El autor reporta una reducción de 4,55× en la KL de vocabulario completo (de 0,300 a 0,066) y una mejora de 9,69 puntos en Top-1 hasta el 92,37 % (media de 3 semillas), sin cambios en el APK ni en los binarios. La decodificación utiliza un drafter MTP de 28 MB (K=3, precisión media 2,17 tokens) para acelerar la generación especulativa, y el motor selecciona automáticamente entre tres niveles de ISA ARM64 (`i8mm`, `dotprod`, `NEON`) según `/proc/cpuinfo`, con tres binarios PIE que enlazan únicamente `libc.so` y `libdl.so`.
+
+No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). Esta distribución se limita a cuantizar y empacar el checkpoint existente; no describe un proceso de reentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en local sobre Android, con ejecucion completamente offline (funciona en modo avion).
-- Inferencia en CPU ARM64 pura, sin dependencia de GPU, NPU ni de frameworks como LiteRT-LM o llama.cpp.
-- Decodificacion especulativa mediante drafter MTP integrado (K=3), que eleva el rendimiento hasta 50,43 tok/s en Galaxy S26.
-- Seleccion automatica de ISA ARM64 en tres niveles (i8mm, dotprod, NEON base) para evitar fallos `SIGILL` en dispositivos de 2016 en adelante.
-- Carga rapida en caliente: 0,09–0,13 s segun dispositivo.
-- Capacidades de vision, audio, tool calling, agentes o modo de razonamiento: no disponibles en este empaquetado, que es explicitamente text-only.
-- Multilingue: no disponible; la model card no documenta los idiomas soportados. El texto de la propia ficha aparece en ingles, coreano y espanol, pero no se especifica la cobertura linguistica del modelo.
+- Generación de texto en dispositivo, íntegramente offline tras la descarga inicial.
+- Ejecución en CPU ARM64 pura: sin GPU ni NPU, con selección automática de ISA (`i8mm`, `dotprod`, `NEON`).
+- Decodificación acelerada con MTP drafter (opcional, se puede desactivar; con drafter OFF el baseline medido es de 22,73 tok/s en Galaxy S26).
+- Privacidad por diseño: la app solo usa el permiso `INTERNET` para la descarga inicial de 5,85 GB; los binarios no contienen símbolos `socket`, `connect` ni `execve`.
+- Descarga reanudable con HTTP Range y barras de progreso de porcentaje y MB/s.
+- Carga en caliente muy rápida: 0,13 s en Galaxy S26 y 0,09 s en Galaxy S21.
+- Modo avión funcional una vez completada la descarga.
+- Compatibilidad con Android 8.0 o superior (API 26+), arquitectura `arm64-v8a`, 4 GB de RAM recomendados y ~6 GB de almacenamiento libre.
+- Texto-only: la distribución no incluye capacidades multimodales (visión o audio), a diferencia del paquete `.litertlm` de Google AI Edge Gallery.
 
 ## Casos de uso
 
-- Asistente offline de emergencia: en un Galaxy S21 de 2021, con modo avion y sin red electrica ni cobertura, el modelo genera texto a 13,05–13,54 tok/s usando 1,80 GB de RAM, lo que permite consultas y guiones de respuesta cuando no hay acceso a servicios en la nube.
-- Privacidad en el dispositivo: los binarios nativos no enlazan simbolos de red (`socket`, `connect`, `execve`) y el permiso `INTERNET` solo se usa para la descarga inicial del modelo; es adecuado para entornos donde los datos no pueden salir del telefono.
-- Descarga y uso en campo sin conectividad fija: la app gestiona la descarga de los 5,44 GB con reanudacion por HTTP Range, de modo que un tecnico puede preparar el dispositivo antes de desplazarse a zonas sin cobertura.
-- Automatizacion de respuestas cortas en dispositivos de bajo coste: con 1,86 GB de RAM residente y decodificacion a 22,73 tok/s sin drafter, cabe en telefonos de gama media con 4 GB de RAM.
-- Prototipado de inferencia LLM en Android sin dependencias de framework: el APK de 369 KB sirve como base para integrar generacion de texto en aplicaciones nativas que no quieren anadir LiteRT-LM o llama.cpp.
-- Evaluacion comparativa de cuantizacion en CPU movil: el empaquetado documenta cifras separadas por nivel de ISA y por dispositivo, lo que permite medir el impacto de 3 y 4 bits sobre hardware real.
+- Asistente personal offline en teléfono: el modelo corre en modo avión con 2,20 GB de RAM activa y 50,4 tok/s en Galaxy S26 (32t, MTP ON), adecuado para respuestas conversacionales en local sin enviar datos a servidores ni depender de conectividad.
+- Chat con contexto y registro privado: la ausencia de `socket`/`connect`/`execve` en los binarios y la falta de telemetría hacen que el modelo sea apropiado para aplicaciones sensibles (notas personales, salud, trabajo), siempre que el almacenamiento se considere seguro.
+- Asistencia en zonas sin cobertura: el paquete funciona íntegramente en modo avión (verificado en Galaxy S21 con 13,05–13,54 tok/s y 0,09 s de carga), por lo que encaja en escenarios de campo o viaje sin conectividad.
+- Resúmenes y extracción de información en dispositivo: para documentos cortos introducidos manualmente, el costo de 2,20 GB de RAM y la carga en 0,13 s permiten un uso interactivo repetido dentro de una app Android.
+- Pruebas y desarrollo de apps Android: el APK de 369 KB con descarga automática de modelos sirve como base para integrar un LLM local en toy apps, prototipos o demos sin empaquetar 15 GB de pesos.
+- Generación de texto en dispositivos de gama media (2019–2021): en Galaxy S21 (Exynos 2100, 2021) se sostienen 13,05–13,54 tok/s, lo que permite completar respuestas cortas en un tiempo interactivo aceptable.
+- Auditoría de privacidad y cumplimiento: la combinación de Apache 2.0, binarios sin llamadas de red y ausencia de servidor hace del paquete un candidato para entornos con requisitos estrictos de tratamiento local de datos, sujeto a las restricciones de la licencia de Gemma 4 base.
 
 ## Benchmarks y rendimiento
 
-| Dispositivo | ISA | Drafter | Decodificacion | Carga en caliente |
-|---|---|---|---|---|
-| Galaxy S26 | i8mm | ON (K=3) | 50,43 tok/s (32 tokens) / 47,48 tok/s (80 tokens) | 0,13 s |
-| Galaxy S26 | i8mm | OFF | 22,73 tok/s | no disponible |
-| Galaxy S26 | dotprod | no disponible | 39,43 tok/s | no disponible |
-| Galaxy S21 (2021, Exynos 2100) | dotprod | no disponible | 13,05–13,54 tok/s | 0,09 s / 87,7 ms |
-| Dispositivo con NEON base | base | no disponible | 13,58 tok/s | no disponible |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos resultados reportados son métricas de cuantización y de rendimiento de inferencia.
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos anteriores son mediciones de velocidad de decodificacion, no de precision.
+| Metrica | 3-bit MLP (anterior) | PhaseGPTQ INT4 (actual) |
+|---|---|---|
+| KL de vocabulario completo | 0,300 | 0,066 (4,55× mejor) |
+| Top-1 | 82,68 % (inferido) | 92,37 % (+9,69 %p, 3 semillas) |
+| Decodificación sostenida Galaxy S26 (3 rondas) | baseline | +23,1 % |
+| Tamano del núcleo | no aplica | 2,09 GB |
+| Tamano total | no disponible | 5,85 GB |
+
+| Dispositivo | ISA | Decodificación | Carga en caliente |
+|---|---|---|---|
+| Galaxy S26 (32t, MTP ON) | `i8mm` | 50,43 tok/s | 0,13 s |
+| Galaxy S26 (80t, MTP ON) | `i8mm` | 47,48 tok/s | 0,13 s |
+| Galaxy S26 (MTP OFF) | `i8mm` | 22,73 tok/s | 0,13 s |
+| Galaxy S26 (sostenido) | `i8mm` | 66,96 tok/s | no disponible |
+| Galaxy S26 (sostenido) | `dotprod` | 43,62 tok/s | no disponible |
+| Galaxy S26 (sostenido) | `NEON` | 14,08 tok/s | no disponible |
+| Galaxy S21 (2021, modo avión) | no disponible | 13,05–13,54 tok/s | 0,09 s |
+
+El autor indica que la coincidencia de tokens entre las tres ISA es del 100 % exacta y que el drafter MTP (K=3) acierta una media de 2,17 tokens por paso.
 
 ## Requisitos de hardware
 
-- RAM residente: 1,80–1,86 GB (solo el nucleo activo queda residente; embeddings y PLE se mapean desde disco).
-- Almacenamiento libre: ~6 GB recomendados (5,44 GB de modelo + APK de 369 KB).
-- Sistema: Android 8.0 o superior (API 26+), arquitectura arm64-v8a.
-- CPU: ARMv8.6+ con i8mm (2019 en adelante: Snapdragon 8 Gen 1+, Exynos 2200+, Dimensity 9000+, Tensor G2+) es el nivel mas rapido; ARMv8.2+ con dotprod (2019-2021: SD 855/865/888, Exynos 990/2100) es el nivel intermedio; ARMv8.0+ con NEON base (2016-2018) es el modo de compatibilidad.
-- GPU: no se utiliza; la ejecucion es solo CPU. El calor y el rendimiento dependen del SoC y del numero de hilos (32 o 80 hilos en las pruebas del S26).
-- Despliegue: solo mediante la APK TJ_E4B_Public; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, y los pesos no estan en formato GGUF ni safetensors.
-- Latencia: la carga del modelo es de 0,09–0,13 s; no hay datos de tiempo hasta el primer token.
+- VRAM/RAM: no se usa GPU; se requiere RAM para el núcleo en memoria (2,20 GB de `VmRSS` activos) y ~6 GB de almacenamiento libre para los 8 ficheros de modelo (5,85 GB).
+- CPU: ARM64 (`arm64-v8a`), Android 8.0 o superior. Los mejores resultados se obtienen con ARMv8.6+ (`i8mm`: Snapdragon 8 Gen 1+, Exynos 2200+, Dimensity 9000+, Tensor G2+), con soporte intermedio en ARMv8.2+ (`dotprod`: Snapdragon 855/865/888, Exynos 990/2100) y funcionamiento básico por `NEON`.
+- Consumer: sí, en teléfonos Android de gama media y alta. No se menciona soporte para escritorio, servidores, RTX 4090/A100/H100 ni GPU.
+- Despliegue: exclusivamente mediante el APK de 369 KB `TJ_E4B_Public.apk` (versión `TJ_E4B_Public`); no hay soporte declarado para vLLM, llama.cpp, Ollama, TGI u otros motores.
+- Latencia y throughput: según las cifras del apartado anterior. El APK recomienda Wi-Fi y progreso con reanudación HTTP Range para la descarga inicial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato y tamano | Ejecucion | Velocidad documentada | Licencia |
-|---|---|---|---|---|---|
-| Gemma4-E4B-3bit-Android-CPU (esta release) | ~8.0B totales (~4.5B activos) | Paquete custom, 5,44 GB (~5.4 bpw) | CPU ARM64 pura, binario propio de 225 KB | 47,48–50,43 tok/s en S26 con MTP; 13,05–13,54 tok/s en S21 | Apache 2.0 |
-| google/gemma-4-E4B-it (original BF16) | ~8.0B totales (~4.5B activos) | safetensors, 15,99 GB | GPU de escritorio / PyTorch-Transformers | no disponible | no disponible en la informacion proporcionada |
-| Google AI Edge Gallery (LiteRT-LM, variante E4B) | ~8.0B totales (~4.5B activos) | `.litertlm`, 3,49 GB (GPU 3,36 GB) | LiteRT-LM, foco en backend GPU, multimodal | no disponible | no disponible en la informacion proporcionada |
-
-La diferencia clave frente a las otras dos opciones es el enfoque: LiteRT-LM prioriza el tamano total del paquete y el soporte multimodal, mientras que esta release prioriza la RAM residente y la velocidad en CPU pura a costa de un paquete mayor (5,44 GB) y de renunciar a las capacidades multimodales.
+| Aspecto | `google/gemma-4-E4B-it` (BF16) | Google AI Edge Gallery (`LiteRT-LM`) | Este release (`TJ_E4B_Public`) |
+|---|---|---|---|
+| Paquete en disco | 15,99 GB (`model.safetensors`) | 3,49 GB (`gemma-4-E4B-it.litertlm`, GPU 3,36 GB) | 5,85 GB (8 ficheros, PhaseGPTQ INT4) |
+| Núcleo activo (~4,5B) | ~9 GB BF16 | INT4 (~2,24 GB) | 2,09 GB PhaseGPTQ INT4 |
+| Embeddings + PLE (~3,5B) | ~7 GB BF16 | Comprimido en bundle multimodal | 3,56 GB INT8 (`mmap`) + 0,20 GB head/drafter/vocab |
+| RAM activa | ~18–19 GB | ~1,5–2,5 GB | ~2,20 GB |
+| Runtime | PyTorch/Transformers | LiteRT-LM | 225 KB binario propio; sin runtime externo |
+| Backend | GPU de escritorio | GPU | CPU ARM64 pura |
+| Capacidades | Texto (según checkpoint) | Multimodal | Text-only |
+| Licencia | Gemma 4 (Google) | LiteRT-LM / Gemma | Apache 2.0 declarada |
+| Estado de soporte | Oficial | Oficial | No oficial (comunidad) |
 
 ## Limitaciones y advertencias
 
-- Es una compilacion comunitaria no oficial: no esta afiliada ni respaldada por Google LLC ni por Samsung Electronics.
-- Solo texto: se ha eliminado el soporte multimodal presente en el checkpoint original.
-- No se documentan la longitud de contexto, los idiomas soportados ni la calidad del modelo tras la cuantizacion mixta de 3 y 4 bits; el autor afirma que los embeddings se conservan "sin perdida de calidad", pero no aporta mediciones de perplejidad ni de benchmarks.
-- La licencia declarada es Apache 2.0, pero al derivar de `google/gemma-4-E4B-it` conviene verificar las condiciones de la licencia original de Gemma antes de un uso comercial en produccion.
-- El empaquetado no es portable a otros runtimes: los archivos en 8 fragmentos solo funcionan con el motor incluido en la APK, lo que dificulta la integracion en pipelines existentes.
-- El requisito de espacio (descarga de 5,44 GB) y el uso de reanudacion HTTP implican que la experiencia inicial depende de la calidad de la conexion; en navegadores integrados de Threads/Instagram la descarga del APK queda bloqueada.
-- Se recomienda un minimo de 4 GB de RAM y ~6 GB libres de almacenamiento; no hay datos sobre comportamiento con memoria mas limitada.
-- Riesgo de alucinacion: inherente a cualquier LLM; no se han publicado evaluaciones de fiabilidad para esta cuantizacion.
-- No hay datos publicados sobre sesgos, ni informacion sobre el tratamiento de datos de entrenamiento.
+- Distribución no oficial de la comunidad (Team Jupiter); no está afiliada ni respaldada por Google LLC ni por Samsung Electronics. No debe confundirse con el paquete `.litertlm` de Google AI Edge Gallery.
+- Es un derivado cuantizado del checkpoint `google/gemma-4-E4B-it`; la licencia Apache 2.0 declarada en el repositorio debe verificarse frente a los términos reales del modelo base, que pertenecen a Google, antes de cualquier uso comercial.
+- Es texto-only: no incorpora capacidades multimodales (visión o audio) que sí ofrece el paquete LiteRT-LM.
+- La cuantización introduce pérdida de calidad: aunque PhaseGPTQ INT4 reporta 92,37 % de Top-1 frente a 82,68 % del 3-bit anterior, no se publican benchmarks de tareas que permitan comparar con el modelo BF16 original; persiste un riesgo de alucinación no medido cuantitativamente.
+- La longitud de contexto, los idiomas soportados y los datos de entrenamiento no están documentados en la información disponible; no hay resultados de sesgos ni evaluaciones de seguridad.
+- La arquitectura exige 2,20 GB de RAM activa más 5,85 GB de almacenamiento libre y ~6 GB durante la descarga; teléfonos con menos de 4 GB de RAM podrían tener problemas.
+- La verbalización de la descarga inicial a 5,85 GB depende de conectividad estable; la descarga se reanuda con Range, pero depende de un servidor externo y de un permiso `INTERNET` puntual.
+- El rendimiento depende fuertemente de la ISA: 50,43 tok/s en `i8mm` frente a 14,08 tok/s en `NEON`; dispositivos antiguos o ARMv8.0 tendrán latencias mucho mayores.
+- No se ofrece soporte para despliegue en servidores ni motores estándar (vLLM, llama.cpp, Ollama, TGI), lo que limita la reutilización fuera del APK.
+- No se ha confirmado el estado de salud/seguridad de las dependencias descargadas en tiempo de ejecución ni la reproducibilidad de los números del autor (305 descargas, 0 likes en el momento de la ficha).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/companyjupiter/Gemma4-E4B-3bit-Android-CPU
-- APK de la aplicacion: https://huggingface.co/companyjupiter/Gemma4-E4B-3bit-Android-CPU/resolve/main/release_bin/TJ_E4B_Public.apk?download=true
-- Pagina de descargas y benchmarks del autor: https://jupiter-offline.vercel.app
-- Checkpoint original de referencia: google/gemma-4-E4B-it (no se proporciona URL directa en la informacion disponible)
+- Repositorio Hugging Face: https://huggingface.co/companyjupiter/Gemma4-E4B-3bit-Android-CPU
+- APK de instalación (`TJ_E4B_Public.apk`, ~369 KB): https://huggingface.co/companyjupiter/Gemma4-E4B-3bit-Android-CPU/resolve/main/release_bin/TJ_E4B_Public.apk?download=true
+- Página de benchmarks y descargas del autor: https://jupiter-offline.vercel.app
+- Checkpoint original referenciado en la model card: `google/gemma-4-E4B-it` (no se proporciona URL directa en la información disponible)

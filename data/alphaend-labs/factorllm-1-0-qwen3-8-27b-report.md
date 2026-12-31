@@ -2,105 +2,107 @@
 
 ## Resumen
 
-FactorLLM 1.0 Report es un ajuste fino (fine-tuning) de Qwen3.8-27B orientado a la minería de factores cuantitativos: convertir una idea de investigación financiera en una expresión de factor ejecutable y explicar su construcción. Lo desarrolla alphaend-labs y se distribuye bajo licencia Apache-2.0. El modelo conserva la arquitectura, el tokenizador y la plantilla de chat de su base, Qwen3.8-27B, con 27.356.728.560 parámetros en pesos completos (bf16) y un repositorio de 54,7 GB en formato safetensors.
+FactorLLM 1.0 Report es una de las tres variantes de la familia FactorLLM 1.0, un ajuste fino de Qwen3.8-27B (27.356.728.560 parámetros) orientado a la minería de factores cuantitativos: convertir una idea de investigación financiera en una expresión de factor ejecutable y explicar su construcción. Lo desarrolla alphaend-labs y se publica el 18 de diciembre de 2026 bajo licencia Apache-2.0.
 
-Es relevante porque aborda una tarea muy específica del sector quant (generación de expresiones de factor compatibles con Qlib) con un ajuste fino ligero: LoRA de rango 8 sobre todas las capas lineales, fusionado en los pesos base, entrenado únicamente con 200 ejemplos supervisados y sin etapa de refuerzo. Existen tres variantes con la misma receta (library, report y distill) que difieren solo en el origen de los 200 ejemplos de entrenamiento; esta es la variante "report", construida a partir de preguntas derivadas de informes de investigación financiera.
+La variante Report se entrena con 200 ejemplos extraídos de un pool de minería de factores con informe completo: una pregunta de investigación derivada de un informe financiero, una derivación paso a paso y una respuesta con razonamiento de diseño, expresión de factor y explicación. Las tres variantes comparten receta y solo cambian la procedencia de los 200 ejemplos. El modelo conserva la plantilla de chat de Qwen3.8 y su modo de pensamiento, y está pensado para integrarse con Qlib y con el motor de backtesting Alpha-Kernel.
 
-El modelo está pensado para prompts, razonamiento y respuestas en chino, y mantiene el modo de razonamiento (etiquetas think) de Qwen3.8. Su utilidad práctica debe evaluarse con cautela: las mejoras frente al modelo base son desiguales y los backtests se limitan a un único mercado (CSI300) y un único periodo.
+Su relevancia actual radica en que, dentro de la familia, esta variante obtiene la puntuación más alta de explicabilidad (77,5 sobre 100) y el mayor Rank IC medio por factor individual (.0195) frente al modelo base, aunque las ganancias son desiguales entre métricas y el propio autor advierte de que las diferencias de ARR quedan dentro del ruido de semilla de LightGBM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5/Qwen3.8, según tags del Hub), multimodal image-text-to-text en la base |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue con vLLM (`--max-model-len 32768`); corte de entrenamiento de 8.192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; compatible con cuantizaciones estándar de vLLM/transformers, no documentadas por el autor) |
-| Idiomas soportados | chino (zh) |
-| Licencia | Apache-2.0 (la del modelo base Qwen3.8-27B) |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer decoder-only denso (familia Qwen3.8); detalles internos no disponibles |
+| Parametros totales | 27.356.728.560 (≈27,4B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue con vLLM; corte de entrenamiento de 8.192 tokens |
+| Tipos de cuantizacion | No disponible (pesos publicados en bf16; no se documentan formatos cuantizados) |
+| Idiomas soportados | Chino (zh): prompts, razonamiento y respuestas en chino |
+| Licencia | Apache-2.0 (heredada del modelo base Qwen3.8-27B) |
+| Formato de pesos | safetensors (librería transformers); repositorio de 54,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B y aplica un ajuste fino supervisado con LlamaFactory: LoRA de rango 8 en todas las capas lineales, fusionado posteriormente en los pesos base en bf16. El entrenamiento usa un corte de 8.192 tokens, batch size 1 con 4 pasos de acumulación de gradiente, learning rate de 1e-4 con schedule coseno y 10 % de warmup, durante 3 épocas. Antes del ajuste, el checkpoint base reescribió las respuestas de entrenamiento para acercarlas a su propio estilo de salida. No hay etapa de RLHF ni de refuerzo, y los datos de entrenamiento no se publican.
+El modelo parte de Qwen3.8-27B, un transformer decoder-only denso de aproximadamente 27,4B parámetros. El ajuste se realiza mediante supervisión fina (SFT) con LlamaFactory usando LoRA de rango 8 en todas las capas lineales, posteriormente fusionado en los pesos base en bf16. La configuración de entrenamiento es: corte de 8.192 tokens, batch size 1 con 4 pasos de acumulación de gradiente, tasa de aprendizaje 1e-4 con planificador coseno y 10 % de warmup, durante 3 épocas.
 
-Los 200 ejemplos de esta variante provienen de un pool de minería de factores a partir de informes completos: cada ejemplo contiene una pregunta de investigación derivada de un informe financiero, una derivación paso a paso y una respuesta con justificación de diseño, expresión de factor y explicación. Los ítems del benchmark quedan excluidos del conjunto de entrenamiento. La innovación técnica es de dominio más que de arquitectura: el modelo aprende a producir expresiones de factor compatibles con Qlib y a razonar sobre su construcción, manteniendo el modo de pensamiento y la plantilla de chat de Qwen3.8.
+No hay etapa de aprendizaje por refuerzo (ni RLHF ni DPO). Antes del ajuste fino, el checkpoint base reescribió las respuestas de entrenamiento para acercarlas a su propio estilo de salida. Los ítems del benchmark están excluidos de los datos de entrenamiento y los datos de entrenamiento no se publican. El conjunto de 200 ejemplos procede de un pool de minería de factores con informe completo, donde cada ejemplo contiene pregunta de investigación basada en un informe financiero, derivación paso a paso y respuesta con expresión de factor y justificación de diseño.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en chino con modo de pensamiento (etiquetas think) heredado de Qwen3.8.
-- Minería de factores cuantitativos: transforma una idea de investigación en una expresión de factor ejecutable y explica su construcción.
-- Generación de expresiones compatibles con Qlib, verificables mediante el motor Alpha-Kernel del proyecto.
-- Derivación paso a paso: el modelo produce justificación de diseño, expresión y explicación en una misma respuesta.
-- Capacidad multimodal image-text-to-text heredada de la base (según los tags del Hub), aunque el ajuste fino se centra en texto financiero.
-- No se documenta soporte explícito de tool calling, function calling ni uso como agente multi-paso en la información disponible.
-- Multilingüe limitado: los prompts, el razonamiento y las respuestas están en chino.
+- Generación de texto en chino con razonamiento paso a paso (modo de pensamiento de Qwen3.8 mediante etiquetas think).
+- Minería de factores cuantitativos: conversión de una idea de investigación en una expresión de factor ejecutable con sintaxis compatible con Qlib.
+- Explicación de la construcción del factor: razonamiento de diseño y justificación, métrica donde esta variante obtiene su mejor puntuación (77,5/100).
+- Derivación intermedia dentro del bucle de investigación: el modelo genera la cadena desde la pregunta hasta la expresión final.
+- Integración con el ecosistema Qlib y con el motor de backtesting Alpha-Kernel para validar los factores extraídos.
+- Evaluación sobre preguntas de tipo fórmula (niveles Easy y Medium del benchmark) y preguntas abiertas de minería de factores (nivel Hard).
+- Plantilla de chat de Qwen3.8 preservada; se recomienda temperatura 1.0, top_p 0.95, top_k 20 y hasta 16.384 tokens nuevos.
+- No se documentan capacidades de visión, audio ni tool calling en la información disponible (aunque el pipeline del Hub figura como image-text-to-text por la configuración heredada del base, la model card no describe uso multimodal).
 
 ## Casos de uso
 
-- Investigación quant asistida: un analista plantea una hipótesis ("diseña un factor de momentum ponderado por volumen a partir del ROC de Alpha158") y el modelo devuelve la derivación, la expresión Qlib y la explicación del diseño. Es adecuado porque el ajuste fino se entrenó exactamente con ese formato de pregunta-respuesta.
-- Generación de bibliotecas de factores: alimentar el modelo con preguntas derivadas de informes propios para obtener candidatos de factor que luego se validan con backtests en Qlib y el motor Alpha-Kernel.
-- Documentación y explicabilidad de factores: el modelo obtiene la puntuación más alta de explicabilidad (77,5) entre la base y las tres variantes, por lo que sirve para redactar la justificación de un factor existente o nuevo.
-- Prototipado de estrategias en CSI300: usar los factores generados como entradas adicionales a un modelo LightGBM entrenado con datos Qlib (2016-2020) para medir su aporte incremental frente a Alpha158.
-- Formación y revisión de analistas: el modo de pensamiento permite inspeccionar la cadena de derivación de un factor, útil para auditar por qué se propone una expresión concreta.
-- Evaluación comparativa interna: servir como referencia en pipelines de evaluación de modelos financieros junto a los benchmarks Easy/Medium/Hard del proyecto factorllm-benchmark.
+- Generación de factores alfa para Qlib: dado un enunciado de investigación en chino (por ejemplo, un factor de impulso ponderado por volumen basado en el ROC de Alpha158), el modelo produce la expresión de factor y su justificación. Es el caso de uso central para el que se entrenó.
+- Investigación cuantitativa asistida por LLM: convertir informes financieros en hipótesis verificables, usando el modo de pensamiento para la derivación intermedia y la salida en formato de expresión ejecutable.
+- Backtesting automatizado de factores: encadenar la generación del factor con el motor Alpha-Kernel y un modelo LightGBM entrenado sobre CSI300 (2016-2020) para medir Rank IC, ARR, IR y MDD sobre los factores extraídos.
+- Explicabilidad de carteras y estrategias: como esta variante maximiza la puntuación de explicabilidad, es adecuada para documentar por qué se construyó un factor concreto de cara a revisión interna o comité de inversión.
+- Prototipado de ideas en el bucle de investigación: el modelo puede generar variantes de un factor (por ejemplo, cambios de ponderación o ventanas) antes de validarlas con backtest, reduciendo el tiempo de iteración.
+- Generación de documentación financiera en chino: redactar la memoria de construcción de un factor, con razonamiento de diseño y explicación de los componentes, para trazabilidad en un equipo de quant.
+- Complemento incremental sobre una biblioteca existente (Alpha158): el benchmark evalúa la adición de un factor individual a la biblioteca y su efecto en Rank IC y ARR, que es el escenario de uso incremental que documenta el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre FactorLLM-Benchmark (100 preguntas Easy y 100 Medium de precisión en %, 50 preguntas Hard abiertas juzgadas por DeepSeek-v4-pro de 0 a 100, y backtests de los factores extraídos en CSI300 con Qlib, LightGBM entrenado en 2016-2020 y el motor Alpha-Kernel):
+FactorLLM-Benchmark: 100 preguntas Easy y 100 Medium de fórmula (precisión, %), 50 preguntas Hard abiertas de minería de factores juzgadas por DeepSeek-v4-pro (0-100), y backtests de los factores extraídos sobre CSI300 con datos de Qlib, un modelo LightGBM entrenado en 2016-2020 y el motor Alpha-Kernel.
 
-| Modelo | Easy | Medium | Completeness | Explainability | Valid factors | Full IC | Full Rank IC | ARR (%) | IR | MDD (%) | Mean single-factor Rank IC |
+| Modelo | Easy | Medium | Completitud | Explicabilidad | Factores válidos | Full IC | Full Rank IC | ARR (%) | IR | MDD (%) | Rank IC medio por factor |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Qwen3.8-27B (base) | 46 | 87 | 97,5 | 71,8 | 47/50 | 0,0158 | 0,0438 | 4,77 | 0,66 | 14,4 | 0,0186 |
-| Report (este modelo) | 46 | 85 | 95,9 | 77,5 | 43/50 | 0,0162 | 0,0422 | 3,79 | 0,56 | 12,1 | 0,0195 |
+| Qwen3.8-27B (base) | 46 | 87 | 97,5 | 71,8 | 47/50 | .0158 | .0438 | 4,77 | 0,66 | 14,4 | .0186 |
+| Report (este modelo) | 46 | 85 | 95,9 | 77,5 | 43/50 | .0162 | .0422 | 3,79 | 0,56 | 12,1 | .0195 |
 
-Añadiendo un factor cada vez a Alpha158, frente a una línea base Alpha158 de 10 semillas (Rank IC 0,0310, ARR 2,09 %):
+Adición de un factor cada vez a Alpha158, frente a una línea base Alpha158 con 10 semillas (Rank IC 0,0310, ARR 2,09 %):
 
-| Modelo | ΔRank IC | Rank IC lift | ΔARR (% ± SE) | ARR lift |
+| Modelo | ΔRank IC | Mejora de Rank IC | ΔARR (% ± SE) | Mejora de ARR |
 |---|---|---|---|---|
 | Qwen3.8-27B (base) | +0,0005 | 66 % | +0,06 ± 0,13 | 43 % |
 | Report (este modelo) | +0,0005 | 60 % | -0,10 ± 0,16 | 42 % |
 
-Cada cifra proviene de una sola ejecución; las diferencias de ARR de uno o dos puntos en la biblioteca completa y todas las diferencias incrementales de ARR caen dentro del ruido de semilla de LightGBM. Este modelo obtiene la mayor puntuación de explicabilidad y el mayor Rank IC medio por factor individual entre la base y las tres variantes.
+Cada cifra proviene de una única ejecución. Las diferencias de ARR de uno o dos puntos en la biblioteca completa y todas las diferencias de ARR incrementales quedan dentro del ruido de semilla de LightGBM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 55-60 GB solo para pesos, más KV cache; el repositorio ocupa 54,7 GB. Con cuantización de 8 bits bajaría a unos 28-30 GB y en 4 bits a unos 15-17 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; A100 40 GB o L40S con cuantización de 8 bits; GPUs consumer de 24 GB (RTX 4090) solo con cuantización de 4 bits y contexto reducido.
-- Opciones de despliegue: vLLM (el autor documenta `vllm serve` con `--max-model-len 32768 --reasoning-parser qwen3`), transformers con `AutoModelForCausalLM` y `device_map="auto"`, y cuantizaciones estándar compatibles con esos motores.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor recomienda hasta 16.384 tokens nuevos por respuesta, lo que implica generaciones largas y coste de inferencia elevado.
-- Parámetros de muestreo recomendados: temperatura 1,0, top_p 0,95, top_k 20.
+- VRAM estimada para inferencia: ~55 GB en bf16 para los 27,4B parámetros (coherente con el tamaño del repositorio de 54,7 GB); la cuantización no está documentada en la model card y no se ofrecen pesos cuantizados oficiales.
+- GPU recomendadas: no se documentan recomendaciones oficiales; por tamaño de modelo, la familia A100 80 GB, H100 80 GB o una configuración multi-GPU con reparto por tensor es necesaria para bf16.
+- Cabe en GPU de consumo: no en bf16 con un único acelerador de 24 GB; sin pesos cuantizados publicados no hay una ruta confirmada para consumer GPU (se podría recurrir a cuantización externa, no soportada ni verificada por el autor).
+- Opciones de despliegue: vLLM (ejemplo oficial con `--max-model-len 32768 --reasoning-parser qwen3`), transformers con `AutoModelForCausalLM` y `device_map="auto"`. No se documentan soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Salida máxima recomendada: hasta 16.384 tokens nuevos; algunas respuestas pueden truncarse en ese límite.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| factorllm-1.0-qwen3.8-27b-report | 27,36 B | 32.768 tokens | Minería de factores desde informes financieros, chino | Apache-2.0 | Hugging Face (alphaend-labs) |
-| factorllm-1.0-qwen3.8-27b-library | 27,36 B (base Qwen3.8-27B) | 32.768 tokens (mismo despliegue) | Minería de factores desde ejemplos de biblioteca; misma receta | Apache-2.0 | Hugging Face (alphaend-labs) |
-| factorllm-1.0-qwen3.8-27b-distill | 27,36 B (base Qwen3.8-27B) | 32.768 tokens (mismo despliegue) | Minería de factores desde ejemplos destilados; misma receta | Apache-2.0 | Hugging Face (alphaend-labs) |
-| Qwen3.8-27B (base) | 27 B | no disponible | Modelo generalista multimodal con modo de pensamiento | Apache-2.0 | Hugging Face (Qwen) |
+No se han documentado comparativas con modelos externos en la información disponible. La única comparación publicada es con el modelo base y las dos variantes hermanas de la familia:
 
-Las tres variantes FactorLLM comparten receta y solo cambian el origen de los 200 ejemplos. Según la model card, la variante report destaca en explicabilidad (77,5) y en Rank IC medio por factor (0,0195), mientras que la base mantiene ventaja en precisión Medium (87 frente a 85), número de factores válidos (47/50 frente a 43/50) y ARR de la biblioteca completa (4,77 % frente a 3,79 %). No se dispone de datos de otros modelos de minería de factores de terceros para comparar.
+| Modelo | Extremable | Base | Origen de los 200 ejemplos | Explicabilidad | Rank IC medio por factor | ΔARR incremental |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B (base) | — | — | Sin ajuste | 71,8 | .0186 | +0,06 ± 0,13 |
+| Report (este modelo) | 27,4B | Qwen3.8-27B | Pool de informe completo | 77,5 | .0195 | -0,10 ± 0,16 |
+| Variante library | 27,4B | Qwen3.8-27B | No detallado en esta ficha | No disponible | No disponible | No disponible |
+| Variante distill | 27,4B | Qwen3.8-27B | No detallado en esta ficha | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 200 ejemplos: las ganancias sobre el modelo base son desiguales entre métricas y ninguna variante mejora a la base en todas las mediciones.
-- Los backtests usan un único mercado (CSI300), un único periodo y un único protocolo de cartera; no demuestran rentabilidad en trading real. No es asesoramiento financiero.
-- Las puntuaciones de las preguntas Hard provienen de un único juez LLM (DeepSeek-v4-pro) que además es uno de los modelos evaluados, sin estudio de acuerdo con anotadores humanos.
-- Algunas respuestas pueden truncarse por el límite de salida o no contener ningún factor extraíble.
-- Idioma: prompts, razonamiento y respuestas en chino; el rendimiento fuera del chino no está evaluado.
-- Sesgos conocidos: no documentados por el autor.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; las expresiones de factor generadas deben validarse con Qlib o Alpha-Kernel antes de usarse.
-- Licencia Apache-2.0, permisiva para uso comercial, heredada de Qwen3.8-27B; no se publican los datos de entrenamiento.
-- Las diferencias de ARR de uno o dos puntos y las diferencias incrementales de ARR están dentro del ruido de semilla de LightGBM, por lo que no deben interpretarse como mejoras reales.
-- La variante report obtiene menos factores válidos (43/50) que la base (47/50) y peor ARR y MDD en la biblioteca completa.
+- Entrenado solo con 200 ejemplos: las mejoras sobre el base son desiguales entre métricas y ninguna variante supera al base en todas las mediciones.
+- Los backtests usan un único mercado (CSI300), un único periodo y un único protocolo de cartera; no demuestran que los factores generados sean rentables en trading real. El modelo no constituye asesoramiento financiero.
+- Las puntuaciones de las preguntas Hard proceden de un único juez LLM que además es un modelo evaluado; no existe estudio de concordancia humana.
+- Algunas respuestas pueden truncarse en el límite de salida o no contener un factor extraíble (43/50 factores válidos frente a 47/50 del base).
+- Factor discriminante de idioma: el modelo está entrenado y evalúa en chino; el rendimiento en otros idiomas no está documentado.
+- Datos de entrenamiento no publicados; sin etapa de RL, por lo que el alineamiento de salida depende del checkpoint base reescrito durante la preparación.
+- Licencia Apache-2.0 heredada del modelo base; revisar LICENSE y NOTICE del repositorio para obligaciones de atribución.
+- Cada cifra de benchmark proviene de una única ejecución; las diferencias de ARR están dentro del ruido de semilla de LightGBM.
+- Uso en producción: el modelo mantiene el modo de pensamiento, lo que implica generar hasta 16.384 tokens nuevos por respuesta y, por tanto, coste de inferencia elevado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alphaend-labs/factorllm-1.0-qwen3.8-27b-report
+- Hugging Face: https://huggingface.co/alphaend-labs/factorllm-1.0-qwen3.8-27b-report
+- Informe técnico: https://arxiv.org/abs/2612.41077
+- Código de benchmark y evaluación: https://github.com/alphaend-labs/factorllm-benchmark
+- Motor de backtesting Alpha-Kernel: https://github.com/alphaend-labs/alpha-kernel
 - Variante library: https://huggingface.co/alphaend-labs/factorllm-1.0-qwen3.8-27b-library
 - Variante distill: https://huggingface.co/alphaend-labs/factorllm-1.0-qwen3.8-27b-distill
-- Benchmark y código de evaluación: https://github.com/alphaend-labs/factorllm-benchmark
-- Motor Alpha-Kernel: https://github.com/alphaend-labs/alpha-kernel
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

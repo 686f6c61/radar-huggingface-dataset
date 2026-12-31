@@ -2,116 +2,105 @@
 
 ## Resumen
 
-PointDiT es un modelo de estimación de profundidad monocular que aborda la geometría de la escena como un problema de generación. Desarrollado por Xu et al. en Google (2026), emplea un diffusion transformer en espacio de píxeles que denoisa un mapa de puntos en tres pasos de Euler, condicionado por características congeladas de DINOv3 extraídas de la imagen de entrada. El resultado es un mapa de puntos afín-invariante del que se deriva la profundidad.
+PointDiT es un modelo de estimacion de profundidad monoculo que reformula la geometria como un problema de generacion: un transformer de difusion en espacio de pixeles elimina ruido sobre un mapa de puntos en tres pasos de Euler, condicionado por caracteristicas congeladas de DINOv3 extraidas de la imagen de entrada. Lo desarrolla Google Research (Xu et al., 2026) y esta repositorio `fastforks/pointdit` es unicamente una model card de envoltorio que no aloja pesos: descarga los pesos de los autores y los verifica contra SHA-256.
 
-La relevancia de este modelo radica en su enfoque generativo frente a los métodos discriminativos habituales de estimación de profundidad. Al formular la geometría como generación, PointDiT produce mapas de puntos densos y coherentes, y el uso de un encoder visual congelado (DINOv3) reduce el coste de entrenamiento y aprovecha representaciones visuales de alta calidad.
+El modelo produce un mapa de puntos afin-invariante y su profundidad asociada, con dos variantes segun el encoder congelado: `pointdit-b-512` (ViT-B/16) y `pointdit-l-512` (ViT-L/16). Resulta relevante porque demuestra que la difusion generativa en espacio de pixeles puede resolver tareas geometricas densas con muy pocos pasos de denoising (3 pasos de Euler), lo que reduce drasticamente el coste frente a difusiones convencionales de decenas de pasos.
 
-Esta ficha corresponde al repositorio `fastforks/pointdit`, que es únicamente una model card: no aloja pesos. La librería `fastforks` descarga los pesos de los autores (DINOv3 de Meta y PointDiT de `haofeixu`) y los verifica mediante SHA-256. El modelo se distribuye en dos variantes (base y large), ambas con resolución de trabajo de 512 píxeles y salida de profundidad relativa (afín-invariante).
+La ficha se enmarca en un pipeline de `depth-estimation` con dos backends (`portable` y `kernels`), soporte CUDA/PyTorch y un nivel de madurez marcado como experimental por el propio autor del envoltorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer en espacio de píxeles (3 pasos de Euler) condicionado por DINOv3 congelado |
-| Parametros totales | No disponible (dos variantes: ViT-B/16 y ViT-L/16 como encoder) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de cualquier H x W >= 1, redimensionada o con padding interno) |
-| Tipos de cuantizacion | fp16 probado; fp32 en el original; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (modelo de visión, no lingüístico) |
-| Licencia | Código y pesos PointDiT: Apache-2.0; encoder DINOv3: DINOv3 License (atribución y condiciones, gated en Hugging Face) |
-| Formato de pesos | `.pth` (PointDiT) y `.safetensors` (DINOv3) |
+| Arquitectura | Transformer de difusion en espacio de pixeles (denoising) condicionado por encoder DINOv3 congelado |
+| Parametros totales | no disponible (depende del encoder: ViT-B/16 o ViT-L/16 de DINOv3, mas el denoiser) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision); entrada de cualquier H x W >= 1 redimensionada o con padding interno, probado hasta 3000x4000 |
+| Tipos de cuantizacion | fp16 (backend `portable` y `kernels`); fp32 en la implementacion original |
+| Idiomas soportados | no disponible (modelo de vision, sin componentes de texto) |
+| Licencia | Codigo y pesos PointDiT: Apache-2.0; encoder DINOv3 ViT-B/16 y ViT-L/16: DINOv3 License (Meta, con attribution y condiciones, gated en Hugging Face) |
+| Formato de pesos | Safetensors (encoder DINOv3) y `.pth` (denoiser PointDiT) |
 
 ## Arquitectura y entrenamiento
 
-PointDiT formula la geometría monocular como un proceso de generación: un diffusion transformer en espacio de píxeles parte de ruido y denoisa un mapa de puntos en solo tres pasos de Euler. La condición del proceso proviene de las características de un encoder DINOv3 congelado (ViT-B/16 o ViT-L/16, preentrenado en LVD-1689M), de modo que el modelo no aprende representaciones visuales desde cero sino que las hereda del encoder.
+PointDiT aborda la geometria monoculo como generacion: parte de un mapa de puntos ruidoso en espacio de pixeles y aplica un transformer de difusion que denoisa en tres pasos de Euler, condicionado en cada paso por los features congelados de un encoder DINOv3 (ViT-B/16 o ViT-L/16) extraidos de la imagen RGB de entrada. La salida es un mapa de puntos afin-invariante junto con su profundidad derivada, que el envoltorio `fastforks` expone como `points` y `depth`.
 
-El entrenamiento utiliza una mezcla de datasets sintéticos y reales de mapas de puntos ("mixdata"), según el paper de PointDiT. La salida es un mapa de puntos afín-invariante y su profundidad asociada; el campo `kind` del resultado indica la semántica de los valores (`affine_invariant` o `affine_invariant_log` para profundidad relativa). La innovación destacable es el uso de muy pocos pasos de difusión (tres) para una tarea geométrica densa, lo que mantiene la latencia contenida frente a pipelines de difusión convencionales.
+El entrenamiento usa una mezcla de datasets sinteticos y reales de mapas de puntos ("mixdata") segun el paper de PointDiT. El encoder DINOv3 se mantiene congelado (LVD-1689M, no liberado publicamente) y el denoiser se entrena sobre el. La innovacion tecnica principal es la reduccion del numero de pasos de denoising a tres, lo que permite tiempos de inferencia Bajos (18,7 ms en `pointdit-b-512` con backend `kernels` a 994x1482) frente a esquemas de difusion clasicos.
 
 ## Capacidades
 
-- Estimación de profundidad monocular a partir de una única imagen RGB.
-- Generación de mapas de puntos densos afín-invariantes (salida `points`) y su profundidad derivada (salida `depth`).
-- Profundidad relativa: los valores son afín-invariantes (escala y desplazamiento desconocidos), no métricos en metros.
-- Entrada de cualquier resolución H x W >= 1, con redimensionado o padding interno.
-- Dos backends de ejecución: `portable` y `kernels` (kernels CUDA optimizados).
-- Compatibilidad con `torch.compile` y TensorRT (fp16) según la model card.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
+- Estimacion de profundidad monoculo a partir de una unica imagen RGB.
+- Generacion de mapas de puntos afin-invariantes (`points`) y profundidad (`depth`).
+- Salida en unidades relativas afin-invariantes (escala y desplazamiento desconocidos); no produce profundidad metrica en metros.
+- Soporte de cualquier resolucion de entrada H x W >= 1 con redimensionado o padding interno.
+- Dos backends de ejecucion: `portable` (PyTorch) y `kernels` (kernels optimizados CUDA).
+- Integracion con `torch.compile` y TensorRT (fp16) segun la model card.
+- No dispone de tool calling, agentes, capacidades multilingues ni modo de razonamiento: es un modelo puramente de vision.
 
 ## Casos de uso
 
-- Reconstrucción 3D a partir de imágenes: el mapa de puntos afín-invariante sirve como base para pipelines de fotogrametría o reconstrucción densa, ya que proporciona geometría coherente por píxel.
-- Realidad aumentada: inserción de objetos virtuales con oclusión correcta usando el mapa de profundidad relativa para ordenar capas de la escena.
-- Segmentación asistida por profundidad: usar la profundidad como canal adicional en modelos de segmentación para separar primer plano y fondo.
-- Generación de efectos de desenfoque (bokeh) sintético: la profundidad relativa permite aplicar desenfoque selectivo por distancia estimada.
-- Preprocesado para navegación de robots o drones: estimación de profundidad a bordo con latencias de 20-60 ms en GPU consumer.
-- Automoción y ADAS en prototipado: percepción de distancia relativa en imágenes de cámara para tareas de detección de obstáculos, con la advertencia de que no es profundidad métrica.
-- Investigación en visión generativa: base para experimentar con difusión de pocos pasos aplicada a tareas geométricas densas.
+- Reconstruccion 3D a partir de fotografia unica: el modelo genera un mapa de puntos afin-invariante que puede alimentar pipelines de fotogrametria o generacion de mallas en prototipado rapido, gracias a su salida `points` directamente en espacio de pixeles.
+- Realidad aumentada en movil: con 29,1 ms por inferencia en `pointdit-b-512` a 994x1482 (backend `portable`), el modelo puede ejecutarse en tiempo real para estimar profundidad de la escena y colocar objetos virtuales.
+- Automocion y robotica: la estimacion de profundidad relativa permite detectar obstaculos y planificar trayectorias en robots de bajo coste que no llevan LiDAR, aprovechando el bajo consumo de memoria (0,8 GiB peak en B, 1,6 GiB en L para 3000x4000 fp16).
+- Procesado por lotes de imagenes satelitales o aereas: la capacidad de procesar hasta 3000x4000 sin romper memoria lo hace adecuado para estimacion de elevacion relativa en ortomosaicos.
+- Efectos de post-procesado en videojuegos y cine: generacion de mapas de profundidad para bokeh sintetico, niebla volumetrica o desplazamiento de paralaje a partir de material rodado.
+- Inspeccion industrial: estimacion de profundidad relativa en imagenes de lineas de produccion para detectar piezas ausentes o mal posicionadas, sin necesidad de calibrar la camara.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de velocidad y memoria, no de precisión (no hay métricas como RMSE o δ en la información disponible).
+La model card no reporta metricas de calidad (AbsRel, delta1, RMSE) en datasets de evaluacion; solo cifras de velocidad y memoria.
 
-Rendimiento en profundidad sintética (994x1482):
+| Modelo | Entrada | Tiempo (ms) portable | Tiempo (ms) kernels | Aceleracion kernels vs portable | Memoria peak portable (MiB alloc/res) | Memoria peak kernels (MiB alloc/res) |
+|---|---|---|---|---|---|---|
+| `pointdit-b-512` | 994x1482 (sintetico) | 29,1 | 18,7 | 1,6x | 444 / 504 | 446 / 548 |
+| `pointdit-l-512` | 994x1482 (sintetico) | 90,6 | 45,7 | 2,0x | 1297 / 1366 | 1282 / 1448 |
+| `pointdit-b-512` | 994x1482 (Middlebury 2014 half) | – | – | – | 1214 / 1246 (original fp32: 105 ms) | – |
+| `pointdit-l-512` | 994x1482 (Middlebury 2014 half) | – | – | – | 3953 / 4010 (original fp32: 335 ms) | – |
 
-| Modelo | Tiempo portable (ms) | Tiempo kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|
-| `pointdit-b-512` | 31,1 | 20,5 | 1,5x | 446 / 504 | 462 / 630 |
-| `pointdit-l-512` | 94,6 | 61,3 | 1,5x | 1297 / 1430 | 1310 / 1676 |
+Tiempos de carga y primera llamada (portable frente a kernels, entrada 518x770):
+- `pointdit-b-512`: carga 0,62 s (portable) / 1,70 s (kernels); primera llamada 0,20 s / 0,18 s.
+- `pointdit-l-512`: carga 0,91 s (portable) / 0,85 s (kernels); primera llamada 0,25 s / 0,12 s.
 
-Rendimiento en Middlebury 2014 half (994x1482):
-
-| Modelo | Tiempo original fp32 (ms) | Tiempo portable (ms) | Memoria pico original (MiB) |
-|---|---|---|---|
-| `pointdit-b-512` | 105 | 48,7 | 1214 / 1246 |
-| `pointdit-l-512` | 335 | 112 | 3953 / 4010 |
-
-Carga y primera llamada:
-
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) |
-|---|---|---|---|---|---|
-| `pointdit-b-512` | 2,57 | 1,67 | 1,74 | 0,11 | 0,18 |
-| `pointdit-l-512` | 9,47 | 3,96 | 3,91 | 0,12 | 0,25 |
-
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K u otros) en la información disponible, por tratarse de un modelo de visión.
+No se han publicado resultados de benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `pointdit-b-512` con 0,8 GiB pico asignado (1,0 reservado) a 3000x4000 en fp16; `pointdit-l-512` con 1,6 GiB pico asignado (2,2 reservado) a la misma resolución.
-- GPU probada en la model card: RTX 5060 Ti de 16 GB (backend portable, fp16).
-- Cabe holgadamente en GPU consumer: cualquier GPU con 4 GB o más de VRAM es suficiente para ambas variantes a resoluciones habituales.
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), con soporte de `torch.compile` y TensorRT (fp16).
-- Latencia: 20-31 ms para la variante base y 61-95 ms para la large a 994x1482 en GPU consumer; la variante original fp32 tarda 105 ms (base) y 335 ms (large) en Middlebury.
-- Throughput: no disponible de forma explícita; puede inferirse de las latencias anteriores.
+- Inferencia en fp16 con backend `portable` o `kernels`: `pointdit-b-512` requiere unos 0,8 GiB peak a 3000x4000 y `pointdit-l-512` unos 1,6 GiB peak (cifras medidas en RTX 5060 Ti de 16 GB).
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA. Para `kernels` se recomienda arquitectura Ampere o superior; el autor ha medido sobre RTX 5060 Ti.
+- Cabe en GPU consumer: si, tanto en tarjetas de 8 GB como en GPUs de gama media; los datos de memoria para entrada 994x1482 son 444-548 MiB (B) y 1282-1448 MiB (L) en backend `kernels`.
+- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`), `torch.compile` y TensorRT en fp16. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de vision).
+- Latencia y throughput: 18,7 ms por imagen para `pointdit-b-512` a 994x1482 con `kernels`; 45,7 ms para `pointdit-l-512`. Equivalente aproximado de 53 imagenes/s (B) y 22 imagenes/s (L) en una unica GPU, sin medir throughput con batching.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Salida | Licencia | Contexto/entrada | Rendimiento |
+| Modelo | Parametros | Tipo de salida | Profundidad metrica | Licencia | Backend / disponibilidad |
 |---|---|---|---|---|---|
-| PointDiT (este) | Diffusion transformer + DINOv3 | Puntos y profundidad afín-invariante | Apache-2.0 + DINOv3 License | Cualquier H x W >= 1 | 20-95 ms a 994x1482 |
-| Depth Anything V2 (da3mono-large) | Modelo discriminativo | Profundidad relativa | No disponible en la información | Resolución variable | No disponible |
-| Metric3D (metric3d-vit-large) | Modelo métrico con intrínsecos | Profundidad métrica (metros) | No disponible en la información | Requiere K | No disponible |
-| UniDepth v2 (unidepth-vitl14) | Modelo métrico auto-calibrado | Profundidad métrica | No disponible en la información | Estima la cámara | No disponible |
+| PointDiT (fastforks) | ViT-B/16 o ViT-L/16 + denoiser | Mapa de puntos afin-invariante + profundidad relativa | No | Apache-2.0 + DINOv3 License | fastforks, portable/kernels |
+| `metric3d-vit-large` | ViT-L | Profundidad metrica | Si (requiere intrinsics) | no disponible | Referenciado en la model card |
+| `da3metric-large` | ViT-L | Profundidad metrica | Si (requiere intrinsics, metros = salida x focal / 300) | no disponible | Referenciado en la model card |
+| `depth-pro` | no disponible | Profundidad relativa con estimacion de camara | No | no disponible | Referenciado en la model card |
+| `MoGe` (mencionado como MoGe) | no disponible | Profundidad relativa con estimacion de camara | No | no disponible | Referenciado en la model card |
 
-La model card menciona estos modelos como alternativas del ecosistema `fastforks`, pero no proporciona sus parámetros ni métricas de precisión comparables.
+La comparativa se limita a lo citado en la model card del envoltorio; no se dispone de cifras de calidad comparadas entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida es profundidad relativa (afín-invariante), no métrica: los valores no están en metros y no deben usarse para medición de distancias absolutas.
-- El repositorio no contiene pesos: es solo una model card; la descarga y verificación de pesos depende de enlaces externos.
-- El encoder DINOv3 está bajo la DINOv3 License de Meta (atribución y condiciones, gated en Hugging Face), lo que puede condicionar el uso comercial aunque el código PointDiT sea Apache-2.0.
-- Modelo de tier experimental según la propia model card; no hay benchmarks de precisión publicados en la información disponible.
-- Riesgo de artefactos en regiones con geometría ambigua o texturas repetitivas, inherente a los métodos de profundidad monocular.
-- No soporta entrada de vídeo ni múltiples vistas de forma nativa; procesa una imagen por llamada.
-- No hay información sobre sesgos demográficos o de escena; al ser un modelo visual, puede heredar sesgos de los datasets de entrenamiento (no detallados).
-- El uso en producción requiere validar la semántica de la salida (`kind`) y, si se necesita escala métrica, un paso de calibración externo.
+- La salida de profundidad de PointDiT es afin-invariante: no esta en metros y no se puede convertir a profundidad metrica sin informacion externa de escala.
+- Requiere descargar el encoder DINOv3 ViT-B/16 o ViT-L/16 desde Hugging Face (facebook/dinov3-...), que esta gated y sujeto a la DINOv3 License de Meta: leer los terminos antes de uso comercial.
+- La model card del envoltorio marca el modelo como `Tier: experimental`; el codigo y los pesos PointDiT son Apache-2.0, pero el envoltorio `fastforks` se describe como "research-use package" en el campo de licencia.
+- Los datos de velocidad recogidos por el autor son sobre RTX 5060 Ti y resolucion 994x1482; extrapolar a otras GPUs puede introducir desviaciones.
+- El backend `kernels` solo funciona en CUDA; en entornos sin GPU CUDA hay que usar `portable`.
+- No hay informacion disponible sobre sesgos, dominios de fallo ni calidad en escenas fuera del entrenamiento; el modelo data mixta sintetica y real, pero no se documentan limitaciones por dominio.
+- No hay soporte de texto ni de instrucciones en lenguaje natural: la entrada es unicamente una imagen RGB (y opcionalmente `intrinsics` en otros modelos del ecosistema, aunque PointDiT por su salida afin-invariante no necesita focal).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fastforks/pointdit
-- Pesos PointDiT del autor: https://huggingface.co/haofeixu/pointdit
-- Encoder DINOv3 ViT-B/16: https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m
-- Encoder DINOv3 ViT-L/16: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
-- Código original de PointDiT (Google Research): https://github.com/google-research/pointdit
-- Licencia de PointDiT: https://github.com/google-research/pointdit/blob/11f53a30aeb4d34d49d2beda655ee6f19b2ad7f8/LICENSE
-- Código de la librería fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
+- Hugging Face (model card fastforks): https://huggingface.co/fastforks/pointdit
+- Repositorio del envoltorio fastforks: https://github.com/kleinicke/fastforks
+- Kernels backend: https://huggingface.co/fastforks/kernel-libs
+- Codigo original PointDiT (Google Research): https://github.com/google-research/pointdit
+- Licencia del codigo original (commit 11f53a30aeb4): https://github.com/google-research/pointdit/blob/11f53a30aeb4d34d49d2beda655ee6f19b2ad7f8/LICENSE
+- Pesos PointDiT (autor): https://huggingface.co/haofeixu/pointdit
+- Encoder DINOv3 ViT-B/16 (LVD-1689M): https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m
+- Encoder DINOv3 ViT-L/16 (LVD-1689M): https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m
+- Card TOML con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/pointdit/card.toml

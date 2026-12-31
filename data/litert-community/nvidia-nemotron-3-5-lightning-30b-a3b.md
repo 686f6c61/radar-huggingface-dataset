@@ -1,105 +1,98 @@
 # litert-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B
 
 ## Resumen
+Nemotron 3.5 Lightning 30B-A3B es un modelo de lenguaje de propósito general para razonamiento y conversación desarrollado por NVIDIA, distribuido en este repositorio por la comunidad litert-community como una conversión cuantizada para LiteRT-LM, el entorno de ejecución de Google para modelos de lenguaje en dispositivo. El modelo base es `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`; la versión publicada aquí es un artefacto `.litertlm` de 20,6 GB con pesos mixtos INT4 (4 y 8 bits), pensado para ejecutarse en CPU Linux y en GPU de Apple Silicon.
 
-NVIDIA Nemotron 3.5 Lightning 30B-A3B es un modelo de razonamiento y chat de proposito general desarrollado por NVIDIA, publicado en su variante BF16 en Hugging Face y convertido aqui por la comunidad litert-community a LiteRT-LM, el runtime de Google para modelos de lenguaje orientado a inferencia local. La ficha corresponde a los artefactos cuantizados en formato .litertlm listos para ejecutarse en CPU y GPU con la libreria litert-lm, no al modelo original en safetensors.
+El interés de esta ficha radica en que ofrece un modelo Mixture-of-Experts de 30.000 millones de parámetros con solo 3.000 millones activos en un formato listo para inferencia local en equipos de sobremesa: los autores reportan 111,4 tokens por segundo de generación en un Apple M5 Max con 20,9 GB de memoria. No obstante, la conversión limita la ventana de contexto a 4.096 tokens y restringe las capacidades a texto, sin visión ni audio.
 
-El nombre refleja una arquitectura de mezcla de expertos (MoE) con 30 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, lo que permite ejecucion en equipos con memoria limitada a cambio de un coste computacional reducido frente a un denso equivalente. La variante distribuida en este repositorio esta cuantizada a int4 mixto con una ventana de contexto fijada en 4.096 tokens y soporte declarado de modo thinking conmutable.
+El modelo cubre seis idiomas (inglés, español, francés, alemán, italiano y japonés), declara soporte de modo de razonamiento (thinking) conmutables y se publica bajo la licencia OpenMDW 1.1.
 
-Su relevancia reside en que permite ejecutar sobre hardware de sobremesa y portatiles (incluido GPU de Apple con memoria unificada) un modelo de razonamiento de 30B con licencia permisiva (OpenMDW 1.1), algo hasta ahora reservado a servidores. El repositorio suma 1.931 descargas y fue actualizado el 24 de diciembre de 2026.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), segun el patron de nombres del modelo base; detalles finos no disponibles en la informacion proporcionada |
-| Parametros totales | 30B (30.000 millones) |
-| Parametros activos | 3B (3.000 millones), segun el sufijo A3B |
-| Longitud de contexto | 4.096 tokens (variante ekv4096); contexto del modelo base no disponible |
-| Tipos de cuantizacion | Int4 mixto (mixed_int4) empaquetado en los artefactos .litertlm |
-| Idiomas soportados | Ingles, espanol, frances, aleman, italiano, japones (segun metadatos de la model card del autor) |
-| Licencia | OpenMDW 1.1 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | .litertlm (dos variantes de 20,6 GB cada una) |
-| Libreria / runtime | litert-lm 0.21.0 o superior (manifest_schema 0.1.6) |
-| Modalidades | Solo texto (vision y audio declarados como false) |
+| Arquitectura | Mixture-of-Experts (derivada del modelo base NVIDIA Nemotron 3.5 Lightning); detalles de capas y atención no disponibles |
+| Parametros totales | 30.000 millones (aprox., según nombre del modelo) |
+| Parametros activos | 3.000 millones (aprox., sufijo A3B) |
+| Longitud de contexto | 4096 tokens (máximo de conversación declarado en el manifiesto LiteRT-LM) |
+| Tipos de cuantizacion | Pesos mixtos INT4 (bloques de 4 y 8 bits) |
+| Idiomas soportados | Inglés, español, francés, alemán, italiano y japonés |
+| Licencia | OpenMDW 1.1 (etiqueta `other` con `license_name: openmdw-1.1`) |
+| Formato de pesos | `.litertlm` (dos ficheros de 20,6 GB: `..._int4_ekv4096.litertlm` y variante para GPU de Mac `..._mac_gpu_v0210.litertlm`); repo de 61,9 GB |
+
+Parámetros adicionales del manifiesto: `manifest_schema` 0.1.6, `top_k` por defecto 1, `max_num_tokens` 4096, versiones mínimas de runtime 0.21.0, backends CPU y GPU.
 
 ## Arquitectura y entrenamiento
+El modelo base es un Transformer de tipo Mixture-of-Experts de NVIDIA: 30.000 millones de parámetros totales con 3.000 millones activos por token, lo que explica su ratio de inferencia favorable frente a modelos densos del mismo tamaño. La model card no detalla número de capas, configuración de atención ni proporción de expertos; esos datos solo están disponibles, en su caso, en el repositorio del modelo base de NVIDIA.
 
-La model card de esta ficha tecnica es una conversion: no documenta el entrenamiento del modelo original, sino el proceso de empaquetado a LiteRT-LM. El modelo base es nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, una arquitectura de mezcla de expertos con 30B totales y 3B activos que NVIDIA presenta como modelo de razonamiento y chat de proposito general. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del corpus, fases de RLHF o DPO, ni innovaciones de atencion.
-
-La conversion produce dos grafos ejecutables derivados del mismo conjunto de pesos cuantizados en int4 mixto. La primera variante (`nemotron35_lightning_30b_a3b_mixed_int4_ekv4096.litertlm`) funciona en CPU y GPU; la segunda (`..._mac_gpu.litertlm`) reorganiza el computo en un grafo con menos pasos por token para GPU de Apple. El runtime expone control de thinking mediante un conmutador booleano y el pensamiento se emite por un canal separado del texto de respuesta. El repositorio incluye dos ficheros independientes de 20,6 GB (total del repo: 41,3 GB); solo es necesario descargar uno.
+La conversión de litert-community no entrena el modelo, sino que reempaqueta los pesos BF16 del modelo base a un grafo LiteRT-LM con cuantización mixta INT4 y una caché KV con límite de 4.096 posiciones (`ekv4096`). Se ofrecen dos variantes: una genérica para CPU Linux y GPU no Apple, y otra específica para la GPU de los Mac (Apple Silicon) con un grafo distinto que almacena los mismos pesos de 4 y 8 bits. No hay información sobre datos de entrenamiento, número de tokens, composición del corpus ni uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno hasta 4.096 tokens de contexto total de conversacion.
-- Razonamiento por pasos con "etiquetas think" activables y desactivables en cada sesion; cuando se activa, el modelo emite primero su cadena de pensamiento en un canal propio y despues la respuesta.
-- Decodificacion greedy configurable (top_k = 1 por defecto en la sesion), con muestreo aleatorio disponible.
-- Capacidades multilingues heredadas del modelo base (ingles, espanol, frances, aleman, italiano y japones), aunque la model card no reporta evaluaciones por idioma.
-- Ejecucion en CPU Linux x86-64, CPU y GPU de macOS y (segun la libreria) otras plataformas con soporte LiteRT-LM.
-- No mencionada en la model card: function calling, soporte de agentes o multi-step reasoning, ejecucion de codigo o herramientas.
+- Generación de texto y conversación multi-turno con modo de razonamiento (thinking) conmutable mediante `ThinkingConfig(enable_thinking=...)`; el pensamiento se emite en un canal separado (`thought`).
+- Capacidades de razonamiento declaradas por el modelo base; el repositorio no publica cifras de evaluación propias.
+- Multilingüe en inglés, español, francés, alemán, italiano y japonés.
+- Solo texto: visión y audio están declarados como `false` en el manifiesto.
+- Muestreo configurable; el ejemplo oficial usa decodificación greedy (`top_k=1`).
+- No se declara soporte de tool calling, function calling ni uso como agente en la información disponible.
+- Contexto de conversación máximo de 4.096 tokens, compartido entre prompt, pensamiento y respuesta; el prompt más largo probado por los autores fue de 3.639 tokens.
 
 ## Casos de uso
-
-- Asistente de sobremesa local sin conexion: con 4.096 tokens de contexto y un runtime que cabe en ~22-23 GB de memoria (segun las pruebas del autor en Apple M4/M5 Max), permite consultas y dialogos en maquinas sin GPU dedicada de datacenter ni acceso a la nube.
-- Generacion de texto con razonamiento verificable: activando thinking, el modelo emite su cadena de pensamiento en un canal aparte, lo que facilita auditar por que ha llegado a una respuesta en tareas de analisis o clasificacion.
-- Herramienta pedagogica de matematicas y razonamiento para pruebas controladas: el autor reporta 100 pruebas sobre las preguntas de GSM8K ejecutadas en GPU de Apple M5 Max, lo que apunta a un uso comodo para evaluar planes de estudio o ejercicios de refuerzo en local.
-- Demos y aplicaciones de escritorio en macOS con Metal: la variante Mac GPU acelera la generacion 1,29x y el procesamiento de prompt 1,12x respecto al fichero generico en un M5 Max, reduciendo la latencia percibida en interfaces conversacionales.
-- Chat multilingue para equipos europeos: los metadatos declaran seis idiomas (incluyendo espanol, frances, aleman e italiano), lo que permite responder consultas transversales sin traducir a ingles.
-- Prototipado rapido de agentes y evaluaciones offline: al ser un artefacto unico (.litertlm) con API Python minima, se integra en notebooks y pipelines de evaluacion locales sin infraestructura de GPU de servidor.
-- Servidor con CPU en Linux: la variante generica puede ejecutarse en CPU de un nodo x86-64 sin acelerador, lo que sirve para batchs de baja concurrencia o comprobaciones de regresion.
+- Asistente conversacional local en escritorio: con 20,9-23 GB de memoria y más de 100 tokens/s en Apple Silicon, el modelo permite chat interactivo sin conexión y sin enviar datos a la nube, útil para entornos con requisitos de privacidad.
+- Razonamiento de texto breve con modo thinking: activando `--think` el modelo puede resolver problemas de lógica, clasificación o síntesis en prompts de hasta 4.096 tokens, aunque el presupuesto de tokens limita la profundidad de la cadena de pensamiento.
+- Resumen y reescritura multilingüe: sus seis idiomas permiten resumir informes, traducir entre pares de idiomas europeos y japonés o adaptar documentación dentro de ventanas de menos de 4.000 tokens.
+- Procesamiento por lotes en CPU Linux: el backend CPU de LiteRT-LM hace viable la inferencia en servidores sin GPU para tareas no sensibles a la latencia, como clasificación de tickets o generación de borradores de correo.
+- Portabilidad entre macOS y Linux: el reparto de backends (CPU en Linux, GPU en Mac) permite el mismo modelo en equipos de desarrollo Mac y servidores Linux para prototipado y validación.
+- Evaluación de modelos MoE cuantizados: la disponibilidad de dos ficheros con grafos distintos ofrece un banco de pruebas para comparar rendimiento de cuantización INT4 en distintos backends antes de adoptar un despliegue mayor.
 
 ## Benchmarks y rendimiento
+La model card incluye una test de velocidad y una prueba de 100 preguntas de GSM8K, pero no publica la tasa de acierto obtenida. Los únicos datos cuantitativos disponibles son de rendimiento de inferencia:
 
-No se han publicado resultados de benchmarks completos en la informacion disponible. La model card solo reporta pruebas propias limitadas:
+| Metrica | Valor |
+|---|---|
+| Generacion (GPU Apple M5 Max, archivo generico) | 84,1 tokens/s |
+| Generacion (GPU Apple M5 Max, archivo Mac) | 111,4 tokens/s |
+| Generacion (GPU Apple M4 Max, archivo Mac) | 99,0 tokens/s |
+| Lectura de prompt de 1024 tokens (M5 Max, archivo Mac) | 1.685 tokens/s |
+| Lectura de prompt de 1024 tokens (M4 Max, archivo Mac) | 1.095 tokens/s |
+| Memoria (M5 Max, archivo generico) | 23,0 GB |
+| Memoria (M5 Max, archivo Mac) | 20,9 GB |
+| Memoria (M4 Max, archivo Mac) | 21,1 GB |
+| Memoria (M4 Max, archivo generico, `run.py`) | 22 GB |
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Tokens generados por segundo | 84,1 tok/s | Archivo generico, Apple M5 Max (64 GB), prompt 1.024 tokens, respuesta 256 tokens, contexto 2.048, decodificacion greedy |
-| Pico de memoria | 23,0 GB | Misma prueba |
-| Uso de memoria | 22 GB | Apple M4 Max (128 GB) |
-| Aceleracion del archivo Mac GPU | 1,29x generacion y 1,12x lectura de prompt | M5 Max, contexto 4.096, LiteRT-LM 0.21.0 |
-| Preguntas GSM8K probadas | 100 | Sin puntuacion agregada publicada |
-| Prompt mas largo respondido | 3.639 tokens | Respuesta correcta segun el autor |
-
-No se recomienda comparar estas cifras con benchmarks estandar (MMLU, HumanEval) porque no se han publicado puntuaciones del modelo base en esta ficha.
+Condiciones de la prueba de velocidad en M5 Max: prompt de 1.024 tokens, respuesta de 256, contexto de 2.048 y decodificación greedy (`top_k=1`). Las pruebas del archivo Mac se hicieron con contexto de 4.096 tokens. No se publican resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
-
-- VRAM/RAM recomendada para ejecucion: entre 22 y 23 GB segun las pruebas del autor en Apple M4 Max (128 GB) y M5 Max (64 GB). No se ofrecen cifras para Linux ni para GPUs dedicadas.
-- Plataformas validadas: Apple M5 Max (GPU, macOS 27.3.1, Python 3.13, LiteRT-LM 0.21.0) y Apple M4 Max (GPU, macOS 27.0, Python 3.14.6). En Linux x86-64 solo se comprobo el arranque con CPU; no se hicieron pruebas de velocidad.
-- GPUs no validadas: la model card indica explicitamente que un Mac sin M5 Max, GPUs bajo Linux u otras maquinas no fueron probadas; se recomienda medir ambos archivos antes de elegir en hardware distinto.
-- Telefonos: no probados.
-- Despliegue recomendado: LiteRT-LM 0.21.0+ con `python run.py`, `hf download` para obtener el artefacto y `litert_lm` como libreria. Se recomienda desactivar la cache de GPU (`cache_dir=":nocache"`) por riesgo de respuestas incorrectas al reutilizar programas compilados.
-- Backends declarados: CPU y GPU; GPU es el backend por defecto.
-- Contexto por sesion: max_num_tokens = 4.096; una cadena de pensamiento larga puede agotarlo y detener la respuesta con finish_reason "max_tokens".
-- Latencia y throughput: 84,1 tok/s en M5 Max (64 GB) en la prueba descrita; no hay cifras para CPU.
+- VRAM/memoria estimada: 20,9-23,0 GB en Apple Silicon (M5 Max 64 GB, M4 Max 128 GB) según variante; no se especifica requisito para GPU dedicada.
+- GPU recomendadas: GPU de Apple Silicon (archivo Mac con grafo específico); GPUs CUDA/A100/H100 no fueron probadas según la model card (solo se indica que la variante genérica sirve en GPU no Mac).
+- Consumer GPU: no hay pruebas publicadas en RTX 4090 u otras tarjetas; el modelo requiere del orden de 21-23 GB, por encima de los 24 GB de una RTX 4090 si el overhead del runtime es reducido, pero este dato no está verificado.
+- CPU: la variante genérica funciona en CPU Linux x86-64, sin medición de velocidad publicada. No se probó en CPU de Mac ni en teléfonos.
+- Opciones de despliegue: LiteRT-LM 0.21.0 o superior (`pip install litert-lm==0.21.0`), con descarga vía `huggingface_hub`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: 84,1-111,4 tokens/s en Apple M5 Max; 99,0 tokens/s en M4 Max; lectura de prompt a 1.095-1.685 tokens/s.
+- Recomendación operativa: desactivar la caché de GPU de LiteRT-LM (`cache_dir=":nocache"`), porque reutilizar programas compilados de una ejecución anterior puede producir respuestas incorrectas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos comparables, y el propio repositorio no cita benchmarks frente a terceros. Por ello:
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NVIDIA Nemotron 3.5 Lightning 30B-A3B (LiteRT-LM) | 30B totales / 3B activos | 4096 | `.litertlm` INT4 mixto | OpenMDW 1.1 | HF, litert-community |
+| NVIDIA Nemotron 3.5 Lightning 30B-A3B (BF16) | 30B totales / 3B activos | no disponible | safetensors BF16 (base) | OpenMDW 1.1 | HF, nvidia |
+| Otros modelos MoE locales de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NVIDIA Nemotron 3.5 Lightning 30B-A3B (LiteRT-LM) | 30B totales / 3B activos | 4.096 tokens en esta conversion | OpenMDW 1.1 | Repo litert-community en Hugging Face |
-| NVIDIA Nemotron 3.5 Lightning 30B-A3B BF16 | 30B totales / 3B activos | No disponible | OpenMDW 1.1 | Repo `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` |
-| Alternativas de 30B MoE (no indicadas en la ficha) | No disponible | No disponible | No disponible | No disponible |
+La comparativa cuantitativa de rendimiento frente a alternativas no está disponible en la información proporcionada: no hay cifras de bancos de evaluación de este modelo ni de competidores en la model card.
 
 ## Limitaciones y advertencias
-
-- La ventana de contexto es de 4.096 tokens por conversacion, muy inferior a la de muchas alternativas actuales; con modo thinking activado el propio pensamiento puede consumirla.
-- El modelo es solo texto: vision y audio estan explicitamente desactivados en la configuracion LiteRT-LM.
-- No se documenta soporte de function calling, agentes ni uso de herramientas; puede comprometer integraciones que dependan de ello.
-- La validacion se limita a dos Mac Apple Silicon y arranque en CPU Linux; no hay evidencia publicada de inferencia correcta en otras GPUs (AMD, NVIDIA).
-- La cache de GPU de LiteRT-LM debe permanecer desactivada; el autor avisa de posibles respuestas incorrectas al reutilizar programas compilados entre sesiones.
-- El archivo para GPU de Mac no debe usarse en CPU; conviene seleccionar el artefacto segun la plataforma.
-- La licencia OpenMDW 1.1 no es la OpenRAIL habitual de NVIDIA; conviene revisar sus terminos antes de uso comercial o redistribucion.
-- No hay evaluaciones publicadas por idioma ni benchmarks estandar; las cifras de velocidad proceden de una unica prueba del autor del repositorio.
-- El riesgo de alucinacion no esta cuantificado en la informacion disponible; no se han publicado tasas de error.
+- Contexto muy reducido: 4096 tokens por conversación, compartidos entre prompt, razonamiento y respuesta; un razonamiento largo agota el presupuesto y corta la respuesta (`finish_reason == "max_tokens"`).
+- Solo texto: sin visión ni audio; no apto para tareas multimodales.
+- Cobertura de hardware verificada muy estrecha: solo Apple Silicon (M4 Max y M5 Max) con prueba de velocidad, y CPU Linux sin medición; no se probó en CUDA, CPU de Mac ni móviles, por lo que el rendimiento en esos entornos es desconocido.
+- Riesgo de respuestas incorrectas si se habilita la caché de GPU de LiteRT-LM; la documentación exige desactivarla.
+- La cuantización INT4 mixta puede degradar la precisión respecto al modelo base BF16; no se publican métricas que cuantifiquen esta pérdida.
+- La model card no detalla sesgos conocidos, tasa de alucinación ni pruebas de calidad; el número de likes (1) y la fecha de publicación reciente indican un modelo sin validación comunitaria extensa.
+- Licencia OpenMDW 1.1: es una licencia abierta específica de modelos, con la etiqueta `other` en Hugging Face; conviene revisar el texto en openmdw.ai antes de uso comercial.
+- El modelo base tiene 30B parámetros y el repositorio pesa 61,9 GB, pero solo se necesita uno de los dos ficheros de 20,6 GB; descargar el fichero equivocado (Mac GPU frente a genérico) puede dar lugar a ejecuciones lentas o fallidas.
+- Versión mínima de runtime 0.21.0; versiones posteriores de LiteRT-LM no han sido verificadas.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B
-- Modelo base (BF16): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- LiteRT-LM (repositorio de Google): https://github.com/google-ai-edge/LiteRT-LM
+- Hugging Face (este repositorio): https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- No se han encontrado articulos, papers o demos adicionales en la informacion proporcionada.
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

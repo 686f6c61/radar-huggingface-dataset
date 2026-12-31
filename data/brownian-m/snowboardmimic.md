@@ -2,92 +2,96 @@
 
 ## Resumen
 
-SnowboardMimic es una política de control para el robot humanoide Unitree G1 de 29 grados de libertad, entrenada mediante aprendizaje por refuerzo para ejecutar 32 trucos de snowboard estilo Big Air (grabs, rotaciones de 180 a 720 grados, frontflips, backflips y cork 360/720). Lo desarrolla el autor independiente brownian-m y se publica como un checkpoint de inferencia de 4,9 MB junto a un checkpoint completo de entrenamiento de 122 MB y las trayectorias de referencia en formato `.npz`.
+SnowboardMimic es una política de control para el robot humanoide Unitree G1 (29 grados de libertad) entrenada mediante aprendizaje por refuerzo para ejecutar 32 maniobras de snowboard de la modalidad Big Air: grabs, giros de 180 a 720 grados, frontflips, backflips y cork 360/720. El desarrollo corre a cargo de brownian-m (código en brian-muen/snowboardmimic) y el entrenamiento se realizó en una única GPU NVIDIA L40 con el simulador MuJoCo-Warp a 500 Hz.
 
-El modelo resuelve un problema concreto de robótica y world models: aprender a ejecutar movimientos acrobáticos complejos a partir de observaciones exclusivamente embarcadas en el robot (614 dimensiones), sin acceso a estado privilegiado del simulador, ni a la posición, ni a la vista previa del terreno. Para ello utiliza un world model diferenciable de estilo SuperMimic/MimicNow con muestreo dirigido por fallos, entrenado en MuJoCo-Warp a 500 Hz.
+El modelo combina una política actor MLP (1024-512-256) que consume 614 dimensiones de observaciones totalmente a bordo —histórico de 5 frames de velocidad angular, gravedad proyectada, posiciones y velocidades articulares, acciones, poses de referencia y error de rumbo por IMU— con un world model diferenciable de estilo SuperMimic / MimicNow que emplea muestreo dirigido por fallos para seleccionar los episodios de entrenamiento más problemáticos. No usa información privilegiada del simulador (posición global, velocidad, vista previa del terreno ni estado de la nieve), lo que lo hace potencialmente desplegable en hardware real.
 
-Es relevante porque demuestra una política con ventana de observación realista y desplegable en hardware, con tasas de éxito verificadas en simulación: el 96,9 % de aterrizajes y el 96,1 % de salidas rodando sobre 128 evaluaciones. La licencia MIT facilita su reutilización para investigación y desarrollo.
+Su relevancia actual reside en que aborda un problema poco explorado: el control dinámico de maniobras acrobáticas con contacto discontinuo y rotaciones en vuelo sobre un humanoide comercial. El actor final ocupa 5,2 MB y el checkpoint completo resumible 128 MB, con el repositorio total en torno a 0,4 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política MLP 1024-512-256 (actor) entrenada con RL y world model diferenciable estilo SuperMimic/MimicNow |
-| Parametros totales | No disponible (actor de 4,9 MB en disco; checkpoint completo de 122 MB incluye actor, crítico, world model, normalizadores y optimizadores) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como modelo de lenguaje; ventana de observación de 5 fotogramas de historial (614-D de entrada) |
+| Arquitectura | Politica actor-critica (MLP 1024-512-256) con world model diferenciable estilo SuperMimic / MimicNow |
+| Parametros totales | No disponible (el actor inference ocupa 5,2 MB en disco) |
+| Parametros activos | No aplica (no es un MoE) |
+| Longitud de contexto | No aplica (politica de control continua con 5 frames de historico y 5 frames de referencia) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (política de control robótico) |
+| Idiomas soportados | No disponible (modelo de control robotico, sin capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`), referencias en NumPy (`.npz`), vídeos de ejemplo en `.mp4` |
+| Formato de pesos | PyTorch (.pt), checkpoint resumible con actor, critico, world model, normalizadores y optimizadores |
 
 ## Arquitectura y entrenamiento
 
-El actor es una red MLP de capas 1024-512-256 que mapea una observación de 614 dimensiones a 29 objetivos articulares del Unitree G1. La observación es 100 % embarcada: historial de 5 fotogramas de `base_ang_vel`, `projected_gravity`, `joint_pos`, `joint_vel` y `actions`, más 5 fotogramas de pose de referencia de reloj en lazo abierto y un error de rumbo IMU pélvico de 2 dimensiones (`sin Δyaw`, `cos Δyaw`). No se usa posición ni velocidad del simulador, vista previa del terreno ni estado privilegiado de la nieve.
+La política es una red MLP de tres capas (1024, 512 y 256) que mapea observaciones de 614 dimensiones a 29 objetivos articulares para el Unitree G1. Las observaciones son exclusivamente a bordo: 5 frames de historial de `base_ang_vel`, `projected_gravity`, `joint_pos`, `joint_vel` y `actions`; 5 frames open-loop de poses de referencia; y 2 dimensiones de error de rumbo por IMU del pelvis (`sin Δyaw`, `cos Δyaw`). El entrenamiento se realizó con aprendizaje por refuerzo sobre MuJoCo-Warp a 500 Hz (`dt = 0.002 s`) con control a 50 Hz, contacto analítico de nieve con aleatorización por episodio y penalizaciones de suavidad (`action_rate = -0.12` continuo y `air_smoothness = -0.75` en vuelo).
 
-El entrenamiento emplea un world model diferenciable con muestreo dirigido por fallos, y la física se simula en MuJoCo-Warp a 500 Hz (`dt = 0,002 s`, control a 50 Hz) con contacto analítico anisotrópico de nieve en 27 puntos, aleatorización de dominio de nieve por episodio y una penalización `action_rate = -0,12`. Todo el entrenamiento se realizó en una única GPU NVIDIA L40. El checkpoint de inferencia corresponde a la iteración 18412 y las trayectorias de referencia de los 32 trucos se almacenan en `references.npz` (hui-sha256: `bc7e7f5ef2f927bbd7f9579a9d5fa23cf5a51289b728caa7ff684053da2c1d77`).
+La versión actual (iteración 26.400) amplía la 18.412 con un simulador más realista: resistencia de la nieve al giro de la tabla bajo carga, colisiones mano-tabla (antes atravesaban el modelo), curvas par-velocidad publicadas por Unitree para los motores y la penalización de suavidad en vuelo. El world model diferenciable, al estilo SuperMimic/MimicNow, permite muestrear episodios dirigidos por fallos. El entrenamiento se llevó a cabo en una única GPU NVIDIA L40.
 
 ## Capacidades
 
-- Ejecución de 32 trucos de snowboard Big Air: grabs (indy, mute, nose, tail, method, stalefish, melon), rotaciones frontside y backside de 180 a 720 grados, frontflips (tamedog), backflips (wildcat) y cork 360/720.
-- Control de un humanoide Unitree G1 de 29 grados de libertad con objetivos articulares a 50 Hz.
-- Observaciones exclusivamente embarcadas, aptas para integración en hardware real sin estado privilegiado del simulador.
-- Seguimiento de referencias de pose en lazo abierto combinado con corrección de rumbo mediante IMU pélvico.
-- Aterrizaje y continuación estable (salida rodando durante 0,5 s o más en el 96,1 % de las evaluaciones).
-- Comportamiento dirigido por fallos durante el entrenamiento (muestreo de trayectorias problemáticas), que mejora la cobertura de trucos difíciles.
-- No dispone de capacidades de lenguaje, visión, audio ni tool calling.
+- Generación de trayectorias articulares para el humanoide Unitree G1 (29 DoF) en tareas de snowboard Big Air.
+- Ejecución de 32 maniobras distintas: grabs (indy, mute, stalefish, tamedog, wildcat, wildcat_indy), giros de 180 a 720 grados (frontside y backside), frontflips, backflips y cork 360/720.
+- Control en vuelo con rotaciones multi-vuelta y aterrizaje estable: 384/384 aterrizajes y 384/384 continuaciones de deslizamiento ≥ 0,5 s en evaluación.
+- Política basada en observaciones a bordo, sin estado privilegiado del simulador, lo que habilita su uso como base para despliegue real.
+- Seguimiento de poses de referencia (5 frames open-loop) más corrección por IMU, lo que permite generalizar a variantes de referencia.
+- Mantenimiento de grabs: 187/204 (91,7 %) con contacto dentro de 8 cm durante ≥ 0,1 s.
+- No dispone de capacidades de procesamiento de lenguaje, visión, audio ni tool calling.
 
 ## Casos de uso
 
-- Investigación en robustez de políticas humanoides: la ventana de 614-D sin estado privilegiado permite evaluar transferencia a hardware con las mismas fuentes sensoriales que tendría el robot real (IMU, encoders articulares y reloj interno).
-- Desarrollo de controladores de acrobacias para robots de entretenimiento o demostraciones: la política expone 32 trucos parametrizados por nombre (`fs_720`, `bs_360_indy`, etc.), lo que facilita componer secuencias de exhibición.
-- Benchmark para world models diferenciables: el par actor + world model de estilo SuperMimic/MimicNow sirve como referencia para comparar métodos de muestreo dirigido por fallos en tareas de contacto físico complejo.
-- Entrenamiento de políticas con dominio de contacto analítico de nieve a 500 Hz: el escenario de contacto anisotrópico en 27 puntos con aleatorización de nieve es un banco de pruebas para técnicas de sim-to-real en superficies deformables.
-- Evaluación estandarizada de trucos: el desglose por 32 trucos × 4 variantes de referencia con métricas de salto, aterrizaje, grab y fallos de rotación permite medir regresiones de forma reproducible.
-- Base para experimentos de ajuste fino: el checkpoint completo `freestyle_latest.pt` incluye crítico, world model, normalizadores y optimizadores, lo que permite reanudar el entrenamiento o adaptar la política a nuevos trucos o variantes de hardware.
+- Investigación en locomoción acrobática: usar la política como referencia para estudiar cómo se combina un seguimiento de referencia con corrección IMU en maniobras con contacto discontinuo (vuelo, grab, aterrizaje).
+- Base para control de maniobras en el Unitree G1 real: el actor consume solo observaciones a bordo y ocupa 5,2 MB, por lo que puede integrarse en el bucle de control a bordo del robot (50 Hz) para experimentos de sim-to-real en entornos controlados.
+- Entrenamiento de world models diferenciables: el checkpoint resumible (128 MB) incluye actor, crítico, world model y optimizadores, y sirve como punto de partida para entrenar simuladores diferenciables de deportes de invierno.
+- Generación de vídeos de referencia y benchmarking: el repositorio incluye clips MP4 de rollouts (`method`, `bs_360_indy`, `fs_720`, `wildcat_indy`, `tamedog`) útiles como comparativa visual en papers o demos.
+- Evaluación de robustez de controladores: la configuración de 32 maniobras × 4 variantes × 3 semillas (384 intentos) puede replicarse como suite de evaluación para comparar políticas de control acrobático.
+- Desarrollo de tareas de snowboard para otros humanoides de 29 DoF: la estructura de observaciones (614-D), penalizaciones y protocolo de contacto en nieve son reutilizables para transferir el método a plataformas equivalentes.
 
 ## Benchmarks y rendimiento
 
-Evaluación del iteración 18412 sobre 128 entornos (32 trucos × 4 variantes de referencia, semilla 8642, aproximación completa desde el inicio de una pista Big Air de 35 grados, sin salidas a mitad de vuelo, física de contacto con nieve a 500 Hz):
+Evaluación sobre la pista Big Air de 35 grados con 32 maniobras × 4 variantes de referencia, en tres semillas no usadas para elegir checkpoint (101, 202, 303), un total de 384 intentos ejecutados en CPU.
 
 | Metrica | Resultado |
-|---|---:|
-| Salto ejecutado | 128 / 128 (100,0 %) |
-| Aterrizaje | 124 / 128 (96,9 %) |
-| Salida rodando (≥ 0,5 s) | 123 / 128 (96,1 %) |
-| Grabs (≥ 0,1 s continuo a menos de 8 cm) | 64 / 68 (94,1 %) |
-| Trucos limpios (contacto válido + rotación < 0,15 vueltas + grab + salida rodando) | 109 / 128 (85,2 %) |
-| Fallos de penetración (> 10 cm) / holgura de fijación (> 2 cm) | 0 / 0 |
-| Fallos de rotación | 5 / 128 |
+|---|---|
+| Aterrizajes | 384 / 384 |
+| Rodadas ≥ 0,5 s | 384 / 384 |
+| Grabs (≥ 0,1 s dentro de 8 cm) | 187 / 204 (91,7 %) |
+| Maniobras limpias | 349 / 384 (90,9 %) |
+| Maniobras limpias en la semilla de selección (8642) | 118 / 128 |
 
-23 de los 32 trucos se completaron en 4/4 (100 % limpio): `straight`, `indy`, `mute`, `nose_grab`, `tail_grab`, `method`, `fs_360`, `fs_540`, `fs_720`, `bs_180`, `bs_360`, `bs_540`, `bs_720`, `fs_360_indy`, `fs_360_mute`, `fs_360_tail`, `bs_360_indy`, `bs_540_indy`, `wildcat`, `wildcat_indy`, `fs_cork_360`, `bs_cork_360`, `fs_cork_720`. Los 9 trucos restantes: `melon` (3/4), `fs_180` (3/4), `fs_540_mute` (3/4), `bs_cork_360_indy` (3/4), `stalefish` (2/4), `fs_cork_360_mute` (2/4), `tamedog` (1/4), `bs_360_melon` (0/4, con 4/4 de aterrizaje y fallo de grab) y `bs_cork_720` (0/4).
-
-No se han publicado resultados de benchmarks de modelos comparables en la información disponible.
+21 de las 32 maniobras fueron limpias en los 12 intentos. Entre las restantes: `fs_360_tail` y `fs_360` (10/12), `tamedog`, `wildcat`, `wildcat_indy`, `bs_cork_360_indy` y `fs_cork_720` (11/12), `bs_cork_720` (8/12), `fs_180` y `stalefish` (7/12) y `mute` (0/12). No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia: el actor ocupa 4,9 MB en disco y tiene una MLP 1024-512-256 que recibe observaciones de 614-D y produce 29 objetivos articulares; no se ha publicado la VRAM medida, pero por tamaño de red es inferior a 1 GB y cabe en cualquier GPU consumer.
-- Entrenamiento: el autor declara haber entrenado en una única GPU NVIDIA L40; no se detallan requisitos adicionales de memoria.
-- GPU consumer: cabe en GPUs NVIDIA RTX de gama media y alta (por ejemplo, RTX 3060 o RTX 4090) y, sin datos publicados, no se garantiza comportamiento en GPUs integradas o Apple Silicon.
-- Entorno de despliegue: MuJoCo-Warp para simulación a 500 Hz; el repositorio proporciona un script `rollout.py` con `uv` para ejecutar rollouts y exportar vídeos.
-- No se han publicado cifras de latencia ni throughput de inferencia.
+- Inferencia: el actor de inferencia (`freestyle_best_actor.pt`) ocupa 5,2 MB, por lo que puede ejecutarse en CPU o en cualquier GPU con VRAM mínima (no disponible cifra exacta).
+- GPU de entrenamiento usada: una única NVIDIA L40.
+- Cabe en GPU de consumo: no hay cifras de VRAM publicadas para el entrenamiento, pero el peso del actor permite inferencia en CPU y GPUs de gama baja.
+- Simulación de evaluación: ejecutada en CPU con MuJoCo-Warp (el documento indica que los 384 intentos de evaluación se corrieron en CPU).
+- Opciones de despliegue: PyTorch (única librería declarada); el código de rollout está en `scripts/rollout.py` del repositorio y usa `uv run`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de políticas humanoides de snowboard para establecer una tabla de comparación con parámetros, contexto, rendimiento y licencia.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SnowboardMimic | MLP 1024-512-256 (actor 5,2 MB) | Control continuo, 614-D obs | 349/384 maniobras limpias (90,9 %) | MIT | Repositorio público en HF |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han identificado en la información proporcionada otros modelos de control acrobático de snowboard para el Unitree G1 con los que comparar cifras. El propio proyecto cita el enfoque SuperMimic / MimicNow como inspiración metodológica, pero no se facilitan números de esos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: la política no se ha probado en hardware físico Unitree G1.
-- Modelo de nieve y tabla: contacto analítico de muelle-amortiguador sobre nieve dura y tabla rígida, sin flexión de tabla ni desplazamiento de nieve polvo; el rendimiento en condiciones distintas puede degradarse.
-- 9 de 32 trucos no alcanzaron 4/4; `bs_360_melon` consiguió 4/4 de aterrizaje pero nunca el grab, y `bs_cork_720` falló las 4 variantes.
-- Al no usar estado privilegiado del simulador, la política depende de que el hardware real reproduzca las fuentes sensoriales declaradas (IMU, encoders y reloj abierto); desviaciones de calibración pueden afectar al control.
-- Se registraron 5 fallos de rotación y 0 fallos de penetración o holgura de fijación en las 128 evaluaciones; no se han publicado estudios de sesgo adicionales.
-- Licencia MIT: permite uso comercial, pero no se ha declarado ninguna garantía ni soporte por parte del autor.
-- No dispone de idiomas, capacidades lingüísticas ni de visión, por lo que no debe usarse fuera de su dominio de control robótico.
+- Solo simulación: el modelo no ha sido probado en un G1 físico. La fricción de motores, los retardos y el calentamiento no están modelados.
+- El `mute` grab recto falla siempre: la mano se queda a 10-13 cm del punto de agarre (0/12 en la evaluación). Los tres grabs mute con giro sí funcionan.
+- Algunos aterrizajes aún pivotan: en 11 de 128 aterrizajes auditados, la tabla giró más de 30 grados en medio segundo mientras el desplazamiento giró menos de 10.
+- Tabla rígida sobre nieve dura: no se modela la flexión de la tabla ni la nieve en polvo.
+- Los resultados no son comparables con la versión anterior (iteración 18.412), que se evaluó con física más sencilla; el autor conserva los archivos antiguos en el commit `5bb68ca1`.
+- Riesgo de sobreajuste al simulador: aunque las observaciones son a bordo, la generalización a entornos reales no está validada.
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas, pero no hay garantías ni soporte asociados.
+- Sin idiomas ni capacidades multimodales: es un modelo de control, no genera texto, código ni visión.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/brownian-m/SnowboardMimic
-- Repositorio de código: https://github.com/brian-muen/g1-snowboard
-- Script de rollout: `scripts/rollout.py` dentro del repositorio anterior
+- Repositorio de código: https://github.com/brian-muen/snowboardmimic
+- Documento de física: https://github.com/brian-muen/snowboardmimic/blob/main/PHYSICS.md
+- Commit anterior (versión 18.412): https://github.com/brian-muen/snowboardmimic/commit/5bb68ca1

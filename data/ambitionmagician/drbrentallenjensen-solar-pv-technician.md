@@ -1,88 +1,93 @@
 # ambitionmagician/drbrentallenjensen-solar-pv-technician
 
 ## Resumen
-El modelo `ambitionmagician/drbrentallenjensen-solar-pv-technician` es un especialista de dominio compacto derivado de HuggingFaceTB/SmolLM2-1.7B, con un adaptador de "técnico de fotovoltaica solar" ya fusionado en los pesos y cuantizado a GGUF Q4_K_M. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo licencia Apache-2.0 y está orientado a consultas de diseño, explicación y puesta en servicio de sistemas fotovoltaicos.
 
-Resuelve un caso de uso muy acotado: responder preguntas técnicas sobre módulos, strings, inversores, estructura de soporte, parada rápida (rapid shutdown) y commissioning en inglés. Su interés práctico está en que cabe en hardware de consumo, funciona completamente en local sin nube ni cuenta, y se distribuye en un formato listo para llama.cpp u Ollama.
+Solar PV Technician Specialist es un modelo de lenguaje especializado en energia solar fotovoltaica, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado por el usuario ambitionmagician en Hugging Face. Se trata de un ajuste fino del modelo base SmolLM2-1.7B de HuggingFaceTB, con un adaptador especializado fusionado y cuantizado a formato GGUF Q4_K_M para ejecucion local y sin conexion.
 
-Técnicamente es un transformer pequeño de ~1,71 mil millones de parámetros con el adaptador especialista aplicado sobre la base y un único archivo GGUF de aproximadamente 1,1 GB. La evaluación reportada por el autor es una métrica de F1 sobre un examen sintético sellado interno, no benchmarks públicos estándar.
+El modelo aborda tareas concretas de diseno, instalacion y puesta en marcha de sistemas fotovoltaicos: dimensionado de strings dentro de la ventana de tension del inversor, explicacion del funcionamiento del MPPT, requisitos de rapid shutdown y estimacion de produccion a partir de horas de sol. Su relevancia practica reside en que cabe en hardware convencional (aproximadamente 1,1 GB en disco) y puede ejecutarse con llama.cpp u Ollama sin dependencia de la nube.
 
-## Especificaciones técnicas
+Con 1.711.376.384 parametros, ventana de contexto no disponible en la informacion proporcionada y licencia Apache-2.0, es un ejemplo de la tendencia de modelos especialistas compactos y offline orientados a dominios tecnicos concretos.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM2-1.7B), con adaptador especialista fusionado |
-| Parámetros totales | 1.711.376.384 (~1,7 B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (única publicada en el repositorio) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B; detalles de capas y atencion no disponibles) |
+| Parametros totales | 1.711.376.384 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica version publicada en el repositorio) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
-La arquitectura base corresponde a SmolLM2-1.7B, un transformer de ~1,7 mil millones de parámetros. Sobre esa base se aplicó un adaptador especialista de dominio ("Solar PV Technician") que posteriormente se fusionó en los pesos y se cuantizó a GGUF Q4_K_M. El resultado es un único artefacto de inferencia de ~1,1 GB en el repositorio, ejecutable con llama.cpp y compatible con Ollama.
 
-El autor no ha publicado detalles sobre el número de tokens de entrenamiento ni la composición del dataset, pero indica explícitamente que el ajuste se hizo sobre datos sintéticos con formato de plantilla. La única métrica de entrenamiento aportada es un "examen sellado" interno: F1 de 0,3775 en la base frente a 0,8043 tras el ajuste (delta de +0,4268 en F1 medio de token-set), con el conjunto de evaluación sellado antes del entrenamiento. El propio autor advierte que el delta demuestra aprendizaje sobre esa distribución sintética, no dominio real de la materia. No se menciona RLHF, DPO ni otras etapas de afinamiento adicionales.
+El modelo se construye sobre SmolLM2-1.7B, un transformer decoder-only denso de 1,7 mil millones de parametros. Sobre esa base se ha fusionado un adaptador especializado en energia solar fotovoltaica y el resultado se ha cuantizado a GGUF Q4_K_M. La model card no detalla el numero de capas, cabezas de atencion ni la longitud de contexto del modelo base.
+
+El entrenamiento se realizo con datos sinteticos con plantilla (templated synthetic training). El autor reporta una "sealed exam receipt" con una mejora de F1 de 0,3775 en la base a 0,8043 tras el ajuste, con un delta de +0,4268 en F1 medio de conjuntos de tokens sobre un examen retenido de Solar PV Technician congelado antes del entrenamiento. El propio autor advierte que este delta demuestra aprendizaje sobre la distribucion sintetica, no dominio real de la materia. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-- Generación de texto en inglés con enfoque en fotovoltaica: diseño de strings dentro de ventanas de tensión, comportamiento de sombreado, explicación de MPPT.
-- Explicación técnica de conceptos de sistemas PV: módulos, strings, inversores, estructura, parada rápida y commissioning.
-- Estimación conceptual de producción a partir de horas de sol (según los ejemplos de la model card).
-- Orientado a preguntas y respuestas formativas en un dominio único ("one topic per model").
-- Ejecución completamente offline en hardware convencional, sin nube ni cuenta.
-- Compatible con runners basados en llama.cpp y con Ollama.
-- No se documentan capacidades de tool calling, uso de agentes, visión, audio, razonamiento multi-paso ni modo de pensamiento con etiquetas think.
+
+- Generacion de texto tecnico en ingles sobre sistemas fotovoltaicos.
+- Diseno de strings: calculo de configuraciones dentro de la ventana de tension del inversor y consideracion de sombreado.
+- Explicacion de conceptos electricos del dominio: funcionamiento del MPPT, efectos de una celda sombreada sobre un string, requisitos de rapid shutdown.
+- Estimacion de produccion fotovoltaica a partir de horas de sol.
+- Soporte para puesta en marcha (commissioning) y verificacion de rendimiento de sistemas.
+- Ejecucion completamente offline en llama.cpp y Ollama.
+- Compatibilidad con endpoints (tag endpoints_compatible en el Hub).
+- No consta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-- Ayuda de estudio para técnicos de fotovoltaica: responder preguntas del tipo "por qué una célula sombreada degrada un string" o "qué desconecta realmente la parada rápida" con un modelo local sin conexión.
-- Documentación de soporte de campo: resumir y explicar conceptos operativos básicos de módulos, inversores y puesta en servicio durante visitas sin acceso a internet.
-- Prototipo de asistente técnico en un chatbot de empresa: servir como columna de respuesta para consultas frecuentes de fotovoltaica antes de escalar a un modelo mayor o a documentación primaria.
-- Generación de borradores de material formativo: producir explicaciones introductorias sobre MPPT, cuantificación de sombreado o ventanas de tensión que un formador revisa y valida.
-- Automatización de FAQ en portales internos: integrar el GGUF en scripts Python con llama.cpp para responder un conjunto cerrado de preguntas técnicas sobre instalaciones PV.
-- Evaluación comparativa de ajuste especialista: usado como referencia reproducible para estudiar cómo un adaptador sintético sobre una base de 1,7 B mejora una tarea cerrada frente al modelo base.
-- Procesos de selección y onboarding: banco de preguntas y explicaciones de apoyo para formación de personal sobre conceptos de string, inversor y commissioning.
+
+- Formacion tecnica de instaladores: el modelo responde preguntas conceptuales como por que una celda sombreada degrada un string, con explicaciones destinadas a estudio y refuerzo de conocimientos previos.
+- Ayuda en el diseno preliminar de strings: a partir de las tensiones de circuito abierto y de maxima potencia de los modulos, el modelo puede orientar el numero de paneles por string dentro de la ventana del inversor, siempre con verificacion posterior por personal cualificado.
+- Consulta rapida de normativa y procedimientos: explicacion conceptual de rapid shutdown (que desconecta realmente) para instaladores que necesitan repasar el requisito antes de una inspeccion.
+- Estimacion orientativa de produccion: calculo aproximado de generacion a partir de horas de sol equivalentes pico, util como comprobacion rapida en fase de anteproyecto.
+- Asistente de estudio offline para certificaciones: ejecutado en Ollama en un portatil sin conexion, sirve como banco de preguntas y respuestas para examenes de tecnicos fotovoltaicos.
+- Prototipado de documentacion tecnica: generacion de borradores de guias de puesta en marcha y listas de verificacion de commissioning que luego revisa un ingeniero.
+- Entorno educativo sin nube: uso en aulas o talleres con hardware modesto y sin acceso a internet, donde la licencia Apache-2.0 permite redistribucion y modificacion.
 
 ## Benchmarks y rendimiento
-El autor no publica resultados de benchmarks públicos estándar (MMLU, HumanEval, GSM8K, etc.). La única métrica disponible es interna y sintética:
 
-| Metrica | Modelo base (SmolLM2-1.7B) | Especialista (adaptador fusionado) | Delta |
+| Metrica | Base (SmolLM2-1.7B) | Modelo ajustado | Delta |
 |---|---|---|---|
-| F1 medio token-set en examen sellado de Solar PV Technician | 0,3775 | 0,8043 | +0,4268 |
+| F1 medio de conjuntos de tokens en examen retenido de Solar PV Technician | 0,3775 | 0,8043 | +0,4268 |
 
-No se han publicado resultados de benchmarks en la información disponible más allá de esta tabla.
+El examen fue sellado y congelado antes del entrenamiento; el criterio de aceptacion declarado era un delta mayor o igual que +0,05. El autor aclara que la evaluacion se realizo sobre una distribucion sintetica generada con plantillas y no mide dominio real de la materia. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- Huella en disco: aproximadamente 1,1 GB para el único archivo GGUF Q4_K_M del repositorio.
-- VRAM estimada para inferencia: del orden de 1 a 2 GB con la cuantización Q4_K_M, más el overhead del runner y de la ventana de contexto (valor no confirmado por el autor).
-- Cabe con holgura en GPU de consumo (RTX 4060, 4070, 4090, etc.) y en equipos sin GPU mediante CPU-only en llama.cpp.
-- No se han publicado estimaciones de latencia ni throughput. Por tamaño, es un modelo de bajo coste computacional frente a bases de 7 B o superiores.
-- Opciones de despliegue confirmadas: Ollama (`ollama run ambitionmagician/drbrentallenjensen-solar-pv-technician`) y cualquier runner compatible con llama.cpp al cargar el GGUF directamente.
-- No se confirma soporte en vLLM o TGI para este repo; la librería declarada es gguf.
+
+- VRAM estimada para inferencia en Q4_K_M: en torno a 1,1 GB para los pesos, mas la memoria de contexto y overhead del runtime; con ventanas de contexto cortas deberia caber por debajo de 2 GB en total (estimacion basada en el tamano del archivo, no en mediciones publicadas).
+- GPU recomendadas: no se publican requisitos; cualquier GPU con 2 GB o mas de VRAM deberia ser suficiente, e incluso puede ejecutarse en CPU.
+- USA en GPU de consumo: si; cabe en practicamente cualquier GPU de consumo moderna (por ejemplo, GTX 1650, RTX 3060 o superiores) y en portatiles con graficos integrados para cuantizaciones Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama (comando directo disponible), y cualquier runner compatible con GGUF; el Hub lo marca como endpoints_compatible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-solar-pv-technician | ~1,7 B (Q4_K_M, GGUF) | no disponible | F1 0,8043 en examen interno sintético (vs 0,3775 base) | Apache-2.0 | Hugging Face, Ollama |
-| HuggingFaceTB/SmolLM2-1.7B (base) | ~1,7 B | no disponible en esta ficha | F1 0,3775 en el mismo examen interno | Apache-2.0 (según el autor del derivado) | Hugging Face |
-| Alternativas especialistas similares de 1-2 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Solar PV Technician Specialist (este) | 1,71 B | No disponible | Fotovoltaica (ajuste fino de SmolLM2-1.7B) | Apache-2.0 | GGUF en Hugging Face y Ollama |
+| SmolLM2-1.7B (base) | 1,71 B | No disponible en la informacion proporcionada | Proposito general | Apache-2.0 | Hugging Face (safetensors, GGUF) |
+| Otros modelos fotovoltaicos especializados de ~2B | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas comparables en la informacion proporcionada |
 
-No se dispone de modelos comparables de ámbito cercano (asistente de fotovoltaica 1-2 B) en la información proporcionada.
+La comparativa principal es frente al propio modelo base: el ajuste gana +0,4268 de F1 en el examen sintetico de dominio, a cambio de una especializacion estrecha (un tema por modelo) que reduce su utilidad fuera de la fotovoltaica. No se han identificado en la informacion disponible otros modelos especialistas comparables en este nicho.
 
 ## Limitaciones y advertencias
-- El propio autor advierte que el modelo "puede ser fluido y equivocarse"; cualquier afirmación crítica debe verificarse con fuentes primarias.
-- El entrenamiento del adaptador es sintético y con formato de plantilla: el F1 reportado mide aprendizaje sobre esa distribución, no dominio real de la materia.
-- Uso educativa/formativo únicamente: la instalación y el servicio de sistemas PV requieren personal cualificado, códigos y procedimientos del fabricante.
-- Solo soporta inglés; no hay declaración de idiomas adicionales pese a la licencia permisiva.
-- La longitud de contexto no está documentada en la información disponible, lo que limita su uso en conversaciones muy largas.
-- Riesgo de alucinación en detalles técnicos o normativos, aumentado por el tamaño reducido (1,7 B) y por el entrenamiento sintético.
-- No hay evidencias publicadas de sesgos sociales o culturales concretas; no disponible.
-- El repo no declara versiones adicionales a Q4_K_M, por lo que no hay una cuantización más alta publicada en este repo.
-- Descargas y likes registrados: 0 en el momento de la consulta; es un modelo recién publicado y sin validación externa por la comunidad.
+
+- Alucinacion: el autor advierte explicitamente que el modelo "puede ser fluido y estar equivocado"; cualquier dato critico debe verificarse contra fuentes primarias.
+- Entrenamiento sintetico con plantillas: la mejora de F1 mide aprendizaje sobre esa distribucion sintetica, no maestria real de la materia en instalaciones del mundo real.
+- Idioma: solo ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Contexto: la longitud de contexto no esta documentada en el repositorio, lo que limita planificar conversaciones largas o documentos extensos.
+- Uso profesional: es una ayuda educativa y de estudio; el diseno e instalacion reales de sistemas fotovoltaicos requieren personal cualificado, cumplimiento de codigos y procedimientos del fabricante.
+- Sesgos: al derivar de SmolLM2-1.7B entrenado con datos web y de un dataset sintetico de dominio, pueden aparecer sesgos del modelo base; no se documentan evaluaciones de sesgo.
+- Licencia: Apache-2.0 permite uso comercial y modificacion; el modelo base SmolLM2-1.7B tambien es Apache-2.0, sin restricciones adicionales conocidas.
+- Modelo de nicho: al estar especializado en un unico tema, el rendimiento fuera del dominio fotovoltaico previsiblemente es inferior al del base.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-solar-pv-technician
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-solar-pv-technician
-- Kits de pago del autor (Gumroad): https://drbrentallenjensen.gumroad.com
-- Modelo base citado: HuggingFaceTB/SmolLM2-1.7B
+- Kits de pago del autor: https://drbrentallenjensen.gumroad.com
+- Modelo base SmolLM2-1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B

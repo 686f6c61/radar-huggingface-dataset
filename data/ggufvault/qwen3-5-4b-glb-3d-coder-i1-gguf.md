@@ -1,91 +1,81 @@
 # ggufvault/Qwen3.5-4B-GLB-3D-Coder-i1-GGUF
 
 ## Resumen
+Qwen3.5-4B-GLB-3D-Coder-i1-GGUF es una recopilación de cuantizaciones GGUF del modelo ccore/Qwen3.5-4B-GLB-3D-Coder, publicada por el usuario ggufvault. El modelo original es un ajuste de Qwen/Qwen3.5-4B orientado a la generación de código para Three.js y activos 3D en formato GLB, entrenado sobre el dataset ccore/ThreeJS-3D-GLB-Assets. Esta edición concreta está diseñada para ejecutarse localmente en runtimes compatibles con llama.cpp.
 
-Qwen3.5-4B-GLB-3D-Coder-i1-GGUF es una version cuantizada en formato GGUF del modelo ccore/Qwen3.5-4B-GLB-3D-Coder, un fine-tune especializado en generacion de codigo y activos 3D (Three.js, GLB, Godot) construido sobre la familia Qwen3.5-4B. La cuantizacion la publica el usuario ggufvault, que genera una edicion i1-GGUF con cuantizacion no lineal compacta IQ4_XS calibrada con un corpus hibrido de chat, tool calling, codigo y chain-of-thought.
+La relevancia práctica de esta publicación está en que reduce un modelo de 4.205.751.296 parámetros (aproximadamente 4,54B según la model card) a formato GGUF con cuantización IQ4_XS mediante iMatrix y protección Q8_0 de tensores de salida y embeddings. Esto permite desplegarlo en equipos de consumo con Ollama, llama.cpp o LM Studio sin depender de infraestructura en la nube.
 
-El modelo cuenta con 4.54 mil millones de parametros (4.205.751.296 en los metadatos del Hub) y una arquitectura identificada como Qwen3_5ForConditionalGeneration. Su interes practico es que permite ejecutar localmente en hardware modesto (incluidas GPU de consumo) un asistente de codigo y 3D, con soporte de plantilla ChatML y de tool calling, mediante llama.cpp, Ollama, LM Studio u Open WebUI.
+La ficha se centra en esta variante cuantizada: las capacidades y sesgos del modelo lingüístico provienen del modelo base ccore/Qwen3.5-4B-GLB-3D-Coder, y la cuantización introduce una degradación adicional de precisión que debe tenerse en cuenta en producción.
 
-Se trata de una publicacion muy reciente (creada el 28 de diciembre de 2026) con 0 descargas y 0 likes en el momento de la consulta, orientada a un nicho muy concreto: desarrolladores que trabajan con Three.js, activos GLB y Godot. La licencia Apache 2.0 de los modelos Qwen3.5 permite uso comercial con atribucion.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer de la familia Qwen3.5) |
-| Parametros totales | 4,54 mil millones (4.205.751.296 segun metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer) |
+| Parámetros totales | 4.205.751.296 (4,54B según model card) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (edicion i1-GGUF con cuantizacion no lineal compacta y proteccion Q8_0 en tensores de salida y embeddings; corpus de calibracion bartowski_v6) |
+| Tipos de cuantización | IQ4_XS (iMatrix, perfil kaggle_27b_q8 con tensores protegidos Q8_0) |
 | Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien disponible en version original en transformers/safetensors en el modelo base ccore/Qwen3.5-4B-GLB-3D-Coder) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El punto de partida es ccore/Qwen3.5-4B-GLB-3D-Coder, que a su vez desciende de Qwen/Qwen3.5-4B. La arquitectura es Qwen3_5ForConditionalGeneration con 4.205.751.296 parámetros; la plantilla de chat Jinja del modelo incluye lógica de conteo de imágenes y vídeos, aunque no se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset o si se aplicaron fases de RLHF o DPO.
 
-La arquitectura es un transformer de la familia Qwen3.5 (clase Qwen3_5ForConditionalGeneration), heredada de Qwen/Qwen3.5-4B y fine-tuneada por ccore para la tarea de generacion de codigo y activos 3D. Los parametros totales son 4.54B, un tamano que encaja en GPU de consumo en cuantizacion IQ4_XS. La plantilla de chat es ChatML de Qwen, "Thinking-Ready", con 7.756 caracteres y compatible con `--jinja` en llama.cpp; los stop tokens son `<|im_start|>` y `<|im_end|>`. La plantilla incluye bloques para vision (imagen y video) por herencia del template base, aunque no hay evidencia de que el fine-tune coder conserve capacidades de vision.
-
-El proceso de cuantizacion lo realiza ggufvault con llama.cpp mediante imatrix (calibracion estratificada). El corpus de calibracion bartowski_v6 es un hibrido que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, es decir, mezcla multi-turno de chat, tool calling, razonamiento matematico con chain-of-thought y fragmentos de codigo. El dataset de entrenamiento del fine-tune base es `ccore/ThreeJS-3D-GLB-Assets`. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre si se aplico RLHF o DPO.
+La contribución específica de esta ficha es la cuantización IQ4_XS generada con iMatrix sobre el corpus de calibración bartowski_v6 (GGUFVault v6 Hybrid, que combina chat, tool calling, código y cadena de pensamiento). Ese corpus se compone de Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca. El perfil de cuantización kaggle_27b_q8 aplica protección Q8_0 a las capas de salida y a los embeddings para mitigar la pérdida de precisión típica de las cuantizaciones de baja bit depth. La plantilla de chat se copia del modelo base (7.756 caracteres, compatible con `--jinja`) y los valores de muestreo por defecto son temperature 0.8, top_p 0.95, top_k 40, min_p 0.0 y repetition_penalty 1.0.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno mediante plantilla ChatML.
-- Generacion de codigo especializado en Three.js, activos 3D GLB y Godot.
-- Soporte de tool calling y function calling con el formato `<tool_call>` de ChatML.
-- Compatible con "thinking mode" (etiquetas think) por herencia de Qwen3.5, aunque no se detalla si el fine-tune lo conserva plenamente.
-- Razonamiento matemático basado en chain-of-thought (el corpus de calibracion incluye gsm8k).
-- Capacidade multilingue limitada: el unico idioma declarado es ingles.
-- Capacidades de vision en la plantilla, no confirmadas en el fine-tune.
-- Ejecucion local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Generación de texto en inglés y de código relacionado con Three.js y activos GLB.
+- Generación asistida de código para escenas 3D y flujos de trabajo con Three.js.
+- Conversaciones multi-turno mediante plantilla ChatML (Qwen / Thinking-Ready).
+- Soporte de tool calling y function calling según la plantilla de prompt documentada.
+- Compatibilidad con etiquetas think del modelo base para modos de razonamiento.
+- Compatibilidad de despliegue con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Idiomas: exclusivamente inglés según los metadatos del repositorio.
 
 ## Casos de uso
-
-- Generacion de escenarios 3D en Three.js: el modelo puede producir codigo de escena, iluminacion y animacion para aplicaciones web 3D, refinado con su entrenamiento sobre el dataset ThreeJS-3D-GLB-Assets.
-- Integracion de activos GLB en pipelines de aplicaciones web: generacion de codigo de carga, gestion de materiales y control de animaciones en un visor Three.js.
-- Scripting para Godot: generacion de scripts GDScript para importar y manipular activos 3D, aprovechando el etiquetado Godot del modelo.
-- Asistente de codigo local para desarrolladores: al estar en GGUF IQ4_XS, se puede ejecutar offline en una workstation con GPU de consumo via Ollama o LM Studio, sin enviar codigo a la nube.
-- Agente de automatizacion con tool calling: el soporte de `<tool_call>` permite construir agentes que invocan funciones externas (por ejemplo, generadores de mallas, validadores de glTF) en cadenas multi-paso.
-- Prototipado rapido de demos 3D: generacion de archivos HTML+JS completos con Three.js para validar una idea en minutos, ejecutables en el navegador.
-- Ensenanza de desarrollo 3D: explicaciones y ejemplos de codigo de Three.js y GLB para estudiantes, con ejecucion local sin coste de API.
+- Generación de escenas Three.js: el modelo produce fragmentos de código JavaScript que cargan y visualizan modelos GLB en el navegador, aprovechando el ajuste específico sobre ThreeJS-3D-GLB-Assets para tareas repetitivas de carga de activos.
+- Automatización de pipelines de assets 3D: integración con scripts que transforman GLB o Godot y generan código de integración a partir de descripciones textuales.
+- Asistente de desarrollo en local: despliegue con Ollama o LM Studio en la estación de trabajo del desarrollador para sugerencias de código Three.js sin enviar datos a servicios externos.
+- Prototipado de visores 3D: generación rápida de páginas HTML mínimas con Three.js que cargan un GLB concreto, útiles para validación visual temprana.
+- Integración con Godot: consultas en inglés sobre fragmentos de código y convenciones de importación de GLB, usando la ventana de contexto disponible en la cuantización.
+- Pruebas de tool calling: validación de llamadas a funciones con bucle agente en entornos de investigación, con la plantilla de herramientas documentada en la model card.
+- Evaluación de cuantización en entornos de bajos recursos: comparativa de la variante IQ4_XS frente a Q8_0, Q6_K, Q5_K_M y Q4_K_M publicada en el repositorio hermano, útil para medir la degradación de precisión.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de la cuantizacion referencia las cifras del modelo base Qwen/Qwen3.5-4B mediante una imagen externa, pero no se proporcionan numeros tabulados en el texto disponible.
+No se han publicado resultados de benchmarks en la información disponible para esta cuantización. La model card enlaza la figura de benchmarks de Qwen/Qwen3.5-4B como referencia previa a la cuantización, pero no se proporcionan cifras numéricas concretas en el repositorio.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en torno a 2,5-3 GB en IQ4_XS, dado el tamano del repo de 2,7 GB y 4,54B de parametros.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (por ejemplo, RTX 3050/4060, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, en GPU con 4 GB o mas; en tarjetas de 8 GB o mas se puede ampliar el contexto con facilidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (todos citados por el autor de la cuantizacion).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial; el tamaño del repositorio es de 2,7 GB y la cuantización IQ4_XS reduce el peso de forma aproximada a la mitad respecto a un Q8_0 equivalente.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del modelo cuantizado, caben en GPU de consumo con al menos 4 GB de VRAM disponible; en GPU profesionales como A100 o H100 se puede ejecutar con alta velocidad de generación.
+- Cabe en GPU de consumo: sí, con cuantización IQ4_XS, en tarjetas con VRAM suficiente para el archivo y el contexto elegido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, según la propia model card.
+- Latencia y throughput estimados: no disponible; dependen del hardware y de la longitud de contexto configurada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ggufvault/Qwen3.5-4B-GLB-3D-Coder-i1-GGUF | 4,54B | no disponible | Apache 2.0 | GGUF IQ4_XS | Cuantizacion iMatrix del fine-tune 3D de ccore |
-| ccore/Qwen3.5-4B-GLB-3D-Coder | no disponible | no disponible | Apache 2.0 | safetensors/transformers | Modelo base del fine-tune |
-| Qwen/Qwen3.5-4B | no disponible | no disponible | Apache 2.0 | safetensors/transformers | Modelo general de la familia Qwen3.5, sin especializacion 3D |
+| ggufvault/Qwen3.5-4B-GLB-3D-Coder-i1-GGUF | 4,54B | no disponible | Código 3D/Three.js/GLB | apache-2.0 | GGUF, iMatrix IQ4_XS |
+| ggufvault/Qwen3.5-4B-GLB-3D-Coder-GGUF | no disponible | no disponible | Código 3D/Three.js/GLB | apache-2.0 | GGUF con Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| ccore/Qwen3.5-4B-GLB-3D-Coder | no disponible | no disponible | Código 3D/Three.js/GLB | apache-2.0 | Pesos originales |
+| Qwen/Qwen3.5-4B | no disponible | no disponible | Modelo generalista multiuso | apache-2.0 | Pesos originales |
 
 ## Limitaciones y advertencias
-
-- El modelo solo declara soporte de ingles; su uso en castellano no esta validado.
-- No se dispone de informacion sobre la longitud de contexto soportada, lo que dificulta dimensionar tareas de codigo con ficheros grandes.
-- La cuantizacion IQ4_XS introduce perdida de precision frente al modelo base, especialmente relevante en tareas de generacion de codigo y tool calling.
-- La generacion de codigo 3D y activos GLB puede requerir validacion humana, ya que los formatos glTF/GLB tienen reglas estrictas y el modelo puede alucinar propiedades o anidamientos incorrectos.
-- Aunque la plantilla incluye bloques de vision, el fine-tune esta orientado a texto y codigo; no hay confirmacion de capacidades multimodales.
-- Licencia Apache 2.0: permite uso comercial con atribucion; no obstante, conviene revisar los terminos del modelo base Qwen/Qwen3.5-4B si se pretende redistribuir.
-- El repositorio tiene 0 descargas y 0 likes: no hay validacion comunitaria ni evidencia empirica de calidad en el momento de la consulta.
-- La model card menciona una nota de advertencia que el autor recomienda leer y que no se ha incluido en la informacion disponible.
+- Idioma: el repositorio declara exclusivamente inglés; el rendimiento en castellano no está respaldado por los metadatos.
+- Sesgos: no hay información sobre evaluación de sesgos en la model card.
+- Riesgo de alucinación: el modelo base y la cuantización no tienen estudios publicados de fiabilidad; conviene verificar el código generado de Three.js y GLB antes de usarlo en producción.
+- Restricciones de licencia: apache-2.0, sin restricciones conocidas para uso comercial; deben cumplirse los términos del modelo base.
+- La cuantización IQ4_XS introduce pérdida de precisión respecto a los pesos originales; la model card recomienda Q8_0, Q6_K, Q5_K_M o Q4_K_M en el repositorio hermano si se requiere mayor fidelidad.
+- La longitud de contexto no está publicada en este repositorio; debe consultarse el modelo base para planificar usos con contexto largo.
+- La plantilla de chat Jinja incluye lógica de manejo de imágenes y vídeos heredada del modelo base, pero no se confirma que esta variante tenga capacidades multimodales operativas.
 
 ## Enlaces
-
-- Hugging Face del modelo: https://huggingface.co/ggufvault/Qwen3.5-4B-GLB-3D-Coder-i1-GGUF
-- Modelo base fine-tuneado: https://huggingface.co/ccore/Qwen3.5-4B-GLB-3D-Coder
-- Modelo original Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Cuantizaciones K-Quants estandar: https://huggingface.co/ggufvault/Qwen3.5-4B-GLB-3D-Coder-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-4B-GLB-3D-Coder-i1-GGUF
+- Repositorio hermano con cuantizaciones Q8_0/Q6_K/Q5_K_M/Q4_K_M: https://huggingface.co/ggufvault/Qwen3.5-4B-GLB-3D-Coder-GGUF
+- Modelo base: https://huggingface.co/ccore/Qwen3.5-4B-GLB-3D-Coder
+- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset de entrenamiento: https://huggingface.co/datasets/ccore/ThreeJS-3D-GLB-Assets
-- Imagen de benchmarks del modelo base: https://qianwen-res.oss-accelerate-overseas.aliyuncs.com/Qwen3.5/Figures/qwen3.5_small_size_score.png
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

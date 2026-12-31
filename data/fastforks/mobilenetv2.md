@@ -2,106 +2,123 @@
 
 ## Resumen
 
-MobileNetV2 es una arquitectura de red neuronal convolucional para clasificación de imágenes publicada originalmente por Sandler et al. en 2018. Este repositorio de Hugging Face, `fastforks/mobilenetv2`, no contiene pesos propios: es una model card que documenta la integración del modelo original (procedente de `torchvision`) dentro del framework `fastforks`, desarrollado por el usuario kleinicke. El modelo resuelve la tarea de clasificación de imágenes sobre ImageNet-1k, devolviendo logits para las 1000 clases del dataset ILSVRC 2012.
+`fastforks/mobilenetv2` es un repositorio de tipo model card que distribuye, a través de la librería `fastforks`, el clasificador de imágenes MobileNetV2 original (Sandler et al., 2018) con pesos preentrenados en ImageNet-1k y extraídos de `torchvision`. No aloja los pesos en Hugging Face: el repositorio contiene la tarjeta con enlaces a los archivos originales de PyTorch y sus hashes SHA-256 para verificación. La variante disponible es `mobilenet_v2.tv2_in1k@1`.
 
-La relevancia de esta ficha no reside en el modelo en sí —MobileNetV2 es una arquitectura consolidada desde 2018— sino en la infraestructura que lo envuelve: `fastforks` proporciona backends alternativos (`portable` y `kernels`) con kernels CUDA propios que aceleran la inferencia. Según las mediciones del autor, el backend `kernels` reduce el tiempo de inferencia a 0,439 ms frente a los 3,60 ms del código original en fp32, lo que supone una aceleración de 8,2x sobre una RTX 5060 Ti.
+MobileNetV2 es una red convolucional ligera basada en bloques de residuos invertidos con cuellos de botella lineales, pensada para inferencia en dispositivos con recursos limitados. En este caso, `fastforks` añade backends propios (`portable` y `kernels`) que reimplementan la ejecución sobre CUDA y compiten en latencia con el código original de PyTorch. Es relevante porque ofrece una forma reproducible de ejecutar un clasificador estándar de 224x224 con aceleración por kernels CUDA y verificación de paridad numérica frente a la implementación de referencia.
 
-El modelo opera con entrada fija de 224x224 píxeles RGB y una única variante de pesos (`mobilenet_v2.tv2_in1k@1`) con hash SHA-256 verificado. La licencia del código es BSD-3-Clause, aunque el autor no declara una licencia separada para los pesos.
+La tarea es clasificación de imagen única en las 1000 clases de ImageNet-1k, con salida de logits. La licencia del código es BSD-3-Clause, mientras que la licencia de los pesos no está declarada de forma independiente por los autores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con inverted residuals y linear bottlenecks (MobileNetV2, Sandler et al. 2018) |
+| Arquitectura | CNN MobileNetV2 (residuos invertidos, cuellos de botella lineales) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada fija 224x224) |
-| Tipos de cuantizacion | fp32, fp16 (soportados por los backends portable y kernels) |
-| Idiomas soportados | no aplica (clasificacion de imagenes) |
-| Licencia | Codigo BSD-3-Clause; pesos sin licencia separada declarada (el autor asume BSD-3-Clause) |
-| Formato de pesos | `.pth` (PyTorch), descargado desde download.pytorch.org |
+| Longitud de contexto | no aplica; entrada fija de 224x224 px |
+| Tipos de cuantizacion | fp16 y fp32 (medidos); no se documentan otros formatos |
+| Idiomas soportados | no disponible (modelo de visión, sin idioma) |
+| Licencia | Código BSD-3-Clause; licencia de pesos no declarada por los autores (la tarjeta cita `see-model-card`) |
+| Formato de pesos | `.pth` (PyTorch) descargado desde `download.pytorch.org`; no hay safetensors ni GGUF |
+| Variante | `mobilenet_v2.tv2_in1k@1` |
+| Backends | `portable` y `kernels` (CUDA) |
+| Hardware probado | RTX 5060 Ti 16 GB (sm_120), CUDA |
+| Dataset de entrenamiento | ImageNet-1k (ILSVRC 2012 classification) |
+| Salida | Logits de 1000 clases |
 
 ## Arquitectura y entrenamiento
 
-MobileNetV2 es una red convolucional disenada para eficiencia computacional en dispositivos con recursos limitados. Su bloque principal es el inverted residual con linear bottleneck: expande canales con una convolucion 1x1, aplica una depthwise convolution 3x3 y proyecta de vuelta con otra 1x1, eliminando la no linealidad en la proyeccion final para preservar informacion. Esta estructura reduce el coste computacional y el numero de parametros frente a convoluciones estandar.
+MobileNetV2 propone bloques de residuos invertidos: expanden la representación con una convolución 1x1, aplican una convolución en profundidad 3x3 y proyectan de vuelta con otra 1x1 sin no linealidad (cuello de botella lineal), preservando información en dimensiones bajas. El diseño reduce operaciones y parámetros frente a convoluciones estándar, lo que lo hace adecuado para despliegue en dispositivos con presupuesto reducido.
 
-Los pesos incluidos corresponden al checkpoint `mobilenet_v2-7ebf99e0.pth` de `torchvision`, entrenado sobre ImageNet-1k (ILSVRC 2012). No se documentan en la informacion disponible detalles sobre el numero exacto de tokens de entrenamiento, composicion del dataset mas alla de ImageNet-1k, ni si se aplicaron tecnicas de RLHF o ajuste fino posterior. La innovacion destacable de esta integracion es el backend `kernels`, que implementa kernels CUDA propios (`cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`) para acelerar la inferencia, con verificacion de paridad frente al codigo original (error absoluto maximo <= 0,002 en CPU fp32 y error medio <= 0,02 en GPU fp16).
+Los pesos proceden de `torchvision` (`mobilenet_v2.tv2_in1k`, archivo `mobilenet_v2-7ebf99e0.pth`). No se documentan detalles adicionales del preentrenamiento (número de épocas, recetas de aumento de datos, uso de destilación o regularización) en la información disponible. `fastforks` no reentrena el modelo: reimplementa la ejecución en sus backends propios (`portable` y `kernels`, con kernels CUDA como `cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`, `torch_resize` y `dw_conv`) y verifica paridad numérica frente a la salida del código original (en CPU fp32, diferencia máxima ≤ 0,002; en GPU fp16, error medio ≤ 0,02 y p99 ≤ 0,08 sobre los logits).
 
 ## Capacidades
 
-- Clasificacion de imagenes RGB en 1000 clases de ImageNet-1k, devolviendo logits.
-- Inferencia en precision fp32 y fp16.
-- Tres backends de ejecucion: `portable` (implementacion portable), `kernels` (kernels CUDA propios) y seleccion automatica via `mode="auto"`.
-- Verificacion de integridad de pesos mediante SHA-256.
-- Soporte de `torch.compile` y exportacion a TensorRT (documentado en las mediciones del autor).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un clasificador de imagenes puro.
-- No dispone de modo thinking, vision generativa ni audio.
+- Clasificación de imagen en las 1000 clases de ImageNet-1k con salida de logits y método para obtener el top-5.
+- Preprocesado fijado: redimensionado por el lado corto a 232 px y recorte central a 224x224 RGB.
+- Ejecución en GPU con precisión fp16 por defecto y fp32 opcional.
+- Dos backends seleccionables: `portable` (implementación portable de PyTorch) y `kernels` (kernels CUDA propios), con modo `auto` que elige `kernels` cuando puede ejecutarse.
+- Integración con `torch.compile` y exportación a ONNX con construcción de motor TensorRT documentadas.
+- No soporta tool calling, agentes, generación de texto, visión general ni capacidades multilingües: es un clasificador de imagen por lotes unitarios.
 
 ## Casos de uso
 
-- Clasificacion de imagenes en produccion con requisitos de baja latencia: el backend `kernels` alcanza 0,439 ms por inferencia en una RTX 5060 Ti, adecuado para pipelines que procesan imagenes en tiempo real.
-- Preprocesado en sistemas de vision por computador: usar los logits de ImageNet-1k como features o etiquetas preliminares antes de un modelo mas especializado.
-- Filtrado y organizacion automatica de fototecas: clasificar imagenes por categoria (animales, objetos, escenas) para indexacion o busqueda.
-- Moderacion de contenido basica: detectar categorias de imagen relevantes en flujos de subida de contenido, combinado con otras senales.
-- Benchmarking de infraestructura: el modelo sirve como carga de trabajo ligera para medir rendimiento de GPUs, backends de inferencia o compiladores (torch.compile, TensorRT).
-- Prototipado rapido en investigacion: validar pipelines de clasificacion con un modelo consolidado y pesos verificados antes de escalar a arquitecturas mayores.
-- Despliegue en entornos con memoria limitada: el consumo pico registrado es de 43 MiB asignados en el backend portable, lo que permite ejecucion en GPUs de gama baja.
+- Moderación de contenido en pipelines de imágenes: clasificar automáticamente fotografías subidas por usuarios en clases de ImageNet y filtrar categorías no permitidas antes de almacenarlas o publicarlas.
+- Clasificación de producto en catálogos de comercio electrónico: usar las clases de ImageNet como etiquetado preliminar de fotos de producto para enrutar a revisión humana o a taxonomías internas.
+- Organización automática de galerías fotográficas: etiquetar lotes de imágenes con top-5 y agrupar por clase de forma heurística; el coste computacional es bajo (menos de 1 ms por imagen en `kernels`).
+- Validación de pipelines de visión en CI: servir como referencia rápida de clasificación con paridad numérica comprobada frente a `torchvision`, útil para detectar regresiones al actualizar librerías CUDA o drivers.
+- Prototipado de sistemas de análisis visual en borde: el diseño ligero de MobileNetV2 permite embebieron en dispositivos con GPU integrada o inferencia en fp16, clasificando frames o capturas puntuales.
+- Detección de imágenes fuera de dominio: usar la distribución de logits y la confianza del top-1 como señal para descartar entradas que no pertenecen a ninguna categoría clara antes de un clasificador específico.
+- Benchmark de kernels CUDA: comparar el rendimiento y la precisión del backend `kernels` frente a `portable`, `torch.compile` y TensorRT en RTX 5060 Ti para decidir el despliegue.
 
 ## Benchmarks y rendimiento
 
-Resultados de precision sobre ImageNet-1k val (5000 imagenes aleatorias), top-1 / top-5 en porcentaje:
+Precisión en ImageNet-1k val (5000 imágenes aleatorias, top-1 / top-5 %):
 
 | Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|
 | `mobilenet_v2.tv2_in1k` | 73,72 / 91,16 | 73,72 / 91,14 | 73,88 / 91,20 | 73,82 / 91,18 | 73,88 / 91,18 |
 
-Rendimiento de inferencia (224x224, RTX 5060 Ti 16 GB, sm_120):
+Latencia y memoria en clasificación con entrada sintética 224x224 (RTX 5060 Ti 16 GB, sm_120):
 
-| Metrica | Original fp32 | Original | Portable | Kernels | torch.compile | TensorRT fp16 |
+| Modelo | Entrada | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Aceleración kernels vs portable | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|---|---|---|
+| `mobilenet_v2.tv2_in1k` | 224x224 | 3,60 | 5,14 | 0,697 | 0,457 | 7,9x | 1,5x | 73 / 92 | 43 / 72 |
+
+Arranque y primera llamada:
+
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
 |---|---|---|---|---|---|---|
-| Tiempo (ms) | 3,60 | 5,14 | 2,95 | 0,439 | 1,82 | 0,261 |
-| Memoria pico asignada (MiB) | 54 | 43 | 43 | 75 | 77 | 76 |
+| `mobilenet_v2.tv2_in1k` | 1,23 | 0,74 | 0,80 | 1,65 | 0,35 | 0,04 |
 
-Aceleracion del backend `kernels`: 8,2x frente al original fp32 y 6,7x frente al backend portable. Tiempo de carga: 1,23 s (original), 0,11 s (portable), 1,51 s (kernels). Primera llamada: 1,65 s (original), 0,03 s (portable), 0,05 s (kernels).
+`torch.compile` y TensorRT:
+
+| Modelo | Entrada | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Preparación compile (s) | Preparación ONNX + engine (s) |
+|---|---|---|---|---|---|---|---|
+| `mobilenet_v2.tv2_in1k` | 224x224 | 0,697 | 1,82 | 0,261 | 0,457 | 6,56 | 16,3 |
+
+Memoria pico (alloc / reserved, MiB) con TensorRT: 76 / 84 (motor + torch). En `compile`: 77 / 92.
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K) por tratarse de un modelo de clasificación de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 43-75 MiB de memoria pico asignada segun backend (medido en RTX 5060 Ti 16 GB).
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA reciente; el backend `kernels` requiere una arquitectura con kernel precompilado disponible (se descarga desde `fastforks/kernels` en el primer uso).
-- Cabe en GPU consumer: si, incluidas GPUs de gama baja; el modelo es extremadamente ligero.
-- Opciones de despliegue: `fastforks` (backends `portable` y `kernels`), `torch.compile`, exportacion a ONNX y TensorRT.
-- Latencia: 0,261 ms con TensorRT fp16, 0,439 ms con kernels, 1,82 ms con torch.compile, 2,95 ms con portable (todas medidas en RTX 5060 Ti).
-- Requisito adicional: el backend `kernels` necesita un driver NVIDIA reciente y lanza `BackendUnavailableError` si no hay kernel para la arquitectura, sin fallback silencioso.
+- VRAM: el pico asignado es de 43 MiB con el backend `kernels` y 73 MiB con `portable` en RTX 5060 Ti; la memoria reservada llega a 72-92 MiB. Es un modelo que cabe en cualquier GPU mínima con CUDA.
+- GPU recomendadas: cualquier NVIDIA con soporte CUDA reciente; los kernels propios requieren un binario precompilado para la arquitectura (descargado de `fastforks/kernel-libs`). RTX 5060 Ti 16 GB es el hardware de referencia medido.
+- Consumer GPU: sí, cabe en GPU de gama baja y también es ejecutable en CPU en fp32.
+- Despliegue: `pip install fastforks` con `classification.load("mobilenet_v2.tv2_in1k")`; el backend `kernels` usa kernels CUDA propios y el `portable` usa PyTorch. Se documentan `torch.compile` y exportación a ONNX + TensorRT. No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI, que están orientados a LLM.
+- Latencia y throughput: 0,457 ms por imagen con `kernels`, 0,697 ms con `portable` y 0,261 ms con TensorRT fp16 en la configuración medida; la primera llamada con `kernels` es de 0,04 s.
+- Si no hay kernel precompilado para la arquitectura de la GPU, el backend `kernels` lanza `BackendUnavailableError` y no realiza fallback silencioso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Top-1 ImageNet | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MobileNetV2 (esta ficha) | no disponible | 224x224 | 73,72 % | BSD-3-Clause (codigo) | Hugging Face (card) + torchvision |
-| MobileNetV3 | no disponible | 224x224 | no disponible en la informacion | BSD-3-Clause (torchvision) | torchvision |
-| ResNet-50 | no disponible | 224x224 | no disponible en la informacion | BSD-3-Clause (torchvision) | torchvision |
-| EfficientNet-B0 | no disponible | 224x224 | no disponible en la informacion | BSD-3-Clause (torchvision) | torchvision |
+| Modelo | Tipo | Parámetros | Entrada | Top-1 ImageNet (referencia) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `fastforks/mobilenetv2` (`mobilenet_v2.tv2_in1k`) | CNN MobileNetV2 | no disponible en la ficha | 224x224 fija | 73,72 % (medido fp16/fp32 original) | Código BSD-3-Clause; pesos sin licencia explícita | Hugging Face (solo tarjeta) + `download.pytorch.org` |
+| `torchvision.models.mobilenet_v2` | CNN MobileNetV2 | no disponible en la ficha | 224x224 | 73,72 % | BSD-3-Clause (código) | `torchvision` (referencia original) |
+| MobileNetV3 (torchvision) | CNN con búsqueda de arquitectura | no disponible en la ficha | 224x224 | no disponible en esta ficha | BSD-3-Clause (código) | `torchvision` |
+| ResNet-50 (torchvision) | CNN residual | no disponible en la ficha | 224x224 | no disponible en esta ficha | BSD-3-Clause (código) | `torchvision` |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada; la comparativa se limita a la categoria (clasificadores de imagen ligeros de torchvision) y a la licencia.
+La ficha no incluye datos de los comparables más allá de lo indicado; la única comparación con números disponibles es la precisión del propio MobileNetV2 frente a la implementación original de PyTorch.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es solo una model card. Los pesos se descargan desde `download.pytorch.org` y se verifican por SHA-256.
-- La licencia de los pesos no esta declarada de forma separada por los autores; el autor de la card asume BSD-3-Clause a partir del codigo, lo que debe verificarse antes de uso comercial.
-- El modelo solo clasifica en las 1000 clases de ImageNet-1k; no generaliza a categorias fuera de ese conjunto.
-- Entrada fija de 224x224: no admite resoluciones variables sin preprocesado adicional (resize lado corto 232 y center-crop).
-- Riesgo de sesgos heredados de ImageNet-1k en la representacion de clases y en el rendimiento por categoria.
-- No soporta texto, audio, tool calling ni razonamiento multi-paso.
-- El backend `kernels` depende de kernels precompilados por arquitectura de GPU; en arquitecturas no cubiertas falla explicitamente.
-- Las mediciones de rendimiento proceden de una unica GPU (RTX 5060 Ti) y pueden no extrapolarse a otros hardware.
-- El paquete `fastforks` se describe como de uso en investigacion; conviene revisar sus terminos antes de produccion.
+- El repositorio no contiene pesos: solo la tarjeta, los enlaces y los hashes SHA-256. La descarga depende de `download.pytorch.org` y de `fastforks/kernel-libs`.
+- Los pesos no tienen licencia declarada por los autores; la tarjeta asume BSD-3-Clause a partir del código. Antes de un uso comercial hay que verificar la licencia de los archivos de pesos en origen.
+- Modelo de clasificación de 1000 clases de ImageNet: no genera texto, no hace detección de objetos con cajas, no genera descripciones ni procesa múltiples imágenes por muestra en la interfaz documentada.
+- Entrada fija de 224x224 tras redimensionado a 232 px por el lado corto y recorte central; las partes de la imagen fuera del recorte se descartan.
+- Precisión de ~73,7 % top-1, con confusiones esperables en clases finas y sensibilidad a dominio desplazado (el modelo está entrenado en ImageNet-1k y puede degradarse en imágenes médicas, satelitales o de redes sociales).
+- El backend `kernels` requiere un binario precompilado para la arquitectura de la GPU y un driver NVIDIA reciente; si no está disponible lanza `BackendUnavailableError`.
+- Los benchmarks se midieron en una RTX 5060 Ti 16 GB con versiones concretas de PyTorch y `fastforks`; los tiempos pueden variar en otros equipos.
+- El uso de fp16 en GPU es el modo por defecto y no se garantiza paridad numérica exacta con fp32 (errores medios ≤ 0,02 y p99 ≤ 0,08 en los logits).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fastforks/mobilenetv2
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels backend: https://hugithub.com/kleinicke/fastforks (ver nota) — enlace real: https://huggingface.co/fastforks/kernels
-- Codigo original (torchvision, commit fijado): https://github.com/pytorch/vision/blob/1f1a920d685d46dfbe187934b785b7ecb7a182f2/LICENSE
-- Pesos: https://download.pytorch.org/models/mobilenet_v2-7ebf99e0.pth
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/mobilenetv2/card.toml
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Pesos originales: https://download.pytorch.org/models/mobilenet_v2-7ebf99e0.pth
+- Código `fastforks`: https://github.com/kleinicke/fastforks
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/mobilenetv2/card.toml
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Código original `torchvision`: https://github.com/pytorch/vision (commit `1f1a920d685d46dfbe187934b785b7ecb7a182f2`)
+- Licencia de `torchvision`: https://github.com/pytorch/vision/blob/1f1a920d685d46dfbe187934b785b7ecb7a182f2/LICENSE

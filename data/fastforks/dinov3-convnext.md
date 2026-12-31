@@ -2,102 +2,100 @@
 
 ## Resumen
 
-DINOv3 ConvNeXt es una familia de backbones convolucionales de extracción de características visuales desarrollada por Meta (FAIR) y publicada en 2025 como parte de la línea DINOv3. Estos modelos se obtienen mediante destilación del profesor DINOv3 ViT-7B sobre arquitecturas ConvNeXt en cuatro escalas (tiny, small, base y large), con el objetivo de ofrecer características visuales densas y de alta calidad con un coste computacional mucho menor que el del transformer de referencia. El repositorio `fastforks/dinov3-convnext` es una model card de integración: no aloja pesos, sino que documenta cómo descargar, verificar y ejecutar los pesos oficiales de Meta a través de la librería fastforks.
+DINOv3 ConvNeXt (fastforks) es un paquete de integración, publicado por el usuario fastforks, que permite ejecutar en PyTorch las cuatro variantes ConvNeXt de DINOv3 (tiny, small, base y large) desarrolladas por Meta en 2025. Estas variantes son redes convolucionales destiladas del profesor DINOv3 ViT-7B y están pensadas para extracción de características de imagen: devuelven mapas densos de características a rejilla (stride 32) y un vector global poolado a partir de una única imagen RGB.
 
-El modelo resuelve el problema de obtener representaciones visuales de propósito general (dense patch features y un vector pooled por imagen) sin necesidad de fine-tuning supervisado, útiles como backbone en segmentación, detección, recuperación de imágenes o clasificación con pocas etiquetas. Frente al ViT-7B original, las variantes ConvNeXt reducen drásticamente los requisitos de memoria y latencia, manteniendo la señal del profesor gracias a la destilación. La integración de fastforks añade backends optimizados (`portable` y `kernels`) con verificación de integridad por SHA-256.
+El repositorio no aloja pesos: es únicamente una model card con metadatos, hashes SHA-256 y enlaces a los checkpoints originales de Meta en Hugging Face, que están sujetos a acceso restringido (gated). El valor de fastforks es de ingeniería: ofrece backends `portable` y `kernels` con implementaciones optimizadas, mediciones de latencia y memoria, y verificación de integridad de los pesos descargados.
 
-La relevancia actual reside en que ofrece una alternativa convolucional eficiente a los backbones ViT de DINOv3, con soporte para imágenes de resolución arbitraria (probado hasta 3000x4000 píxeles) y con licencia DINOv3 que permite uso comercial bajo condiciones de atribución. El pipeline declarado es `image-feature-extraction` y las salidas son `last_hidden_state` y `pooler_output`.
+Es relevante para desarrolladores que necesitan un backbone convolucional moderno de DINOv3 —con buena relación calidad/coste frente a ViT— en pipelines de visión por computador, y que quieran medir y controlar el rendimiento en GPU de consumo (los datos publicados se obtuvieron en una RTX 5060 Ti de 16 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt (CNN) destilada del profesor DINOv3 ViT-7B; extracción de características con features de rejilla stride-32 y token pooled |
-| Parametros totales | no disponible (cuatro variantes: tiny, small, base, large; cifras por variante no publicadas en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen de cualquier tamaño H x W >= 1 (probado hasta 3000x4000) |
-| Tipos de cuantizacion | fp32 y fp16 documentados en las pruebas; otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | DINOv3 License (LicenseRef-DINOv3-License); uso comercial permitido con atribución y condiciones |
-| Formato de pesos | safetensors (`model.safetensors`), pesos oficiales alojados en los repos de Meta |
+| Arquitectura | ConvNeXt (red convolucional pura), destilada de DINOv3 ViT-7B |
+| Parametros totales | No disponible de forma explícita; variantes tiny, small, base y large |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen de cualquier H x W >= 1 (redimensionada o con padding dentro del modelo); probado hasta 3000x4000 |
+| Tipos de cuantizacion | No disponible (las mediciones publicadas usan fp16) |
+| Idiomas soportados | No aplica (modelo de visión) |
+| Licencia | DINOv3 License (LicenseRef-DINOv3-License), con atribución y condiciones; acceso restringido en Hugging Face |
+| Formato de pesos | safetensors (`model.safetensors`), en los repositorios originales de Meta |
 
 ## Arquitectura y entrenamiento
 
-La familia emplea arquitecturas ConvNeXt en cuatro escalas (tiny, small, base y large), destiladas del profesor DINOv3 ViT-7B. El entrenamiento es auto-supervisado sobre LVD-1689M, un conjunto de 1.689 millones de imágenes curadas a partir de imágenes públicas de Instagram, según el paper de DINOv3. Los pesos destilados no se publican como dataset, pero el proceso sigue la metodología DINOv3. La salida combina características densas de parches con una rejilla de stride 32 y un vector pooled por imagen, lo que facilita su uso como backbone en tareas densas y de clasificación.
+Las cuatro variantes (tiny, small, base, large) son arquitecturas ConvNeXt, es decir, redes convolucionales con bloques residuales invertidos y normalización tipo LayerNorm, sin atención. Se obtuvieron por destilación del modelo profesor DINOv3 ViT-7B de Meta sobre el conjunto LVD-1689M (1.689 millones de imágenes curadas a partir de imágenes públicas de Instagram), en régimen auto-supervisado. No se publican datos de RLHF ni DPO, al no tratarse de un modelo generativo.
 
-La innovación principal es la destilación de un transformer de 7.000 millones de parámetros hacia CNNs ligeras, conservando la calidad de representación con una fracción del coste. La integración de fastforks añade dos backends: `portable` (implementación compatible) y `kernels` (kernels optimizados publicados en `fastforks/kernels`), con verificación SHA-256 de los pesos descargados. El código base corresponde a Hugging Face Transformers en la versión v5.19.0.
+La salida consta de dos componentes: `last_hidden_state`, que es un mapa denso de características con stride 32, y `pooler_output`, un vector global de imagen. El modelo acepta imágenes de cualquier tamaño (H y W mayores o iguales que 1) y aplica el redimensionado o padding internamente. El paquete de fastforks añade dos backends de ejecución, `portable` y `kernels`, este último con kernels propios; el código original de referencia es el de Hugging Face Transformers v5.19.0.
 
 ## Capacidades
 
-- Extracción de características visuales densas (mapas de parches con stride 32) y vector pooled por imagen.
-- Backbone de propósito general para tareas downstream: segmentación semántica, detección, profundidad, correspondencia densa y recuperación de imágenes.
-- Acepta imágenes de resolución arbitraria (H x W >= 1), redimensionando o rellenando internamente.
-- Soporte de dos backends de ejecución: `portable` y `kernels` (este último con aceleración).
-- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT según la documentación de rendimiento.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking ni procesamiento de audio.
+- Extracción de características densas de imagen (mapas a rejilla con stride 32).
+- Generación de un embedding global de imagen mediante pooling.
+- Procesamiento de imágenes RGB de entrada única, con cualquier resolución desde 1x1 hasta al menos 3000x4000 píxeles.
+- Uso como backbone congelado o para fine-tuning en tareas downstream de visión.
+- Ejecución acelerada en CUDA (PyTorch) con backends `portable` y `kernels`, además de compatibilidad con `torch.compile` y TensorRT según las mediciones de la card.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales de lenguaje.
 
 ## Casos de uso
 
-- Segmentación semántica y de instancias: usar los mapas densos de parches como entrada a cabezas de segmentación ligeras, aprovechando la calidad de las características destiladas del ViT-7B sin el coste de este.
-- Recuperación de imágenes (image retrieval): emplear el `pooler_output` como embedding global para indexar y buscar imágenes por similitud en bases de datos vectoriales.
-- Detección de objetos con pocas etiquetas: congelar el backbone y entrenar solo la cabeza de detección, ya que las características de propósito general reducen la necesidad de datos anotados.
-- Control de calidad industrial: procesar imágenes de alta resolución (hasta 3000x4000 probado) para detectar defectos mediante comparación de características densas entre imágenes de referencia y de producción.
-- Clasificación de imágenes con pocos ejemplos: usar el vector pooled como descriptor en clasificadores lineales o kNN, adecuado cuando no hay presupuesto para fine-tuning completo.
-- Análisis de imágenes médicas o satelitales: la resolución arbitraria de entrada permite trabajar con imágenes de gran tamaño sin recortes agresivos, extrayendo características a distintas escalas.
-- Preprocesamiento en pipelines de visión multimodal: generar embeddings visuales que alimenten modelos de lenguaje multimodal o sistemas de búsqueda visual.
+- Búsqueda y recuperación de imágenes por similitud: el `pooler_output` actúa como embedding global para indexar un catálogo vectorial y recuperar imágenes visualmente cercanas con baja latencia (entre 0,9 y 2,5 ms por imagen a 224x224 con el backend `kernels`).
+- Clasificación de imágenes con backbone congelado: se extraen características y se entrena una cabeza lineal ligera, aprovechando que las variantes small y tiny caben en 100-200 MiB de memoria en inferencia.
+- Segmentación semántica densa: `last_hidden_state` proporciona características por parche a stride 32 que alimentan una cabeza de segmentación o un decodificador tipo U-Net.
+- Detección de objetos y seguimiento: las características ConvNeXt destiladas de DINOv3 sirven como backbone para detectores en pipelines de visión industrial o videovigilancia.
+- Análisis de imágenes de alta resolución (hasta 3000x4000): útil en inspección de documentos, imágenes médicas o satelitales donde los ViT estándar serían costosos; la variante base consume 2,5 GiB de pico en fp16 a esa resolución.
+- Integración en servicios de visión en producción con TensorRT o `torch.compile`: la card incluye mediciones de preparación (compilado y build de motor ONNX/TensorRT) para planificar el arranque en frío.
+- Clustering y análisis de conjuntos de imágenes no etiquetados: los embeddings permiten agrupar y deduplicar millones de imágenes sin etiquetas.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada incluye mediciones de velocidad y memoria, no benchmarks de calidad (MMLU, HumanEval, etc. no aplican a un modelo visual). Se presentan los datos de rendimiento disponibles:
+La card no publica resultados de benchmarks de tareas (exactitud en ImageNet, ADE20K, mAP, etc.). Sí incluye mediciones de inferencia en una RTX 5060 Ti de 16 GB, imagen sintética de 224x224 en fp16:
 
-| Modelo | Tiempo (ms) original fp32 | Original | Portable | Kernels | Aceleración kernels vs original | Memoria pico (MiB, alloc/reserved) portable |
-|---|---|---|---|---|---|---|
-| dinov3-convnext-base | 7,38 | 6,62 | 5,71 | 2,19 | 3,0x | 208 / 232 |
-| dinov3-convnext-large | 10,5 | 6,72 | 5,45 | 3,61 | 1,9x | 419 / 430 |
-| dinov3-convnext-small | 5,97 | 6,62 | 5,42 | 1,98 | no disponible | 134 / 150 |
-| dinov3-convnext-tiny | 2,96 | 3,60 | 3,04 | 1,22 | no disponible | 93 / 108 |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs. original | Memoria pico kernels (MiB asignada / reservada) |
+|---|---|---|---|---|---|
+| dinov3-convnext-tiny | 2,96 (fp32) / 3,60 | 3,15 | 0,878 | – | 59 / 110 |
+| dinov3-convnext-small | 5,97 (fp32) / 6,62 | 5,50 | 1,35 | – | 101 / 152 |
+| dinov3-convnext-base | 7,38 (fp32) / 6,62 | 5,54 | 1,55 | 4,3x | 175 / 214 |
+| dinov3-convnext-large | 10,5 (fp32) / 6,72 | 5,63 | 2,52 | 2,7x | 385 / 432 |
 
-Mediciones sobre entrada sintética de 224x224 en RTX 5060 Ti 16 GB. No se han publicado resultados de benchmarks de calidad (por ejemplo, mAP en detección o mIoU en segmentación) en la información disponible.
+Consumo a resolución 3000x4000 (backend `portable`, fp16): base 2,5 GiB asignada (3,5 reservada); large 3,7 GiB (5,1 reservada); small y tiny 1,9 GiB (2,6 reservada). Tiempos de carga (backend `kernels`): entre 0,15 y 0,30 s; primera llamada: 0,06 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante base consume 208 MiB asignados (232 reservados) en 224x224; la large, 419 MiB (430 reservados); small, 134 MiB; tiny, 93 MiB. Con imágenes de 3000x4000, el pico sube a 2,5 GiB (base), 3,7 GiB (large), 1,9 GiB (small) y 1,9 GiB (tiny) en fp16.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para las variantes pequeñas; para imágenes de alta resolución se recomienda 8 GB o más. Probado en RTX 5060 Ti 16 GB.
-- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs consumer modernas (RTX 3060 en adelante) para resoluciones moderadas.
-- Opciones de despliegue: fastforks con backends `portable` y `kernels`; también es posible usar los pesos con Hugging Face Transformers (v5.19.0) y exportar a ONNX/TensorRT.
-- Latencia: en 224x224, entre 1,22 ms (tiny, kernels) y 3,61 ms (large, kernels); en portable, entre 3,04 ms (tiny) y 5,71 ms (base). El arranque varía entre 0,08 s y 0,85 s según variante y backend.
+- VRAM estimada: entre 59 y 110 MiB pico para tiny, hasta 385/432 MiB pico para large a 224x224 en fp16; a 3000x4000, de 1,9 GiB (tiny/small) a 3,7 GiB (large) asignados, con picos reservados de hasta 5,1 GiB.
+- Cabe holgadamente en GPU de consumo; las mediciones se hicieron en una RTX 5060 Ti de 16 GB y las cifras a 224x224 serían compatibles con GPU de 4-8 GB.
+- GPU de datacenter (A100, H100) no se han documentado en la información disponible, pero son sobradamente suficientes.
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` con librerías de kernels de fastforks, `torch.compile` y exportación a ONNX/TensorRT. No se menciona soporte para llama.cpp, Ollama, vLLM ni TGI, al no ser un modelo de lenguaje.
+- Latencia: 0,88 ms (tiny) a 2,52 ms (large) por imagen a 224x224 con `kernels`, frente a 3,6-6,7 ms en la implementación original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto / resolución | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DINOv3 ConvNeXt (este) | ConvNeXt destilado de ViT-7B | no disponible por variante | imagen arbitraria | DINOv3 License (comercial con condiciones) | pesos oficiales en HF (gated) |
-| DINOv3 ViT-7B (profesor) | ViT | 7.000 M | imagen arbitraria | DINOv3 License | pesos oficiales en HF |
-| DINOv2 ViT (Meta) | ViT | 86M–1.1B según variante | imagen fija (518 px típico) | Apache 2.0 en algunas variantes | pesos públicos en HF |
-| CLIP ViT (OpenAI) | ViT + texto | 86M–632M | 224 px típico | MIT (variantes abiertas) | pesos públicos |
-
-La comparativa se limita a arquitecturas y disponibilidad; no se dispone de datos de calidad comparativa en la información proporcionada.
+| fastforks/dinov3-convnext (tiny/small/base/large) | ConvNeXt destilado de DINOv3 ViT-7B | Cualquier H x W; probado a 3000x4000 | 0,88-2,52 ms por imagen 224x224 (RTX 5060 Ti, kernels) | DINOv3 License (acceso restringido) | Repo card sin pesos; pesos en Meta HF |
+| facebook/dinov3-convnext-*-pretrain-lvd1689m (originales) | ConvNeXt | Igual | Referencia (6,6-6,7 ms a 224x224 en fp16) | DINOv3 License | Hugging Face, gated |
+| DINOv3 ViT (e.g. ViT-7B, profesor) | Vision Transformer | Igual | No disponible en esta información | DINOv3 License | Hugging Face, gated |
+| Otros backbones convolucionales (ResNet, ConvNeXt-V2 de terceros) | CNN | Habitualmente hasta ~1024 px | No disponible comparativo | Variables | Amplia |
 
 ## Limitaciones y advertencias
 
-- Modelo puramente visual: no procesa texto ni lenguaje, por lo que no sirve para tareas de NLP, tool calling ni agentes conversacionales.
-- Sesgos: entrenado sobre imágenes públicas de Instagram (LVD-1689M), lo que puede introducir sesgos geográficos, culturales y demográficos en las representaciones.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las características pueden producir correspondencias erróneas en tareas densas sin validación downstream.
-- Licencia DINOv3: el uso comercial está permitido pero sujeto a atribución y condiciones; es necesario leer el archivo LICENSE.md antes de desplegar en producción. Los pesos están gated en Hugging Face y requieren aceptar la licencia.
-- La model card de fastforks no aloja pesos: es necesario descargar `model.safetensors` manualmente y colocarlo en `FASTFORKS_WEIGHTS_PATH`; fastforks no envía el token de Hugging Face.
-- Resolución de entrada: aunque se acepta cualquier tamaño, el consumo de memoria crece con la resolución; imágenes muy grandes pueden agotar la VRAM en GPUs de gama baja.
-- Idiomas: no disponible, al no ser un modelo de lenguaje.
-- Sin benchmarks de calidad publicados en la información disponible: la idoneidad para tareas concretas debe validarse empíricamente.
+- El repositorio de fastforks no contiene pesos: solo metadatos y enlaces. La descarga debe hacerse manualmente tras aceptar la licencia en Hugging Face y colocar el fichero en la ruta `FASTFORKS_WEIGHTS_PATH`; los errores de carga indican ruta y SHA-256 esperados.
+- La licencia DINOv3 es de tipo "other" con condiciones de atribución; aunque la card indica uso comercial permitido por variante, es imprescindible revisar el texto de la licencia de Meta antes de producción, y el uso de esta integración podría estar marcado como paquete de investigación.
+- El acceso a los pesos originales está restringido (gated) en Hugging Face: sin aceptar la licencia en cada página no es posible descargarlos.
+- Al ser un extractor de características, no genera texto ni responde instrucciones; no debe confundirse con un modelo de lenguaje.
+- Los datos de entrenamiento (LVD-1689M, basado en imágenes públicas de Instagram) no se liberan, lo que impide auditar sesgos del dataset; los sesgos de visión y representación heredados del profesor ViT-7B no se han documentado en esta información.
+- Los benchmarks de exactitud en tareas estándar (ImageNet, ADE20K, detección) no están publicados en la card; las cifras disponibles son solo de latencia y memoria en una GPU concreta (RTX 5060 Ti 16 GB).
+- Las mediciones a resoluciones muy altas (3000x4000) escalan la memoria de forma notable (hasta ~5 GiB reservados en large); no se han documentado pruebas por encima de esa resolución.
+- El backend `portable` tiene un coste de primera llamada mayor (0,32-0,33 s) que `kernels` (0,06 s) y original (0,01-0,02 s), relevante para servicios sensibles al arranque en frío.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/dinov3-convnext
-- Pesos base (Meta): https://huggingface.co/facebook/dinov3-convnext-base-pretrain-lvd1689m
-- Pesos large (Meta): https://huggingface.co/facebook/dinov3-convnext-large-pretrain-lvd1689m
-- Pesos small (Meta): https://huggingface.co/facebook/dinov3-convnext-small-pretrain-lvd1689m
-- Pesos tiny (Meta): https://huggingface.co/facebook/dinov3-convnext-tiny-pretrain-lvd1689m
+- Repo fastforks: https://huggingface.co/fastforks/dinov3-convnext
 - Código fastforks: https://github.com/kleinicke/fastforks
-- Kernels: https://huggingface.co/fastforks/kernels
-- Código original (Transformers v5.19.0): https://github.com/huggingface/transformers
+- Kernels del backend: https://huggingface.co/fastforks/kernel-libs
+- Pesos originales base: https://huggingface.co/facebook/dinov3-convnext-base-pretrain-lvd1689m
+- Pesos originales large: https://huggingface.co/facebook/dinov3-convnext-large-pretrain-lvd1689m
+- Pesos originales small: https://huggingface.co/facebook/dinov3-convnext-small-pretrain-lvd1689m
+- Pesos originales tiny: https://huggingface.co/facebook/dinov3-convnext-tiny-pretrain-lvd1689m
 - Licencia DINOv3: https://huggingface.co/facebook/dinov3-convnext-tiny-pretrain-lvd1689m/blob/10d30274b4d445111e2d5bf75ac93bbd94db274b/LICENSE.md
+- Código original Transformers v5.19.0: https://github.com/huggingface/transformers
+- Hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/features/models/dinov3_convnext/card.toml

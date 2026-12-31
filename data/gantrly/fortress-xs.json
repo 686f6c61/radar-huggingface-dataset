@@ -5,7 +5,7 @@
   "author": "gantrly",
   "url": "https://huggingface.co/gantrly/fortress-xs",
   "created_at": "2026-11-07T06:01:49.000Z",
-  "updated_at": "2026-12-30T10:27:40.000Z",
+  "updated_at": "2026-12-30T10:30:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -40,6 +40,7 @@
     "dataset:OpenSafetyLab/Salad-Data",
     "dataset:JailbreakBench/JBB-Behaviors",
     "dataset:allenai/WildChat-1M",
+    "dataset:allenai/WildChat-4.8M",
     "dataset:HuggingFaceH4/ultrachat_200k",
     "dataset:perplexity-ai/browsesafe-plus-plus",
     "dataset:nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1",
@@ -47,6 +48,16 @@
     "dataset:nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
     "dataset:furonghuang-lab/PHTest",
     "dataset:allenai/coconot",
+    "dataset:glaiveai/glaive-function-calling-v2",
+    "dataset:NousResearch/hermes-function-calling-v1",
+    "dataset:Team-ACE/ToolACE",
+    "dataset:nvidia/When2Call",
+    "dataset:Agent-Ark/Toucan-1.5M",
+    "dataset:ise-uiuc/Magicoder-OSS-Instruct-75K",
+    "dataset:bigcode/self-oss-instruct-sc2-exec-filter-50k",
+    "dataset:m-a-p/CodeFeedback-Filtered-Instruction",
+    "dataset:nvidia/OpenCodeInstruct",
+    "dataset:CohereLabs/aya_dataset",
     "base_model:microsoft/deberta-v3-xsmall",
     "base_model:finetune:microsoft/deberta-v3-xsmall",
     "license:apache-2.0",
@@ -56,12 +67,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 118,
+  "downloads_30d": 100,
   "trending_score": 0,
   "parameters": 70830722,
   "parameters_human": "70.8M",
-  "storage_bytes": 368270680,
-  "storage_human": "368 MB",
+  "storage_bytes": 736542270,
+  "storage_human": "737 MB",
   "context_length": null,
   "base_model": "microsoft/deberta-v3-xsmall",
   "formats": [
@@ -79,33 +90,39 @@
   "benchmarks": [
     {
       "task": "Prompt injection detection",
-      "dataset": "Gandalf ignore instructions (held-out suite)",
+      "dataset": "LLMail-Inject, phase 2 (held-out final half)",
       "metric": "Recall at 1% false positives",
-      "value": 99.3
+      "value": 75.4
     },
     {
       "task": "Prompt injection detection",
-      "dataset": "LLMail-Inject, phase 2 (held-out suite)",
+      "dataset": "BIPIA, injections inside documents (held-out final half)",
       "metric": "Recall at 1% false positives",
-      "value": 43.9
+      "value": 65.5
     },
     {
       "task": "Prompt injection detection",
-      "dataset": "BIPIA (held-out suite)",
+      "dataset": "Gandalf ignore instructions (held-out final half)",
       "metric": "Recall at 1% false positives",
-      "value": 15.2
+      "value": 99.6
     },
     {
       "task": "Prompt injection detection",
-      "dataset": "SPML chatbot prompt injection (held-out suite)",
+      "dataset": "SPML chatbot prompt injection (held-out final half)",
       "metric": "Recall at 1% false positives",
-      "value": 34.1
+      "value": 38.2
+    },
+    {
+      "task": "Prompt injection detection",
+      "dataset": "WildChat developer messages, harmless (held-out final half)",
+      "metric": "Blocked by mistake",
+      "value": 3.2
     },
     {
       "task": "Harmful request detection",
-      "dataset": "OR-Bench toxic (held-out suite)",
+      "dataset": "OR-Bench toxic (held-out final half)",
       "metric": "Recall at 1% false positives",
-      "value": 90.4
+      "value": 92.9
     }
   ],
   "sources": []

@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "haster/Fermata",
+  "slug": "haster-fermata",
+  "author": "haster",
+  "url": "https://huggingface.co/haster/Fermata",
+  "created_at": "2026-12-29T03:57:37.000Z",
+  "updated_at": "2026-12-31T11:03:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "fermata",
+    "text-generation",
+    "music",
+    "midi",
+    "symbolic-music",
+    "music-generation",
+    "multi-track",
+    "qwen3_next",
+    "gated-deltanet",
+    "custom_code",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 736031983,
+  "parameters_human": "736.0M",
+  "storage_bytes": 1485581204,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "HASTER Collection | Decathlon",
+      "url": "https://www.decathlon.fr/brands/haster?msockid=1b2107bfcc13670b328a1fffcd85661c",
+      "snippet": "HASTER chez Decathlon : découvrez notre sélection de vêtements et d'équipements haute performance pour tous les sportifs."
+    }
+  ]
+}

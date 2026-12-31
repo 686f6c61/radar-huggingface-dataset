@@ -5,7 +5,7 @@
   "author": "fumetodev",
   "url": "https://huggingface.co/fumetodev/fumetotranslate-manga-japanese-to-indonesian",
   "created_at": "2026-12-30T13:51:41.000Z",
-  "updated_at": "2026-12-30T13:54:05.000Z",
+  "updated_at": "2026-12-30T21:57:00.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "translation",
@@ -26,7 +26,7 @@
     "base_model:quantized:sbintuitions/modernbert-ja-310m",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

@@ -1,102 +1,120 @@
 # cfl4g/attune-lightning-4b-gguf
 
 ## Resumen
+Attune Lightning 4B (GGUF) es un ajuste fino LoRA de `h2oai/h2o-lightning-4b` desarrollado por el usuario `cfl4g` para Attune, una aplicación local de grabación de reuniones y transcripción en directo para macOS. El modelo no está pensado como chat de propósito general: resuelve preguntas de decisión de un único token (opciones y sí/no) sobre transcripciones de llamadas en tiempo real, en inglés y danés.
 
-Attune Lightning 4B es un ajuste fino mediante LoRA del modelo h2oai/h2o-lightning-4b, desarrollado por el autor cfl4g para alimentar Attune, una aplicación local de grabación de reuniones y transcripción en vivo para macOS. El modelo no está pensado como un asistente conversacional general, sino como un clasificador de decisión de un solo token que responde preguntas cerradas (elección entre opciones y sí/no) sobre transcripciones de llamadas en tiempo real.
+Su función concreta es alimentar las tareas en vivo de Attune a través del endpoint `/v1/systemone` de `llama.cpp`: segmentación y etiquetado de temas, seguimiento de bucles abiertos (preguntas, desacuerdos, puntos aparcados), decisiones, tareas y atribución de responsables, alertas personalizadas, clasificación de postura en siete categorías y atribución de nombres de hablante. La relevancia actual es práctica: demuestra un patrón de destilación desde un modelo profesor abierto de mayor tamaño hacia un decodificador compacto de 4B cuantizado a Q4_K_M (2,74 GB), con el objetivo de ejecutar inteligencia de reuniones completamente en local sobre Apple Silicon.
 
-La especialización es muy concreta: segmentación y nombrado de temas, detección de bucles abiertos (preguntas, desacuerdos, asuntos aparcados), cierre de bucles, seguimiento de agenda, detección de decisiones y elementos de acción, y alertas en vivo con clasificación de postura del participante en siete categorías. Todo ello en inglés y danés, sobre la arquitectura del modelo base de H2O.ai de aproximadamente 4.200 millones de parámetros.
+La versión publicada v3.2 se entrena con indicaciones generadas por los propios constructores de prompt en Rust de Attune, con historial con estado del Live Map, lo que alinea el formato de entrenamiento con el de inferencia.
 
-Su relevancia radica en que demuestra un patrón de despliegue local y ligero para inteligencia de reuniones: cuantizado a Q4_K_M ocupa 2,74 GB y se sirve con llama.cpp a través de un endpoint dedicado (`/v1/systemone`), con métricas de calibración publicadas (Brier 0,1172, ECE 0,0321) que son poco habituales en ajustes finos de este tamaño.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de h2oai/h2o-lightning-4b); no se detalla en la informacion disponible |
-| Parametros totales | 4.205.751.296 (4,2 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 8.192 tokens en la configuracion de referencia de llama-server (`-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M (imatrix) y Q5_K_M (imatrix); pesos fusionados convertidos a F16 GGUF |
-| Idiomas soportados | Ingles (en) y danes (da) |
+| Arquitectura | Transformer decoder-only (heredada de `h2oai/h2o-lightning-4b`; detalles completos no disponibles) |
+| Parámetros totales | 4B (según el nombre del modelo; recuento sin verificar en el repositorio) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (`max_length=4096` en entrenamiento) |
+| Tipos de cuantización | Q4_K_M (imatrix, por defecto) y Q5_K_M (imatrix) |
+| Idiomas soportados | Inglés (`en`) y danés (`da`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (librería `gguf`, compatible con `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `h2oai/h2o-lightning-4b` y se ajusta mediante LoRA en BF16 con rango `r=16`, `alpha=32`, tasa de aprendizaje `6e-5`, `pos_weight=1.0` y `label_smoothing=0.05`, durante 2 épocas sobre 16 128 filas de entrenamiento y 2 769 de validación, con `max_length=4096`. Posteriormente se fusiona el adaptador y se cuantiza con imatrix a Q4_K_M.
 
-El modelo parte de h2oai/h2o-lightning-4b y se ajusta con LoRA en BF16 con rango 16 y alpha 32. La innovacion clave del entrenamiento es la funcion de perdida: en lugar de generar texto libre, se optimiza el logit de un unico token candidato en la posicion de la etiqueta `Answer:`, con escalado de temperatura para coincidir con el comportamiento de llama-server (0,75 para tareas de eleccion y 0,80 para tareas de si/no) y ponderacion de clase positiva de 2,0 en las clases de evento dispersas. Esto convierte al modelo en un clasificador eficiente en lugar de un generador.
-
-El conjunto de datos de la version v2 cubre 60 reuniones sinteticas en ingles y danes (llamadas de ventas, sincronizaciones de equipo, revisiones con clientes y reuniones uno a uno), divididas a nivel de reunion para evitar fugas de pasajes entre entrenamiento y validacion. Los pesos fusionados se convierten a GGUF F16, se calibran con una matriz de importancia (imatrix) y se cuantizan a Q4_K_M y Q5_K_M. Se preservan los metadatos `qwen35.decision.*` y `tokenizer.chat_template.systemone` del GGUF base, lo que sugiere un linaje tecnico relacionado con la familia Qwen en el modelo original.
+Los prompts de entrenamiento se exportan directamente desde los constructores de prompt en Rust de Attune, incluyendo historial con estado del Live Map (temas activos, bucles abiertos e ítems de agenda) para que coincida con el formato de ejecución. La versión v3.2 añade datos de entrenamiento en inglés y danés para el Live You coach (`asked_you`, con y sin nombre de usuario configurado, más negativos de dirección directa, grupo abierto y retóricos, y `dateless_commitment`), y amplía los ejemplos de atribución de hablante, cierre de bucles, responsable de acción y alertas etiquetados por un modelo profesor abierto autoalojado (`google/gemma-4-31B-it`, Q8_0). Se mantienen los ejemplos de postura de v2 y un ancla del modelo base para el rol conversacional. No se reporta uso de RLHF ni DPO. El GGUF conserva los metadatos `qwen35.decision.*` y `tokenizer.chat_template.systemone` del GGUF base.
 
 ## Capacidades
-
-- Clasificacion de decision de un solo token sobre transcripciones: respuestas de eleccion entre opciones y de si/no.
-- Segmentacion de temas y asignacion de nombres a los mismos durante una reunion en vivo.
-- Deteccion de bucles abiertos: preguntas sin resolver, desacuerdos y asuntos aparcados, asi como su cierre.
-- Seguimiento de agenda y deteccion de finalizacion de puntos de agenda.
-- Deteccion de decisiones y elementos de accion, incluida la atribucion de responsable (owner).
-- Deteccion de cierre o wrap-up de la reunion.
-- Alertas personalizadas en vivo y verificacion de recuerdo (recall verification).
-- Clasificacion de postura del participante en siete categorias: neutral, supportive, curious, uncertain, skeptical, concerned y frustrated.
-- Atribucion de nombres de hablante.
-- Bilinguismo ingles-danes.
-- No soporta tool calling ni razonamiento multi-paso general; su interfaz es el endpoint `/v1/systemone` de llama-server.
+- Respuesta a preguntas de decisión de un único token (`choice` y `noul`/sí-no) sobre transcripciones de llamadas en vivo.
+- Live Map: segmentación de temas, nombrado de temas, detección de bucles abiertos (preguntas, desacuerdos, elementos aparcados), cierres de bucle, seguimiento de agenda, decisiones, tareas, atribución de responsable y detección de cierre de reunión.
+- Live Alerts y Labs: condiciones de alerta personalizadas, postura de participante en 7 vías (`neutral`, `supportive`, `curious`, `uncertain`, `skeptical`, `concerned`, `frustrated`), rol conversacional, atribución de nombres de hablante y verificación de recuerdo (*recall*).
+- Live You coach: detección de `asked_you` y `dateless_commitment`.
+- Soporte bilingüe inglés-danés integrado en el mismo conjunto de tareas.
+- No soporta tool calling general, razonamiento multi-paso libre ni generación abierta: no es un modelo de chat de propósito general.
 
 ## Casos de uso
-
-- Inteligencia de reuniones en local: la aplicacion Attune usa el modelo para segmentar y nombrar temas en tiempo real sobre la transcripcion, aprovechando su latencia de un solo token y su ventana de 8.192 tokens para mantener contexto de la llamada.
-- Deteccion de elementos de accion en llamadas de ventas: el modelo identifica tareas y responsables con un 100% de acierto en la clase `action` del benchmark interno, lo que permite generar listas de tareas automaticas al cerrar la reunion.
-- Seguimiento de agenda en sincronizaciones de equipo: marca que puntos de agenda se han tratado y cuales quedan pendientes (`agenda`, `agenda_done`), util para actas automaticas.
-- Alertas en vivo para moderadores: condiciones personalizadas con umbrales de 0,50, 0,75 y 0,90 y cero falsos positivos en la evaluacion, adecuado para avisar de desviaciones sin ruido.
-- Analisis de clima de la reunion: la clasificacion de postura en siete categorias permite detectar participantes skepticos o frustrados y ajustar la dinamica de la conversacion.
-- Actas bilingues para equipos nordicos: al cubrir ingles y danes, sirve para reuniones mixtas y para generar resumenes en el idioma del participante (94,7% de acierto en danes en la validacion).
-- Despliegue en portatiles macOS: con 2,74 GB en Q4_K_M y llama.cpp, cabe en equipos de consumo sin GPU dedicada de gran tamano, manteniendo los datos de la reunion en el dispositivo.
+- Grabación y análisis de reuniones en local: Attune captura el audio del sistema y el micrófono y consulta al modelo tras cada segmento para construir el mapa de temas, decisiones y tareas sin enviar datos a la nube, algo posible gracias a su tamaño de 2,74 GB en Q4_K_M.
+- Segmentación y nombrado de temas en llamadas en vivo: el modelo recibe el historial de temas activos y devuelve una etiqueta de tema única, lo que permite mostrar la agenda real de la reunión mientras ocurre.
+- Extracción de tareas con responsable: los ejemplos de atribución de `owner` (100 % en el conjunto de desarrollo EN+DA de v3.2) permiten asociar cada acción comprometida a un participante identificado en la transcripción.
+- Detección de bucles abiertos y cierres: identificación de preguntas sin responder, desacuerdos y puntos aparcados, y marcado de cuándo se resuelven, útil para generar un resumen de pendientes al terminar.
+- Alertas en tiempo real durante la reunión: condiciones como desviaciones de agenda o compromisos sin fecha, con umbrales de confianza configurables (`0.50 / 0.75 / 0.90`) para ajustar sensibilidad.
+- Análisis de postura de participantes: clasificación en siete categorías por turno para detectar resistencia, escepticismo o frustración en negociaciones y sesiones de equipo.
+- Coach personal en vivo: avisos al usuario cuando se le pregunta directamente (`asked_you`) o cuando alguien asume un compromiso sin fecha (`dateless_commitment`), con umbral por defecto de 0,72.
+- Entornos con restricciones de privacidad: al ejecutarse en `llama-server` sobre Apple Silicon, encaja en flujos donde las transcripciones no pueden salir del dispositivo.
 
 ## Benchmarks y rendimiento
+Evaluación publicada de v2 frente a v3.2, ambas en Q4_K_M, ejecutada con `llama-server` en Apple Silicon. Liv You coach con `COACH_THRESHOLD = 0.72`; Live Alerts con umbrales `0.50 / 0.75 / 0.90` (menos / normal / más).
 
-| Benchmark | Resultado |
-|---|---|
-| `en-sales-call.json` held-out (301 preguntas, Q4_K_M) | 98,0% de acierto (295/301) |
-| Clases `action`, `agenda`, `agenda_done`, `closes`, `owner`, `wrap_up` | 100% de acierto |
-| Falsas alarmas en alertas (umbrales 0,50 / 0,75 / 0,90) | 0 |
-| Validacion 9 reuniones EN + DA (2.392 preguntas, 15 tareas) | 92,7% de acierto (danes 94,7%, ingles 90,9%) |
-| Brier score (validacion) | 0,1172 |
-| ECE (validacion) | 0,0321 |
-| Baseline de referencia (misma validacion) | 73,9% de acierto, Brier 0,4016, ECE 0,1381 |
+Conjunto de desarrollo EN + DA (`dev_en_da_v31_v2.json`):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las metricas anteriores son internas del autor sobre tareas de decision especificas.
+| Tarea | v2 | v3.2 | Nota |
+|---|---|---|---|
+| Live Map: `owner` | 33,3 % (2/6) | 100,0 % (6/6) | Mejor en v3.2 |
+| Live Map: `closes` | 88,9 % (16/18, F1 0,667) | 100,0 % (18/18, F1 1,000) | Mejor en v3.2 |
+| Live Map: `loop` | 81,2 % (26/32, F1 0,727) | 90,6 % (29/32, F1 0,824) | Mejor en v3.2 |
+| Live Map: `agenda` | 87,5 % (28/32, F1 0,898) | 93,8 % (30/32, F1 0,941) | Mejor en v3.2 |
+| Live Map: `action` | 87,5 % (28/32, F1 0,750) | 90,6 % (29/32, F1 0,800) | Mejor en v3.2 |
+| Live Map: `topic` / `decision` / `wrap_up` | 93,8 % / 93,8 % / 100,0 % | 93,8 % / 93,8 % / 100,0 % | Empate |
+| Live Map: `agenda_done` | 97,4 % (37/38, 1 fp) | 94,7 % (36/38, 2 fp) | Peor en v3.2 |
+| Live Alerts (`normal`, 0,75) | F1 0,833 (5/7, 0 fp) | F1 0,923 (6/7, 0 fp) | Mejor en v3.2 (`more` tiene 1 fp frente a 0 en v2) |
+| Live Speaker Names | 80,0 % (8/10, 1 intercambio, 0 fp de terceros) | 80,0 % (8/10, 1 intercambio, 0 fp de terceros) | Empate |
+| Live Recall | F1 1,000 (2/2, 0 fp) | F1 1,000 (2/2, 0 fp) | Empate |
+| Sentimiento: `stance` | 56,2 % (32 turnos) | 68,8 % (32 turnos) | Mejor en v3.2 |
+| Sentimiento: `role` | 59,4 % (32 turnos) | 50,0 % (32 turnos) | Peor en v3.2 |
+| Live Coach (`asked_you`, 1 positivo sin nombre) | tp=1, fp=1, fn=0 | tp=0, fp=0, fn=1 | Falso negativo en v3.2 |
+| Live Coach (`dateless_commitment`) | tp=1, fp=0, fn=0 | tp=1, fp=0, fn=0 | Empate |
+
+Conjuntos de desarrollo del Live You coach (EN + DA, umbral 0,72):
+
+| Suite | Métrica | v2 | v3.2 |
+|---|---|---|---|
+| `dev_coach_en_da_v2.json` | `asked_you` | F1 0,717 (P 0,576, R 0,950; tp=19 fp=14 fn=1) | F1 0,872 (P 0,895, R 0,850; tp=17 fp=2 fn=3) |
+| `dev_coach_en_da_v2.json` | `dateless_commitment` | F1 0,952 (P 0,909, R 1,000; tp=10 fp=1 fn=0) | F1 0,900 (P 0,900, R 0,900; tp=9 fp=1 fn=1) |
+| `dev_coach_en_da` (sin `user_name`) | `asked_you` | F1 0,718 (P 0,560, R 1,000; tp=14 fp=11 fn=0) | F1 0,800 (P 0,909, R 0,714; tp=10 fp=1 fn=4) |
+| `dev_coach_en_da` (con `user_name`) | `asked_you` | F1 0,848 (P 0,737, R 1,000; tp=14 fp=5 fn=0) | F1 0,963 (P 1,000, R 0,929; tp=13 fp=0 fn=1) |
+| `dev_coach_en_da` (ambos modos) | `dateless_commitment` | F1 0,900 (tp=8 fp=1 fn=0) | F1 1,000 (tp=8 fp=0 fn=0) |
+
+Fixtures de evaluación en vivo (`en-4spk-names-coach.json` + `da-team-sync-names.json`):
+
+| Tarea | v2 | v3.2 | Nota |
+|---|---|---|---|
+| Live Speaker Names | 90,9 % (10/11, 0 intercambio, 0 fp de terceros) | 100,0 % (11/11, 0 intercambio, 0 fp de terceros) | Mejor en v3.2 |
+| Live Alerts (`normal`, 0,75) | F1 0,833 (5/7, 0 fp) | F1 0,923 (6/7, 0 fp) | Mejor en v3.2 (`more` 6/7 frente a 7/7) |
+| Live Recall | F1 1,000 (2/2, 0 fp) | F1 1,000 (2/2, 0 fp) | Empate |
+| Sentimiento: `stance` (17 turnos) | 70,6 % | 58,8 % | Peor en v3.2 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 2,74 GB para Q4_K_M y 3,09 GB para Q5_K_M, mas la cache KV (configurada con `-ctk q8_0 -ctv q8_0` y `--kv-unified` en el ejemplo del autor).
-- Cabe en GPU de consumo: cualquier tarjeta con 4-6 GB de VRAM o mas (RTX 3060, RTX 4060, Apple Silicon con memoria unificada) es suficiente para Q4_K_M.
-- GPU de datacenter (A100, H100) no necesarias; el modelo esta disenado para inferencia local en macOS.
-- Despliegue mediante llama.cpp con `llama-server` y el endpoint `/v1/systemone`; configuracion de referencia: `-c 8192 -b 2048 -ub 2048 -np 4 -fa on -ctk q8_0 -ctv q8_0 --kv-unified --cache-ram 256 --ctx-checkpoints 8`.
-- Latencia y throughput: no disponibles de forma explicita; al tratarse de una decision de un solo token, la generacion es de un paso por consulta, lo que reduce la latencia frente a modelos generativos.
-- Otros runners (vLLM, TGI, Ollama) no estan documentados para este modelo; el autor especifica llama.cpp.
+- VRAM/RAM estimada para inferencia: aproximadamente 2,74 GB para `Q4_K_M` y 3,09 GB para `Q5_K_M`, más el estado de contexto (hasta 4096 tokens).
+- GPU recomendadas: no se indican GPU concretas en la información disponible. Las mediciones del autor se realizaron con `llama-server` en Apple Silicon (memoria unificada).
+- Cabe en GPU de consumo: por volumen de pesos sería viable en tarjetas con 6-8 GB de VRAM, aunque el autor no publica pruebas en CUDA.
+- Opciones de despliegue: `llama.cpp` mediante `llama-server` con el endpoint `/v1/systemone`; el repositorio está etiquetado con `endpoints_compatible`. No se menciona compatibilidad con vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles. El diseño de preguntas de decisión de un único token sugiere decodificación muy corta por consulta, pero no hay cifras publicadas.
+- Almacenamiento: 8,6 GB de tamaño total del repositorio, repartidos entre tres archivos GGUF (v3.2 Q4_K_M, v2 Q4_K_M y v2 Q5_K_M).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Attune Lightning 4B (este) | 4,2 B | 8.192 | Clasificador de decision para reuniones (EN/DA) | Apache 2.0 | GGUF en HF |
-| h2oai/h2o-lightning-4b (base) | 4,2 B | no disponible | Modelo generativo general | Apache 2.0 | HF |
-| Modelos de resumen de reuniones genericos | variable | variable | Generacion de actas y resumenes | variable | variable |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad | Enfoque |
+|---|---|---|---|---|---|---|
+| Attune Lightning 4B v3.2 (este) | 4B | 4096 | en, da | Apache 2.0 | GGUF en Hugging Face | Decisiones de un token para inteligencia de reuniones |
+| `h2oai/h2o-lightning-4b` (base) | 4B | no disponible | no disponible | no disponible en la información | Hugging Face | Modelo base general de chat |
+| Modelos de 4B etiquetados por `google/gemma-4-31B-it` (profesor) | 31B | no disponible | no disponible | no disponible en la información | Q8_0 autoalojado | Profesor usado para etiquetado, no como alternativa desplegable en local |
+| Alternativas generalistas de 4B (p. ej. Qwen/Llama 3B-4B) | 3-4B | 8K-128K típicamente | 20+ en algunos casos | diversa | amplia | Chat general; no cubren las tareas de Live Map con un solo token |
 
-La comparacion con alternativas de la misma categoria (clasificadores de inteligencia de reuniones) no esta disponible en la informacion proporcionada; el unico comparable directo documentado es su modelo base.
+No se dispone de datos de benchmarks estándar (MMLU, HumanEval, GSM8K) para comparar con alternativas; la evaluación publicada es específica de las tareas de Attune.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de chat general: solo responde preguntas de decision de un token y requiere el endpoint `/v1/systemone` de llama-server; un uso fuera de ese contrato producira resultados invalidos.
-- Entrenado exclusivamente con reuniones sinteticas (60 reuniones en v2); el rendimiento en reuniones reales con ruido, acentos o jerga de dominio puede degradarse respecto a las metricas publicadas.
-- Cobertura linguistica limitada a ingles y danes; otros idiomas no estan soportados.
-- Riesgo de alucinacion en la atribucion de hablantes y responsables de acciones, aunque las metricas internas de `owner` sean del 100% en el conjunto de prueba.
-- Las metricas de evaluacion son internas del autor y sobre datos sinteticos; no hay validacion independiente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validacion por parte de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base h2oai/h2o-lightning-4b.
-- La fecha de creacion del repositorio (2026) y la referencia a metadatos `qwen35` deben tratarse con cautela; conviene verificar la procedencia y los hashes SHA-256 publicados antes de desplegar en produccion.
+- No es un modelo de chat generalista: espera el endpoint `/v1/systemone` de `llama-server` y respuestas de un único token. Usarlo con prompts conversacionales fuera de ese formato producirá resultados no representativos.
+- El recuento de parámetros (4B) está sin verificar en el repositorio; no debe inferirse VRAM exacta solo del nombre.
+- Cobertura lingüística limitada: solo inglés y danés. No hay datos de rendimiento en castellano u otros idiomas.
+- Regresiones documentadas en v3.2 respecto a v2: `agenda_done` baja de 97,4 % a 94,7 %; `role` en sentimiento baja de 59,4 % a 50,0 %; `stance` en los fixtures en vivo baja de 70,6 % a 58,8 %; y se pierde un positivo `asked_you` sin nombre.
+- Alta tasa de falsos positivos en `asked_you` sin nombre de usuario en v2 (P 0,560) y cuatro falsos negativos en v3.2 en ese modo, lo que recomienda configurar el nombre de usuario cuando sea posible.
+- Riesgo de alucinación en etiquetas: el modelo puede inventar nombres de hablante o responsables no presentes en la transcripción; los umbrales de confianza y la verificación posterior son necesarios en producción.
+- Conjuntos de evaluación pequeños (entre 2 y 38 ejemplos por tarea), por lo que las diferencias porcentuales tienen alta varianza y no deben interprestarse como garantías de rendimiento.
+- Dependencia de los metadatos `qwen35.decision.*` y `tokenizer.chat_template.systemone` del GGUF base: modificar o recuantizar sin conservarlos puede romper el flujo de Attune.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de `h2oai/h2o-lightning-4b`; conviene verificar las condiciones del modelo base antes de redistribuir.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/cfl4g/attune-lightning-4b-gguf
 - Modelo base: https://huggingface.co/h2oai/h2o-lightning-4b
-- Repositorio de la aplicacion Attune: https://github.com/cfl4g/attune
+- Repositorio de Attune: https://github.com/cfl4g/attune

@@ -55,8 +55,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 34,
+  "likes": 1,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -86,6 +86,11 @@
       "snippet": "Éole dans la mythologie Représentation d'Eole Éole apparaît pour la première fois au chant X de l’ Odyssée, lorsque Ulysse accoste …"
     },
     {
+      "title": "Eole, un grand projet pour la mobilité en Île-de-France - EOLE - RER E",
+      "url": "https://www.rer-eole.fr/",
+      "snippet": "Suivez au jour le jour l'évolution des travaux et du projet Eole, le prolongement du RER E vers l'Ouest, qui va transformer la mobilité …"
+    },
+    {
       "title": "Audio | Éole, un service de la Médiathèque Valentin Haüy",
       "url": "https://eole.avh.asso.fr/moteur-de-recherche/audio",
       "snippet": "Les bibliothécaires vous proposent : Prix littéraires 2026 Sélection du prix Prix Hé ! Lisez-moi de la Médiathèque départementale du …"
@@ -94,11 +99,6 @@
       "title": "Murs mobiles, séparations acoustiques, stores - EOLE",
       "url": "https://www.eole-france.fr/",
       "snippet": "En tant que spécialiste et professionnel de référence sur le marché français, Eole intervient dans toutes les étapes de votre projet : …"
-    },
-    {
-      "title": "EOLE Occitanie - l'info sur la mobilité internationale",
-      "url": "https://www.eole-occitanie.org/",
-      "snippet": "Actualités de EOLE Occitanie Restez informés des dernières nouvelles et des opportunités à l’international. Découvrez nos articles …"
     }
   ]
 }

@@ -5,7 +5,7 @@
   "author": "examslice",
   "url": "https://huggingface.co/examslice/examslice-models",
   "created_at": "2026-12-30T11:14:35.000Z",
-  "updated_at": "2026-12-30T11:17:53.000Z",
+  "updated_at": "2026-12-31T03:19:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
   "tags": [
     "onnx",
     "webgpu",
+    "wasm",
     "ocr",
     "document-layout",
     "examslice",
@@ -25,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 65477191,
-  "storage_human": "65 MB",
+  "storage_bytes": 182185400,
+  "storage_human": "182 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

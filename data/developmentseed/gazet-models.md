@@ -2,116 +2,122 @@
 
 ## Resumen
 
-gazet-models es un repositorio de modelos de lenguaje de pequeno tamano desarrollado por Development Seed, la organizacion responsable de gazet, un geocodificador en lenguaje natural. El repositorio agrupa multiples ejecuciones de entrenamiento (runs) orientadas a dos tareas concretas: la generacion de planes de geocodificacion en JSON a partir de preguntas en ingles y la traduccion de lenguaje natural a SQL espacial para DuckDB. Cada carpeta contiene los pesos fusionados en formato transformers, el adaptador LoRA, ficheros GGUF para llama.cpp, el registro de entrenamiento y las respuestas del modelo a los conjuntos de prueba.
+`developmentseed/gazet-models` es un repositorio que agrupa las distintas ejecuciones de entrenamiento (runs) de los modelos de lenguaje pequenos desarrollados por Development Seed para su geocodificador en lenguaje natural, gazet, y para sus experimentos de text-to-SQL espacial sobre DuckDB. Cada carpeta corresponde a una ejecucion concreta con los pesos fusionados en formato transformers, el adaptador LoRA, el log de entrenamiento y las respuestas del modelo a los conjuntos de test. El repositorio incluye modelos derivados de SmolLM2-135M-Instruct, Qwen3-0.6B, Qwen3.5-2B, Qwen3.5-0.8B, Qwen2.5-Coder-0.5B y LFM2.5-350M.
 
-El modelo principal recomendado para geocodificacion es `plan-v5-smol135`, construido sobre SmolLM2-135M-Instruct con 596.049.920 parametros totales en el repositorio y un fichero GGUF q8_0 de 145 MB. Su relevancia actual reside en que demuestra que un modelo de 135 millones de parametros, ajustado con LoRA sobre datos sinteticos y relabelados, puede ejecutarse en la CPU de un portatil y en el navegador mediante wllama, alcanzando un 89,2% de coincidencia de caracteristicas en preguntas multi-lugar retenidas y un 99,1% en la identificacion de lugares.
+El modelo recomendado para geocodificacion es `plan-v5-smol135` (145 MB en GGUF q8_0), basado en SmolLM2-135M-Instruct: identifica lugares en una pregunta y redacta un plan JSON. Para text-to-SQL espacial se recomienda `rl2-v31-q3-06b`, basado en Qwen3-0.6B y afinado con GRPO en dos rondas (640 MB en q8_0, 397 MB en q4_k_m). Ambos estan disenados para ejecutarse en CPU de portatil y en el navegador via wllama, lo que los hace relevantes como ejemplo de modelos especializados de menos de 1.000 millones de parametros que cubren tareas geoespaciales concretas sin depender de infraestructura GPU.
 
-El repositorio tambien incluye runs de SQL espacial sobre Qwen3-0.6B, Qwen3.5-2B, Qwen3.5-0.8B y Qwen2.5-Coder-0.5B, con resultados de ejecucion sobre conjuntos de prueba gold y dev. La licencia es `per-run`, lo que implica que cada run hereda la licencia de su modelo base: Apache-2.0 para los derivados de SmolLM2, Qwen3, Qwen3.5 y Qwen2.5-Coder, y LFM Open License v1.0 para el run basado en LFM2.5-350M.
+El repositorio tiene 6.581 descargas y un tamano total de 48,3 GB, al incluir todos los runs intermedios y comparaciones. La informacion disponible no desglosa parametros totales ni longitud de contexto por run; los datos disponibles por run figuren en las tablas de la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelos base: SmolLM2, Qwen3, Qwen3.5, Qwen2.5-Coder, LFM2.5) con ajuste fino LoRA fusionado |
-| Parametros totales | 596.049.920 (dato real del repositorio safetensors); varia por run: 135M (SmolLM2), 350M (LFM2.5), 0.5B (Qwen2.5-Coder), 0.6B (Qwen3), 0.8B (Qwen3.5), 2B (Qwen3.5) |
-| Parametros activos | no disponible (no se documenta ninguna variante MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (se menciona explicitamente q8_0 para `plan-v5-smol135`); otros niveles no disponibles |
-| Idiomas soportados | en (ingles) |
-| Licencia | other / per-run: Apache-2.0 para runs sobre SmolLM2, Qwen3, Qwen3.5 y Qwen2.5-Coder; LFM Open License v1.0 para `plan-v1-lfm350` |
-| Formato de pesos | safetensors (transformers, pesos fusionados), adaptador LoRA, GGUF (llama.cpp) |
-| Tamano del repositorio | 34,3 GB |
-| Pipeline | text-generation |
-| Etiquetas | geocoding, geospatial, duckdb, text-to-sql, gguf, gazet |
+| Arquitectura | Transformer decoder-only (segun modelos base: SmolLM2, Qwen3, Qwen3.5, Qwen2.5-Coder, LFM2.5) |
+| Parametros totales | No disponible de forma unica: 135M (`plan-v5-smol135`), 350M (`plan-v1-lfm350`), 0.5B (`sql-v2-coder05-pub`), 0.6B (`rl2-v31-q3-06b`, entre otros), 0.8B (`sql-v1-r16-pub`), 2B (`sql-v2-q35-2b-pub`) |
+| Parametros activos | No es un modelo MoE; no aplica |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF q8_0 y q4_k_m (disponibles en runs con GGUF); pesos fusionados en safetensors de transformers |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `other` con `license_name: per-run`; runs sobre SmolLM2, Qwen3, Qwen3.5 y Qwen2.5-Coder bajo Apache-2.0; `plan-v1-lfm350` bajo LFM Open License v1.0 |
+| Formato de pesos | safetensors (transformers), GGUF (llama.cpp), adaptadores LoRA |
 
 ## Arquitectura y entrenamiento
 
-Cada run parte de un modelo base decoder-only de la familia correspondiente (SmolLM2-135M-Instruct, Qwen3-0.6B, Qwen3.5-0.8B, Qwen3.5-2B, Qwen2.5-Coder-0.5B o LFM2.5-350M) y se ajusta mediante LoRA, cuyos pesos se fusionan posteriormente en los pesos transformers. Los modelos de planificacion (`plan-v1` a `plan-v5`) se entrenan sobre el dataset `chatml/gazet_plan_v5`, que combina gazet-dataset relabelado con preguntas multi-lugar; los modelos SQL se entrenan sobre pares pregunta/SQL en `chatml/v2_pub` y variantes. Los runs `rl-*` aplican GRPO con una recompensa de coincidencia de ejecucion (execution-match reward) partiendo de un modelo SQL supervisado.
+Todos los modelos del repositorio parten de modelos base transformer decoder-only de la familia SmolLM2, Qwen3, Qwen3.5, Qwen2.5-Coder y LFM2.5, sobre los que se aplica SFT (supervised fine-tuning) y, en las ejecuciones de SQL, GRPO (group relative policy optimization) en una o dos rondas. Las ejecuciones de geocodificacion (`plan-*`) se entrenan con datos del conjunto `chatml/gazet_plan_v5` (o versiones v1 a v4) derivados de `developmentseed/gazet-dataset` y con preguntas multi-lugar; las ejecuciones de text-to-SQL (`sql-*`, `rl-*`, `rl2-*`) se entrenan con datos `chatml/v2_pub`, `chatml/v3_pub` y `rl/v3_pub` (y variantes `v1`, `v3_up3`). Existe tambien un modelo conjunto `joint-v1-q3-06b-pub` que cubre planes de gazet y SQL en un mismo modelo.
 
-Los datos de entrenamiento de los modelos de planificacion provienen exclusivamente de divisiones de Overture Maps y Natural Earth (© OpenStreetMap contributors, ODbL; Natural Earth es dominio publico). Los runs SQL usan el lago de datos descrito en la data card de `gazet-sql-data`, con fuentes bajo OGL v3, ODbL, CDLA-Permissive-2.0, CC BY 4.0, CC BY 2.5 India, Singapore Open Data Licence, PDL 1.0, Etalab 2.0 y fuentes de dominio publico. El texto sintetico de entrenamiento se genero con DeepSeek-V4.1-Flash y GLM-5.3-Flash (ambos MIT) y se filtro con un juez MiniMax-M3. Los runs `-pub` son reentrenamientos de runs internos previos sobre datos sin filas no publicables (fronteras EU NUTS no comerciales y aproximadamente 210 pares servidos por un proveedor cuyos terminos prohiben entrenar con su salida).
+Los modelos `-pub` son reentrenamientos de ejecuciones internas con la misma configuracion sobre datos sin dos tipos de filas no publicables: limites NUTS de la UE (uso no comercial) y unas 210 parejas servidas por un proveedor cuyos terminos prohiben entrenar sobre su salida. En la mayoria de casos las diferencias contra los runs originales caen dentro del ruido, salvo `rl-q3-06b-lr2e5-pub`, que resulta 4,8 puntos inferior en `dev v1`. La evaluacion de los modelos de plan y SQL se realiza sobre los conjuntos NUTS-free (gold v1: 291 preguntas; gold v2: 137; dev v1: 686; dev new: 313; dev v3: 246) mediante coincidencia de ejecucion tolerante (lenient execution match) en porcentaje, con prompts planos sin pistas de valores.
 
 ## Capacidades
 
-- Generacion de planes de geocodificacion en JSON: a partir de una pregunta en lenguaje natural, el modelo produce un plan que gazet compila a SQL (`src/gazet/plan.py`), con IDs restringidos a los candidatos del esquema `gazet.plan.plan_schema`.
-- Resolucion de lugares: identificacion de toponimos y entidades geograficas con un 99,1% de acierto en el conjunto de prueba de lugares del run `plan-v5-smol135`.
-- Preguntas multi-lugar: manejo de consultas que combinan varias localizaciones, con un 89,2% de coincidencia de caracteristicas en el conjunto retenido multi-lugar.
-- Text-to-SQL espacial: generacion de consultas SQL para DuckDB con funciones espaciales a partir de tarjetas de esquema y una pregunta.
-- Razonamiento multi-paso via GRPO: los runs `rl-*` optimizan la coincidencia de ejecucion de la consulta generada, no solo la forma textual.
-- Modelo conjunto: `joint-v1-q3-06b-pub` combina planes de gazet, lugares y SQL DuckDB en un unico modelo.
-- Ejecucion en navegador y CPU: el fichero GGUF q8_0 de 145 MB de `plan-v5-smol135` se ejecuta en CPU de portatil y en el navegador mediante wllama.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo thinking: los modelos SQL requieren desactivar el modo thinking; no se documenta un modo thinking utilizable.
+- Generacion de planes JSON de geocodificacion: identificacion de lugares en una pregunta y produccion de un plan JSON con IDs limitados a los candidatos.
+- Generacion de SQL espacial para DuckDB a partir de tarjetas de esquema y una pregunta en lenguaje natural.
+- Razonamiento en contexto conversacional y multi-turno (tag `conversational`).
+- Inferencia en CPU y en navegador mediante llama.cpp y wllama (GGUF).
+- Ejecucion sobre modelos base con licencia Apache-2.0 en la mayoria de runs; el run `plan-v1-lfm350` usa la LFM Open License v1.0.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no; solo ingles (`en`).
 
 ## Casos de uso
 
-- Geocodificacion en navegador: cargar `plan-v5-smol135/gguf/gazet-plan-v5-smol135-q8_0.gguf` (145 MB) con wllama para resolver consultas de lugares directamente en el cliente, sin backend, usando los prompts de `gazet.lm` y decodificando bajo el esquema JSON con temperatura 0.
-- Geocodificacion por lotes en CPU: desplegar el GGUF q8_0 en un portatil o servidor sin GPU para procesar grandes volumenes de preguntas de localizacion, ya que el modelo de 135M cabe holgadamente en memoria y no requiere acelerador.
-- Asistente de busqueda geoespacial: integrar el modelo de planificacion en una interfaz de busqueda para traducir preguntas como "restaurantes cerca de la Puerta del Sol" en planes estructurados que gazet compila a SQL sobre Overture Maps.
-- Generacion de SQL espacial para analistas: usar `sql-v2-q35-2b-pub` (70,1% en gold v2, 81,0% en dev v1) para que analistas sin conocimiento de DuckDB espacial formulen consultas a partir de tarjetas de esquema y lenguaje natural.
-- Modelo SQL pequeno para produccion con latencia baja: desplegar `rl2-q3-06b-pub-lr1e5` (56,4% en gold v1, 77,7% en dev v1), el mejor modelo SQL pequeno del trabajo, en un servicio con Qwen3-0.6B como base para entornos con restricciones de VRAM.
-- Pipeline conjunto de geocodificacion y consulta: emplear `joint-v1-q3-06b-pub` para resolver tanto la identificacion de lugares como la generacion de SQL en un unico modelo, simplificando el despliegue en aplicaciones de analitica geoespacial.
-- Evaluacion y comparacion de estrategias de ajuste: usar los distintos runs (`plan-v1` a `plan-v5`, `sql-v2`, `rl`, `rl2`) como referencia reproducible para estudiar el efecto del relabelado de datos, el tamano del modelo base y el RL con recompensa de ejecucion en tareas de text-to-SQL.
+- Geocodificacion en produccion: usar `plan-v5-smol135` con los prompts de `gazet.lm` (`_PLACES_SYSTEM_PROMPT`, `plan_messages`), decodificar bajo el esquema JSON `gazet.plan.plan_schema` con temperatura 0 y compilar el plan a SQL en `src/gazet/plan.py`.
+- Aplicacion en navegador: cargar `gguf/gazet-plan-v5-smol135-q8_0.gguf` (145 MB) via wllama para geocodificar sin servidor; es el modelo que carga la demo de navegador de gazet.
+- Generacion de SQL espacial sobre DuckDB: usar `rl2-v31-q3-06b` en GGUF q8_0 (640 MB) o q4_k_m (397 MB) con el formato de prompt de `dataset/generative/student.py` y el modo de pensamiento desactivado; es el modelo de la pestana SQL de la demo de navegador.
+- Prototipado de pipelines geoespaciales: emplear las carpetas de runs para comparar variantes (SFT frente a GRPO, Qwen3 frente a Qwen3.5 o Qwen2.5-Coder) con las respuestas de `predictions/` y los informes de `dataset/generative/eval/` en el repositorio de gazet.
+- Despliegue en portatil o entornos sin GPU: `plan-v5-smol135` y `rl2-v31-q3-06b` caben en CPU y en memoria reducida, reduciendo coste operativo en procesos de normalizacion de direcciones o lugares.
+- Evaluacion reproducible: usar los logs de entrenamiento, adaptadores LoRA y predicciones incluidas en cada carpeta para reproducir resultados y analizar diferencias dentro del ruido (intervalos de confianza del 95 % de aproximadamente ±5,5 puntos en gold v1 y ±8 en gold v2).
+- Modelo combinado: `joint-v1-q3-06b-pub` permite cubrir planes de gazet y SQL en un mismo modelo con un 48,1 de coincidencia en gold v1 y 47,4 en gold v2.
 
 ## Benchmarks y rendimiento
 
-Resultados de los modelos de planificacion (coincidencia de caracteristicas/geometria y lugares):
+Resultados de los modelos de geocodificacion (plan):
 
-| Run | Modelo base | Resultado |
+| Run | Base | Resultado |
 |---|---|---|
-| `plan-v5-smol135` | SmolLM2-135M-Instruct | multi-lugar retenido 89,2% mismas caracteristicas; gazet test 82,0% misma geometria; lugares 99,1% |
-| `plan-v1-smol135` | SmolLM2-135M-Instruct | gazet test 78,9% misma geometria |
-| `plan-v1-q3-06b` | Qwen3-0.6B | 82,6% |
-| `plan-v1-lfm350` | LFM2.5-350M | 82,9% |
+| `plan-v5-smol135` | SmolLM2-135M-Instruct | Multi-lugar held-out 89,2 % con las mismas caracteristicas; test gazet 82,0 % misma geometria (referencias corregidas), lugares 99,1 % |
+| `plan-v1-smol135` | SmolLM2-135M-Instruct | Test gazet 78,9 % misma geometria |
+| `plan-v1-q3-06b` | Qwen3-0.6B | 82,6 % |
+| `plan-v1-lfm350` | LFM2.5-350M | 82,9 % |
 
-Resultados de los modelos SQL (coincidencia de ejecucion lenient sobre conjuntos sin NUTS: gold v1 291 preguntas, gold v2 137, dev v1 686; prompts planos, sin pistas de valores):
+Resultados de los modelos de text-to-SQL (coincidencia de ejecucion tolerante, %):
 
-| Run | Modelo base | gold v1 | gold v2 | dev v1 |
-|---|---|---|---|---|
-| `sql-v2-q35-2b-pub` | Qwen3.5-2B | 54,0% | 70,1% | 81,0% |
-| `rl-q3-06b-lr2e5-pub` | Qwen3-0.6B | 56,7% | 46,7% | 75,8% |
-| `rl2-q3-06b-pub-lr1e5` | Qwen3-0.6B | 56,4% | 53,3% | 77,7% |
-| `sql-v2-q3-06b-pub` | Qwen3-0.6B | 44,7% | 43,1% | 74,2% |
-| `sql-v2-coder05-pub` | Qwen2.5-Coder-0.5B | 48,1% | 44,5% | 71,6% |
-| `joint-v1-q3-06b-pub` | Qwen3-0.6B | 48,1% | 47,4% | 76,4% |
-| `sql-v1-r16-pub` | Qwen3.5-0.8B | 43,0% | no disponible | 70,0% |
+| Run | Base | gold v1 | gold v2 | dev v1 | dev new | dev v3 |
+|---|---|---|---|---|---|---|
+| `rl2-v31-q3-06b` | Qwen3-0.6B | 58,4 | 61,3 | 82,5 | 73,5 | 82,9 |
+| `rl-v31-q3-06b` | Qwen3-0.6B | 55,3 | 61,3 | 81,3 | 74,4 | 85,4 |
+| `sql-v31-q3-06b` (sin GGUF) | Qwen3-0.6B | 51,9 | 57,7 | 79,2 | 70,9 | 81,7 |
+| `rl2-v3-q3-06b` | Qwen3-0.6B | 52,9 | 65,0 | 81,3 | 74,4 | 81,7 |
+| `sql-v2-q35-2b-pub` | Qwen3.5-2B | 54,0 | 70,1 | 81,0 | no disponible | no disponible |
+| `sql-v2-coder05-pub` | Qwen2.5-Coder-0.5B | 48,1 | 44,5 | 71,6 | no disponible | no disponible |
+| `joint-v1-q3-06b-pub` | Qwen3-0.6B | 48,1 | 47,4 | 76,4 | no disponible | no disponible |
+| `sql-v1-r16-pub` | Qwen3.5-0.8B | 43,0 | no disponible | 70,0 | no disponible | no disponible |
+| `rl2-q3-06b-pub-lr1e5` | Qwen3-0.6B | 56,4 | 53,3 | 77,7 | 73,2 | no disponible |
+| `rl-q3-06b-lr2e5-pub` | Qwen3-0.6B | 56,7 | 46,7 | 75,8 | no disponible | no disponible |
+| `sql-v2-q3-06b-pub` | Qwen3-0.6B | 44,7 | 43,1 | 74,2 | no disponible | no disponible |
+| `modal-repro-sql-v2-q3-06b-pub` (sin GGUF) | Qwen3-0.6B | 45,4 | 46,0 | 74,9 | 66,8 | 46,7 |
+| `sql-v3up3-q3-06b` (sin GGUF) | Qwen3-0.6B | 45,7 | 58,4 | 78,7 | 69,0 | 81,7 |
+| `sql-v3-q3-06b` (sin GGUF) | Qwen3-0.6B | 48,5 | 59,1 | 78,1 | 68,7 | 82,5 |
+| `rl-v3-q3-06b` (sin GGUF) | Qwen3-0.6B | 50,5 | 58,4 | 81,9 | 73,8 | 81,3 |
+
+Los intervalos de confianza del 95 % son aproximadamente ±5,5 puntos en gold v1, ±8 en gold v2, ±3 en dev v1 y ±5 en dev new y dev v3, por lo que diferencias pequenas caen dentro del ruido. Los datos de benchmarks generales (MMLU, HumanEval, GSM8K) no aparecen en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el run de 135M en GGUF q8_0 ocupa 145 MB, por lo que cabe en cualquier CPU y en GPUs con muy poca memoria; los runs de 0,5B a 0,8B requieren aproximadamente 1-2 GB en cuantizaciones de 8 bits y los de 2B en torno a 2-4 GB, estimaciones no confirmadas en la informacion disponible.
-- GPU recomendadas: no se especifican en la informacion proporcionada; por tamano, los runs de 135M y 0,5-0,8B son aptos para RTX 4090 y GPUs consumer en general, y el run de 2B cabe en GPUs consumer con 8 GB o mas.
-- Cabe en GPU consumer: si, todos los runs del repositorio; el modelo principal `plan-v5-smol135` funciona incluso sin GPU.
-- Opciones de despliegue: llama.cpp y wllama (via GGUF), transformers (pesos fusionados safetensors) y adaptadores LoRA; el repositorio incluye una demo en `dataset/generative/demo/` del repositorio gazet. vLLM, Ollama y TGI no se mencionan explicitamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia de geocodificacion: `plan-v5-smol135` en GGUF q8_0 pesa 145 MB y se ejecuta en CPU de portatil y en navegador via wllama.
+- Inferencia de text-to-SQL: `rl2-v31-q3-06b` en GGUF q8_0 pesa 640 MB y en q4_k_m 397 MB; disenado para ejecutarse en portatil y en el navegador.
+- GPU recomendada: no se especifican GPUs concretas en la informacion proporcionada; los modelos estan pensados para CPU. No hay datos de latencia ni throughput.
+- Opciones de despliegue: llama.cpp (carpetas `gguf/`), wllama en navegador, transformers para los pesos fusionados; hay una pequena aplicacion en `dataset/generative/demo/` del repositorio de gazet.
+- vLLM, TGI, Ollama y despliegue con GPU: no se mencionan en la informacion disponible.
+- Cabe en GPU de consumo: no hay datos de VRAM; por el tamano de los pesos (145-640 MB en GGUF) los modelos de 135M y 0,6B son compatibles con GPUs de consumo, pero no se confirma en la informacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Base | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `plan-v5-smol135` (este repo) | 135M | no disponible | multi-lugar 89,2%; lugares 99,1% | Apache-2.0 (base SmolLM2) | Hugging Face, GGUF |
-| `plan-v1-q3-06b` (este repo) | 0,6B | no disponible | gazet test 82,6% | Apache-2.0 (base Qwen3) | Hugging Face |
-| `plan-v1-lfm350` (este repo) | 350M | no disponible | gazet test 82,9% | LFM Open License v1.0 | Hugging Face |
-| `sql-v2-q35-2b-pub` (este repo) | 2B | no disponible | gold v2 70,1%; dev v1 81,0% | Apache-2.0 (base Qwen3.5) | Hugging Face |
+| `plan-v5-smol135` | SmolLM2-135M-Instruct | No disponible | Test gazet 82,0 % misma geometria; multi-lugar 89,2 % | Apache-2.0 (base) | 145 MB GGUF y transformers en el repo |
+| `plan-v1-q3-06b` | Qwen3-0.6B | No disponible | Test gazet 82,6 % | Apache-2.0 (base) | Repo |
+| `plan-v1-lfm350` | LFM2.5-350M | No disponible | Test gazet 82,9 % | LFM Open License v1.0 | Repo |
+| `rl2-v31-q3-06b` | Qwen3-0.6B | No disponible | gold v1 58,4; dev v1 82,5 | Apache-2.0 (base) | 640 MB (q8_0) / 397 MB (q4_k_m) |
+| `sql-v2-q35-2b-pub` | Qwen3.5-2B | No disponible | gold v1 54,0; gold v2 70,1 | Apache-2.0 (base) | Repo |
 
-No se dispone de datos de modelos externos comparables de geocodificacion o text-to-SQL espacial en la informacion proporcionada; la comparativa se limita a los runs del propio repositorio.
+La comparativa con otros modelos de geocodificacion o text-to-SQL fuera del repositorio no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`language: [en]`); no se documenta soporte multilingue.
-- Orientado exclusivamente a geocodificacion y SQL espacial sobre los esquemas y prompts de gazet; fuera de ese dominio su comportamiento no esta caracterizado.
-- Los modelos de planificacion requieren los prompts especificos de `gazet.lm` (`_PLACES_SYSTEM_PROMPT`, `plan_messages`), decodificacion bajo el esquema `gazet.plan.plan_schema` con IDs limitados a los candidatos y temperatura 0; un uso fuera de ese protocolo puede degradar los resultados.
-- Los modelos SQL requieren desactivar el modo thinking.
-- La licencia es `per-run`: debe revisarse la licencia del modelo base de cada carpeta. `plan-v1-lfm350` esta bajo LFM Open License v1.0, que permite uso comercial solo a entidades por debajo de su umbral de ingresos.
-- Los runs `-pub` excluyen datos no publicables (fronteras EU NUTS no comerciales y pares de un proveedor con terminos que prohiben el entrenamiento con su salida); los resultados pueden diferir de los runs internos previos, y `rl-q3-06b-lr2e5-pub` es 4,8 puntos inferior en dev v1.
-- El mejor modelo SQL pequeno del trabajo previo (RL ronda 2 sobre Qwen3-0.6B) no se ha reentrenado en la version publica.
-- Riesgo de alucinacion: no se documenta explicitamente, pero al ser modelos generativos de JSON y SQL, la salida debe validarse contra el esquema y ejecutarse en un entorno controlado.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Los resultados de benchmarks se miden con coincidencia de ejecucion lenient y prompts planos, lo que puede no reflejar el rendimiento en produccion con prompts complejos.
+- Licencia `other` con `license_name: per-run`: hay que revisar la licencia de cada carpeta. La mayoria de runs derivan de modelos Apache-2.0; `plan-v1-lfm350` depende de la LFM Open License v1.0.
+- Solo ingles (`en`); no se declaran capacidades multilingues.
+- Contexto: no disponible en la informacion; los modelos estan disenados para prompts de gazet y esquemas de SQL concretos.
+- Riesgo de alucinacion: no se cuantifica en la informacion disponible; los planes JSON se restringen a IDs candidatos mediante `gazet.plan.plan_schema` y temperatura 0 para mitigar.
+- Las ejecuciones `-pub` retiran los limites NUTS de la UE (uso no comercial) y unas 210 parejas de un proveedor con terminos que prohiben entrenar sobre su salida; los runs sin sufijo `-pub` mantienen esas filas y sus restricciones.
+- Los runs `plan-v2`, `plan-v3`, `plan-v4` y los anteriores a `plan-v5` se conservan como pasos intermedios; para geocodificacion se recomienda `plan-v5-smol135` y para SQL `rl2-v31-q3-06b`.
+- En SQL, las diferencias pequenas en las metricas estan dentro de la incertidumbre (intervalos de ±3 a ±8 puntos segun conjunto), por lo que cambios de pocos puntos no son significativos.
+- `rl-q3-06b-lr2e5-pub` es 4,8 puntos inferior en dev v1 respecto al run interno original.
+- El tamano del repo (48,3 GB) no debe interpretarse como tamano del modelo; incluye todos los runs y pesos.
+- El recuento de descargas (6.581) y la ausencia de likes (0) no garantizan soporte activo; el repositorio se actualiza (ultimo cambio el 30 de diciembre de 2026).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/developmentseed/gazet-models
-- Repositorio gazet en GitHub: https://github.com/developmentseed/gazet
-- Dataset gazet-sql-data: https://huggingface.co/datasets/developmentseed/gazet-sql-data
-- Dataset gazet-dataset: https://huggingface.co/datasets/developmentseed/gazet-dataset
-- Licencia ODbL: https://opendatacommons.org/licenses/odbl/1-0/
+- Repositorio en Hugging Face: https://huggingface.co/developmentseed/gazet-models
+- Proyecto gazet en GitHub: https://github.com/developmentseed/gazet
+- Demo en navegador: https://developmentseed.org/gazet/
+- Datasets: https://huggingface.co/datasets/developmentseed/gazet-sql-data y https://huggingface.co/datasets/developmentseed/gazet-dataset
+- Informes y evaluaciones: `dataset/generative/eval/`, `eval/gazet_plan/report.txt`, `eval/gazet_multi/report.txt`, `REVIEW.md` y `FINDINGS.md` en el repositorio de gazet (no se incluyen URLs directas en la informacion proporcionada).

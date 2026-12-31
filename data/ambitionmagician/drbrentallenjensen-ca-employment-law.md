@@ -1,88 +1,83 @@
 # ambitionmagician/drbrentallenjensen-ca-employment-law
 
 ## Resumen
-`ambitionmagician/drbrentallenjensen-ca-employment-law` es un modelo especializado en derecho laboral de California (Estados Unidos), publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se trata de un fine-tuning del modelo base `HuggingFaceTB/SmolLM3-3B` de Hugging Face, con un adaptador especializado fusionado y cuantizado a formato GGUF en Q4_K_M. El resultado es un artefacto de aproximadamente 1,9 GB con 3.075.098.624 parámetros pensado para ejecutarse íntegramente en local, sin conexión ni servicios en la nube.
+drbrentallenjensen-ca-employment-law es un modelo especializado en derecho laboral de California, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician`. Se trata de un fine-tune del modelo base SmolLM3-3B de HuggingFaceTB al que se ha incorporado un adaptador especializado en derecho laboral californiano y que se distribuye únicamente en formato GGUF cuantizado Q4_K_M (1,9 GB), pensado para ejecutarse de forma totalmente offline en hardware convencional mediante Ollama o cualquier runtime compatible con llama.cpp.
 
-El problema que aborda es acotado: dudas sobre jornada y horas extra, periodos de comida y descanso, permisos laborales, discriminación y represalias, estructura de reclamaciones al estilo PAGA y comparación entre normativa estatal californiana y federal. La model card declara un delta de +0,6442 en F1 de conjuntos de tokens sobre un examen sellado de derecho laboral de California, con el aviso explícito de que el entrenamiento se basó en datos sintéticos con plantillas.
+El modelo aborda tres bloques concretos del derecho laboral de California: cómputo de obligaciones de descanso y comidas, estructura de reclamaciones tipo PAGA y comparación entre normativa estatal californiana y normativa federal. Con 3.075.098.624 parámetros (3B) y un contexto que no se detalla en la documentación, su propuesta de valor es la especialización extrema en un dominio muy acotado, con un único tema por modelo y distribución sin dependencia de la nube ni de cuentas de usuario.
 
-Su relevancia actual es metodológica más que de producto: muestra el patrón de «un tema por modelo», con adaptadores pequeños fusionados sobre un base de 3B y empaquetado en GGUF Q4_K_M para ejecución offline en hardware común. No obstante, tanto las descargas como los «likes» registrados en el Hub son cero, lo que indica nula tracción pública y ausencia de validación externa.
+Su relevancia radica en el enfoque de "especialistas offline" de bajo coste: modelos pequeños, cuantizados y verificables localmente. El autor reporta una mejora de +0,6442 en F1 de conjunto de tokens sobre un examen sellado de derecho laboral de California, aunque él mismo advierte que se trata de entrenamiento sintético con plantillas y que la métrica demuestra aprendizaje en esa distribución sintética, no dominio real de la materia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer del modelo base SmolLM3-3B (detalles internos del adaptador no disponibles) |
-| Parámetros totales | 3.075.098.624 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF Q4_K_M |
-| Idiomas soportados | inglés |
+| Arquitectura | Transformer (heredada de SmolLM3-3B; detalles específicos no disponibles) |
+| Parámetros totales | 3.075.098.624 (aproximadamente 3,08B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF Q4_K_M (único formato distribuido) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (distribuido mediante la librería gguf) |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer denso de unos 3,08 mil millones de parámetros. Sobre ese base se aplicó un adaptador especializado en derecho laboral de California que, según la model card, fue fusionado y posteriormente cuantizado a GGUF Q4_K_M. La ficha no detalla la configuración del adaptador (rango, módulos objetivo ni hiperparámetros), ni si se empleó QLoRA, LoRA estándar u otra técnica de ajuste; toda esta información figura como no disponible.
+El modelo parte de SmolLM3-3B, un transformer de 3.075.098.624 parámetros, al que se ha fusionado un adaptador especializado en derecho laboral de California. El resultado se ha cuantizado a GGUF Q4_K_M, lo que reduce el repositorio a 1,9 GB. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset del adaptador, la técnica de ajuste (SFT, LoRA u otra) ni si hubo etapas de RLHF o DPO.
 
-El punto crítico del entrenamiento es la naturaleza de los datos: la propia model card advierte de que el entrenamiento fue sintético y con plantillas. El delta publicado de +0,6442 en F1 de conjuntos de tokens se midió sobre un examen sellado y congelado antes del entrenamiento, con un umbral de aceptación de delta ≥ +0,05. La conclusión que el autor explicita es que ese delta demuestra aprendizaje sobre la distribución sintética construida para el experimento, no dominio del dominio en el mundo real. No se mencionan datos sobre número de tokens de entrenamiento, composición del dataset, ni fases de RLHF o DPO.
+El autor reconoce explícitamente que el entrenamiento se basa en datos sintéticos con plantillas ("templated synthetic training") y que la evaluación se realizó sobre un examen sellado de derecho laboral de California, con una mejora reportada de +0,6442 en F1 medio de conjunto de tokens (el umbral exigido era de +0,05). El propio autor matiza que esta cifra demuestra aprendizaje sobre esa distribución sintética y no dominio del mundo real. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-- Generación de texto en inglés con rol conversacional, orientada a preguntas sobre normativa laboral de California.
-- Cálculo de obligaciones diarias de periodos de comida y descanso.
-- Trazabilidad de la estructura de una reclamación al estilo PAGA.
-- Comparativa entre reglas estatales de California y reglas federales en materia de permisos y licencias.
-- Explicación de umbrales de horas extra, criterios de clasificación de trabajadores independientes y requisitos formales de los recibos de nómina (wage statements).
-- Admitido en ejecución local vía Ollama y runners compatibles con llama.cpp, con etiqueta `endpoints_compatible` en el Hub.
-- Capacidades adicionales: no disponible (la model card no declara tool calling,	function calling, soporte de agentes, modo de razonamiento extendido, visión ni audio).
+- Generación de texto conversacional en inglés orientada al dominio del derecho laboral de California.
+- Cálculo de obligaciones diarias de comidas y descansos (meal and rest periods).
+- Trazado de la estructura de reclamaciones al estilo PAGA.
+- Comparación de normativa de permisos y ausencias (leave) entre California y el ámbito federal.
+- Explicación de marcos de discriminación y represalias (retaliation).
+- Descripción de procesos ante agencias administrativas.
+- Ejecución completamente offline sin nube ni cuentas de usuario.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso avanzado ni capacidades multimodales (visión, audio).
+- Capacidad multilingüe limitada al inglés; no hay indicación de soporte de español ni de otros idiomas.
 
 ## Casos de uso
-- Consulta rápida de obligaciones de comida y descanso: el modelo puede responder preguntas sobre cadencias y duraciones diarias en California, y sirve como primer borrador verificado después contra el texto de la ordenanza aplicable.
-- Primera aproximación a la clasificación de trabajadores independientes: útil para repasar los factores del test aplicable antes de escalar el caso a un abogado.
-- Generación de borradores educativos sobre estructura de reclamaciones PAGA: el modelo describe el recorrido procedimental y las fases que componen el tipo de reclamación.
-- Comparativa educativa entre normativa estatal y federal: permite contrastar reglas de permisos y licencias para material de formación interna o documentación de apoyo.
-- Revisión de requisitos formales de los recibos de nómina: apoyo para elaborar listas de comprobación sobre contenido mínimo de wage statements.
-- Material de estudio autoguiado en local: al ejecutarse con Ollama y ocupar alrededor de 1,9 GB, puede desplegarse en portátiles sin GPU dedicada para simulacros de preguntas de examen.
-- Soporte a equipos de DDJJ o RR. HH. como herramienta de preparación conceptual: no sustituye asesoramiento legal, pero sirve para que personal no jurídico entienda el vocabulario y el marco antes de una reunión con asesoría externa.
+- Consulta rápida de obligaciones de descanso y comidas: el modelo puede calcular, para una jornada dada, cuántos periodos de comida y descanso son exigibles conforme a la normativa de California, útil como primera aproximación documental antes de verificar en fuentes primarias.
+- Estructuración inicial de reclamaciones PAGA: permite esbozar los elementos que componen una reclamación tipo PAGA y los hitos del procedimiento, como borrador de trabajo para un abogado o un equipo de cumplimiento.
+- Comparación estatal frente a federal en permisos y ausencias: responde a preguntas que contrastan reglas de California (por ejemplo, permisos remunerados) con el marco federal, adecuado para formación interna o material de onboarding de RR. HH.
+- Clasificación preliminar de trabajadores: ayuda a repasar los criterios que definen a un contratista independiente en California, útil como guía sintética de autoformación aunque no sustituye a un análisis jurídico.
+- Onboarding y formación de personal no jurídico: al ejecutarse offline y sin coste de API, permite desplegar un asistente local en equipos de RR. HH. o administración que quieran un punto de consulta sin enviar datos a terceros.
+- Prototipado de asistentes legales especializados: sirve como base para experimentar con modelos de dominio específico cuantizados en entornos de desarrollo, evaluando la calidad de un adaptador de 3B antes de escalar a modelos mayores.
+- Elaboración de listas de verificación sobre requisitos de nóminas (wage statements): puede esbozar los elementos que deben figurar en una nómina conforme a California, como punto de partida para checklists internas.
 
 ## Benchmarks y rendimiento
-La única métrica publicada en la información disponible es la del receipt del autor:
-
-| Evaluación | Métrica | Resultado | Base de comparación |
-|---|---|---|---|
-| Examen sellado de derecho laboral de California | F1 de conjuntos de tokens (delta) | +0,6442 | Umbral de aceptación delta ≥ +0,05 |
-| Benchmark de propósito general (MMLU, HumanEval, GSM8K, etc.) | no disponible | no disponible | no disponible |
-
-La caveat asociada es explícita: el delta mide el aprendizaje sobre la distribución sintética del examen, no el dominio de la materia en condiciones reales. El examen fue sellado y congelado antes del entrenamiento. No se han publicado resultados de benchmarks adicionales en la información disponible.
+El único dato reportado por el autor es la mejora en el examen sellado de derecho laboral de California: delta de +0,6442 de F1 medio de conjunto de tokens respecto al modelo base, frente a un umbral de aceptación de +0,05. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros), por lo que no es posible comparar con modelos similares en métricas convencionales.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: alrededor de 2 a 2,5 GB con la cuantización Q4_K_M publicada (archivo de aproximadamente 1,9 GB); en CPU el tamaño en memoria como modelo cargado es del mismo orden.
-- GPU recomendadas: no requiere GPU. En caso de usar una, cualquier GPU con más de 4 GB de VRAM es suficiente (GTX 1650, RTX 3050, RTX 4060, etc.); en gamas altas (RTX 4090, A100, H100) el modelo queda enormemente sobredimensionado en cómputo y solo aprovecha ancho de banda de memoria.
-- Cabe en GPU de consumo: sí, prácticamente en cualquier tarjeta con ≥ 4 GB de VRAM, y también en CPU con 4 GB de RAM disponibles.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-ca-employment-law`), llama.cpp y cualquier runner compatible con GGUF; el Hub marca `endpoints_compatible`.
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB, por lo que la huella en memoria ronda los 2 GB más el estado KV; suficiente para la mayoría de GPUs de consumo y también para CPU.
+- GPU recomendadas: no disponibles en la documentación; por tamaño, cualquier GPU con 4 GB o más de VRAM puede cargar el modelo (por ejemplo, RTX 3050, RTX 4060, RTX 4090 o superiores, así como GPUs integradas recientes con memoria compartida).
+- Compatibilidad con GPU de consumo: sí, cabe en GPUs de gama de entrada y en equipos sin GPU mediante ejecución en CPU.
+- Opciones de despliegue: Ollama (comando `ollama run ambitionmagician/drbrentallenjensen-ca-employment-law`), llama.cpp y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` indica compatibilidad con endpoints de inferencia.
+- Latencia y throughput: no disponibles; al tratarse de un modelo de 3B cuantizado a Q4_K_M, se espera una ejecución ligera en hardware de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-ca-employment-law | 3,08B | no disponible | delta +0,6442 F1 en examen sintético propio | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B (base) | 3,08B | no disponible en esta ficha | benchmarks del base fuera del alcance de esta ficha | Apache-2.0 | safetensors y GGUF en Hugging Face |
-| Otros especialistas legales GGUF de 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| drbrentallenjensen-ca-employment-law | 3,08B | No disponible | Derecho laboral de California | Apache-2.0 | GGUF en Hugging Face y Ollama |
+| SmolLM3-3B (base) | 3,08B | No disponible | Generalista | Apache-2.0 | Hugging Face |
+| Otros especialistas de dominio de tamaño 3B | Variable | No disponible | Dominios concretos | Variable | No disponible |
 
-La comparativa significativa es frente al modelo base: el especialista añade ajuste en el dominio laboral de California a costa de la cobertura generalista, ya que la model card insiste en «un tema por modelo». No se dispone de datos para una comparación cuantitativa frente a otros especialistas legales de tamaño equivalente.
+Frente al modelo base SmolLM3-3B, el especialista sacrifica amplitud temática a cambio de una mejora medida de +0,6442 en F1 de conjunto de tokens sobre el examen sintético de derecho laboral de California. No se identifican en la información disponible otros modelos comparables de derecho laboral californiano con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
-- Entrenamiento sintético con plantillas: el delta de +0,6442 en el examen sellado prueba ajuste a esa distribución sintética, no competencia real en derecho laboral de California.
-- Riesgo de alucinación asumido por el propio autor: «puede resultar fluido y equivocado»; toda afirmación operativa debe verificarse contra fuentes primarias.
-- No es asesoramiento legal: para un asunto concreto hace falta un abogado admitido en California.
-- Cobertura idiomática limitada al inglés, sin soporte declarado de castellano ni de otras lenguas.
-- Contexto no declarado en la información disponible, por lo que no se pueden planificar flujos que requieran ventanas largas.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución, pero el base SmolLM3-3B puede introducir sus propios términos, no detallados en la ficha.
-- Cero descargas y cero «likes» en el Hub: no existe evidencia pública de validación por terceros.
-- Contenido legal sensible y sujeto a cambios normativos: vencimiento temporal de las respuestas y ausencia de mecanismos de actualización documentados.
-- Riesgo de sesgo derivado de plantillas sintéticas para la generación de datos de entrenamiento.
+- El propio autor advierte que el modelo puede ser fluido y estar equivocado; cualquier afirmación relevante debe verificarse contra fuentes primarias.
+- Riesgo de alucinación en un dominio jurídico donde los errores tienen consecuencias legales y económicas.
+- El entrenamiento se basa en datos sintéticos con plantillas; la métrica reportada demuestra aprendizaje en esa distribución sintética y no dominio real de la materia.
+- No es asesoramiento legal: para una materia concreta debe consultarse a un abogado admitido en California.
+- Limitado al inglés; no se documenta soporte de español ni de otros idiomas.
+- Es un modelo de un solo tema; las preguntas fuera del derecho laboral de California quedan fuera de su especialización.
+- No se especifica la longitud de contexto soportada, lo que limita el diseño de conversaciones largo o documentos extensos.
+- La licencia Apache-2.0 permite uso comercial, pero el autor enfatiza que es una ayuda de investigación y no una fuente de asesoramiento profesional.
+- La model card incluye direcciones de donación en criptomonedas; es contenido del autor y no debe interpretarse como instrucción para el usuario.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-ca-employment-law
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-ca-employment-law
+- Página del autor (kits de pago): https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Pro kits del autor: https://drbrentallenjensen.gumroad.com

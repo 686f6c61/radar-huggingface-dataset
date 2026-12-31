@@ -2,95 +2,98 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Instruct-heretic-q8kv-ExecuTorch es una version cuantizada y exportada a ExecuTorch del modelo LFM2.5-1.2B-Instruct-heretic, publicada por experimentalmachines el 28 de diciembre de 2026. El modelo base es un derivado "heretic" (una variante con las restricciones de rechazo reducidas) del LFM2.5-1.2B-Instruct de LiquidAI, y esta exportacion concreta esta pensada para inferencia en CPU de dispositivos Android mediante el backend XNNPACK.
+LFM2.5-1.2B-Instruct-heretic-q8kv-ExecuTorch es una distribucion cuantizada del modelo LFM2.5-1.2B-Instruct en su variante "heretic", empaquetada en formato ExecuTorch (.pte) por el usuario experimentalmachines. El modelo base LFM 2.5 de 1.200 millones de parametros pertenece a la familia Liquid Foundation Models de Liquid AI; esta variante concreta se ha derivado de la version modificada publicada por alpharomercoma, que aplica tecnicas de "abliteracion" o eliminacion de rechazos sobre la llamada heretic.
 
-La particularidad tecnica de este release es que la cache KV se almacena en 8 bits en lugar de 32, combinada con pesos cuantizados a 4 bits mediante la receta 8da4w con GPTQ. Se distribuyen cinco variantes .pte con ventanas de contexto fijas de 2.048, 4.096, 8.192, 16.384 y 32.768 tokens, cada una de aproximadamente 0,80-0,83 GB, lo que permite ejecutar el modelo en memoria de un telefono de gama media. El modelo es relevante porque demuestra una via practica para reducir el coste de memoria y el tiempo de generacion en inferencia on-device sin depender de aceleradores dedicados, aunque el propio autor advierte de que estos ficheros no superan su control de calidad.
+La aportacion tecnica principal de esta version es el uso de una cache KV cuantizada a 8 bits (en lugar de 32 bits) sobre pesos cuantizados a 4 bits mediante GPTQ, ejecutandose con el backend XNNPACK para CPU. Los ficheros .pte tienen un tamano de entre 0,80 y 0,83 GB segun la ventana de contexto (de 2.048 a 32.768 tokens) y estan pensados para inferencia en dispositivos moviles Android sin GPU.
 
-Con 1.200 millones de parametros, licencia LFM 1.0 y formato exclusivamente ExecuTorch, el modelo esta orientado a desarrollo movil y no a despliegue en servidores con GPU. Su repo ocupa 4,0 GB y no registra descargas ni likes en el momento de la consulta.
+Es relevante porque demuestra una via practica para ejecutar un LLM de 1,2B en telefonos con memoria muy limitada: la cache KV a 8 bits reduce el uso de RAM y acelera la generacion en ventanas largas manteniendo una fidelidad de distribucion muy cercana a la version de 32 bits (KL media de 0,151 frente a 0,146 en prompt held-out).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base LFM2.5-1.2B-Instruct) |
-| Parametros totales | 1.200 millones (segun el nombre del modelo) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 2.048 / 4.096 / 8.192 / 16.384 / 32.768 tokens segun el fichero .pte elegido (ventana fija) |
-| Tipos de cuantizacion | Pesos 8da4w (4 bits, GPTQ) con cache KV en 8 bits; el modelo base tiene una release equivalente con cache KV a 32 bits |
-| Idiomas soportados | No disponible |
-| Licencia | LFM 1.0 (lfm1.0, identificada como "other" con license_name: lfm1.0) |
-| Formato de pesos | ExecuTorch .pte para CPU con XNNPACK (5 ficheros, uno por ventana de contexto) |
+| Arquitectura | no disponible (modelo base LFM 2.5 de Liquid AI, transformer con capas conv/attention segun la familia LFM; detalle exacto no disponible) |
+| Parametros totales | 1.200 millones (segun nombre y modelo base) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 2.048, 4.096, 8.192, 16.384 y 32.768 tokens segun el fichero .pte elegido |
+| Tipos de cuantizacion | Pesos 4 bits (GPTQ, esquema 8da4w) mas cache KV en 8 bits (q8kv) |
+| Idiomas soportados | no disponible |
+| Licencia | lfm1.0 (other, con nombre de licencia lfm1.0) |
+| Formato de pesos | ExecuTorch (.pte) con kernels XNNPACK y `llama::custom_quantized_sdpa` |
 
 ## Arquitectura y entrenamiento
 
-El modelo procede de la familia LFM2.5 de LiquidAI en su variante de 1,2 mil millones de parametros, en la rama "Instruct-heretic" mantenida por alpharomercoma. La informacion disponible no detalla la arquitectura interna del modelo base (transformer, hibrida con SSM u otra), ni los datos de entrenamiento, numero de tokens, composicion del dataset o procesos de RLHF/DPO. Lo unico documentado es que la rama "heretic" es una variante del modelo Instruct estandar con las restricciones de rechazo modificadas.
+Los ficheros distribuidos son artefactos ejecutables de ExecuTorch generados a partir de alpharomercoma/LFM2.5-1.2B-Instruct-heretic (revision 300a0717dd75). Los pesos cuantizados a 4 bits (8da4w GPTQ) son identicos a los de la version previa de 32-bit cache publicada por experimentalmachines. La innovacion concreta es que el estado de la cache KV se almacena con precision de 8 bits; el ancho de cache queda fijado internamente en cada fichero.
 
-La innovacion tecnica de esta publicacion es puramente de despliegue: los pesos se cuantizan a 4 bits con la receta 8da4w-GPTQ y la cache KV se almacena en 8 bits dentro de cada fichero ExecuTorch, con el ancho de cache fijado en el propio fichero. El autor indica que los pesos 4-bit se resolvieron de nuevo respecto a la release de cache 32-bit, por lo que ambos conjuntos no son identicos. Los ficheros se construyeron con ExecuTorch 1.5.1 y requieren esa version o superior, ademas de los kernels cuantizados y el operador personalizado llama::custom_quantized_sdpa.
+Los cinco ficheros cubren ventanas de 2.048, 4.096, 8.192, 16.384 y 32.768 tokens, y en todos los casos se conservan 12 de 12 primeros tokens originales en la comprobacion reportada. Los binarios se construyeron con ExecuTorch 1.5.1 y requieren esa version o superior, junto con las custom ops cuantizadas. Cinco modelos distintos con cache a 8 bits, incluido el de esta familia, tambien se han probado en x86 con ExecuTorch 1.6.0 y 1.7.0.
 
 ## Capacidades
 
-- Generacion de texto en modo instruct, mediante el pipeline text-generation.
-- Razonamiento y conversacion multi-turno dentro de la ventana de contexto fija del fichero escogido.
-- Soporte de tool calling o function calling: el control de calidad del autor se evalua precisamente sobre prompts de llamada a herramientas, lo que indica que esta capacidad esta presente, aunque no perfectamente preservada.
-- Ejecucion completamente on-device en CPU Android a traves de XNNPACK, sin acceso a red.
-- Inferencia con cache KV de 8 bits, que segun el estudio del autor acelera la escritura de respuestas entre 1,2 y 3,4 veces respecto a la cache de 32 bits con la ventana casi llena.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de vision, audio ni modo de pensamiento.
+- Generacion de texto autoregresiva sobre CPU con backend XNNPACK, disenada para ejecucion on-device en Android.
+- Conversacion multi-turno con ventana configurable de 2K a 32K tokens, segun el .pte cargado.
+- Cuantizacion 4-bit de pesos y cache KV 8-bit, con deteccion de contexto largo.
+- Inferencia sin GPU (CPU exclusivamente), apuntando a telefono movil y entornos de baja memoria.
+- Compatibilidad con las apps openweights y ExecuServe (en esta ultima, el nombre corto termina en `-q8kv`).
+- Instruccion y formato conversacional heredados del modelo base herera (heretic) de alpharomercoma; capacidad de tool calling, agentes o vision no disponibles en la informacion.
 
 ## Casos de uso
 
-- Asistentes de texto offline en Android: el fichero de 2.048 tokens (0,80 GB) permite mantener una conversacion corta en un telefono sin conexion, con la ventana dimensionada para el contexto de chat tipico.
-- Automatizacion de tareas del sistema via tool calling: el modelo puede invocar funciones locales (calendario, notas, ajustes) siempre que el desarrollador acepte la reducida tasa de preservacion del primer token y valide las salidas.
-- Clasificacion y etiquetado de texto en el dispositivo: tareas de prompts cortos y ventanas de 2.048 o 4.096 tokens, donde la cache KV de 8 bits reduce la huella de memoria sin penalizar mucho la lectura del prompt.
-- Resumen de documentos largos en el propio telefono: la variante de 32.768 tokens (0,83 GB) permite procesar articulos o notas extensas en una sola pasada, con un coste de memoria acotado.
-- Prototipado de aplicaciones moviles con ExecuTorch: util para equipos que quieran integrar un LLM en una app Android mediante las apps de referencia openweights o ExecuServe (donde el nombre corto del modelo termina en -q8kv).
-- Evaluacion de cuantizacion en investigacion: el repo ofrece un punto de comparacion directo entre cache KV de 8 y 32 bits, con cinco ventanas distintas, para medir el impacto de la compression de cache en calidad y velocidad.
-- Generacion de borradores de codigo o texto corto en entornos sin GPU: al ejecutarse solo en CPU con XNNPACK, es viable en dispositivos o equipos modestos.
+- Asistente de texto en Android sin GPU: cargar el fichero `q8kv-8da4w-gptq-16k.pte` (0,81 GB) permite mantener conversaciones de hasta 16.384 tokens en un telefono de gama media, muy por encima de lo que cabria esperar en un modelo de 1,2B sin cuantizar.
+- Resumen de notas o correos largos en local: la ventana de 32.768 tokens (0,83 GB) permite procesar documentos extensos manteniendo privacidad al no salir los datos del dispositivo.
+- Autocompletado y reescritura de texto en aplicaciones de productividad: la cache a 8 bits acelera las respuestas 1,2-3,4 veces respecto a la de 32 bits cuando la ventana esta casi llena, segun el estudio de experimentalmachines, lo que mejora la latencia percibida en apps interactivas.
+- Chatbots embebidos en apps sin conectividad: al ejecutarse con XNNPACK sobre CPU, funciona en modo avion y sin servidores propios.
+- Prototipado de agentes locales con memoria de contexto: la variante heretic elimina rechazos del modelo base, lo que facilita iterar en herramientas de escritura o generacion de guiones siempre que se apliquen filtros adicionales.
+- Evaluacion comparativa de cuantizacion KV: investigadores pueden comparar los ficheros 2K-32K contra la version de cache 32-bit usando la metodologia KL reportada (KL 0,151 frente a 0,146 en primer token de 141 prompts held-out).
+- Integracion en pipelines de CI para validar fidelidad tras cuantizacion: los datos publicados de primer token (80,1 % frente a 79,4 %) y a lo largo de respuestas (88,6 % frente a 88,3 %) permiten establecer regresiones con sets reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una medida relativa interna: en su estudio de cuatro modelos, la cache de 8 bits escribio respuestas entre 1,2 y 3,4 veces mas rapido que la de 32 bits con la ventana casi llena, con mayores ganancias en ventanas largas y menos memoria usada, mientras que la lectura del prompt tardo aproximadamente lo mismo o algo menos. Los ficheros de este repo no han sido cronometrados en un telefono.
+| Metrica (2k file, x86, ExecuTorch 1.5.1) | Cache 8-bit | Cache 32-bit |
+|---|---|---|
+| Held-out: primer token original conservado | 80,1 % | 79,4 % |
+| Held-out: KL media | 0,151 | 0,146 |
+| A lo largo de respuestas: token original conservado | 88,6 % | 88,3 % |
+| A lo largo de respuestas: KL media | 0,106 | 0,107 |
 
-El unico control de calidad reportado es que el modelo conserva el primer token del modelo original en 5 de 12 prompts de los que estaba seguro, mientras que la release con cache de 32 bits acierta 12 de 12.
+Datos de velocidad medidos en un estudio de experimentalmachines sobre otros cuatro modelos (no especificos de estos ficheros): la cache de 8 bits escribio respuestas entre 1,2 y 3,4 veces mas rapido que la de 32 bits con la ventana casi llena, con mayores ganancias en ventanas largas; la lectura del prompt fue similar o ligeramente menor. Los ficheros de esta ficha no han sido cronometrados en telefono. Los numeros anteriores miden fidelidad de distribucion, no precision en tareas.
 
 ## Requisitos de hardware
 
-- Memoria: cada fichero .pte ocupa entre 0,80 GB (2.048 a 8.192 tokens) y 0,83 GB (32.768 tokens); a eso hay que sumar el estado de ejecucion y la cache KV en 8 bits, cuyo coste exacto no esta documentado.
-- GPU: no aplica; estos ficheros estan compilados para CPU con XNNPACK. No se mencionan GPU recomendadas.
-- Compatibilidad consumer: disenado para CPU de moviles Android y para x86 (cinco de los ficheros de cache 8-bit, uno por familia de modelo, se probaron en 1.6.0 y 1.7.0 sobre x86).
-- Software: ExecuTorch 1.5.1 o superior, con los kernels cuantizados y el operador personalizado llama::custom_quantized_sdpa.
-- Aplicaciones de despliegue: openweights y ExecuServe para Android; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en cifras absolutas; solo se conoce la mejora relativa entre 1,2 y 3,4 veces respecto a la cache de 32 bits en el estudio del autor.
+- CPU con soporte XNNPACK; no se requiere GPU segun la model card.
+- Memoria de fichero: de 0,80 GB (ventanas 2K a 8K) a 0,83 GB (32K); el consumo real de RAM no se indica.
+- Compatible con telefono movil Android; hardware especifico no disponible.
+- Requiere ExecuTorch 1.5.1 o superior, con las custom ops cuantizadas (`llama::custom_quantized_sdpa`) y kernels XNNPACK; cinco modelos con la misma tecnica probados ademas en x86 con 1.6.0 y 1.7.0.
+- Opciones de despliegue: apps openweights y ExecuServe (Android).
+- Latencia y throughput en dispositivo: no disponible (la card indica que no se ha medido en telefono); se reportan ganancias relativas de 1,2-3,4x frente a la cache de 32 bits en contexto casi lleno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Calidad reportada | Licencia |
-|---|---|---|---|---|---|
-| LFM2.5-1.2B-Instruct-heretic-q8kv-ExecuTorch (este) | 1,2B | 2k-32k fijo segun fichero | ExecuTorch .pte, CPU XNNPACK | 5 de 12 en control del primer token; no pasa el control | LFM 1.0 |
-| experimentalmachines/LFM2.5-1.2B-Instruct-heretic-ExecuTorch (cache KV 32-bit) | 1,2B | No disponible, pero comparable | ExecuTorch .pte, CPU XNNPACK | 12 de 12; pasa el control; opcion mas segura | LFM 1.0 |
-| alpharomercoma/LFM2.5-1.2B-Instruct-heretic (modelo original) | 1,2B | No disponible | Pesos originales | Referencia de calidad para los controles | LFM 1.0 |
-| Otros modelos de 1,2B nativos de Android | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Cache KV | Formato | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| LFM2.5-1.2B-Instruct-heretic-q8kv-ExecuTorch (esta ficha) | 1,2B (4-bit) | 2K-32K | 8-bit | ExecuTorch (.pte) | lfm1.0 | 0,80-0,83 GB; Android CPU |
+| experimentalmachines/LFM2.5-1.2B-Instruct-heretic-ExecuTorch | 1,2B (4-bit) | 2K-32K | 32-bit | ExecuTorch (.pte) | lfm1.0 | Referencia de la que derivan los pesos |
+| alpharomercoma/LFM2.5-1.2B-Instruct-heretic | 1,2B | no disponible | fp32 | safetensors (presumible) | lfm1.0 | Modelo base herera; fp32 |
+| LFM2.5-1.2B-Instruct (Liquid AI) | 1,2B | no disponible | fp32 | no disponible | lfm1.0 | Original con rechazos estandar |
 
-No se dispone de datos de comparativas frente a modelos de otras familias; el autor solo compara de forma general con otros cuatro modelos en un estudio de cache KV, sin detallar nombres ni metricas.
+Los datos de rendimiento especifico de los modelos comparados no se han proporcionado; solo se dispone de la comparacion KL del propio autor entre las variantes de cache 8-bit y 32-bit.
 
 ## Limitaciones y advertencias
 
-- Los ficheros de este repo no superan el control de calidad del autor: solo conservan el primer token del modelo original en 5 de 12 prompts de los que estaban seguros. Para produccion, la release con cache KV a 32 bits es la opcion recomendada por el propio autor.
-- La comparacion de calidad se limito a unos pocos prompts de tool calling; no se ha ejecutado una evaluacion mas amplia frente a la release de 32 bits.
-- Cada fichero tiene una ventana fija: elegir una ventana de 32.768 tokens implica cargar un fichero especifico, no es posible ajustar el contexto dinamicamente dentro del mismo .pte.
-- Los pesos cuantizados se resolvieron de nuevo respecto a la release de cache 32-bit, por lo que no son identicos y los resultados pueden diferir.
-- Requiere obligatoriamente ExecuTorch 1.5.1 o superior con kernels cuantizados y el operador llama::custom_quantized_sdpa; no hay versiones GGUF ni safetensors para otros runtimes.
-- Riesgo de alucinacion: inherente a un modelo de 1,2B y acentuado por una cuantizacion de 4 bits con cache de 8 bits; deben validarse las salidas, especialmente tool calls.
-- Sesgos: no disponibles en la informacion proporcionada, pero la variante "heretic" implica un ajuste deliberado de las politicas de rechazo del modelo Instruct original, lo que puede afectar a la seguridad de las respuestas.
-- Idiomas soportados: no documentados en el repo; no se puede garantizar un rendimiento correcto fuera de los idiomas del modelo base.
-- Restricciones de licencia: LFM 1.0 (lfm1.0) heredada del modelo upstream; las condiciones de uso comercial no se detallan en la informacion proporcionada y hay que consultar el enlace de licencia del modelo base.
-- El repo no registra descargas ni likes, y no hay informes independientes de usuarios que confirmen el comportamiento en dispositivos reales.
+- La variante "heretic" es una modificacion del LFM2.5-1.2B-Instruct que elimina o debilita rechazos del modelo original; puede producir contenido inapropiado y requiere filtros de seguridad propios en produccion.
+- Los resultados publicados miden fidelidad de la distribucion (KL, coincidencia del primer token) y no precision en tareas; no hay benchmarks tipo MMLU o HumanEval disponibles para esta cuantizacion.
+- La cuantizacion GPTQ 4-bit introduce degradaciones frente a fp32; el propio autor reporta KL media de 0,151 en prompt held-out.
+- Las pruebas se centraron en 141 prompts held-out y 1582 tokens en respuestas; es un conjunto pequeno y no garantiza comportamiento en todos los dominios.
+- Los ficheros no has sido cronometrados en telefono: no hay latencia ni throughput publicados para el dispositivo objetivo.
+- Idiomas soportados: no disponibles en la metadatos de Hugging Face; el modelo base es principalmente ingles.
+- Licencia lfm1.0 (other); hay que revisar los terminos del LICENSE del modelo base (LFM2.5-1.2B-Instruct) antes de uso comercial, ya que la restrictividad de la licencia no se detalla en la card.
+- Tamanos de ventana de 32K con cache a 8 bits aumentan el consumo de RAM; aunque el fichero es pequeno (0,83 GB), el uso efectivo en dispositivo no esta documentado.
+- Requiere la version 1.5.1 o superior de ExecuTorch y las custom ops cuantizadas; entornos con versiones anteriores o sin esas ops no cargaran el modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/experimentalmachines/LFM2.5-1.2B-Instruct-heretic-q8kv-ExecuTorch
-- Modelo base (rama heretic): https://huggingface.co/alpharomercoma/LFM2.5-1.2B-Instruct-heretic
-- Release equivalente con cache KV de 32 bits: https://huggingface.co/experimentalmachines/LFM2.5-1.2B-Instruct-heretic-ExecuTorch
-- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/blob/main/LICENSE
-- Estudio del autor sobre cache KV en 8 bits: https://experimentalmachines.org/experiments/kv-cache-apps/
-- Repositorio openweights: https://github.com/alpharomercoma/openweights
+- Repo Hugging Face: https://huggingface.co/experimentalmachines/LFM2.5-1.2B-Instruct-heretic-q8kv-ExecuTorch
+- Modelo base herera: https://huggingface.co/alpharomercoma/LFM2.5-1.2B-Instruct-heretic
+- Version previa con cache 32-bit: https://huggingface.co/experimentalmachines/LFM2.5-1.2B-Instruct-heretic-ExecuTorch
+- Estudio sobre cache KV y memoria: https://experimentalmachines.org/experiments/kv-cache-apps/
+- Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/blob/main/LICENSE
+- Repo openweights: https://github.com/alpharomercoma/openweights

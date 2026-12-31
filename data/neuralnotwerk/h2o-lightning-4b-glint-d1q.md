@@ -2,108 +2,112 @@
 
 ## Resumen
 
-NeuralNotwerk/h2o-lightning-4b-Glint-d1q es una conversion cuantizada a enteros de 8 bits del modelo h2oai/h2o-lightning-4b, publicada por el usuario NeuralNotwerk el 28 de diciembre de 2026 bajo licencia Apache 2.0. El artefacto no es un modelo de generacion de texto al uso: es un modelo de decision disenado para el Glint Decision Server (gds), un servidor que responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado, ejecutandose sobre hardware de matrices enteras de Intel, AMD y NVIDIA o en CPU. Solo funciona dentro de Glint.
+`NeuralNotwerk/h2o-lightning-4b-Glint-d1q` es una conversion cuantizada del modelo `h2oai/h2o-lightning-4b` al formato propietario `d1q` del Glint Decision Server (`gds`), un servidor de inferencia especializado en responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. El modelo resultante es un clasificador de texto puro: se ha eliminado la torre de vision del modelo original y no soporta respuestas de tipo caja (bounding boxes).
 
-La conversion re-codifica 200 matrices del tronco (almacenadas como 208 lineares enteras) en codigos enteros de 8 bits, con codigos resueltos mediante GPTQ contra estadisticas de activacion extraidas de 115 peticiones reales de decision (293 preguntas, 238.174 tokens). El cabezal de calibracion se mantiene sin cambios y viaja dentro del archivo. Es una build exclusivamente de texto: la torre de vision se ha eliminado y tampoco soporta respuestas de tipo caja.
+La relevancia de este repositorio es operativa mas que arquitectonica: distribuye hasta ocho variantes de cuantizacion (int8, int4 mixto, int4 completo y formatos de coma flotante pequena, presumiblemente FP8/NVFP4/MXFP4 entre los "other number formats") con calibracion GPTQ sobre estadisticas reales, y publica mediciones detalladas de velocidad y fidelidad por backend de hardware (CPU, SYCL, HIP, CUDA, Vulkan, Metal y NPU RK3588). El modelo solo funciona dentro de Glint; no es un checkpoint utilizable con transformers, vLLM o llama.cpp.
 
-El repo ocupa 9,7 GB e incluye dos variantes de pesos safetensors de 4,9 GB cada una (`w8a8` y `w8a8e`, esta ultima con ecualizacion previa de canales de entrada), junto con tokenizer, configuracion y receta de construccion. Su relevancia es acotada pero concreta: demuestra un flujo de cuantizacion entera reproducido bit a bit respecto a una simulacion en Python y publica un analisis honesto de las derivas de decision frente al modelo original en float32.
+No se dispone de datos en la informacion proporcionada sobre numero de parametros, longitud de contexto, idiomas o licencia especifica de los pesos convertidos, mas alla de la licencia Apache 2.0 declarada en metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con gated-delta-net y atencion, 32 capas (tronco del modelo base h2oai/h2o-lightning-4b) |
-| Parametros totales | 4B (segun el nombre del modelo base; no se detalla desglose) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (modelo base derivado de `h2oai/h2o-lightning-4b`; trunk con matrices lineales y cabecera de calibracion) |
+| Parametros totales | no disponible (el nombre sugiere ~4B, no confirmado en la informacion) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Enteros de 8 bits: pesos 8 bits x activaciones 8 bits (`w8a8`) y variante ecualizada (`w8a8e`), formato propietario `d1q` del Glint Decision Server |
+| Tipos de cuantizacion | int8 x int8 (w8a8), int8 x int8 equalizado (w8a8e), int4 x int8 (w4a8), int4 x int4 mixto con secciones criticas en int8 (int4), int4 x int4 completo (int4-all); formatos de coma flotante pequena (fp8 y otros, detalle no disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`h2o-lightning-4b-w8a8.d1q.safetensors` y `h2o-lightning-4b-w8a8e.d1q.safetensors`, 4,9 GB cada uno) |
+| Formato de pesos | `.d1q.safetensors` (requiere Glint Decision Server) |
+
+Tamanos de los ficheros principales:
+
+| Fichero | Formato | Tamano |
+|---|---|---|
+| `h2o-lightning-4b-w8a8.d1q.safetensors` | int8 x int8 | 4.85 GB |
+| `h2o-lightning-4b-w8a8e.d1q.safetensors` | int8 x int8 equalizado | 4.86 GB |
+| `h2o-lightning-4b-w4a8.d1q.safetensors` | int4 x int8 | 3.07 GB |
+| `h2o-lightning-4b-int4.d1q.safetensors` | int4/int8 mixto | 4.52 GB |
+| `h2o-lightning-4b-int4-all.d1q.safetensors` | int4 x int4 | 3.07 GB |
+
+El repositorio completo ocupa 46.6 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es h2oai/h2o-lightning-4b, sobre el que se aplica una cuantizacion entera selectiva. En enteros quedan las proyecciones de la gated-delta-net y de la atencion, y las matrices feed-forward de las 32 capas. En punto flotante se mantienen el embedding (que tambien actua como matriz de salida), las normas, la convolucion de la gated-delta-net, gates, recurrencia y norma de salida, los productos de atencion y el cabezal de calibracion. Cada codigo entero se resolvio con GPTQ usando estadisticas de activacion de 115 peticiones reales de decision (293 preguntas, 238.174 tokens), sin redondeo directo de pesos. La revision de origen es `h2oai/h2o-lightning-4b@16910602afefc1ac381cc2a2e6f4fd51856b8ac4`.
+El modelo hereda la arquitectura del base `h2oai/h2o-lightning-4b`, pero la informacion disponible no detalla la arquitectura del trunk ni los datos de entrenamiento del modelo original. Lo que si documenta el autor es el proceso de cuantizacion: las 200 matrices del trunk (almacenadas como 208 lineales enteras) se han recodificado a codigos de 8 y 4 bits, enteros o flotantes, mediante GPTQ. Todas las escalas de peso se obtuvieron por busqueda sobre estadisticas de activacion de peticiones reales, y las escalas de entrada para los ficheros enteros usan un factor de paso calibrado por matriz. En los ficheros de coma flotante, el paso por fila se deriva en tiempo de ejecucion del valor maximo de la fila, y los pesos se resolvieron contando el ruido que introduce ese calculo.
 
-La variante `w8a8e` aplica, antes de la resolucion, un escalado de los canales de entrada de cada matriz entera contra sus pesos para que los canales pequenos pierdan menos precision en el escalon de 8 bits; segun el autor, la funcion que computa el modelo es la misma. En el backend CPU, las sumas enteras coinciden bit a bit con la simulacion en Python (208 de 208 productos de una peticion patron). No se documentan datos de preentrenamiento, RLHF ni DPO del modelo base en la informacion disponible.
+La variante `w8a8e` parte de un modelo equalizado. La variante `int4` aplica 4 bits solo al 19 % del trabajo de multiplicacion (salidas de feed-forward de L21-L30 y entradas de feed-forward de L22-L30), manteniendo en int8 el 81 % restante (matrices `gdn_out`, `gdn_in`, entradas de atencion y de feed-forward, y salidas de atencion en las capas 3, 7, 11, 15, 19, 23, 27 y 31), lo que preserva la fidelidad con un ahorro moderado de tamano. La cabecera de calibracion no se modifica y viaja dentro del propio fichero. El repositorio incluye `RECIPE.md` con los comandos exactos de conversion.
 
 ## Capacidades
 
-- Clasificacion y puntuacion de texto mediante preguntas tipadas del Glint Decision Server: `noul`, `choice` y `score`.
-- Respuestas `choice`: seleccion entre opciones; en la evaluacion alcanza un 100,0% de concordancia con el original en `w8a8` y un 98,0% en `w8a8e`.
-- Respuestas `noul`: decision binaria de un estado; 99,6% de concordancia con el original en ambas builds.
-- Respuestas `score`: puntuacion numerica; evaluada solo con 40 peticiones inventadas (120 respuestas), con diferencia media de 0,0109 y maxima de 0,088.
-- Ejecucion sobre hardware de matrices enteras de Intel, AMD y NVIDIA, o en CPU; no hay soporte de GPU generica fuera de la implementacion de Glint.
-- Sin capacidades de vision: la torre de vision se ha eliminado en esta conversion y no soporta respuestas de tipo caja.
-- No dispone de generacion de texto libre, tool calling, agentes ni modo de razonamiento: es un modelo de decision de un solo proposito.
+- Clasificacion de texto y respuesta a preguntas tipadas del servidor Glint: `noul`, `choice` y `score` sobre un estado.
+- Fidelidad medida sobre una bateria de 292 peticiones frente al modelo float32 original, con metricas de cambio de respuesta (media, percentil 99 y maximo).
+- Ejecucion nativa en hardware de matriz entera de Intel, AMD y NVIDIA, ademas de CPU, Vulkan y Metal.
+- Sin capacidades multimodales: la torre de vision fue eliminada en la conversion y no se emiten respuestas de tipo caja.
+- Sin generacion de texto libre, tool calling, agentes ni razonamiento multi-paso: no es un modelo generativo, y solo funciona dentro de Glint.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Filtrado de admision en el servidor Glint: usando las preguntas `noul`, el modelo decide si un estado cumple una condicion booleana antes de ejecutar una accion, con el ahorro de no invocar un LLM generativo completo.
-- Seleccion entre alternativas en flujos de enrutado: con preguntas `choice`, se elige entre opciones de configuracion, respuesta o ruta de proceso; la concordancia del 100% en `w8a8` con el modelo en float32 lo hace apto para replicar decisiones ya validadas.
-- Puntuacion de candidatos en ranking: con preguntas `score`, se asigna un valor numerico a contrapartes o resultados; la desviacion media frente al original es de 0,0109 en la prueba con peticiones inventadas.
-- despliegue en CPU sin GPU: al ejecutarse sobre matrices enteras y con pesos de 4,9 GB, permite servir decisiones en entornos donde no hay acelerador, segun la documentacion del autor.
-- Inferencia en GPU de consumo o estaciones AMD con HIP: el autor valida la build sobre una Radeon AI PRO R9700, por lo que encaja en entornos con graficas AMD de ese perfil.
-- Auditoria de cuantizacion en pipelines de investigacion: la build publica los comandos de la receta y el script `eq.py`, lo que permite reproducir la conversion y comparar las derivas entre `w8a8` y `w8a8e` antes de desplegar.
-- Validacion previa en CI: `gds check` compara la build entera contra un backend float32 con umbrales explicitos (media 0,01, percentil 99 de 0,06, maximo 0,15, 1,5% de decisiones cambiadas), de modo que puede integrarse como comprobacion de regresion de la cuantizacion.
+- Enrutado y clasificacion de decisiones dentro del Glint Decision Server: el modelo responde preguntas `choice` y `score` sobre un estado, integrable como paso de decision en pipelines internos.
+- Clasificacion de texto de baja latencia en CPU: con `w8a8` se miden 24 tokens/s en CPU con 1 respuesta cambiada de 292, util para servicios sin GPU.
+- Despliegue en GPU de consumo con Vulkan: en Vulkan NVIDIA se alcanzan 753 tokens/s con `w8a8` (2 respuestas cambiadas), apto para estaciones de trabajo con drivers genericos.
+- Aceleracion en GPU AMD con ROCm/HIP: 1.772 tokens/s con `w8a8` y 1 respuesta cambiada, adecuado para servidores de clasificacion de alto volumen.
+- Aceleracion en GPU Intel con SYCL: 1.454 tokens/s con `w8a8` y 2 respuestas cambiadas, opcion para flotas con aceleradores Intel.
+- Despliegue en placa embebida Rockchip RK3588: el formato entero esta pensado para ejecutarse en la NPU, aunque las pruebas en esta plataforma figuran como no realizadas.
+- Ahorro de memoria en produccion con `int4` mixto: 4.52 GB frente a 4.85 GB de `w8a8`, con 1 respuesta cambiada de 292, para entornos con VRAM limitada.
+- Reduccion de error de cuantizacion frente a modelos base cuantizados convencionales: la variante `w8a8e` usa un modelo equalizado y reporta 2 respuestas cambiadas en HIT y CUDA frente a 4 en `w8a8`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Lo que si publica el autor es una comparacion de fidelidad de decision frente al modelo original en float32 sobre 78 peticiones reales retenidas (292 respuestas: 242 `noul` y 50 `choice`; 51.003 tokens), con el siguiente resultado:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). El autor publica, en cambio, metricas propias de fidelidad y rendimiento por backend sobre 292 peticiones:
 
-| Ejecucion | Diferencia media | Percentil 99 | Mayor | Decisiones cambiadas | Veredicto |
-|---|---|---|---|---|---|
-| HIP (Radeon AI PRO R9700), `w8a8` | 0,0066 | 0,039 | 0,602 | 1 (0,3%) | fuera de limites |
-| Simulacion entera exacta (42 peticiones, 130 respuestas), `w8a8` | 0,0094 | 0,039 | 0,602 | 2 (1,5%) | fuera de limites |
-| HIP (Radeon AI PRO R9700), `w8a8e` | 0,0051 | 0,026 | 0,602 | 2 (0,7%) | fuera de limites |
-| Simulacion entera exacta (42 peticiones, 130 respuestas), `w8a8e` | 0,0032 | 0,021 | 0,026 | 1 (0,8%) | dentro de limites |
+| Variante | Peor ejecucion (media / p99 / max; respuestas cambiadas) | CPU | SYCL Intel | HIP AMD | CUDA NVIDIA (hasta Ada) | Vulkan NVIDIA |
+|---|---|---|---|---|---|---|
+| `w8a8` | 0.0105 / 0.602 / 0.602; 4 de 292 (1.4 %), fuera de limites | 24 tok/s, 1 cambio | 1.454 tok/s, 2 cambios | 1.772 tok/s, 1 cambio | 1.987 tok/s, 4 cambios | 753 tok/s, 2 cambios |
+| `w8a8e` | 0.0090 / 0.602 / 0.602; 4 de 292 (1.4 %), fuera de limites | 22 tok/s, 3 cambios | 1.469 tok/s, 2 cambios | 1.805 tok/s, 2 cambios | 2.044 tok/s, 2 cambios | 778 tok/s, 4 cambios |
+| `w4a8` | 0.0197 / 0.602 / 0.602; 8 de 292 (2.7 %), fuera de limites | corre, no evaluado | 8 cambios | no probado | no probado | no probado |
+| `int4` | 0.0142 / 0.046 / 0.054; 1 de 292 (0.3 %), fuera de limites | corre, no evaluado | 1 cambio | no probado | no probado | no probado |
+| `int4-all` | 0.1058 / 0.636 / 0.656; 34 de 292 (11.6 %), fuera de limites, no recomendado | corre, no evaluado | 34 cambios | no probado | no probado | no probado |
 
-Deteccion de decisiones cambiadas por margen del original en la ejecucion HIP:
-
-| Margen del original entre sus dos mejores opciones | Respuestas | Cambiadas (`w8a8`) | Cambiadas (`w8a8e`) |
-|---|---|---|---|
-| Menor de 0,03 | 4 | 0 | 1 |
-| 0,03 a 0,05 | 1 | 0 | 0 |
-| 0,05 a 0,10 | 7 | 0 | 0 |
-| 0,10 o mas | 280 | 1 | 1 |
-
-Concordancia con el original: `noul` 99,6% (242 respuestas) en ambas builds; `choice` 100,0% en `w8a8` y 98,0% en `w8a8e`. En `score`, con 40 peticiones inventadas (120 respuestas), la diferencia media es 0,0109 con maximo de 0,088 y 2 decisiones cambiadas. El backend HIP y la simulacion difieren entre si con una media de 0,010 (130 respuestas, 2 decisiones) en `w8a8`, y 0,008 (130 respuestas, 1 decision) en `w8a8e`.
+Otras medidas reportadas: Vulkan Intel 736 tok/s (`w8a8`) y 758 (`w8a8e`); Vulkan AMD 707 y 723 tok/s; Metal y NPU RK3588 sin probar; NVFP4 nativo solo en Blackwell y nunca ejecutado por el autor.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 4,9 GB por variante de pesos safetensors; el repo completo ocupa 9,7 GB.
-- VRAM estimada para inferencia: no disponible de forma explicita; con pesos de 4,9 GB conviene reservar memoria adicional para el embedding y los componentes mantenidos en float.
-- GPU recomendadas: Radeon AI PRO R9700 (es la unica validada en la informacion disponible, con backend HIP). El servidor Glint admite hardware de matrices enteras de Intel, AMD y NVIDIA, pero no se enumeran modelos concretos.
-- CPU: soportada, con sumas enteras verificadas bit a bit contra la simulacion en Python.
-- Encaje en GPU de consumo: no disponible; no se indica compatibilidad con tarjetas de gama consumidor.
-- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`), con los archivos `release/tokenizer/tokenizer.json`, `release/config.json` y `release/serve_config.json`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 4.85 GB para `w8a8`/`w8a8e`, 4.52 GB para `int4` y 3.07 GB para `w4a8` e `int4-all`, mas el margen de activaciones y del servidor Glint.
+- Cabe en GPU de consumo: si, en cualquier tarjeta con al menos ~6 GB de VRAM mediante CUDA o Vulkan; la NPU RK3588 esta prevista pero no probada.
+- GPU recomendadas por backend: NVIDIA hasta Ada para CUDA nativo; AMD para HIP nativo; Intel para SYCL nativo; NVIDIA Blackwell solo con NVFP4 y sin validar.
+- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`). No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI, porque los pesos en formato `.d1q` no son compatibles con esos motores.
+- Latencia y throughput: 22-24 tok/s en CPU, 707-778 tok/s en Vulkan (NVIDIA, AMD, Intel) y 1.454-2.044 tok/s en SYCL, HIP y CUDA con los formatos int8; en `w4a8` y `int4` la mayoria de backends figuran sin probar o con ensanchado a int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Uso de despliegue | Disponibilidad |
-|---|---|---|---|---|---|---|
-| h2oai/h2o-lightning-4b | 4B (modelo base) | no disponible | pesos originales h2oai | no disponible en la informacion proporcionada | sirve de referencia en float32 | Hugging Face, es el modelo base de esta build |
-| NeuralNotwerk/h2o-lightning-4b-Glint-d1q | 4B (modelo base) | no disponible | `d1q` 8 bits entero | Apache 2.0 | solo Glint Decision Server | Hugging Face |
-| Otros modelos de clasificacion de 4B comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato y motor | Licencia |
+|---|---|---|---|---|
+| `NeuralNotwerk/h2o-lightning-4b-Glint-d1q` | no disponible (~4B segun nombre) | no disponible | `.d1q`, solo Glint | Apache 2.0 |
+| `h2oai/h2o-lightning-4b` (base) | no disponible (~4B) | no disponible | safetensors del autor | no disponible en la informacion |
+| Otros modelos de clasificacion cuantizados int8 | no disponible | no disponible | GGUF / safetensors segun autor | variable |
 
-No constan alternativas de la misma categoria ni datos de comparacion frente a otros modelos en la informacion disponible.
+La comparativa se limita al modelo base y a la categoria generica, ya que la informacion proporcionada no incluye otros modelos concretos con los que contrastar cifras.
 
 ## Limitaciones y advertencias
 
-- El veredicto del autor es que ambas builds quedan "fuera de limites" en la verificacion por la diferencia maxima de 0,602, aunque esa cifra no proviene de un error de conversion sino de una regla del modelo original: todo `noul` con seguridad inferior a 0,801 se fuerza a 0,801 o 0,199, de modo que un empate cercano que cae al otro lado de 0,5 aparece como un salto de 0,602.
-- Los valores 0,801 y 0,199 no deben interpretarse como confianza: significan "indeciso". Ademas, 72 de las 242 respuestas `noul` se situan en esa regla y ocultan diferencias pequenas, por lo que la media puede parecer mejor de lo que indican los numeros subyacentes.
-- Cualquier respuesta cercana a un empate debe tratarse como indecisa, con cualquiera de las dos builds.
-- Solo funciona dentro de Glint Decision Server; no hay integracion con frameworks de inferencia estandar.
-- Build solo de texto: sin torre de vision y sin respuestas de tipo caja.
-- La respuesta `score` no se ha evaluado con trafico real: el evaluador declara que no tiene ese tipo de pregunta y uso 40 peticiones inventadas, por lo que su fiabilidad en produccion es menos segura que `noul` y `choice`.
-- El perfil de idiomas no esta declarado, por lo que no puede garantizarse cobertura multilingue.
-- La build `w8a8e` mejora las metricas de simulacion exacta pero reduce la concordancia en `choice` al 98,0% frente al 100,0% de `w8a8`; la eleccion entre ambas implica un compromiso.
-- Antes de desplegar en produccion se recomienda ejecutar `gds check`, cuyos umbrales por defecto para backend float32 son media 0,01, percentil 99 de 0,06, maximo 0,15 y 1,5% de decisiones cambiadas; el autor aplica estos umbrales estrictos tambien a las ejecuciones en float16.
-- Licencia Apache 2.0: permite uso comercial, pero la conversion depende de la implementacion propietaria del servidor Glint y de su compatibilidad de versiones, no detallada en la ficha.
+- El formato `.d1q` es propietario y no es portable: fuera de Glint Decision Server los ficheros no se pueden cargar con las herramientas habituales.
+- Todas las variantes estan marcadas por el autor como "fuera de nuestros limites" de fidelidad respecto al float32; la peor ejecucion de `w8a8` cambia 4 de 292 respuestas (1.4 %) y `int4-all` cambia 34 (11.6 %), por lo que este ultimo no se recomienda.
+- La variante `w8a8` en CPU cambia solo 1 respuesta, pero la metrica de peor ejecucion (p99 y max de 0.602) indica casos con desviacion alta.
+- NVFP4 solo es nativo en NVIDIA Blackwell y nunca fue ejecutado por el autor; las cifras de Blackwell, Metal y NPU RK3588 no estan validadas.
+- Modelo de clasificacion, no de generacion: no debe usarse para chat, codigo, matematicas ni tareas generativas.
+- Sin torre de vision ni respuestas de bounding box: cualquier caso de uso multimodal queda fuera de alcance.
+- Riesgo de alucinacion en sentido generativo no aplica, pero si el de clasificacion erronea derivada de la cuantizacion.
+- Idiomas, sesgos y composicion de datos de entrenamiento: no disponibles en la informacion proporcionada.
+- Restricciones de licencia comercial: la licencia declarada es Apache 2.0, pero se recomienda verificar la licencia del modelo base para usos comerciales.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: no hay validacion externa de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/h2o-lightning-4b-Glint-d1q
+- Repositorio Hugging Face: https://huggingface.co/NeuralNotwerk/h2o-lightning-4b-Glint-d1q
 - Modelo base: https://huggingface.co/h2oai/h2o-lightning-4b
-- Repositorio Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Receta de conversion: `RECIPE.md` dentro del repositorio
+- Papers, blogs y demos: no disponibles en la informacion proporcionada.

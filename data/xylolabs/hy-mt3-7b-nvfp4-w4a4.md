@@ -1,108 +1,100 @@
 # Xylolabs/Hy-MT3-7B-NVFP4-W4A4
 
 ## Resumen
+Hy-MT3-7B-NVFP4-W4A4 es una cuantizacion NVFP4 (pesos de 4 bits y activaciones de 4 bits, W4A4) del modelo tencent/Hy-MT3-7B, publicada por Xylolabs el 28 de diciembre de 2026. El modelo base pertenece a la familia Hunyuan (arquitectura declarada en el campo `hunyu_v1_dense`) de Tencent y esta orientado a generacion de texto conversacional. La cuantizacion se realizo con OBS/GPTQ en grupos de 16 pesos con ModelOpt, y esta pensada sobre todo para GPU Blackwell, donde el formato FP4 se acelera por hardware.
 
-Hy-MT3-7B-NVFP4-W4A4 es una version cuantizada del modelo tencent/Hy-MT3-7B publicada por Xylolabs. Se trata de una cuantizacion NVFP4 con pesos y activaciones a 4 bits (W4A4), construida con ModelOpt y OBS/GPTQ sobre grupos de 16 pesos, destinada a inferencia de generacion de texto en transformers y vLLM. El modelo base es denso, de arquitectura `hunyuan_v1_dense` y 7.000 millones de parametros.
+El repositorio ocupa 5,0 GB, y una inferencia con contexto de 32K requiere alrededor de 16 GB de VRAM si se suma la cache KV (4,3 GB) y la sobrecarga de vLLM (3,4 GB en la medicion del autor). Frente a la version NVFP4 solo de pesos, esta variante acelera la lectura de prompts (2,9x en un NVIDIA DGX Spark) a costa de una generacion 6 % mas lenta y de una mayor divergencia respecto a BF16.
 
-El problema que resuelve es el coste de memoria y la velocidad de prompt en GPUs Blackwell: los pesos ocupan 5,0 GB y permiten servir el modelo en una GPU de 16 GB con contexto de 32K. Segun la model card, esta variante lee prompts unas 2,9 veces mas rapido que su variante NVFP4 solo de pesos en una NVIDIA DGX Spark, a cambio de generar un 6 % mas despacio y de perder algo de fidelidad frente a BF16 (KL medio de 0,16023 frente a 0,05975).
-
-Su relevancia actual es que ofrece una opcion de despliegue de bajo coste de un modelo de 7B con licencia Apache 2.0, aunque con la restriccion de que su ventaja solo se materializa en GPUs Blackwell con soporte de activaciones FP4 en vLLM. El modelo esta recien publicado (28 de diciembre de 2026) y no tiene descargas ni valoraciones registradas.
+Es relevante ahora porque muestra el estado practico de NVFP4 (W4A4) aplicado a un modelo denso de 7B: con soporte en vLLM 0.34.0 mediante `--quantization modelopt_fp4`, un modelo de 7B puede servirse con contexto de 32K en una GPU de 16 GB, algo habitual en estaciones de trabajo y DGX Spark. Las cifras publicadas (KL medio 0,16023, top-1 87,14 % frente a BF16) permiten decidir si el ahorro de memoria y el aumento de throughput en prompts merecen la perdida de fidelidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (`hunyuan_v1_dense` segun la libreria de transformers) |
-| Parametros totales | 7B (segun el nombre del modelo base; recuento sin verificar) |
+| Arquitectura | Transformer denso (campo `hunyu_v1_dense` en transformers; detalles exactos no disponibles en la informacion proporcionada) |
+| Parametros totales | 7B segun el nombre del modelo base (recuento sin verificar; no se infieren tamanos de pesos) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en vLLM; la model card no declara el maximo del modelo base) |
-| Tipos de cuantizacion | NVFP4 W4A4: pesos y activaciones a 4 bits, grupos de 16 pesos, OBS/GPTQ, formato ModelOpt `modelopt_fp4` |
+| Longitud de contexto | 32.768 tokens (valor usado en el `--max-model-len` del quickstart; cache KV de 4,3 GB) |
+| Tipos de cuantizacion | NVFP4 W4A4: pesos de 4 bits y activaciones de 4 bits, bloque de 16 pesos, OBS/GPTQ y ModelOpt |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (5,0 GB de repo), compatible con transformers y vLLM |
+| Licencia | Apache 2.0 (coincide con tencent/Hy-MT3-7B) |
+| Formato de pesos | safetensors con configuracion transformers, etiqueta `modelopt`; repo de 5,0 GB |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantizacion del checkpoint tencent/Hy-MT3-7B en la revision `769b1a2c00af`, de arquitectura densa de la familia Hunyuan. No se ha publicado en la informacion disponible informacion sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, RLHF o DPO). El propio checkpoint cuantizado se obtiene mediante cuantizacion post-entrenamiento con OBS/GPTQ en grupos de 16 pesos y redondeo de activaciones a 4 bits (W4A4).
 
-El modelo es una cuantizacion del checkpoint tencent/Hy-MT3-7B (revision `769b1a2c00af`), un modelo denso de 7B de la familia Hunyuan con arquitectura `hunyuan_v1_dense`. No hay informacion en la model card sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO). Los parametros de cuantizacion se aplican con OBS/GPTQ en grupos de 16 pesos y con redondeo de activaciones a 4 bits, lo que produce un artefacto de 4,98 GB en formato NVFP4.
-
-La innovacion tecnica de esta publicacion es la cuantizacion de activaciones ademas de pesos (W4A4) para GPUs Blackwell. El autor reporta mediciones de fidelidad frente a BF16 aplicando las mismas escalas de pesos que usa vLLM: KL medio de 0,16023 y acuerdo top-1 del 87,14 % sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas held-out de 512 tokens. Las perplejidades servidas en vLLM son 78,4 (WikiText-2) y 17,3 (held-out), frente a 81,1 y 16,1 en BF16.
+La innovacion tecnica principal es el uso de bloques de 16 pesos con escalas aplicadas de forma coherente entre PyTorch y vLLM, lo que permite validar la fidelidad numérica con una metrica de divergencia KL frente a BF16. Los resultados de esa validacion se detallan en la seccion de benchmarks.
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato de chat (`pipeline_tag: text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo y matematicas: no hay documentacion especifica en la model card y depende del modelo base; no disponible con detalle.
-- Soporte multilingue: no disponible.
-- Tool calling / function calling: no disponible.
-- Ejecucion como agentes multietapa: no disponible.
-- Capacidad especial: cuantizacion W4A4 para acelerar la lectura de prompts largos en GPUs Blackwell; el autor indica que esta orientado a prompts largos con respuestas cortas.
-- Modo de razonamiento explicito (`thinking`): no disponible.
+- Generacion de texto conversacional en una unica peticion o en multi-turno, con ventana de hasta 32.768 tokens.
+- Razonamiento y generacion de codigo: el modelo base es un LLM de proposito general, aunque la informacion disponible no especifica benchmarks de codigo o matematicas.
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada; el autor no lo documenta.
+- Uso en agentes: la card propone un flujo de "slowstart" para agentes de codigo, pero no certifica capacidades de multi-step reasoning.
+- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Capacidades multimodales (vision, audio): no disponibles; el pipeline es text-generation unicamente.
 
 ## Casos de uso
-
-- **Inferencia en GPU de consumo con presupuesto de 16 GB**: los pesos ocupan 5,0 GB y la cache KV para 32K ocupa 4,3 GB; con 3,4 GB de overhead de vLLM cabe en una GPU de 16 GB, lo que permite ejecutar un 7B con contexto largo en hardware modesto.
-- **Procesado de prompts largos con respuestas cortas**: en Blackwell, esta variante lee prompts a 10.629 tokens/s frente a 4.297 tokens/s de NVFP4 solo de pesos, por lo que es adecuada para tareas como resumen, extraccion de campos o clasificacion sobre documentos extensos.
-- **Servicio de chat conversacional en self-hosting**: el modelo esta etiquetado como conversacional y es compatible con el endpoint de vLLM (`vllm serve ... --quantization modelopt_fp4`), lo que permite exponerlo detras de una API compatible con OpenAI para atencion al cliente o asistentes internos.
-- **Evaluacion de cuantizaciones para produccion**: el repositorio incluye `BENCHMARKS.md` y `accuracy-by-size.csv` con KL y perplejidad por tamano, utiles para equipos que comparan el compromiso precision/memoria antes de fijar un formato de despliegue.
-- **Prototipado en DGX Spark u otra plataforma Blackwell**: la configuracion de arranque documentada esta probada en una NVIDIA DGX Spark con vLLM 0.34.0, por lo que sirve como punto de partida de entornos de desarrollo con esta plataforma.
-- **Pipelines de generacion de texto con licencia permisiva**: la licencia Apache 2.0, heredada del modelo base, permite uso comercial y modificaciones, siempre que se conserven los avisos del `NOTICE` y la licencia.
-- **Base para destilacion, evaluacion o fine-tuning ligero**: al ser un checkpoint cuantizado de un modelo Apache 2.0, puede usarse como referencia de rendimiento cuantizado frente a BF16 en estudios de degradacion por cuantizacion.
+- Servicio de chat conversacional de bajo coste en GPU de 16 GB: el modelo cabe con 32K de contexto (5,0 GB de pesos + 4,3 GB de KV + 3,4 GB de vLLM), lo que permite desplegar un asistente conversacional en una estacion de trabajo o en un DGX Spark sin recurrir a GPU de 40 GB.
+- Clasificacion, resumen y extraccion de informacion con prompts largos: en vLLM sobre Blackwell el modelo lee prompts 2,9 veces mas rápido que la variante NVFP4 solo de pesos (10.629 frente a 3.724 tokens/s en prompt de 2.048 tokens), lo que favorece tareas de type "documento largo, respuesta corta".
+- Inferencia de extremo a extremo en un nodo DGX Spark: el autor documenta el arranque con `vllm serve ... --quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8` en un solo DGX Spark, lo que facilita despliegues locales de evaluacion.
+- Prototipado de agentes conversacionales con tool calling a validar: aunque la card no documenta function calling, el modelo base es un LLM general; los equipos pueden integrarlo en frameworks de agentes y evaluar su comportamiento en su propio entorno antes de produccion.
+- Generacion de texto en entornos con memoria restringida: el formato NVFP4 reduce el peso a 5,0 GB, por debajo de las cuantizaciones de 8 bits habituales (tamano no detallado para este repo), lo que permite ejecutar un 7B en GPU consumer con 16 GB o mas.
+- Batch offline de generacion de texto: el throughput medido en generacion es de 40,2 tokens/s por peticion en DGX Spark, util para pipelines de generacion masiva cuando se puede paralelizar por lotes.
+- Evaluacion de fidelidad de cuantizaciones: el repo incluye metricas de KL y coincidencia top-1 frente a BF16, lo que sirve como referencia interna para equipos que comparan formatos de cuantizacion en su infraestructura.
 
 ## Benchmarks y rendimiento
+Los datos publicados por el autor son metricas de fidelidad de la cuantizacion y una comparativa de throughput en vLLM 0.34.0 sobre un NVIDIA DGX Spark. No se han publicado benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-Fidelidad frente a BF16 en PyTorch con las escalas de pesos que aplica vLLM:
+Fidelidad frente a BF16 (PyTorch, ventanas de 512 tokens: 80 de WikiText-2, 39 de chat y 40 held-out):
 
 | Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs NVFP4 (W4A4) | 4,98 GB | 0,16255 | 0,10259 | 0,21555 | 0,16023 | 87,14 % |
 
-Rendimiento servido en vLLM 0.34.0 en una NVIDIA DGX Spark (prompt de 2.048 tokens; valores en tokens/s para una peticion):
+Rendimiento en vLLM 0.34.0 sobre NVIDIA DGX Spark (prompt de 2.048 tokens, una peticion; perplexidades sobre 16 ventanas de 512 tokens por texto):
 
-| Servido en vLLM | Redondeo | Prompt (tok/s) | Generacion (tok/s) | KL medio | Perplejidad WikiText-2 | Perplejidad held-out |
+| Servido en vLLM | Redondeo | Prompt (tok/s) | Generacion (tok/s) | KL medio | Perplexity WikiText-2 | Perplexity held-out |
 |---|---|---:|---:|---:|---:|---:|
-| NVFP4 | solo pesos | 3.724 | 42,6 | 0,05975 | 78,6 | 16,4 |
-| NVFP4-W4A4 (este archivo) | pesos y activaciones | 10.629 | 40,2 | 0,16023 | 78,4 | 17,3 |
-| BF16 | no aplica | 4.297 | 15,2 | no disponible | 81,1 | 16,1 |
+| NVFP4 (solo pesos) | pesos | 3.724 | 42,6 | 0,05975 | 78,6 | 16,4 |
+| NVFP4-W4A4 (este repo) | pesos y activaciones | 10.629 | 40,2 | 0,16023 | 78,4 | 17,3 |
+| BF16 | - | 4.297 | 15,2 | - | 81,1 | 16,1 |
 
-No hay resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+Con `--linear-backend humming` en vLLM 0.34.0, la variante NVFP4 solo de pesos alcanza 5.489 tokens/s en prompt y 41,6 en generacion, de modo que este archivo W4A4 sigue siendo 1,9 veces mas rápido en lectura de prompts. Sobre GPU anteriores a Blackwell, vLLM solo redondea los pesos, por lo que este archivo no ofrece ventaja en ese hardware.
 
 ## Requisitos de hardware
-
-- **VRAM estimada**: 5,0 GB de pesos, 4,3 GB de cache KV para un contexto de 32K y 3,4 GB de overhead medido de vLLM; el autor recomienda planificar una GPU de 16 GB.
-- **GPU recomendadas**: GPUs NVIDIA Blackwell (por ejemplo, DGX Spark, donde se validó la configuracion). En GPUs anteriores vLLM solo redondea los pesos, por lo que esta variante no ofrece ventaja frente a NVFP4 solo de pesos.
-- **GPU de consumo**: cabe en GPUs de 16 GB o superior; no se especifican modelos concretos.
-- **Opciones de despliegue**: vLLM con `--quantization modelopt_fp4`; el repositorio es compatible con transformers (`library_name: transformers`, `endpoints_compatible`). No se documenta soporte de llama.cpp, Ollama ni TGI para este formato.
-- **Latencia y throughput medidos**: en DGX Spark, 10.629 tok/s de prompt y 40,2 tok/s de generacion (una peticion, prompt de 2.048 tokens); frente a NVFP4 solo de pesos, 2,9 veces mas rapido en prompt y un 6 % mas lento en generacion.
-- **Comando de referencia**: `vllm serve Xylolabs/Hy-MT3-7B-NVFP4-W4A4 --quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8`.
+- VRAM: los pesos ocupan 5,0 GB; la cache KV para un contexto de 32K ocupa 4,3 GB; vLLM añadio 3,4 GB en la medicion del autor. El propio autor recomienda planificar una GPU de 16 GB.
+- GPU recomendadas: NVIDIA Blackwell, donde el formato FP4 tiene aceleracion por hardware (probado en un NVIDIA DGX Spark). En GPU anteriores a Blackwell, vLLM solo redondea pesos y este archivo no presenta ventaja frente a NVFP4.
+- GPU consumer: cabe en tarjetas de 16 GB o superiores con 32K de contexto; para contextos menores el margen es mayor (no se detalla el requisito para contextos reducidos).
+- Despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8`; el pipeline de transformers esta soportado. No se documenta soporte en llama.cpp, Ollama ni TGI para este formato NVFP4.
+- Latencia y throughput medidos en DGX Spark: 10.629 tokens/s en prompt y 40,2 tokens/s en generacion con este archivo; 3.724 y 42,6 con NVFP4 solo de pesos; 4.297 y 15,2 con BF16.
+- Overhead de redondeo: en W4A4 el prompt pasa por redondeo a 4 bits, lo que reduce la fidelidad respecto a la variante de solo pesos (KL medio 0,160 frente a 0,0598).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | KL medio | Licencia |
-|---|---|---|---|---|---|
-| Xylolabs/Hy-MT3-7B-NVFP4-W4A4 | 7B (sin verificar) | 32K en la configuracion de ejemplo | NVFP4 W4A4, 4,98 GB | 0,16023 | Apache 2.0 |
-| Xylolabs/Hy-MT3-7B-NVFP4 | 7B (sin verificar) | No disponible en esta ficha | NVFP4 solo pesos | 0,05975 | Apache 2.0 |
-| tencent/Hy-MT3-7B (BF16) | 7B (sin verificar) | No disponible en esta ficha | BF16 | referencia | Apache 2.0 |
+| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento observado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Hy-MT3-7B-NVFP4-W4A4 (este repo) | 7B (base denso) | 32.768 | NVFP4 W4A4, bloques de 16 | KL medio 0,160; 10.629 tok/s prompt; 40,2 tok/s generacion en DGX Spark | Apache 2.0 | Hugging Face, vLLM 0.34.0 |
+| Hy-MT3-7B-NVFP4 (solo pesos, Xylolabs) | 7B | 32.768 | NVFP4, solo pesos | KL medio 0,0598; 3.724 tok/s prompt; 42,6 tok/s generacion en DGX Spark | Apache 2.0 | Hugging Face |
+| tencent/Hy-MT3-7B (BF16) | 7B | No disponible | Ninguna | 4.297 tok/s prompt; 15,2 tok/s generacion en DGX Spark | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a las tres variantes del mismo modelo base documentadas en la model card; no hay datos de modelos de otros autores en la informacion disponible.
+La variante NVFP4 solo de pesos es la recomendacion del autor para todo uso distinto de prompts largos con respuestas cortas en Blackwell; BF16 es la referencia de fidelidad y la opcion a usar cuando la memoria no es limitante.
 
 ## Limitaciones y advertencias
-
-- **Perdida de precision**: el KL medio frente a BF16 es 0,16023 y el acuerdo top-1 del 87,14 %, el triple de divergencia que la variante NVFP4 solo de pesos (0,05975); el autor recomienda NVFP4 para todo excepto prompts largos con respuestas cortas.
-- **Dependencia de hardware**: la ventaja de velocidad solo aparece en GPUs Blackwell; en GPUs anteriores vLLM solo redondea los pesos y esta variante no aporta beneficio.
-- **Generacion mas lenta**: 40,2 tok/s frente a 42,6 tok/s de NVFP4 en DGX Spark.
-- **Estado del repositorio**: el recuento de parametros no esta verificado, el modelo tiene 0 descargas y 0 valoraciones, y la model card no documenta idiomas, tool calling ni capacidades detalladas del modelo base.
-- **Riesgo de alucinacion y sesgos**: no hay informacion especifica en la model card; son riesgos heredados del modelo base no evaluados en esta publicacion.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero exige conservar la licencia y el archivo `NOTICE` con los cambios realizados respecto al modelo original.
-- **Seleccion del archivo**: el autor sugiere un unico archivo NVFP4 como opcion recomendada por defecto; este W4A4 es un caso de uso especializado.
-- **Entorno validado**: las pruebas se hicieron con vLLM 0.34.0; versiones distintas pueden aplicar otras escalas o no soportar `modelopt_fp4`.
+- Fidelidad reducida: el KL medio de 0,16023 (frente a 0,05975 de la variante de solo pesos) y una coincidencia top-1 del 87,14 % implican cambios de tokenizacion respecto a BF16; no es adecuado para tareas que requieran maxima precision.
+- Hardware especifico: la ventaja de rendimiento solo aparece en GPU Blackwell con soporte FP4; en GPU anteriores el archivo no aporta beneficio.
+- Proposito limitado: el autor lo recomienda unicamente para prompts largos y respuestas cortas; para el resto recomienda la variante NVFP4 solo de pesos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de sesgo, alucinacion ni seguridad del modelo base en la informacion disponible.
+- Idiomas: no se declara lista de idiomas; la cobertura multilingue no esta verificada.
+- Licencia: Apache 2.0 permite uso comercial, pero se deben conservar los ficheros `LICENSE.txt` y `NOTICE` del repositorio.
+- Tool calling y agentes: no documentados; si un pipeline de produccion depende de function calling, debe validarse antes de desplegar.
+- Versionado: los resultados se validaron en vLLM 0.34.0 sobre un checkpoint concreto (`769b1a2c00af`); otras versiones o checkpoints del modelo base pueden alterar las metricas.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-7B-NVFP4-W4A4
-- Modelo base: https://huggingface.co/tencent/Hy-MT3-7B
-- Revision del modelo base usada: https://huggingface.co/tencent/Hy-MT3-7B/tree/769b1a2c00af445807aa1b623a43f21549b9feae
-- Model card del modelo base: https://huggingface.co/tencent/Hy-MT3-7B/blob/769b1a2c00af445807aa1b623a43f21549b9feae/README.md
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-7B-NVFP4-W4A4
+- Modelo base: https://huggingface.co/tencent/Hy-MT3-7B (revision `769b1a2c00af445807aa1b623a43f21549b9feae`: https://huggingface.co/tencent/Hy-MT3-7B/tree/769b1a2c00af445807aa1b623a43f21549b9feae)
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/hy-mt3-7b-nvfp4-w4a4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Variante NVFP4 solo de pesos: https://huggingface.co/Xylolabs/Hy-MT3-7B-NVFP4
-- Repositorio del proyecto: https://github.com/XylolabsInc/tensix-bfp-gptq
-- vLLM: https://github.com/vllm-project/vllm
-- Benchmarks detallados: https://huggingface.co/Xylolabs/Hy-MT3-7B-NVFP4-W4A4/blob/main/BENCHMARKS.md
-- Datos de precision por tamano: https://huggingface.co/Xylolabs/Hy-MT3-7B-NVFP4-W4A4/blob/main/accuracy-by-size.csv
+- Ficheros adjuntos del repo: BENCHMARKS.md, accuracy-by-size.csv, accuracy-mean-kl-dark.png, accuracy-top1-dark.png, LICENSE.txt, NOTICE

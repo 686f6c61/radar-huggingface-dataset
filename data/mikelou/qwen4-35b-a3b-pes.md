@@ -2,104 +2,125 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-PES es una cuantización del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, publicado por el usuario mikelou. El objetivo del autor es permitir la ejecución del modelo en equipos Apple Silicon (Mac mini M4, M2 o posteriores) con tan solo 6-8 GB de memoria dedicada al modelo, mediante un formato propietario de cuantización por partes diseñado para el programa `pes`.
+Qwen4-35B-A3B-PES es una cuantización jerárquica del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario mikelou. El objetivo declarado es permitir ejecutar un modelo MoE de 35.000 millones de parámetros totales en un Mac con Apple Silicon disponiendo de solo 4 a 8 GB de memoria para los pesos, mediante un esquema denominado HiRound (hierarchical rounding) que almacena cada experto en cuatro partes de precisión decreciente.
 
-El repositorio ocupa 24,8 GB y almacena cada experto en cuatro partes de precisión creciente (2,125, 3,125, 4,125 y 5,125 bits por peso) que el runtime carga dinámicamente desde SSD según la RAM disponible. No es compatible con llama.cpp, MLX ni Transformers: requiere el ejecutable `pes`, cuyo repositorio no es público todavía. El modelo conserva la licencia Apache 2.0 del original y no ha sido reentrenado, solo redondeado y reordenado.
+El artefacto es relevante porque documenta una estrategia distinta de la cuantización clásica en GGUF: en lugar de comprimir linealmente cada peso, descompone cada experto en niveles, mantiene en RAM las partes más útiles, lee del SSD las restantes cuando el coste temporal lo justifica y descarta las de menor impacto. El autor reporta entre 39,6 y 55,6 tokens por segundo con 5 a 8 GB de memoria reservada para el modelo.
+
+La advertencia principal es que los ficheros solo funcionan con el programa `pes`, que el autor indica que no está abierto al público, por lo que actualmente los pesos se pueden descargar pero no ejecutar. Además, no se detalla la arquitectura interna del modelo base, el número de parámetros activos ni la longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; incluye cabeza MTP |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
+| Arquitectura | MoE (mixture of experts) heredada del modelo base Qwen4-35B-A3B; detalle interno no disponible |
+| Parametros totales | 35.000 millones (según el identificador del modelo base) |
+| Parametros activos | no disponible (el sufijo A3B del modelo base sugiere 3.000 millones activos, pero la informacion disponible no lo confirma) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion por partes propietaria `pes`: 2,125 / 3,125 / 4,125 / 5,125 bits por peso segun numero de partes cargadas |
+| Tipos de cuantizacion | HiRound (hierarchical rounding), basado en SignRound; cuantizacion de 4,5 bpw para la tabla PLE; ajuste configurable con `--quality` (4 GB, `--quality 90`, 5, 6, 7 y 8 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario `pes` (no safetensors ni GGUF; el runtime lee ademas una tabla n-gram de los safetensors originales) |
+| Formato de pesos | Formato propietario del programa `pes`; no compatible con llama.cpp, MLX ni Transformers |
+| Tamano del repositorio | 36,7 GB |
+| Pipeline | text-generation |
+| Modelo base | Qwen/Qwen4-35B-A3B (relación: quantized) |
+| Descargas / likes | 578 descargas, 2 likes (a 31 de diciembre de 2026) |
+| Fecha de creacion | 28 de diciembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: 35B parametros totales con 3B activos por token, e incluye una cabeza MTP (multi-token prediction) que el runtime puede aprovechar. La cuantizacion `pes` divide cada experto en cuatro partes que se construyen de forma acumulativa: con 1 parte (2,125 bits) la coincidencia de siguiente token con el original es del 79,5%; con 2 partes (3,125 bits) sube al 86,6%; con 3 partes (4,125 bits) alcanza el 90,3%; y con las 4 partes (5,125 bits) llega al 91,9%, medido sobre 128 textos web.
+La información disponible no describe la arquitectura del modelo base Qwen4-35B-A3B más allá de asignarle la etiqueta MoE. Este repositorio no entrena ningún modelo: publica una representación comprimida de los pesos. El esquema HiRound almacena cada experto en cuatro partes, y cada parte divide en tamaños progresivamente más finos los de la anterior. Se apoya en SignRound (referenciado en la model card mediante el enlace al artículo de Findings EMNLP 2024) y funciona con el programa `pes`.
 
-El modelo no ha sido reentrenado: solo se redondearon a menos bits los expertos, el nucleo, la capa de salida y la cabeza MTP, y se reordenaron los pesos. El tokenizer es identico al original. La parte de vision del modelo base fue eliminada. El runtime `pes` decide en tiempo de ejecucion que partes mantiene en memoria, cuales lee del SSD y cuales omite, de modo que los mismos 25 GB de ficheros sirven para cualquier presupuesto de RAM indicado con `--ram`.
+El mecanismo de ejecución combina tres decisiones: qué partes de cada experto residen en memoria, qué partes se leen en streaming desde el SSD y qué partes se omiten por aportar poco a la salida. El autor describe además el uso de MTP (multi-token prediction) en todos los programas comparados. Para medir la calidad se usa la coincidencia del siguiente token con el modelo original en BF16, no una puntuación de benchmark. Se menciona el uso de una tabla PLE almacenada en disco a 4,5 bpw, redondeada inicialmente por Unsloth y sustituida por una versión propia de igual tamaño y formato; con ella y 6 GB de memoria se obtiene un 90,2 % de coincidencia, frente al 90,3 % de la tabla original en BF16.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo chat y completado, con API compatible con OpenAI en `http://127.0.0.1:8000/v1`.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no verificados de forma independiente en esta cuantizacion).
-- Decodificacion acelerada mediante la cabeza MTP y una tabla n-gram leida de los safetensors originales.
-- Ejecucion local en Apple Silicon (M2 o posterior) con 6-8 GB de RAM para el modelo.
-- Sin soporte de imagenes ni de tool calling segun la model card.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto (pipeline declarado como text-generation).
+- Ejecución local en macOS sobre Apple Silicon con 4 a 8 GB de memoria asignada al modelo.
+- Lectura en streaming de expertos desde SSD, con la caché de ficheros de macOS desactivada para esas lecturas.
+- Ajuste de compromiso velocidad/calidad mediante `--quality`, desde el ajuste por defecto (objetivo 90 %, que alcanza 89,0–89,9 % con 5–8 GB y 85,5 % con 4 GB) hasta `--quality 90` (89,0 % con 4 GB y 24,5 tokens por segundo).
+- Predicción multi-token (MTP) soportada por el entorno de ejecución comparado.
+- No se documentan capacidades de tool calling, razonamiento en pasos múltiples, visión, audio ni modo de pensamiento en la información disponible.
+- No se documenta el soporte multilingüe.
 
 ## Casos de uso
 
-- Asistente local en Mac mini M4 con 16 GB: el modelo responde a 32-42 tokens/s con 6-8 GB de RAM, lo que permite un chatbot privado sin conexion a la nube en hardware de escritorio de bajo coste.
-- Prototipado de aplicaciones de texto en Apple Silicon: al exponer una API compatible con OpenAI, se puede conectar un cliente existente cambiando solo la URL base, sin reescribir el codigo de integracion.
-- Evaluacion de tecnicas de cuantizacion extrema en MoE: el repositorio incluye `bench/` con 16 textos de FineWeb en forma de numeros de token y las predicciones del modelo original, lo que permite reproducir la metrica de coincidencia de siguiente token.
-- Investigacion sobre offloading a SSD: el formato de cuatro partes por experto y el parametro `--ram` sirven para estudiar el compromiso entre memoria, latencia y fidelidad de salida en modelos MoE de 35B.
-- Generacion de texto por lotes en entornos con RAM limitada: con 8 GB dedicados al modelo se obtienen 42,2 tokens/s en un Mac mini M4, suficiente para tareas de resumen o redaccion en segundo plano.
-- Docencia y demostraciones sin GPU: permite mostrar un MoE de 35B funcionando en un portatil Apple Silicon, aunque con las limitaciones de compatibilidad descritas.
+- Despliegue local en Mac mini M4 de 16 GB: con 4 GB dedicados al modelo se reportan 47,5 tokens por segundo a un 85,5 % de coincidencia con el siguiente token del modelo original, lo que permite demos interactivas de generación en un equipo de escritorio sin GPU dedicada.
+- Experimentación con el modelo Qwen4-35B-A3B completo en hardware de gama media: en lugar de usar una cuantización Q3_K_XL o Q4_K_M en llama.cpp, se puede recurrir a HiRound para reducir la huella en memoria a 5–8 GB manteniendo un 89–90 % de coincidencia.
+- Evaluación de cuantizaciones basadas en expertos: los ficheros sirven como referencia para reproducir las mediciones del autor (coincidencia de siguiente token frente a bpw en recetas de Unsloth Dynamic y llama-quantize).
+- Benchmarking de motores de inferencia en Apple Silicon: la model card proporciona cifras comparables entre `pes`, Strata 0.2.44, llama.cpp b13759 y oMLX 0.8.9 con el mismo Mac, lo que permite medir el impacto del streaming desde disco.
+- Investigación sobre cuantización de modelos MoE: el esquema HiRound, derivado de SignRound, es un objeto de estudio para casos donde el almacenamiento en SSD es más barato que la memoria unificada.
+- Prototipado en entornos con almacenamiento rápido: el autor mide con un SSD de aproximadamente 2 GB/s, por lo que este tipo de despliegue encaja en equipos con discos de alto rendimiento y no en HDD.
+- Referencia histórica de calidad: las tablas de la model card vinculan el porcentaje de coincidencia con el número de bits por peso (de 71,5 % a 2,10 bpw hasta 92,0 % a 5,50 bpw en la receta de Unsloth), útil para calibrar expectativas al elegir otra cuantización.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en un Mac mini M4 con 16 GB, macOS 15.3.1 y SSD interno de unos 2 GB/s, sobre cuatro textos web de 1.024 tokens:
+Las cifras publicadas son mediciones de velocidad y de coincidencia del siguiente token con el modelo original en BF16, no benchmarks de tareas estándar. Entorno: Mac mini M4 con 16 GB, macOS 15.3.1, SSD propio de unos 2 GB/s. Las velocidades son medias de todas las respuestas a ocho preguntas (seis de texto y dos de código) con respuestas de 256 tokens.
 
-| Metrica | 6 GB | 7 GB | 8 GB |
-|---|---|---|---|
-| `pes`, tokens por segundo | 32,1 | 37,3 | 42,2 |
-| Mismo siguiente token que el original | 90,5% | 90,8% | 90,7% |
-| Strata 0.2.44 (Q3_K_XL), tokens por segundo | 8,2 | 9,7 | 11,2 |
+| Memoria para el modelo | 4 GB | 4 GB, `--quality 90` | 5 GB | 6 GB | 7 GB | 8 GB |
+|---|---|---|---|---|---|---|
+| *Tokens por segundo (media)* | | | | | | |
+| pes | 47,5 | 24,5 | 39,6 | 46,4 | 52,3 | 55,6 |
+| pes, solo codigo | 61,3 | 29,7 | 50,8 | 57,0 | 59,3 | 62,9 |
+| Strata 0.2.44 | – | – | – | 7,9 | 10,2 | 11,8 |
+| llama.cpp b13759 | – | – | – | 6,6 | 7,5 | 8,5 |
+| oMLX 0.8.9 | – | – | – | 8,1 | 8,8 | 10,0 |
+| *Mismo siguiente token que el original* | | | | | | |
+| pes | 85,5 % | 89,0 % | 89,0 % | 89,7 % | 89,9 % | 89,6 % |
+| Strata 0.2.44 | – | – | – | 89,8 % | 89,8 % | 89,8 % |
+| llama.cpp b13759 (4 textos) | – | – | – | 89,6 % | 89,6 % | 89,6 % |
+| oMLX 0.8.9 (4 textos) | – | – | – | 86,4 % | 86,4 % | 86,4 % |
+| *GB realmente usados* | | | | | | |
+| pes | 3,7 | 3,7 | 4,7 | 5,7 | 6,7 | 7,7 |
+| Strata 0.2.44 | – | – | – | 6,0 | 7,0 | 8,1 |
+| llama.cpp b13759 | – | – | – | 6,4 | 7,1 | 8,8 |
+| oMLX 0.8.9 | – | – | – | 6,1 | 7,1 | 8,1 |
 
-Precision de los expertos frente al modelo original (128 textos web):
+Notas del autor: la coincidencia en el ajuste por defecto de `pes` y en Strata se midió sobre 16 textos de 1.024 tokens; el resto de ajustes de `pes`, sobre cuatro (sus valores se corrigen a la baja entre 0,3 y 0,9 puntos). Con 6 GB de memoria, las respuestas individuales alcanzaron entre 36 y 66 tokens por segundo. En código, `pes` es un 17–39 % más rápido que en texto. macOS mantuvo otros 4–5,5 GB de ficheros de oMLX en RAM libre, no contabilizados.
 
-| Partes usadas | Bits por peso | Mismo siguiente token |
-|---|---|---|
-| 1 | 2,125 | 79,5% |
-| 1 y 2 | 3,125 | 86,6% |
-| 1 a 3 | 4,125 | 90,3% |
-| 1 a 4 | 5,125 | 91,9% |
-
-Un prompt de 1.024 tokens tarda 3,4 segundos con 6 GB de RAM. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Otros datos de la model card: en la receta Unsloth Dynamic, la coincidencia con el original es del 71,5 % a 2,10 bpw (IQ1_S), 78,8 % a 2,59 bpw (IQ2_XXS), 84,8 % a 3,32 bpw (IQ2_M), 89,2 % a 4,30 bpw (Q3_K_XL), 91,9 % a 5,25 bpw (Q4_K_M) y 92,0 % a 5,50 bpw (Q4_K_XL); con llama-quantize, 62,6 % a 2,95 bpw (Q2_K), 72,7 % a 3,84 bpw (Q3_K_M), 88,2 % a 4,86 bpw (Q4_K_M) y 91,1 % a 5,69 bpw (Q5_K_M). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM dedicada al modelo: 6, 7 u 8 GB seleccionables con `--ram`; el resto del sistema queda libre.
-- Espacio en disco: 70 GB libres en SSD (25 GB del repo `pes` mas 42 GB de los safetensors originales necesarios para la tabla n-gram).
-- Procesador: Apple Silicon M2 o posterior; el autor midio en un Mac mini M4 de 16 GB.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas, el formato solo funciona con `pes` en macOS.
-- Despliegue: `./pes serve models/Qwen4-35B-A3B-PES --ram 6GB`; no hay soporte para vLLM, llama.cpp, Ollama, TGI ni MLX.
-- Latencia: 3,4 s para un prompt de 1.024 tokens con 6 GB; throughput de 32,1 a 42,2 tokens/s segun RAM.
-- Descarga: `hf download mikelou/Qwen4-35B-A3B-PES --local-dir models/Qwen4-35B-A3B-PES` y, por separado, los ficheros `model-00001` a `model-00011` del modelo original.
+- VRAM/RAM estimada para el modelo: 3,7 GB con el ajuste de 4 GB, 4,7 GB con 5 GB, 5,7 GB con 6 GB, 6,7 GB con 7 GB y 7,7 GB con 8 GB (mediciones reales del autor).
+- Plataforma probada: Apple Silicon, en concreto Mac mini M4 con 16 GB y macOS 15.3.1. No se documenta soporte en GPU NVIDIA o AMD.
+- Memoria del sistema: además de los 4–8 GB del modelo, macOS mantiene otras reservas de caché de ficheros; en las mediciones de oMLX llegó a retener 4–5,5 GB adicionales.
+- Almacenamiento: las partes de expertos no residentes se leen del SSD; el entorno medido dispone de un SSD de unos 2 GB/s. El repositorio ocupa 36,7 GB.
+- Motores de despliegue: únicamente `pes`, cuyo acceso público no está disponible. Los ficheros no son compatibles con llama.cpp, MLX ni Transformers. Como alternativas funcionales se citan Strata 0.2.44, llama.cpp b13759 y oMLX 0.8.9, cada uno con sus propios ficheros cuantizados.
+- Latencia y rendimiento: entre 36 y 66 tokens por segundo por respuesta individual con 6 GB, y medias de 39,6 a 55,6 tokens por segundo con 5–8 GB; con 4 GB, 47,5 tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-PES | 35B totales / 3B activos | no disponible | 32,1-42,2 tok/s en Mac mini M4 (16 GB) | Apache 2.0 | Requiere `pes` (repo no publico) |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible en la informacion | Apache 2.0 | Hugging Face, safetensors |
-| Strata 0.2.44 con Q3_K_XL | 35B totales / 3B activos (mismo base) | no disponible | 8,2-11,2 tok/s en el mismo Mac | Apache 2.0 (modelo base) | Publico en GitHub |
+La comparación disponible se refiere a motores de inferencia y a cuantizaciones del mismo modelo base, no a modelos distintos.
 
-La ventaja de PES es el throughput (3-4 veces mayor que Strata en el mismo equipo) con una fidelidad de siguiente token comparable (89,9% en Strata frente a 90,5-90,8% en PES). La desventaja principal es la dependencia de un runtime cerrado.
+| Opcion | Memoria | Tokens/s (6 GB) | Coincidencia (6 GB) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-PES (HiRound) | 4–8 GB | 46,4 (6 GB); 47,5 (4 GB) | 89,7 % | Apache 2.0 | Pesos descargables; ejecucion no publica (`pes`) |
+| Qwen4-35B-A3B en Strata 0.2.44 (GSQ-RCO Q3_K_XL) | 6–8 GB | 7,9 | 89,8 % | Modelo base Apache 2.0; licencia de Strata no disponible | Publica (GitHub) |
+| Qwen4-35B-A3B en llama.cpp b13759 (GGUF Q3_K_XL) | 6–8 GB | 6,6 | 89,6 % | MIT para llama.cpp; modelo base Apache 2.0 | Publica (GitHub) |
+| Qwen4-35B-A3B en oMLX 0.8.9 (oQ3e-mtp) | 6–8 GB | 8,1 | 86,4 % | no disponible | Publica (GitHub) |
+
+No hay datos comparativos frente a modelos de otros fabricantes con el mismo tamaño, porque la información disponible no los incluye.
 
 ## Limitaciones y advertencias
 
-- El programa `pes` no tiene repositorio publico, por lo que la reproducibilidad y el soporte a largo plazo no estan garantizados.
-- No es compatible con llama.cpp, MLX, Transformers, vLLM ni Ollama.
-- Sin soporte de imagenes ni de tool calling: la parte multimodal del modelo base fue eliminada.
-- La fidelidad de siguiente token ronda el 90%, lo que implica un 9-10% de discrepancias respecto al modelo original en cada paso; el efecto se acumula en generaciones largas.
-- Requiere descargar 42 GB adicionales del modelo original para la tabla n-gram del servidor.
-- Solo funciona en Apple Silicon M2 o posterior con macOS; no hay version para Linux, Windows ni GPU NVIDIA.
-- La cuantizacion agresiva (2-5 bits) puede degradar tareas sensibles como matematicas o codigo, aunque no se han publicado mediciones especificas.
-- Licencia Apache 2.0: uso comercial permitido, pero el autor no ofrece garantias sobre el formato ni sobre el runtime.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
+- El formato solo lo interpreta el programa `pes`, que el autor declara no público: los pesos se pueden descargar pero no ejecutar. No hay alternativa de uso con llama.cpp, MLX ni Transformers.
+- No se documentan la arquitectura interna del modelo base, el número de parámetros activos, la longitud de contexto ni los idiomas soportados.
+- La métrica de calidad es la coincidencia del siguiente token con el modelo original en BF16, no evaluaciones en tareas; no permite estimar directamente el rendimiento en razonamiento, código o matemáticas.
+- Las medias de velocidad se calcularon sobre ocho preguntas (256 tokens por respuesta) con MTP activado y un SSD de ~2 GB/s; discos más lentos penalizarán el streaming de expertos.
+- Parte de las mediciones de `pes` se hicieron sobre cuatro textos en lugar de dieciséis, con una corrección estimada de 0,3 a 0,9 puntos; son datos autoinformados por el autor.
+- La coincidencia cae al 85,5 % en el ajuste de 4 GB por defecto; si la calidad es prioritaria, el ajuste `--quality 90` reduce la velocidad a 24,5 tokens por segundo.
+- La cuantización de punta a punta (coincidencia en tres métodos de cuantización) no está disponible en el benchmark de referencia; el rendimiento de tareas reales no se ha publicado.
+- Licencia Apache 2.0 declarada para el repositorio, pero sujeta a las condiciones de modelo base Qwen4-35B-A3B, cuyas condiciones no aparecen detalladas en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mikelou/Qwen4-35B-A3B-PES
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Programa `pes`: https://github.com/mikelou1/pes (repositorio no publico segun la model card)
+- Articulo de SignRound (Findings EMNLP 2024): https://aclanthology.org/2024.findings-emnlp.662/
 - Strata: https://github.com/Niko1221/Strata
-- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- oMLX: https://github.com/jundot/omlx
+- Graficas de resultados: https://huggingface.co/mikelou/Qwen4-35B-A3B-HiRound/resolve/main/results.png
+- Graficas de resultados (tema oscuro): https://huggingface.co/mikelou/Qwen4-35B-A3B-HiRound/resolve/main/results_dark.png
+- Grafica de cuantizaciones: https://huggingface.co/mikelou/Qwen4-35B-A3B-HiRound/resolve/main/quants.png
+- Grafica de cuantizaciones (tema oscuro): https://huggingface.co/mikelou/Qwen4-35B-A3B-HiRound/resolve/main/quants_dark.png

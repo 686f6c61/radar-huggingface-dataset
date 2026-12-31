@@ -2,104 +2,118 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview es un modelo multimodal de tipo Mixture of Experts desarrollado por Mistral AI, con 95.192 millones de parametros totales y aproximadamente 6,7 mil millones activos por token. Combina una arquitectura hibrida de 32 capas Gated Delta Product (atencion lineal) con 8 capas de atencion dispersa MQA+DSA, un Latent MoE de 512 expertos y una ventana de contexto nativa de 1 millon de tokens. Esta orientado a tareas de ingenieria de software agentica, razonamiento de horizonte largo y comprension de imagen y texto.
+NemoChonk-Nano-95B-A7B-Preview es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por Mistral AI (base `mistralai/NemoChonk-Nano-95B-A7B-Preview`) y redistribuido en cuantizaciones GGUF por el usuario jdziat. Se trata de un modelo MoE híbrido de 95.192.439.439 parámetros totales con aproximadamente 6.700 millones de parámetros activos (denominación A7B), por lo que el coste computacional por token se corresponde con el de un modelo de ~7B pese a su tamaño total.
 
-La ficha corresponde a los builds GGUF cuantizados publicados por el usuario jdziat, que distribuyen el modelo base en variantes de sub-3 bits (QTIP2 de 28 GiB, GSQ-RCO IQ2_XXS de 26 GiB y MXFP4 de 54 GiB), junto con proyectores de vision Pixtral (mmproj) y drafters MTP alineados por cuantizacion para decodificacion especulativa. Estos builds estan pensados para ejecutarse integramente en una unica GPU de 32 GB sin offload de expertos, algo relevante dado el tamano del modelo.
+El modelo está post-entrenado específicamente para tareas agenticas de ingeniería de software y programación de horizonte largo, con una ventana de contexto nativa declarada de 1 millón de tokens. La relevancia de esta publicación radica en que jdziat ofrece variantes cuantizadas de precisión sub-3 bits (QTIP2 de 28 GiB y GSQ-RCO de 26 GiB) que, según la model card, permiten ejecutar el modelo completo en una única GPU de 32 GB sin descarga parcial de expertos MoE, junto con proyectores de visión Pixtral y borradores MTP para decodificación especulativa.
 
-Su interes actual reside en que demuestra que un MoE de 95B con contexto de 1M puede desplegarse en hardware de consumo profesional (RTX 5090, Radeon R9700) manteniendo resultados competitivos en LiveCodeBench v6 y tareas SWE agenticas, mediante tecnicas de cuantizacion agresiva combinadas con tecnicas de reparacion KL y decodificacion especulativa.
+La distribución requiere el runtime Newt: según el autor, llama.cpp de upstream no soporta la arquitectura `nemochonk`, ni QTIP 2-bit, ni FLUTE-4b, ni AllPQ4_1, ni el borrador MTP hermano. El repositorio ocupa 840,5 GB e incluye múltiples variantes de cuantización, proyectores de visión y borradores de decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 32 capas Gated Delta Product + 8 capas sparse MQA+DSA, Latent MoE de 512 expertos, MTP y vision Pixtral |
-| Parametros totales | 95.192.439.439 (95,19B) |
-| Parametros activos | Aproximadamente 6,7B |
-| Longitud de contexto | 1M tokens nativo |
-| Tipos de cuantizacion | QTIP 2-bit (QTIP2-28G), IQ2_XXS / GSQ-RCO (26G), MXFP4, AllPQ4_1, Q4_K_M, Q6_K, Q8_0, BF16 (mmproj y MTP) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Arquitectura | MoE híbrida: 32 capas Gated Delta Product + 8 capas sparse MQA+DSA, Latent MoE de 512 expertos, con MTP (multi-token prediction) |
+| Parametros totales | 95.192.439.439 (~95,19B) |
+| Parametros activos | ~6,7B (A7B) |
+| Longitud de contexto | 1.000.000 tokens nativos (según model card); validaciones en 32K por slot |
+| Tipos de cuantizacion | QTIP2-28G, GSQ-RCO-26G (IQ2_XXS), MXFP4, AllPQ4_1, PQ4_1, Q4_K_M, Q6_K, Q8_0; proyectores mmproj en BF16 y Q8_0 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other`) |
+| Formato de pesos | GGUF (shards; MXFP4 en 2 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina capas Gated Delta Product, una variante de atencion lineal con estado recurrente, con capas de atencion dispersa MQA (Multi-Query Attention) y DSA (Dynamic Sparse Attention). El bloque MoE utiliza 512 expertos en espacio latente, de los que se activan aproximadamente 6,7B parametros por token. El contexto nativo es de 1M de tokens. Incluye un modulo MTP (Multi-Token Prediction) para decodificacion especulativa y un proyector de vision Pixtral para entrada de imagenes.
+La arquitectura es un transformer híbrido con dos tipos de capas: 32 capas basadas en Gated Delta Product (mecanismo de atención recurrente/lineal de la familia Gated DeltaNet) y 8 capas de atención dispersa MQA+DSA, combinadas con una capa Latent MoE de 512 expertos y un módulo MTP para predicción multi-token y decodificación especulativa. El modelo base es un post-entrenamiento de Mistral AI orientado a SWE agentico y programación de horizonte largo, con ventana de contexto nativa de 1M tokens.
 
-Segun la model card de los builds GGUF, el entrenamiento posterior del modelo base incluye fases de RLVR (aprendizaje por refuerzo con recompensa verificable), TIES y Layer-Wise WiSE-FT para fusion de modelos, ademas de un metodo que el autor denomina Dual-Axis OPDVR+ICEPOP+SimKO. Los builds cuantizados aplican tecnicas adicionales de reparacion: imatrix 3D por experto, error-feedback blockwise GSQ, y pasos de destilacion KL con Top-64 en configuracion distribuida sobre MI325X. Las capas de mayor sensibilidad (0, 1, 38 y 39) se mantienen en mayor precision mediante FLUTE-4b para preservar calidad en el build de 28 GiB.
+Sobre el modelo base, jdziat aplica un pipeline de cuantización y "curación" específico: cuantización QTIP de 2 bits con ponderación Hessiana para la parte MoE, selección FLUTE-4b de capas "hero" (capas 0, 1, 38 y 39) más expertos compartidos y GDN, imatrix 3D por experto (`quantize-gsq` con 9,55M filas mejoradas mediante error-feedback por bloques) y ciclos de curación KL Top-64 (120 pasos en la variante QTIP, 80 pasos en 4x MI325X DP para la variante GSQ-RCO). La variante insignia MXFP4 se obtuvo con TIES/WiSE-FT por capas en fase A y RLVR con OPDVR+ICEPOP+SimKO en fase D, con control de canary sin degradación. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de horizonte largo, con ventana de 1M tokens.
-- Generacion y reparacion de codigo en Python, Rust, Go, JavaScript y Bash.
-- Tool calling validado (100% de JSON valido en Agent SWE-20 segun la model card).
-- Comportamiento agentico multi-paso para tareas de ingenieria de software.
-- Comprension de imagen y texto: OCR de PNG, extraccion de graficos y razonamiento sobre diagramas de arquitectura mediante el proyector Pixtral.
-- Decodificacion especulativa con drafters MTP alineados al build objetivo (66,8% top-1 en el drafter Master y 68,4% en el QuantAligned).
-- Razonamiento matematico evaluado en MATH-500.
-- Capacidades multilingues limitadas al ingles.
+- Generación de texto en inglés con razonamiento de horizonte largo y contexto extendido (hasta 1M tokens nativos).
+- Generación y edición de código en varios lenguajes: las validaciones del autor cubren Python, Rust, Go, JavaScript y Bash.
+- Capacidades agenticas de ingeniería de software: resolución de tareas multi-paso con uso válido de herramientas (la variante QTIP2 reporta 100,0% de JSON de herramientas válido en Agent SWE-20).
+- Tool calling y function calling.
+- Multimodalidad imagen-texto-a-texto mediante proyectores Pixtral (`mmproj-BF16` y `mmproj-Q8_0`): OCR de PNG, extracción de gráficos y razonamiento sobre diagramas de arquitectura, según la model card.
+- Decodificación especulativa mediante borradores MTP (`MTP-Aligned-BF16-MXFP4.gguf` y `MTP-QuantAligned-BF16-MXFP4.gguf`).
+- Modo de razonamiento: la model card no detalla etiquetas think ni un modo thinking explícito; no disponible.
+- Soporte de audio: no disponible.
 
 ## Casos de uso
 
-- Agentes de ingenieria de software autonomos: el modelo resuelve tareas de modificar o crear codigo en multiples lenguajes (Python, Rust, Go, JS, Bash), con un 100% de exito reportado en el conjunto Agent SWE-20 del build QTIP2-28G.
-- Reparacion de codigo en pipelines de integracion continua: el soporte de tool calling con salida JSON valida permite invocar herramientas de compilacion, ejecutar tests y aplicar parches en bucle agentico.
-- Generacion de codigo competitivo y resueltos de programacion: LiveCodeBench v6 al 81,1% en el build MXFP4 flagship sobre el conjunto completo de 175 problemas.
-- Atencion al cliente con contexto largo: la ventana de 1M tokens permite mantener historiales extensos y documentacion de producto sin truncar.
-- Lectura de documentacion tecnica escaneada: el proyector de vision permite extraer texto de imagenes PNG, graficos y diagramas de arquitectura, util en pipelines de extraccion de conocimiento.
-- Despliegue en estaciones de trabajo con una unica GPU de 32 GB: los builds QTIP2-28G y GSQ-RCO-26G caben sin offload de expertos, habilitando entornos de desarrollo con IA local.
-- Razonamiento matematico asistido: MATH-500 al 89% en el build MXFP4 flagship, util para herramientas educativas o de analisis cuantitativo.
+- Resolución automatizada de incidencias de software (SWE agentico): ejecutar un agente que lee un repositorio, localiza el fallo y genera un parche en Python, Rust, Go o JavaScript. La variante QTIP2-28G reporta 100,0% en Agent SWE-20 (20/20) dentro de una única GPU de 32 GB, lo que permite mantener el bucle del agente en local sin descarga de expertos.
+- Asistentes de programación en IDE con contexto de repositorio: la ventana nativa de 1M tokens permite cargar árboles de proyecto y ficheros completos, y la cuantización de 26–28 GiB hace viable el despliegue en estaciones de trabajo con 32 GB de VRAM.
+- Revisión de código y generación de pruebas en pipelines de CI/CD: servir el modelo con el runtime Newt y la variante GSQ-RCO-26G (4.295 t/s de prefill y 135,5 t/s de decode en KILN, según el autor) para tareas de generación de tests y corrección de estilo sobre diffs.
+- Extracción de información de documentos escaneados: con `mmproj-Q8_0` (1,70 GiB), realizar OCR y extracción estructurada de tablas y gráficos de informes o facturas, integrando el modelo en un pipeline de ingesta documental en inglés.
+- Razonamiento sobre diagramas técnicos: interpretar diagramas de arquitectura de sistemas y generar descripciones o documentación a partir de imágenes, validado por el autor en combinaciones MXFP4+mmproj-BF16 y GSQ-RCO-26G+mmproj-Q8_0.
+- Agentes multi-paso con llamadas a herramientas: construir flujos que consulten APIs y ejecuten comandos mediante tool calling con JSON válido (100,0% reportado en la variante QTIP2), lo que reduce fallos de parseo en orquestadores.
+- Evaluación y benchmarking local de cuantizaciones: el repo reúne variantes IQ2_XXS, QTIP2, MXFP4, Q6_K y Q8_0, lo que permite comparar calidad (MATH-500, LiveCodeBench) frente a footprint en memoria en una misma máquina.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (todos sobre los builds GGUF, no sobre el modelo base sin cuantizar):
+Datos publicados en la model card de la redistribución (no son mediciones independientes):
 
-| Benchmark | MXFP4 flagship (54,02 GiB) | QTIP2-28G | GSQ-RCO-26G |
-|---|---|---|---|
-| Agent SWE-20 | 95-100% | 100% (20/20) | 75% (15/20) |
-| LiveCodeBench v6 (full 175) | 81,1% (142/175) | no disponible | no disponible |
-| LiveCodeBench v6 (split 60, 32K) | 86,7% (52/60) | 76,7% (46/60) | no disponible |
-| MATH-500 | 89,0% | 87,0% | 86,0% |
-| HumanEval / HE+ | 90,9% / 85,4% | no disponible | no disponible |
-| WikiText-2 PPL | 6,6967 | 7,536 | no disponible |
-| Prefill (Zero-ROCm KILN) | 4.880,1 t/s | 2.181,8 t/s | 4.294,9 t/s |
-| Decode (Zero-ROCm KILN) | 139,14 t/s | 95,06 t/s | 135,48 t/s |
+| Variante | Agent SWE-20 | LiveCodeBench v6 | MATH-500 | HumanEval / HE+ | PPL WikiText-2 |
+|---|---|---|---|---|---|
+| QTIP2-28G-Healed-RLVR (28,25 GiB) | 100,0% (20/20) | 76,7% (46/60; 32K por slot) | 87,0% | no disponible | 7,536 |
+| GSQ-RCO-26G-RLVR (27,32 GiB, IQ2_XXS) | 75,0% (15/20) | no disponible | 86,0% | no disponible | 1,483 (eval_ppl) |
+| v3-AllPQ4_1-Full (no curado) | no disponible | 70,0% | no disponible | no disponible | no disponible |
+| Flagship MXFP4 v3 (54,02 GiB) | 95–100% | 81,1% (142/175) / 86,7% (60 problemas) | 89,0% | 90,9% / 85,4% | 6,6967 |
+| Referencia ISTA-DASLab IQ2_XXS | 45% | no disponible | 84% | no disponible | no disponible |
+| Modelo base Mistral | 35% | no disponible | no disponible | no disponible | no disponible |
 
-Drafters MTP: `MTP-Aligned-BF16-MXFP4.gguf` con 66,81% top-1 (NLL 1,4498) y `MTP-QuantAligned-BF16-MXFP4.gguf` con 68,43% top-1 y 51,8% de aceptacion de draft en el build GSQ-RCO-26G.
+Rendimiento de decodificación declarado en KILN sin ROCm:
+
+| Variante | Prefill | Decode |
+|---|---|---|
+| QTIP2-28G | 2.181,8 t/s | 95,06 t/s |
+| GSQ-RCO-26G | 4.294,9 t/s | 135,48 t/s |
+| Flagship MXFP4 v3 | 4.880,1 t/s | 139,14 t/s |
+
+Especificidad de los borradores MTP (evaluada frente a objetivos concretos):
+
+| Borrador | Top-1 | Top-5 | NLL | Aceptación en vivo |
+|---|---|---|---|---|
+| MTP-Aligned-BF16-MXFP4 (objetivo Master) | 66,81% (+10,95 pp vs Base MTP) | 87,71% (+9,02 pp) | 1,4498 | 125,2 t/s en ROCm |
+| MTP-QuantAligned-BF16-MXFP4 (objetivo GSQ-RCO-26G) | 68,43% (+10,67 pp) | 88,78% (+8,58 pp) | 1,3867 | 51,8% de aceptación |
 
 ## Requisitos de hardware
 
-- GPU unica de 32 GB (RTX 5090, Radeon R9700): builds QTIP2-28G (28,07 GB en GPU) o GSQ-RCO-26G (27,32 GiB), ambos sin offload de expertos.
-- GPU de 48 GB o 64 GB de memoria unificada: QTIP2-28G con MTP y mmproj BF16 adicionales (4,76 GiB + 3,14 GiB).
-- 64-96 GB de GPU o memoria unificada (Strix Halo de 128 GB): build MXFP4 flagship de 54,02 GiB en dos shards.
-- Servidor de 96-128 GB o superior: variantes Q6_K (72,84 GiB) y Q8_0 (94,29 GiB).
-- No cabe en GPUs de consumo de 24 GB o menos sin offload.
-- Motor de ejecucion: la model card indica que el runtime requerido es Newt (github.com/jdziat/newt), ya que llama.cpp upstream no soporta la arquitectura `nemochonk`, QTIP 2-bit, FLUTE-4b, AllPQ4_1 ni el MTP hermano.
-- Throughput declarado en KILN con Zero-ROCm: hasta 4.880 t/s prefill y 139 t/s decode en el flagship.
+- Variante QTIP2-28G-Healed-RLVR: 28,25 GiB de disco, 28,07 GB en GPU; cabe completa en una GPU de 32 GB (R9700 o RTX 5090 según la model card) sin descarga parcial de expertos MoE.
+- Variante GSQ-RCO-26G-RLVR: 27,32 GiB; también cabe en 32 GB de VRAM.
+- Variante Flagship MXFP4 v3: 54,02 GiB en dos shards; requiere 64–96 GB de GPU o memoria unificada (el autor menciona Strix Halo con 128 GB).
+- Variantes Q6_K (72,84 GiB) y Q8_0 (94,29 GiB, marcadas v1): requieren 96–128 GB o más, en servidor o memoria unificada.
+- Add-ons: `mmproj-BF16` 3,14 GiB, `mmproj-Q8_0` 1,70 GiB, borradores MTP 4,76 GiB cada uno; se suman al cómputo del footprint de VRAM.
+- Runtime obligatorio: última versión de Newt (releases en GitHub del autor). llama.cpp de upstream no soporta la arquitectura `nemochonk`, QTIP 2-bit, FLUTE-4b, AllPQ4_1 ni el borrador MTP hermano.
+- Throughput declarado: entre 95 y 139 t/s de decode según variante en KILN; el autor reporta mejoras de entre 29,5% y 7,21x en prefill y 13,5%–33% en decode frente a ROCm HIP, aunque no se detalla la GPU empleada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (Mistral) | 95,19B | ~6,7B | 1M | mistral-5-ecosystem-open-weight-license | Hugging Face, GGUF via jdziat |
-| ISTA-DASLab (cuantizacion IQ2_XXS de referencia) | no disponible | no disponible | no disponible | no disponible | referenciado en la model card |
-| Modelo base sin cuantizar | 95,19B | aprox. 6,7B | 1M | misma licencia | HF: mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| NemoChonk-Nano-95B-A7B-Preview (GGUF QTIP2-28G) | 95,19B totales / ~6,7B activos | 1M nativo; 32K por slot validados | SWE-20 100%, LCB v6 76,7%, MATH-500 87,0% | mistral-5-ecosystem-open-weight-license | Hugging Face (jdziat) |
+| NemoChonk-Nano-95B-A7B-Preview (GGUF GSQ-RCO-26G, IQ2_XXS) | 95,19B / ~6,7B | ídem | SWE-20 75%, MATH-500 86,0% | ídem | Hugging Face (jdziat) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,19B / ~6,7B | 1M nativo | SWE-20 35% (según el autor de la cuantización) | mistral-5-ecosystem-open-weight-license | Hugging Face (Mistral AI) |
+| ISTA-DASLab IQ2_XXS (mismo modelo base) | 95,19B / ~6,7B | ídem | SWE-20 45%, MATH-500 84% | no disponible | no disponible |
 
-La model card compara los builds cuantizados unicamente frente al modelo base y frente a los quantizados de ISTA-DASLab; el Agent SWE-20 del build QTIP2-28G (100%) se situa frente al 45% de ISTA y al 35% del base. No se aportan datos de benchmarks de modelos competidores como Llama, Qwen o DeepSeek en la informacion disponible.
+No se dispone de datos para comparar con alternativas de otros fabricantes de tamaño similar; no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no se declara soporte multilingue, lo que descarta su uso directo en castellano u otros idiomas.
-- Cualificacion de licencia: licencia "other" (mistral-5-ecosystem-open-weight-license); hay que revisar LICENSE.md antes de uso comercial.
-- Los benchmarks son resultados evaluados por el propio autor del build GGUF, sobre conjuntos reducidos en algunos casos (20 problemas en Agent SWE-20, 60 en el split LCB), no validaciones independientes del modelo base.
-- Riesgo de alucinacion en tareas agenticas: aunque la generacion de JSON de tool calls se reporta al 100% valido, no hay datos de comportamiento ante herramientas con errores o entradas ambiguas.
-- Compatibilidad de runtime muy restringida: depende de Newt; no funciona con llama.cpp upstream, lo que limita opciones de despliegue estandar.
-- Variante QTIP2-28G con cuantizacion de 2 bits puede degradar capacidades no evaluadas en la model card (multimodal fino, contextos extremos).
-- El proyecto esta en estado "Preview" (fecha de creacion del repo: 21 de diciembre de 2026), con 0 likes y cambios muy recientes; API y nombres de fichero pueden cambiar.
-- El repo pesa 840,5 GB por la acumulacion de variantes; no descargar el repo completo sin seleccionar ficheros.
+- El idioma soportado es exclusivamente inglés: el uso en otros idiomas, incluido el español, no está validado.
+- Todos los benchmarks provienen de la model card del autor de la cuantización, no de una evaluación independiente, y las cifras de SWE-20 se obtienen sobre un conjunto de 20 tareas, lo que implica alta varianza estadística.
+- Requiere el runtime Newt; la model card advierte de que llama.cpp de upstream no carga estas variantes, lo que limita la portabilidad a ecosistemas estándar (vLLM, Ollama, TGI).
+- La licencia `mistral-5-ecosystem-open-weight-license` impone condiciones propias (etiquetada como `other`); deben revisarse antes de uso comercial y redistribución.
+- Al ser cuantizaciones sub-3 bits, existe degradación documentada frente al modelo insignia MXFP4 (por ejemplo, MATH-500 87,0% frente a 89,0%, y LCB v6 76,7% frente a 81,1%).
+- Los datos de SWE-20 con la variante GSQ-RCO-26G fueron obtenidos en condiciones de evaluación distintas (model card no especifica el clamp de contexto); las cifras de LiveCodeBench v6 varían según la ventana por slot (68,3% con 8K frente a 76,7% con 32K).
+- Riesgo de alucinación inherente a modelos de este tipo; no se han publicado tasas de error por campos ni auditorías de sesgos.
+- No se documentan los datos de entrenamiento del modelo base (composición, tokens, alineación), por lo que no puede evaluarse el riesgo de contaminación en benchmarks.
+- La model card no detalla reproducibilidad de las cifras de MTP ni el tamaño exacto de KV cache por configuración de contexto; no disponible.
 
 ## Enlaces
 
-- Build GGUF: https://huggingface.co/jdziat/NemoChonk-Nano-95B-A7B-Preview-QTIP-GGUF
+- Repositorio Hugging Face de la cuantización: https://huggingface.co/jdziat/NemoChonk-Nano-95B-A7B-Preview-QTIP-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime Newt: https://github.com/jdziat/newt
-- Releases de Newt: https://github.com/jdziat/newt/releases
-- Licencia: LICENSE.md en el repositorio de Hugging Face (enlace relativo dentro del repo)
+- Runtime Newt (releases): https://github.com/jdziat/newt
+- Repositorio Newt (código): https://github.com/jdziat/newt
+- Licencia (LICENSE.md en el repo): https://huggingface.co/jdziat/NemoChonk-Nano-95B-A7B-Preview-QTIP-GGUF/blob/main/LICENSE.md
+- Assets de benchmarks y hardware fit: https://huggingface.co/jdziat/NemoChonk-Nano-95B-A7B-Preview-QTIP-GGUF/tree/main/assets

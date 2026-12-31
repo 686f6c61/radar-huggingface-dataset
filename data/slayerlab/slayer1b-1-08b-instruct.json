@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.08b-Instruct",
+  "renamed_at": "2026-12-31T06:29:18.544Z",
   "benchmarks": [],
   "sources": [
     {

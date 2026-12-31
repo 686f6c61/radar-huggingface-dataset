@@ -1,0 +1,126 @@
+{
+  "schema": 2,
+  "id": "nahidbrur/Rumble-2-Flash-bn-Shrobon",
+  "slug": "nahidbrur-rumble-2-flash-bn-shrobon",
+  "author": "nahidbrur",
+  "url": "https://huggingface.co/nahidbrur/Rumble-2-Flash-bn-Shrobon",
+  "created_at": "2026-12-30T05:56:45.000Z",
+  "updated_at": "2026-12-31T12:24:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_asr",
+    "automatic-speech-recognition",
+    "speech",
+    "audio",
+    "bengali",
+    "bangla",
+    "bangla-dialects",
+    "rumble",
+    "shrobon",
+    "qwen3-asr",
+    "vllm",
+    "bn",
+    "dataset:ai4bharat/IndicVoices",
+    "dataset:SUST-CSE-Speech/SUBAK.KO",
+    "dataset:bengaliAI/Ben-10",
+    "dataset:google/fleurs",
+    "dataset:ARTPARK-IISc/Vaani",
+    "base_model:Reson8/Rumble-2-Flash",
+    "base_model:finetune:Reson8/Rumble-2-Flash",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 407075328,
+  "parameters_human": "407.1M",
+  "storage_bytes": 814206304,
+  "storage_human": "814 MB",
+  "context_length": null,
+  "base_model": "Reson8/Rumble-2-Flash",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "FLEURS bn_in (test)",
+      "metric": "WER",
+      "value": 12.79
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "FLEURS bn_in (test)",
+      "metric": "CER",
+      "value": 3.18
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "IndicVoices Bengali (valid)",
+      "metric": "WER",
+      "value": 12.76
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "IndicVoices Bengali (valid)",
+      "metric": "CER",
+      "value": 4.51
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "SUBAK.KO test (sentences unseen in train)",
+      "metric": "WER",
+      "value": 7.28
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "SUBAK.KO test (sentences unseen in train)",
+      "metric": "CER",
+      "value": 2.26
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Simple Voice Questions bn_bd (clean)",
+      "metric": "WER",
+      "value": 11.59
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Simple Voice Questions bn_bd (clean)",
+      "metric": "CER",
+      "value": 2.55
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "RegSpeech12 test (12 regional dialects)",
+      "metric": "WER",
+      "value": 61.74
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "RegSpeech12 test (12 regional dialects)",
+      "metric": "CER",
+      "value": 35.16
+    }
+  ],
+  "sources": []
+}

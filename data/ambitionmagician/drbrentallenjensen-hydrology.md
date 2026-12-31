@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Hydrology Specialist (Demo) es un modelo de generacion de texto especializado en hidrologia, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-hydrology`. Se trata de un ajuste fino del modelo base HuggingFaceTB/SmolLM3-3B, con un adaptador de especialidad fusionado en los pesos y distribuido en formato GGUF cuantizado Q4_K_M (aproximadamente 1,9 GB).
+Hydrology Specialist es un modelo de generación de texto especializado en hidrología, distribuido en formato GGUF y desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye a partir de SmolLM3-3B de Hugging Face, al que se le ha fusionado un adaptador especializado en conceptos como escorrentía superficial, infiltración, dinámica de acuíferos, flujo de aguas subterráneas, conductividad hidráulica y cálculos de balance hídrico.
 
-El modelo esta disenado para explicar conceptos de hidrologia de superficie y subterranea: escorrentia superficial, infiltracion, dinamica de acuiferos, flujo de agua subterranea, conductividad hidraulica y calculos de balance hidrico. Su propuesta principal es la ejecucion completamente offline en equipos de consumo, sin dependencia de servicios en la nube, lo que permite usarlo en campo o en entornos sin conectividad.
+El modelo está pensado para funcionar completamente en local, sin conexión a internet ni registro, y se presenta como una versión de demostración gratuita de un kit Pro de pago que añade una biblioteca de referencia offline y ejemplos resueltos. Con 3.075.098.624 parámetros y una cuantización Q4_K_M de aproximadamente 1,9 GB, está orientado a equipos de consumo y a uso de campo.
 
-Es relevante como ejemplo de especializacion de un modelo pequeno (3.075 millones de parametros) mediante adaptadores y cuantizacion agresiva para un dominio tecnico concreto, con una licencia permisiva (Apache-2.0) y despliegue sencillo via Ollama o llama.cpp. El autor lo presenta explicitamente como una version de demostracion gratuita, no como un sustituto de juicio profesional.
+Su relevancia es limitada pero concreta: ocupa un nicho muy específico (hidrología aplicada en inglés) y su autor lo enmarca explícitamente como ayuda de estudio y referencia, no como sustituto de juicio profesional. El autor reporta una mejora de +0,6597 en F1 de conjunto de tokens sobre el modelo base en su propio examen de hidrología fuera de muestra, aunque advierte de que se trata de ejercicios plantillados dentro de la distribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: HuggingFaceTB/SmolLM3-3B) |
+| Arquitectura | Transformer decoder-only (derivada de SmolLM3-3B) con adaptador especializado fusionado |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base SmolLM3-3B en la documentacion proporcionada. El modelo se construye a partir de HuggingFaceTB/SmolLM3-3B, al que se le fusiona un adaptador especializado en hidrologia entrenado por el autor, y el resultado se cuantiza a GGUF Q4_K_M.
+El modelo parte de HuggingFaceTB/SmolLM3-3B, un modelo de lenguaje de 3 000 millones de parámetros aproximados de arquitectura transformer decoder-only, sobre el que se ha fusionado un adaptador especializado en hidrología. Posteriormente, el resultado se cuantizó a GGUF en formato Q4_K_M, lo que reduce el tamaño del repositorio a unos 1,9 GB.
 
-El unico dato de entrenamiento o evaluacion aportado por el autor es un "sealed exam receipt" que reporta una mejora de +0,6597 en F1 de conjunto de tokens (mean token-set F1) sobre el modelo base en un examen de hidrologia retenido, compuesto por ejercicios plantillados en distribucion. El propio autor advierte que una puntuacion en ejercicios no constituye una garantia de rendimiento en campo. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+La model card no documenta el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO. El único dato cuantitativo de entrenamiento o evaluación aportado es el "recibo de examen sellado": una ganancia de +0,6597 de F1 de conjunto de tokens (token-set F1) medio sobre el modelo base en un examen de hidrología mantenido fuera de muestra, compuesto por ejercicios plantillados dentro de la distribución. El autor advierte expresamente de que una puntuación en ejercicios no constituye garantía de rendimiento en campo.
 
 ## Capacidades
 
-- Generacion de texto en ingles con explicaciones concisas de conceptos hidrologicos: escorrentia superficial, infiltracion, dinamica de acuiferos, flujo de agua subterranea, conductividad hidraulica y balance hidrico.
-- Resolucion de ejemplos trabajados y calculos de balance hidrico (segun la model card).
-- Comparacion de opciones tecnicas y explicaciones simplificadas de conceptos.
-- Generacion de preguntas tipo examen y modo de repaso ("quiz") para estudio.
-- Borradores de preguntas para consultar a un experto humano.
-- Ejecucion completamente offline en equipos de consumo mediante Ollama o cualquier runner compatible con llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y uso conversacional.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido.
+- Generación de texto en inglés con foco en terminología y conceptos hidrológicos.
+- Explicaciones concisas de escorrentía superficial, infiltración, dinámica de acuíferos, flujo de aguas subterráneas, conductividad hidráulica y cálculos de balance hídrico.
+- Resolución de ejemplos guiados paso a paso sobre estimación de escorrentía y planificación de drenaje o cuestiones de inundaciones.
+- Comparación de opciones y alternativas técnicas dentro del dominio hidrológico.
+- Formulación de preguntas tipo examen o cuestionarios de repaso.
+- Redacción de preguntas para consultar a un especialista humano.
+- Ejecución offline en local mediante runners compatibles con llama.cpp y Ollama.
+- No consta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Estudio y repaso de hidrologia: el modelo puede explicar conceptos como infiltracion o conductividad hidraulica, generar preguntas de examen y corregir respuestas, funcionando como companero de estudio offline para estudiantes de ingenieria civil o ciencias ambientales.
-- Estimacion preliminar de escorrentia y balances hidricos: util como apoyo para plantear calculos y comprobar ordenes de magnitud en ejercicios academicos o de campo, siempre con verificacion posterior contra fuentes primarias.
-- Trabajo de campo sin conectividad: al ejecutarse en local con Ollama o llama.cpp, permite consultar definiciones y procedimientos en ubicaciones sin cobertura de red, por ejemplo en cuencas o instalaciones remotas.
-- Formacion interna en empresas de aguas o consultoras: sirve como material de apoyo para explicar terminologia hidrologica a personal no especializado antes de una formacion con expertos.
-- Generacion de borradores de preguntas para expertos: el modelo puede ayudar a estructurar dudas tecnicas sobre un pozo, un acuifero o un plan de drenaje antes de consultar a un profesional licenciado.
-- Prototipado de asistentes conversacionales de dominio: desarrolladores que quieran integrar un asistente hidrologico ligero en una aplicacion local pueden usar el GGUF con llama.cpp u Ollama como punto de partida, dado su tamano reducido y licencia Apache-2.0.
-- Apoyo educativo en aula: con 1,9 GB de peso y ejecucion CPU/GPU de gama baja, es desplegable en ordenadores de laboratorio sin GPU dedicada para sesiones de repaso guiadas.
+- Estudio y repaso de conceptos hidrológicos: el modelo responde en inglés a preguntas sobre infiltración, acuíferos o conductividad hidráulica, lo que permite usarlo como compañero de estudio antes de un examen o para aclarar terminología.
+- Trabajo de campo sin conectividad: al ejecutarse offline con Ollama o llama.cpp y ocupar unos 1,9 GB, puede desplegarse en un portátil en zonas sin cobertura para consultar definiciones y procedimientos básicos.
+- Estimaciones preliminares de escorrentía: el modelo puede guiar el planteamiento de un cálculo de balance hídrico o de escorrentía superficial como borrador inicial, siempre con verificación posterior frente a fuentes primarias.
+- Apoyo a la planificación de drenaje y cuestiones de inundaciones: sirve para estructurar preguntas, comparar enfoques y enumerar factores a considerar antes de consultar a un ingeniero o autoridad competente.
+- Generación de cuestionarios de formación: el modelo puede crear preguntas de repaso y ejercicios plantillados sobre hidrología para cursos introductorios o autoformación.
+- Redacción de consultas para expertos: ayuda a preparar preguntas bien formuladas para un hidrólogo profesional o para un organismo regulador, ordenando los conceptos relevantes.
+- Prototipado de asistentes conversacionales de nicho: al ser un GGUF compatible con endpoints y runners estándar, puede integrarse en una demo local de chat especializado en hidrología.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion es el reportado por el autor en su model card:
+| Evaluacion | Resultado | Notas |
+|---|---|---|
+| Examen de hidrologia propio (token-set F1 medio) | +0,6597 sobre el modelo base | Ejercicios plantillados dentro de la distribucion; no es garantia de rendimiento en campo |
 
-| Evaluacion | Resultado |
-|---|---|
-| Examen de hidrologia retenido (ejercicios plantillados en distribucion) | +0,6597 de F1 medio de conjunto de tokens sobre el modelo base SmolLM3-3B |
-
-El autor aclara que esta metrica mide ejercicios en distribucion y no garantiza el rendimiento en aplicaciones reales.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB con la cuantizacion GGUF Q4_K_M publicada (1,9 GB de archivo), mas el overhead de contexto y del runtime.
-- GPU recomendadas: no se especifican en la documentacion; por tamano, el modelo cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores, y probablemente en GPUs con 4 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, con cuantizacion Q4_K_M en practicamente cualquier GPU moderna con 4 GB o mas de VRAM; tambien es viable en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-hydrology`), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB; la VRAM necesaria depende del contexto configurado y del runner, pero debería situarse en torno a 2,5-4 GB con contextos moderados (estimación orientativa, no publicada por el autor).
+- GPU recomendadas: no disponible. El autor no especifica GPU objetivo; el modelo está pensado para ejecutarse en equipos "de uso cotidiano".
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM (por ejemplo, series RTX xx50/xx60 en adelante), aunque el autor no publica una lista verificada.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-hydrology`), llama.cpp y cualquier runner compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints estándar de inferencia.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo frente a alternativas, por lo que la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hydrology Specialist (Demo) | 3.075 M | no disponible | Hidrologia (ingles) | Apache-2.0 | GGUF Q4_K_M |
-| SmolLM3-3B (modelo base) | 3.075 M | no disponible en la informacion | Generalista | Apache-2.0 (segun el modelo base) | safetensors / GGUF |
-| Alternativas generalistas de ~3B | no disponible | no disponible | Generalista | variable | variable |
+| ambitionmagician/drbrentallenjensen-hydrology | 3,075 B | No disponible | Hidrologia (EN) | Apache-2.0 | GGUF en HF y Ollama |
+| HuggingFaceTB/SmolLM3-3B (modelo base) | ~3 B | No disponible en la informacion | Generalista | Apache-2.0 | HF |
+| Otros especialistas GGUF de 3 B | No disponible | No disponible | Variable | Variable | Variable |
 
-El modelo se diferencia de su base por el adaptador de dominio fusionado y la cuantizacion Q4_K_M lista para usar; frente a modelos generalistas del mismo tamano, su ventaja declarada es la especializacion en terminologia y ejercicios de hidrologia, a costa de un alcance tematico mucho mas estrecho y de un unico idioma.
+No se dispone de datos de benchmarks comparativos frente a otros especialistas de hidrología; la única comparación documentada es la ganancia de +0,6597 de F1 sobre SmolLM3-3B en el examen propio del autor.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un modelo pequeno de demostracion que "puede ser fluido y estar equivocado": el riesgo de alucinacion es relevante y recomienda verificar cualquier dato critico contra fuentes primarias.
-- No es un sustituto de juicio profesional licenciado, normativa vigente ni procedimientos de obra; no debe usarse para decisiones de ingenieria reales sin revision experta.
-- Solo soporta ingles; no hay soporte multilingue documentado.
-- La evaluacion reportada (+0,6597 de F1 sobre el base) proviene de ejercicios plantillados en distribucion, no de escenarios de campo; no es una garantia de rendimiento real.
-- Longitud de contexto no documentada: no se puede asumir capacidad para documentos largos o conversaciones extensas.
-- Unica cuantizacion publicada (Q4_K_M); no hay versiones de mayor precision para comparar calidad.
-- Licencia Apache-2.0: permisiva para uso comercial, pero el modelo se distribuye como "free demo" y el autor comercializa un "Pro kit" separado con biblioteca de referencia offline y ejemplos resueltos.
-- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento, lo que limita su integracion en pipelines automatizados complejos.
-- El modelo esta etiquetado como especialista en hidrologia, pero no se detalla el corpus de entrenamiento ni su procedencia, lo que dificulta evaluar sesgos o cobertura tematica.
+- El autor declara explícitamente que es un modelo de demostración pequeño y que "puede ser fluido y estar equivocado": riesgo elevado de alucinación en cálculos y afirmaciones técnicas.
+- No debe usarse como sustituto de juicio profesional licenciado, normativa vigente ni procedimientos de obra; el propio autor recomienda verificar todo dato crítico contra fuentes primarias.
+- La métrica reportada (+0,6597 de F1) proviene de ejercicios plantillados dentro de la distribución y no garantiza rendimiento en casos reales de campo.
+- Idioma limitado al inglés; no hay soporte documentado de otros idiomas.
+- Longitud de contexto no documentada, lo que dificulta planificar conversaciones largas o documentos extensos.
+- Sesgos conocidos: no documentados por el autor; al derivar de un modelo generalista de 3 B, es previsible que herede sesgos del modelo base.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor comercializa por separado un kit Pro con biblioteca de referencia y ejemplos resueltos; conviene revisar los términos de ese producto si se pretende redistribuir o integrar.
+- La model card incluye direcciones de donación en criptomonedas; no afecta al uso técnico, pero conviene tenerlo en cuenta al evaluar la procedencia del artefacto.
+- No consta soporte de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-hydrology
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-hydrology
-- Pro kit (Gumroad): https://drbrentallenjensen.gumroad.com/l/yeecne
+- Kit Pro (Gumroad): https://drbrentallenjensen.gumroad.com/l/yeecne
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

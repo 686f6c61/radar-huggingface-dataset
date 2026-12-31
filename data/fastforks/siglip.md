@@ -2,117 +2,107 @@
 
 ## Resumen
 
-SigLIP (fine-tuned) es un clasificador de imágenes derivado de la torre visual SigLIP So400m/14 (Zhai et al., 2023), ajustado sobre ImageNet-1k con una cabeza de attention pooling. El modelo original procede de la familia SigLIP de Google Research, mientras que esta ficha corresponde al paquete de inferencia `fastforks` de kleinicke, que no aloja pesos propios: descarga los pesos del repositorio `timm` del autor y los verifica mediante SHA-256.
+SigLIP (fine-tuned) empaquetado por fastforks es una implementación de inferencia para la torre de visión SigLIP So400m/14 (Zhai et al. 2023) ajustada finamente sobre ImageNet-1k con una cabeza de attention-pool. El modelo original es un Vision Transformer de aproximadamente 400 millones de parámetros con patch size 14 y resolución de entrada fija de 378x378, entrenado con datos WebLI (texto-imagen de Google) y afinado para clasificación de imágenes en las 1000 clases de ImageNet-1k (ILSVRC 2012).
 
-El modelo resuelve clasificación de imágenes en 1000 clases de ImageNet-1k, devolviendo logits por clase. Su interés práctico no está en la arquitectura en sí, sino en la infraestructura que lo acompaña: `fastforks` ofrece backends alternativos (`portable` y `kernels`) que reducen el tiempo de inferencia y el pico de memoria frente al código original de `pytorch-image-models`, con comprobación de paridad numérica documentada.
+El repositorio fastforks/siglip no aloja pesos: es una model card que actúa como índice, con enlaces a los pesos originales en `timm/vit_so400m_patch14_siglip_378.webli_ft_in1k` y verificación mediante SHA-256. El valor diferencial está en el runtime: ofrece backends `portable` y `kernels` (CUDA kernels propios) con paridad numérica respecto al código original de Hugging Face `pytorch-image-models`, además de mediciones de latencia, memoria y precisión en GPU consumer (RTX 5060 Ti 16 GB, sm_120).
 
-La relevancia actual es doble: por un lado, demuestra un patrón de empaquetado reproducible (model card sin pesos, hashes verificables, benchmarks medidos); por otro, proporciona kernels CUDA propios que aceleran la inferencia de un ViT de 400 millones de parámetros en GPUs de consumo como la RTX 5060 Ti. La entrada es fija a 378x378 píxeles y la licencia declarada es Apache-2.0.
+Es relevante para desarrolladores que necesitan un clasificador ImageNet de alta precisión (90,04 % top-1 en el conjunto de validación) con baja latencia (11,6 ms para 224x224 con el backend `kernels`) y un consumo de memoria contenido (877 MiB asignados en portable/kernels frente a 2495 MiB del código original en fp32).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (SigLIP So400m/14) con cabeza de attention pooling |
-| Parametros totales | So400m (aproximadamente 400 M, segun nomenclatura del checkpoint; cifra exacta no disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada fija de 378x378) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); otras cuantizaciones no disponibles |
-| Idiomas soportados | no disponible (clasificacion de imagenes, sin interfaz de texto) |
-| Licencia | Apache-2.0 (codigo y pesos del autor) |
-| Formato de pesos | safetensors (descargados del repo `timm/vit_so400m_patch14_siglip_378.webli_ft_in1k`) |
+| Arquitectura | Vision Transformer (ViT) SigLIP So400m/14 con cabeza de attention-pool |
+| Parametros totales | No disponible de forma explícita; la nomenclatura So400m indica aproximadamente 400 millones |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No aplica (entrada de imagen fija de 378x378, redimensionando lado corto a 378 y recorte central) |
+| Tipos de cuantizacion | No disponible (el modelo card mide fp16 y fp32; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (tarea de clasificación de imágenes, sin entrada de texto) |
+| Licencia | Apache-2.0 (código y pesos); uso comercial permitido según la tabla de variantes |
+| Formato de pesos | safetensors (alojado en el repositorio del autor `timm/vit_so400m_patch14_siglip_378.webli_ft_in1k`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer con parches de 14x14 y resolucion de entrada de 378x378, correspondiente a la variante So400m de la familia SigLIP. La torre visual original fue preentrenada por Google con un objetivo de contraste imagen-texto sobre WebLI (datos web de imagenes y texto no publicados) y posteriormente ajustada de forma supervisada sobre ImageNet-1k (ILSVRC 2012) con una cabeza de attention pooling, que sustituye al pooling medio habitual y agrega los tokens con pesos aprendidos.
+La torre de visión SigLIP So400m/14 es un Vision Transformer con patch size de 14 píxeles, preentrenado por Google con el objetivo SigLIP (Sigmoid Loss for Language Image Pre-Training, Zhai et al. 2023) sobre datos WebLI, un corpus web de pares imagen-texto que no se ha liberado públicamente. Posteriormente se afinó sobre ImageNet-1k (ILSVRC 2012) para clasificación de 1000 clases con una cabeza de attention-pool, lo que da lugar a la variante `vit_so400m_patch14_siglip_378.webli_ft_in1k`.
 
-El paquete `fastforks` no reentrena el modelo: reproduce la inferencia del codigo original de `pytorch-image-models` en el commit `0df212b369a5` y anade dos backends. El backend `portable` implementa el pipeline en PyTorch puro con resize y crop en GPU; el backend `kernels` usa kernels CUDA propios (`cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`) descargados desde `fastforks/kernels` en el primer uso. La paridad se verifica contra las salidas de referencia: en CPU float32 la diferencia maxima absoluta es menor o igual a 0,002; en GPU float16 la diferencia media es menor o igual a 0,02 y el p99 menor o igual a 0,08 sobre los logits.
+Esta implementación de fastforks reproduce la arquitectura original del código de `huggingface/pytorch-image-models` (commit `0df212b369a5`) y ofrece dos backends de ejecución: `portable` y `kernels`. El backend `kernels` ejecuta kernels CUDA propios (`cudnn_hacc`, `fvm_conv`, `fvm_extra`, `fvm_mb`, `fvm_r3`, `torch_ln`, `flash_hacc`, `dw_conv`, `torch_resize`) descargados de `fastforks/kernel-libs` según la arquitectura de GPU. La paridad numérica se verifica contra las salidas de referencia del código original: en CPU float32 la diferencia máxima absoluta en `logits` es <= 0,002; en GPU float16 (modo por defecto) la media es <= 0,02 y el p99 <= 0,08. No se documenta el número de tokens de preentrenamiento ni el uso de RLHF/DPO, que no aplican a un modelo de visión.
 
 ## Capacidades
 
-- Clasificacion de imagenes en las 1000 clases de ImageNet-1k, con salida de logits por clase.
-- Extraccion de caracteristicas visuales de alta calidad gracias a la torre SigLIP preentrenada con objetivo contrastivo.
-- Inferencia en fp16 y fp32 con paridad numerica documentada frente al codigo original.
-- Ejecucion en GPU mediante el backend `portable` (PyTorch) o `kernels` (kernels CUDA propios), con seleccion automatica en `mode="auto"`.
-- Compatibilidad con `torch.compile` y exportacion a ONNX y TensorRT (medida en los benchmarks del autor).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un clasificador de imagenes.
-- Capacidades multilingues: no aplica.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1k, con salida de logits y utilidad `top(k)` para obtener las k clases más probables.
+- Inferencia sobre una imagen RGB de entrada con preprocesado fijo: redimensionado del lado corto a 378 píxeles y recorte central a 378x378. También se han medido ejecuciones a 224x224 en los benchmarks de velocidad.
+- Ejecución en GPU NVIDIA con CUDA y PyTorch, en precisión fp16 por defecto y fp32 opcional.
+- Selección automática de backend (`mode="auto"`) o forzado de `portable` o `kernels`.
+- No dispone de capacidades de generación de texto, razonamiento, tool calling, agentes ni entrada multilingüe: es un clasificador de imágenes puro.
+- No se documentan capacidades de visión más allá de la clasificación (sin detección, segmentación ni captioning).
 
 ## Casos de uso
 
-- Moderacion de contenido visual: clasificar imagenes subidas por usuarios en categorias de ImageNet como paso previo a filtros mas especificos, aprovechando la precision top-1 del 90 % en validacion.
-- Etiquetado automatico de catalogos de producto: generar etiquetas de clase para imagenes de inventario y alimentar motores de busqueda o sistemas de recomendacion.
-- Preprocesado en pipelines de vision: usar el modelo como extractor de caracteristicas congelado para tareas posteriores de deteccion o segmentacion mediante fine-tuning de cabezas ligeras.
-- Control de calidad industrial: clasificar imagenes de linea de produccion en clases predefinidas cuando el dominio se aproxima a las categorias de ImageNet, con inferencia en torno a 13 ms por imagen en una RTX 5060 Ti.
-- Prototipado rapido en investigación: comparar el comportamiento de un ViT SigLIP ajustado frente a alternativas con una API de una linea (`classification.load(...)`), sin gestionar pesos manualmente.
-- Despliegue en estaciones de trabajo con GPU de consumo: el modelo cabe en 16 GB de VRAM con un pico asignado de 0,9 GiB en fp16, lo que permite ejecutarlo junto a otros procesos en una sola GPU.
-- Servicio de clasificacion de baja latencia: con el backend `kernels` y TensorRT se alcanzan 11,4 ms por imagen a 224x224, adecuado para APIs de clasificacion con requisitos de milisegundos.
+- Moderación de contenido en pipelines de imágenes: clasificar fotografías subidas por usuarios en categorías ImageNet para filtrar contenido y añadir metadatos. El modelo aporta 90,04 % top-1 en la validación, suficiente para triaje con umbral de confianza.
+- Etiquetado automático de catálogos de productos: generar etiquetas de 1000 clases para inventarios fotográficos con un coste de 11,6 ms por imagen en GPU consumer, lo que permite procesar decenas de miles de imágenes por hora en una sola tarjeta.
+- Extracción de características para búsqueda visual: usar los logits o representaciones intermedias como señal de similitud entre imágenes en un motor de búsqueda por imagen o deduplicación de archivos.
+- Control de calidad en líneas de producción: clasificar piezas o defectos en un entorno industrial con latencia por debajo de 15 ms, apto para inspección en tiempo real a varias decenas de fotogramas por segundo.
+- Investigación en visión por computador: replicar experimentos de SigLIP con paridad numérica verificada (diferencia máxima 0,002 en fp32) frente al código original de `pytorch-image-models`, facilitando comparaciones reproducibles.
+- Servicios de clasificación como API interna: desplegar el modelo con el backend `portable` o `kernels` en un servidor con GPU y exponer un endpoint de clasificación; la carga inicial es de 2,11 s en kernels, mucho menor que los 7,52 s del código original.
+- Clasificación en entornos con memoria limitada: los 877 MiB asignados en `portable`/`kernels` frente a los 2495 MiB del original permiten ejecutar el modelo en GPUs de 8-16 GB junto con otros servicios.
 
 ## Benchmarks y rendimiento
 
-Precision en ImageNet-1k (5000 imagenes aleatorias de validacion, top-1 / top-5 en %):
+Precisión en ImageNet-1k (5000 imágenes aleatorias de validación, top-1 / top-5 en %):
 
-| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
-|---|---|---|---|---|---|
-| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | 90,04 / 98,90 | 90,02 / 98,88 | 89,98 / 98,94 | 90,02 / 98,90 | 90,00 / 98,92 |
-
-Tiempo de inferencia y memoria (entrada 224x224, RTX 5060 Ti 16 GB, sm_120):
-
-| Backend | Tiempo (ms) | Pico asignado / reservado (MiB) |
+| Variante | Backend | top-1 / top-5 |
 |---|---|---|
-| Original fp32 | 76,9 | 2495 / 2564 |
-| Original (fp16) | 25,8 | no disponible |
-| Portable | 13,1 | 879 / 1708 |
-| Kernels | 12,9 | 876 / 926 |
-| `torch.compile` | 13,3 | 909 / 944 |
-| TensorRT (fp16) | 11,4 | 1701 / 1752 (motor + torch) |
+| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | original fp32 | 90,04 / 98,90 |
+| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | original fp16 | 90,02 / 98,88 |
+| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | portable | 89,98 / 98,94 |
+| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | portable fp32 | 90,02 / 98,90 |
+| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | kernels | 90,00 / 98,92 |
 
-Tiempos de arranque y primera llamada:
+Velocidad y memoria en clasificación sintética a 224x224 (RTX 5060 Ti 16 GB, sm_120):
 
-| Backend | Carga (s) | Primera llamada (s) |
-|---|---|---|
-| Original | 7,52 | 0,35 |
-| Portable | 7,29 | 0,07 |
-| Kernels | 5,82 | 0,09 |
+| Modelo | Tiempo original fp32 | Original | Portable | Kernels | Aceleración kernels vs original | Memoria pico (MiB, asignada/reservada) original | Portable | Kernels |
+|---|---|---|---|---|---|---|---|---|
+| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | 76,9 ms | 25,8 ms | 13,4 ms | 11,6 ms | 2,2x | 2495 / 2564 | 877 / 904 | 877 / 904 |
 
-Preparacion: `torch.compile` tarda 14,2 s en la primera llamada en frio; la construccion de ONNX y motor TensorRT tarda 60,7 s.
+Arranque y primera llamada:
+
+| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
+|---|---|---|---|---|---|---|
+| `vit_so400m_patch14_siglip_378.webli_ft_in1k` | 7,52 s | 2,17 s | 2,11 s | 0,35 s | 0,05 s | 0,04 s |
+
+Con `torch.compile` y TensorRT a 224x224: portable 13,4 ms, compile 13,3 ms, TensorRT fp16 11,4 ms, kernels 11,6 ms. Tiempos de preparación: compile 14,2 s (primera llamada en frío) y build ONNX + engine 60,7 s. Memoria pico asignada/reservada: portable 877/904 MiB, compile 909/944 MiB, kernels 877/904 MiB, TensorRT 1701/1752 MiB.
+
+Entrada probada en fp16 con el backend portable en RTX 5060 Ti 16 GB: 378x378 con 0,9 GiB asignados en pico y 1,0 GiB reservados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,9 GiB de pico asignado en fp16 a 378x378 (1,0 GiB reservado); en fp32 el pico sube a unos 2,5 GiB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte para fp16; los benchmarks se midieron en una RTX 5060 Ti de 16 GB (sm_120). Para el backend `kernels` se requiere un kernel precompilado para la arquitectura de la GPU y un driver NVIDIA reciente.
-- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060, RTX 4070, RTX 4090 y RTX 5060 Ti, con margen amplio de VRAM.
-- Opciones de despliegue: paquete `fastforks` (`pip install fastforks`), exportacion a ONNX y TensorRT, y `torch.compile`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de vision.
-- Latencia y throughput: 13,1 ms por imagen con `portable` y 12,9 ms con `kernels` a 224x224; 11,4 ms con TensorRT fp16. A 378x378 el pico de memoria medido es de 0,9 GiB. El throughput exacto en imagenes por segundo no esta publicado.
+- VRAM estimada para inferencia: aproximadamente 0,9 GiB asignados / 1,0 GiB reservados a 378x378 en fp16 con el backend portable; 877 MiB asignados a 224x224.
+- GPU recomendadas: para uso de producción con los kernels probados, NVIDIA RTX 5060 Ti 16 GB (sm_120) es la tarjeta validada en los benchmarks. GPUs profesionales como A100 o H100 no tienen datos publicados, aunque el modelo cabe con holgura en cualquier GPU con más de 2 GB de VRAM. La compatibilidad con arquitecturas anteriores depende de que exista un kernel precompilado en `fastforks/kernel-libs`; los kernels propios requieren drivers NVIDIA recientes.
+- Cabe en GPU consumer: sí, en cualquier tarjeta NVIDIA con al menos 2 GB de VRAM para exposición a 224x224 y alrededor de 3 GB para 378x378. No se documenta ejecución en CPU de rendimiento, aunque se menciona verificación de paridad en CPU.
+- Opciones de despliegue: framework `fastforks` sobre PyTorch con backends `portable` y `kernels`; exportación y ejecución con TensorRT (11,4 ms a 224x224 en fp16); `torch.compile` (13,3 ms); exportación a ONNX/documentación de engine. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son para modelos de lenguaje y no aplican).
+- Latencia y throughput estimados: 11,6 ms por imagen a 224x224 con kernels (equivalente a unos 86 imágenes por segundo en una sola GPU, sin batching documentado); carga del modelo en 2,11 s y primera llamada en 0,04 s con kernels.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Top-1 ImageNet | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SigLIP So400m/14 ft ImageNet-1k (este) | ~400 M | 378x378 | 90,04 % (fp32, 5000 imgs) | Apache-2.0 | Pesos en `timm`, inferencia via `fastforks` |
-| ViT-L/16 (ImageNet-21k ft) | ~300 M | 384x384 | no disponible en esta informacion | Apache-2.0 (timm) | Pesos en `timm` |
-| SigLIP So400m/14 original (Zhai et al.) | ~400 M | 384x384 | no disponible en esta informacion | Apache-2.0 | Pesos en `timm` y Google |
-
-No se dispone de resultados de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa queda limitada al modelo de esta ficha.
+No se han publicado comparativas frente a modelos equivalentes en la información disponible. Como referencia interna, esta implementación de SigLIP So400m/14 afinado en ImageNet-1k alcanza 90,04 % top-1, con código y pesos Apache-2.0 y uso comercial permitido, frente al propio código original de `pytorch-image-models`, que obtiene la misma precisión pero 25,8 ms y 2495 MiB a 224x224 frente a 11,6 ms y 877 MiB. Alternativas como ViT-Large/16, EVA-02 o ConvNeXt se entrenan con protocolos y datasets distintos, pero no hay datos de comparación en la información suministrada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es solo una model card. La inferencia depende de descargar los pesos del repositorio `timm` del autor y verificar su SHA-256.
-- El modelo clasifica exclusivamente en las 1000 clases de ImageNet-1k; no generaliza a categorias fuera de ese vocabulario sin reentrenamiento de la cabeza.
-- La entrada es fija a 378x378 (redimensionado del lado corto y recorte central); no admite resoluciones arbitrarias sin cambios en el pipeline.
-- Riesgo de sesgo: los datos de preentrenamiento WebLI no se han publicado y pueden contener sesgos demograficos, geograficos y culturales; ImageNet-1k tambien presenta desequilibrios conocidos entre clases.
-- Riesgo de alucinacion en sentido estricto no aplica (no genera texto), pero puede asignar clases con alta confianza a imagenes ambiguas o fuera de distribucion.
-- La model card califica el paquete como de uso en investigación y recomienda revisar las cadenas de licencia antes de cualquier otro uso, pese a declarar Apache-2.0 para codigo y pesos.
-- El backend `kernels` exige un kernel precompilado para la arquitectura de GPU; si no existe, lanza `BackendUnavailableError` y no recurre silenciosamente al backend `portable`.
-- Los benchmarks se midieron en una unica GPU (RTX 5060 Ti, sm_120) y con versiones concretas de torch y fastforks; el rendimiento en otro hardware puede diferir.
-- La fecha de creacion del repositorio (2026-10-29) es posterior a la de esta ficha; conviene verificar la vigencia de los enlaces y hashes antes de usarlo en produccion.
+- Sesgos conocidos: el preentrenamiento utiliza WebLI, un corpus web no publicado, que puede introducir sesgos de representación geográfica y cultural, además de correlaciones entre texto e imagen; la model card no documenta análisis de sesgos.
+- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir etiquetas erróneas con alta confianza en clases fuera de su dominio; los logits de ImageNet-1k se limitan a 1000 categorías.
+- Limitaciones de entrada: un único RGB por inferencia con redimensionado a lado corto 378 y recorte central 378x378; se pierde información en los bordes de la imagen original. La resolución de entrenamiento y la ventana de contexto son fijas.
+- Restricciones de licencia: código y pesos Apache-2.0 con uso comercial permitido según la tabla de variantes. La model card indica que los datos de entrenamiento incluyen WebLI (no liberado) e ImageNet-1k; conviene verificar las condiciones de ImageNet-1k para usos comerciales, y el texto original se registró como investigación.
+- Caveats para producción: el backend `kernels` requiere un kernel precompilado para la arquitectura de la GPU y falla con `BackendUnavailableError` si no existe; depende de un driver NVIDIA reciente y descarga kernels desde `fastforks/kernel-libs` en el primer uso. El uso de TensorRT añade 1701 Mb de pico de memoria y 60,7 s de construcción del engine. Este repositorio no contiene los pesos, por lo que el despliegue depende de la disponibilidad del repositorio de `timm` y de la integridad verificada por SHA-256.
+- No soporta entrada de texto ni capacidades multilingües: el nombre SigLIP puede confundirse con modelos multimodal texto-imagen, pero esta ficha es solo la torre de visión para clasificación.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/siglip
-- Repositorio de codigo fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Pesos del autor (timm): https://huggingface.co/timm/vit_so400m_patch14_siglip_378.webli_ft_in1k
-- README con evidencia de licencia: https://huggingface.co/timm/vit_so400m_patch14_siglip_378.webli_ft_in1k/blob/efb07b5711bda4e3eb24630db9879e0832615ad4/README.md
-- Codigo original (pytorch-image-models, commit `0df212b369a5`): https://github.com/huggingface/pytorch-image-models
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Ficha tecnica del modelo en fastforks: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/siglip/card.toml
+- Hugging Face: https://huggingface.co/fastforks/siglip
+- Repositorio de pesos original: https://huggingface.co/timm/vit_so400m_patch14_siglip_378.webli_ft_in1k
+- Evidencia de licencia: https://huggingface.co/timm/vit_so400m_patch14_siglip_378.webli_ft_in1k/blob/efb07b5711bda4e3eb24630db9879e0832615ad4/README.md
+- Descarga de pesos (safetensors): https://huggingface.co/timm/vit_so400m_patch14_siglip_378.webli_ft_in1k/resolve/efb07b5711bda4e3eb24630db9879e0832615ad4/model.safetensors
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Definición de variante (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/classification/models/siglip/card.toml
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original de timm: https://github.com/huggingface/pytorch-image-models (commit `0df212b369a5`)

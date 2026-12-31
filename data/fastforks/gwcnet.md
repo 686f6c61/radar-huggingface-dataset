@@ -2,112 +2,114 @@
 
 ## Resumen
 
-GwcNet es una red neuronal para estimación de disparidad estéreo (stereo matching) publicada originalmente por Guo et al. en 2019. Dado un par de imágenes rectificadas izquierda/derecha, produce un mapa de disparidad en píxeles de la vista izquierda, lo que permite reconstruir profundidad. La innovación central es el uso de un volumen de coste 3D construido mediante correlación por grupos (group-wise correlation), procesado por apilamientos de hourglasses 3D y una regresión final mediante soft-argmin con disparidad máxima de 192 píxeles.
+GwcNet (Guo et al. 2019) es una red neuronal convolucional para *stereo matching* (emparejamiento estereoscópico) que estima un mapa de disparidad a partir de un par de imágenes izquierda/derecha rectificadas. El modelo combina un *cost volume* 3D construido mediante correlación por grupos (*group-wise correlation*), una pila de hourglasses 3D y una regresión final por *soft-argmin* con una disparidad máxima de 192 píxeles.
 
-El repositorio `fastforks/gwcnet` no contiene pesos: es una model card que documenta cómo el framework fastforks descarga los checkpoints originales de los autores, verifica su integridad mediante SHA-256 y los ejecuta a través de dos backends (`portable` y `kernels`). Se ofrecen dos variantes entrenadas en Freiburg SceneFlow: `gwcnet-g-sceneflow` y `gwcnet-gc-sceneflow`, esta última con mayor precisión pero también mayor coste computacional.
+Esta ficha corresponde al paquete `fastforks/gwcnet`, un repositorio de solo *model card* publicado por el proyecto fastforks: no aloja los pesos, sino que descarga los checkpoints originales de los autores y los verifica contra hashes SHA-256. Están disponibles dos variantes (`gwcnet-g-sceneflow@1` y `gwcnet-gc-sceneflow@1`), entrenadas sobre el dataset sintético Freiburg SceneFlow (FlyingThings3D, Driving y Monkaa).
 
-La relevancia actual reside en que fastforks proporciona una implementación optimizada (kernels CUDA propios) que reduce el tiempo de inferencia hasta 1,5 veces respecto al código original y recorta el pico de memoria de aproximadamente 5 GiB a unos 1,8 GiB en resoluciones de 994x1482, lo que facilita su uso en GPUs de consumo. El modelo está pensado para investigación y aplicaciones de visión por computador que requieran profundidad densa a partir de estéreo.
+Su relevancia actual radica en la optimización de inferencia: el backend `kernels` reduce el tiempo de inferencia a 77,2 ms en 994x1482 (frente a 604 ms en la implementación original en fp32, una aceleración de 4,6x) y rebaja el pico de memoria de 5105 MiB a 1025 MiB en `gwcnet-g-sceneflow`, lo que facilita el despliegue en GPU de consumo.
 
-## Especificaciones tecnicas
+## Especificaciones ténicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN con volumen de coste 3D por correlación por grupos (group-wise correlation), hourglasses 3D apilados y soft-argmin |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de cualquier H x W >= 32, múltiplo de 32) |
-| Tipos de cuantizacion | fp16 (portable y kernels); fp32 en el código original; TensorRT fp16 |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Código MIT; pesos sin licencia separada declarada por los autores ("see-model-card"); uso comercial permitido según la model card (MIT asumido del código) |
-| Formato de pesos | Checkpoints `.ckpt` originales de los autores (no alojados en el repo); descarga vía fastforks |
-| Disparidad máxima | 192 píxeles |
-| Backends | `portable`, `kernels` |
-| Salida | Mapa de disparidad (píxeles, vista izquierda) |
+| Arquitectura | CNN de matching estéreo con cost volume 3D por correlación por grupos (*group-wise correlation*), pila de hourglasses 3D y regresión por soft-argmin (disparidad máxima 192) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); entrada de cualquier H x W >= 32, con padding a múltiplo de 32 |
+| Tipos de cuantización | no disponible (fp32 y fp16 documentados) |
+| Idiomas soportados | no disponible (tarea de visión, sin componente lingüístico) |
+| Licencia | Código MIT; licencia de pesos no declarada por los autores ("other", see-model-card; fastforks asume MIT a partir del código) |
+| Formato de pesos | no disponible (los checkpoints originales son `.ckpt`; el repo fastforks no aloja pesos) |
 
 ## Arquitectura y entrenamiento
 
-GwcNet emplea una arquitectura de matching estéreo en dos etapas. Primero, una red de extracción de características compartida procesa ambas imágenes y genera mapas de features. A continuación, se construye un volumen de coste 3D mediante correlación por grupos: las features se dividen en grupos y se calcula la correlación entre left y right por grupo, apilando los resultados en un tensor 3D. Este volumen se refina con una pila de hourglasses 3D (convoluciones 3D) que regulariza el coste, y finalmente una capa soft-argmin regresiona la disparidad de forma diferenciable, limitada a un máximo de 192 píxeles.
+GwcNet construye un cost volume 3D agrupando los canales de las características extraídas de ambas vistas y calculando correlaciones por grupo, en lugar de una concatenación directa. Sobre ese volumen se aplican varias pilas de *hourglass* 3D para regularizar el coste, y finalmente una regresión *soft-argmin* que estima la disparidad de forma subpíxel, con un rango de disparidad máximo de 192 píxeles. La red acepta pares estéreo rectificados de cualquier tamaño H x W >= 32, rellenados (*padding*) hasta un múltiplo de 32.
 
-El entrenamiento se realizó sobre el dataset Freiburg SceneFlow, compuesto por las escenas sintéticas FlyingThings3D, Driving y Monkaa. No se dispone de información sobre el número exacto de tokens (no aplica) ni sobre el uso de RLHF/DPO (no aplica a un modelo de visión). La innovación técnica destacable es la correlación por grupos, que reduce el coste computacional frente a la concatenación completa de features y mejora la precisión en regiones con textura repetitiva. La implementación de fastforks añade kernels CUDA optimizados y soporte para `torch.compile` y TensorRT.
+El entrenamiento utiliza el dataset sintético Freiburg SceneFlow (FlyingThings3D, Driving y Monkaa). No se dispone de detalles sobre el número de tokens (no aplica), composición exacta del dataset, ni si se empleó RLHF/DPO (no aplica en un modelo de visión). El código original es de Guo et al. (2019) y el empaquetado fastforks ofrece dos backends: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados alojados en `fastforks/kernel-libs`), además de soporte documentado para `torch.compile` y TensorRT.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas izquierda/derecha.
-- Generación de mapas de profundidad (a partir de la disparidad) para reconstrucción 3D.
-- Procesamiento de imágenes de cualquier resolución H x W >= 32, con padding a múltiplo de 32.
-- Inferencia en fp16 con los backends `portable` y `kernels`, y en fp32 con el código original.
-- Soporte de `torch.compile` y exportación a ONNX/TensorRT para aceleración.
+- Estimación de disparidad estéreo a partir de un par de imágenes izquierda/derecha rectificadas, devolviendo un mapa de disparidad en píxeles para la vista izquierda.
+- Procesamiento de imágenes de alta resolución: probado hasta 3000x4000 (12 MP) en backend `portable` con fp16.
+- Ejecución en dos backends: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
+- Modos de despliegue acelerado: `torch.compile` y TensorRT (fp16).
 - No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo thinking, visión general (solo estéreo), audio ni otras modalidades.
+- Capacidad especial: estimación de profundidad a partir de estéreo (pipeline `depth-estimation`), con salida directa de disparidad.
 
 ## Casos de uso
 
-- **Reconstrucción 3D y mapas de profundidad**: a partir de un par estéreo calibrado y rectificado, el modelo genera un mapa de disparidad que, combinado con los parámetros de la cámara, permite obtener nubes de puntos 3D para modelado de escenas, realidad aumentada o robótica.
-- **Navegación de robots móviles**: un robot con cámara estéreo puede usar GwcNet para estimar obstáculos y distancias en tiempo real; con el backend `kernels` a 480x640 se obtienen unos 51 ms por frame, adecuado para control reactivo.
-- **Vehículos autónomos y ADAS**: percepción de profundidad en sistemas de asistencia a la conducción que ya dispongan de cámaras estéreo; la ventana de disparidad de 192 píxeles cubre rangos de profundidad típicos en escenas de tráfico.
-- **Drones y fotogrametría**: generación de mapas de profundidad densos a partir de pares estéreo aéreos para reconstrucción de terreno; el modelo admite resoluciones de hasta 12 MP (3000x4000) en modo `portable`.
-- **Inspección industrial y metrología**: medición de distancias y volúmenes mediante estéreo en líneas de producción, donde la precisión subpíxel (EPE ~1,8 en ETH3D) es suficiente para tareas de control de calidad.
-- **Investigación en visión por computador**: reproducción de resultados de GwcNet con una implementación optimizada que reduce el pico de memoria a ~1,8 GiB, facilitando experimentos en GPUs de consumo como la RTX 5060 Ti.
-- **Generación de datasets sintéticos de profundidad**: uso del modelo para etiquetar pares estéreo en pipelines de aumento de datos o preentrenamiento de otros modelos de profundidad.
+- Vehículos autónomos y ADAS: la red estima disparidad densa a partir de cámaras estéreo rectificadas; su rango de disparidad de 192 píxeles y su capacidad para 1080x1920 (358,5 ms con backend `kernels`) la hacen apta para percepción en tiempo real en plataformas con GPU de consumo.
+- Robótica y navegación indoor: cálculo de mapas de profundidad a partir de pares estéreo para evitación de obstáculos y planificación de trayectorias, aprovechando la resolución de entrada flexible (múltiplo de 32).
+- Reconstrucción 3D y fotogrametría: generación de nubes de puntos y mallas a partir de pares estéreo capturados con cámaras calibradas, con soporte de imágenes de hasta 12 MP para detalle fino.
+- Inspección industrial y metrología: medición de disparidad en líneas de producción con cámaras estéreo fijas, usando el backend `kernels` para mantener latencias bajas (50,9 ms en 480x640).
+- Realidad aumentada y efectos visuales: extracción de profundidad para composición de elementos virtuales o conversión 2D a estéreo, con la ventaja de que `portable` maneja 12 MP sin agotar memoria.
+- Investigación en visión por computador: referencia reproducible para comparar algoritmos de stereo matching, con hashes SHA-256 verificados y benchmarks documentados frente a la implementación original.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión en datasets públicos (proporcionados en la model card):
+Los datos disponibles corresponden a tiempos de inferencia, memoria y precisión de disparidad, no a benchmarks de lenguaje (MMLU, HumanEval, GSM8K no aplican).
 
-| Variante | Dataset | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
-|---|---|---|---|---|---|---|
-| `gwcnet-gc-sceneflow` | ETH3D two-view train, bad > 1 px % / EPE | 10,97 / 1,794 | 10,97 / 1,794 | 10,95 / 1,787 | 10,97 / 1,794 | 10,96 / 1,793 |
-| `gwcnet-gc-sceneflow` | Middlebury 2014 trainingH, bad > 2 px % / EPE | 25,63 / 6,967 | 25,63 / 6,970 | 25,61 / 6,968 | no disponible | no disponible |
+### Velocidad y memoria (Middlebury 2014 half, 994x1482; RTX 5060 Ti 16 GB)
 
-Rendimiento y memoria en Middlebury 2014 half (994x1482), RTX 5060 Ti 16 GB:
+| Modelo | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Pico memoria allocated/reserved (MiB): original | Portable | Kernels |
+|---|---|---|---|---|---|---|---|---|
+| `gwcnet-g-sceneflow` | 604 | 352 | 335 | 77,2 | 4,6x | 5105 / 5414 | 1620 / 1920 | 1025 / 1302 |
+| `gwcnet-gc-sceneflow` | 632 | 365 | 353 | 257 | 1,4x | 5887 / 6214 | 2082 / 2402 | 1768 / 1962 |
 
-| Modelo | Tiempo original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB, alloc/reserved) | Memoria pico kernels (MiB, alloc/reserved) |
-|---|---|---|---|---|---|---|---|
-| `gwcnet-g-sceneflow` | 604 | 352 | 344 | 238 | 1,5x | 2081 / 2402 | 1799 / 2102 |
-| `gwcnet-gc-sceneflow` | 632 | 365 | 353 | 257 | 1,4x | 2082 / 2402 | 1768 / 1962 |
+### Precisión en ETH3D two-view train (bad > 1 px % / EPE)
 
-Rendimiento a resoluciones fijas (tiempo ms / memoria pico alloc / reserved en MiB):
-
-| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP 3000x4000 |
+| Variante | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels |
 |---|---|---|---|---|---|
-| `gwcnet-g-sceneflow` | portable | 69,2 / 418 / 586 | 219,1 / 1254 / 1776 | 502,0 / 2764 / 3874 | 2911,8 / 13647 / 15104 |
+| `gwcnet-gc-sceneflow` | 10,97 / 1,794 | 10,97 / 1,794 | 10,95 / 1,787 | 10,97 / 1,794 | 10,96 / 1,793 |
+
+### Tamaño fijo (tiempo ms / pico allocated / pico reserved en MiB)
+
+| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 3000x4000 (12 MP) |
+|---|---|---|---|---|---|
+| `gwcnet-g-sceneflow` | portable | 69,2 / 418 / 586 | 219,1 / 1254 / 1776 | 502,0 / 2764 / 3874 | 2911,8 (n=3) / 13647 / 15104 |
 | `gwcnet-g-sceneflow` | kernels | 50,9 / 393 / 526 | 156,0 / 1112 / 1590 | 358,5 / 2412 / 3464 | OOM |
-| `gwcnet-gc-sceneflow` | portable | 71,2 / 418 / 442 | 224,5 / 1255 / 1688 | 514,1 / 2766 / 3680 | 2981,7 / 13924 / 14002 |
+| `gwcnet-gc-sceneflow` | portable | 71,2 / 418 / 442 | 224,5 / 1255 / 1688 | 514,1 / 2766 / 3680 | 2981,7 (n=3) / 13924 / 14002 |
 | `gwcnet-gc-sceneflow` | kernels | 54,9 / 394 / 468 | 167,5 / 1114 / 1534 | 385,9 / 2415 / 3300 | OOM |
+
+Nota: los benchmark de precisión completos figuran en la model card, pero solo se ha podido extraer la fila de ETH3D mostrada; el resto de datasets queda como no disponible en la información proporcionada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: en 994x1482, el pico de memoria es de aproximadamente 1,8 GiB con el backend `kernels` y unos 2,1 GiB con `portable`. A 1080x1920, el pico ronda los 2,4-2,8 GiB. A 12 MP (3000x4000), el modo `portable` requiere unos 13,6 GiB y el modo `kernels` produce OOM en una GPU de 16 GB.
-- **GPU recomendadas**: RTX 5060 Ti 16 GB (probada), RTX 4090, A100, H100. Para resoluciones altas (12 MP) se necesita al menos 16 GB de VRAM en modo `portable`.
-- **¿Cabe en GPU de consumo?**: sí, en GPUs con 8 GB o más para resoluciones de hasta 1080x1920; para 12 MP se requieren 16 GB.
-- **Opciones de despliegue**: fastforks (backends `portable` y `kernels`), `torch.compile`, TensorRT (fp16), exportación ONNX. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo de visión).
-- **Latencia y throughput**: a 480x640, 50,9 ms (kernels) y 69,2 ms (portable) para `gwcnet-g-sceneflow`; a 994x1482, 238 ms (kernels) y 344 ms (portable). El tiempo de carga es de 0,14-0,80 s y la primera llamada de 0,24-0,47 s según backend y variante.
+- VRAM estimada: en 1080x1920, entre 2,4 y 3,9 GiB según backend y variante; en 12 MP (3000x4000), aproximadamente 13,5–15,1 GiB con backend `portable`. Con backend `kernels` a 12 MP se produce OOM en la RTX 5060 Ti de 16 GB.
+- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia de los benchmarks; para 12 MP en backend `kernels` se necesitaría más VRAM (p. ej. A100/H100) o usar `portable`.
+- Cabe en GPU de consumo: sí, en 480x640 y 720x1280 con cualquier backend; en 1080x1920 con `kernels` el pico es de 2412–3464 MiB.
+- Opciones de despliegue: backends `portable` y `kernels` de fastforks, `torch.compile` y TensorRT. No se documenta integración con vLLM, llama.cpp ni Ollama (no aplica a este tipo de modelo).
+- Latencia y throughput: 77,2 ms (g) y 257 ms (gc) en 994x1482 con `kernels`; 50,9/54,9 ms en 480x640; 156,0/167,5 ms en 720x1280; 358,5/385,9 ms en 1080x1920. Arranque: carga de 0,25–0,38 s y primera llamada de 0,04 s con `kernels`. La preparación de TensorRT requiere 66,0–117 s de build.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Precisión (ETH3D EPE) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GwcNet (este repo) | no disponible | cualquier HxW >= 32 | 1,793 (kernels) | MIT (código); pesos sin licencia separada | Hugging Face (model card), pesos vía enlaces de autores |
-| PSMNet | no disponible | imágenes estéreo | no disponible en la información | MIT | Repositorio original |
-| RAFT-Stereo | no disponible | imágenes estéreo | no disponible en la información | BSD-3-Clause | Repositorio original |
+| Modelo | Tipo | Parámetros | Disparidad máx. | Contexto de entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GwcNet (fastforks) | CNN estéreo, cost volume 3D | no disponible | 192 px | H x W >= 32, padding a múltiplo de 32 | Código MIT; pesos con licencia no declarada | Pesos en Drive de los autores; repo fastforks |
+| GwcNet original (Guo et al.) | CNN estéreo, cost volume 3D | no disponible | 192 px | igual | MIT (código) | GitHub xy-guo/GwcNet |
+| Otras redes estéreo (PSMNet, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada; la comparativa se limita a características generales y debe verificarse con las fuentes originales.
+No se dispone en la información proporcionada de resultados comparativos con modelos de la misma categoría distintos de las dos variantes de GwcNet.
 
 ## Limitaciones y advertencias
 
-- **Sesgos y dominio**: entrenado exclusivamente en SceneFlow (sintético); el rendimiento en escenas reales puede degradarse, como muestran los resultados en Middlebury (bad > 2 px del 25,6 %).
-- **Riesgo de alucinación**: no aplica en el sentido de texto, pero puede generar disparidades erróneas en regiones oclusivas, sin textura o con reflejos, produciendo mapas de profundidad incorrectos.
-- **Limitaciones de contexto/idioma**: no es un modelo de lenguaje; no procesa texto ni idiomas. La entrada debe ser un par estéreo rectificado; no maneja imágenes no rectificadas sin preprocesado.
-- **Restricciones de licencia**: el código es MIT, pero los autores no declaran una licencia separada para los pesos; la model card asume MIT para los pesos y permite uso comercial, pero conviene verificar la evidencia enlazada antes de producción.
-- **Caveats para producción**: el backend `kernels` produce OOM a 12 MP en 16 GB; el modo `portable` es más lento. La precisión depende de la calibración y rectificación de la cámara. El repositorio no aloja los pesos, por lo que la disponibilidad depende de los enlaces externos de los autores.
+- El repositorio `fastforks/gwcnet` no aloja pesos: la descarga de checkpoints desde Google Drive depende de enlaces externos que pueden caducar o cambiar.
+- La licencia de pesos no está declarada explícitamente por los autores; fastforks asume MIT a partir del código, pero conviene verificar antes de uso comercial.
+- Los benchmarks se han realizado en una sola GPU (RTX 5060 Ti 16 GB, sm_120) y arquitectura; el rendimiento en otras GPU puede diferir.
+- Con backend `kernels` a 12 MP (3000x4000) se produce OOM en 16 GB de VRAM.
+- Requiere pares estéreo rectificados; la precisión disminuye si las imágenes no están calibradas/rectificadas correctamente.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, tool calling ni multilingüe, y las métricas tipo MMLU no aplican.
+- Riesgo inherente de alucinación en zonas oclusas o sin textura: la disparidad en regiones no visibles se interpola y puede ser incorrecta.
+- La disparidad máxima de 192 píxeles limita el rango de profundidad en escenas con gran paralaje.
 
 ## Enlaces
 
-- [Hugging Face: fastforks/gwcnet](https://huggingface.co/fastforks/gwcnet)
-- [Código de fastforks](https://github.com/kleinicke/fastforks)
-- [Kernels de fastforks](https://huggingface.co/fastforks/kernels)
-- [Código original de GwcNet](https://github.com/xy-guo/GwcNet) (commit `0987074f48b0`)
-- [Evidencia de licencia (README original)](https://github.com/xy-guo/GwcNet/blob/0987074f48b098c6e975a58ca5aacf233b0fb0eb/README.md#L27)
-- [Benchmarks de fastforks](https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md)
-- [Pesos `gwcnet-g-sceneflow`](https://drive.usercontent.google.com/download?export=download&confirm=t&id=1qiOTocPfLaK9effrLmBadqNtBKT4QX4S)
-- [Pesos `gwcnet-gc-sceneflow`](https://drive.usercontent.google.com/download?export=download&confirm=t&id=1qiOTocPfLaK9effrLmBadqNtBKT4QX4S)
+- Hugging Face: https://huggingface.co/fastforks/gwcnet
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels para backend: https://huggingface.co/fastforks/kernel-libs
+- Código original GwcNet: https://github.com/xy-guo/GwcNet (commit `0987074f48b0`)
+- Evidencia de licencia: https://github.com/xy-guo/GwcNet/blob/0987074f48b098c6e975a58ca5aacf233b0fb0eb/README.md#L27
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/gwcnet/card.toml
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Pesos `gwcnet-g-sceneflow`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1qiOTocPfLaK9effrLmBadqNtBKT4QX4S
+- Pesos `gwcnet-gc-sceneflow`: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1qiOTocPfLaK9effrLmBadqNtBKT4QX4S

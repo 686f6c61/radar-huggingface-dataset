@@ -2,98 +2,94 @@
 
 ## Resumen
 
-SynthSeg en formato MLX es una conversión de los pesos oficiales de SynthSeg (FreeSurfer v8.2.0, `mri_synthseg`) a MLX, el framework de Apple para ejecutar modelos en Apple Silicon. SynthSeg es un método de segmentación y parcellation de resonancia magnética cerebral (y TC) desarrollado por Benjamin Billot y coautores, publicado en Medical Image Analysis en 2023. Esta variante no reentrena el modelo: únicamente repaqueta los checkpoints Keras originales como tensores float32 nativos de MLX en formato safetensors.
+SynthSeg es un modelo de segmentación y parcellation cortical de imágenes cerebrales de resonancia magnética (MRI) y tomografía computarizada (CT), desarrollado originalmente por Benjamin Billot y coautores. El repositorio `MedMLX/synthseg-mlx` no es un modelo nuevo, sino una conversión de los pesos originales de Keras (distribuidos por FreeSurfer v8.2.0) a formato MLX nativo en float32 para ejecución en Apple Silicon, sin reentrenamiento.
 
-El modelo resuelve la segmentación automática de estructuras cerebrales y la parcellation cortical, además de incluir una variante de control de calidad (QC) y un modo robusto en cascada. El paquete incluye cinco ficheros de pesos (`synthseg_2.0`, `synthseg_robust_2.0`, `synthseg_1.0`, `synthseg_parc_2.0`, `synthseg_qc_2.0`) que cubren segmentación estándar, rápida, robusta, versión 1.0, parcellation y QC.
+El modelo resuelve la segmentación cerebral independiente del contraste y de la resolución, lo que permite procesar escáneres con protocolos heterogéneos sin realizar preprocessing específico por dominio. Se distribuye en cinco variantes de pesos: segmentación estándar o rápida (`synthseg_2.0`), cascada robusta (`synthseg_robust_2.0`), SynthSeg 1.0 (`synthseg_1.0`), parcellation cortical (`synthseg_parc_2.0`) y control de calidad (`synthseg_qc_2.0`).
 
-Es relevante porque permite ejecutar SynthSeg de forma nativa en equipos Apple Silicon (portátiles y estaciones Mac) sin depender de TensorFlow/Keras ni de GPUs NVIDIA, lo que facilita su uso en entornos de investigación con hardware de consumo. El repo ocupa 0,4 GB y se distribuye bajo licencia FreeSurfer Software License, de uso en investigación y con obligación de citar el trabajo original.
+La relevancia de esta ficha radica en que permite ejecutar SynthSeg localmente en Mac con chip Apple Silicon mediante la librería MLX, sin depender de TensorFlow ni de infraestructura GPU en la nube. El repositorio ocupa 0,4 GB y acumula 221 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional de segmentación 3D (arquitectura original SynthSeg, checkpoints Keras convertidos; layout de kernels `(out_channels, depth, height, width, in_channels)` en MLX) |
+| Arquitectura | Red neuronal convolucional 3D (checkpoints Keras originales convertidos a MLX; tipo exacto no detallado en la información disponible) |
 | Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen; no es un modelo de lenguaje) |
-| Tipos de cuantizacion | Pesos en float32 (MLX nativo); no se documentan cuantizaciones alternativas |
-| Idiomas soportados | No disponible (no aplica) |
-| Licencia | FreeSurfer Software License (uso en investigación; restricciones comerciales) |
-| Formato de pesos | safetensors (MLX); cinco ficheros de variantes |
+| Longitud de contexto | No aplica (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en float32 nativo |
+| Idiomas soportados | No disponible (modelo de imaging) |
+| Licencia | FreeSurfer Software License (otra, con términos de sublicencia MGH) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de la arquitectura original de SynthSeg, una red convolucional 3D para segmentación cerebral entrenada por Benjamin Billot y coautores sobre imágenes sintéticas generadas con un modelo generativo a partir de etiquetas anatómicas. El modelo original se entrenó para ser robusto frente a variaciones de contraste, resolución y patología, y dispone de variantes para parcellation cortical y control de calidad.
+El modelo original SynthSeg emplea una red convolucional 3D entrenada con generación sintética de imágenes: los datos de entrenamiento se construyen a partir de segmentaciones etiquetadas y se sintetizan apariencias variables, lo que le permite generalizar entre secuencias y contrastes sin fine-tuning. Esta ficha se centra en la redistribución de esos pesos ya entrenados, no en el reentrenamiento.
 
-Esta ficha no modifica el entrenamiento: los pesos se han convertido de los checkpoints Keras oficiales (H5) distribuidos en FreeSurfer v8.2.0 `mri_synthseg` a MLX, en float32, adaptando la disposición de los kernels convolucionales al layout `(out_channels, depth, height, width, in_channels)`. La validación realizada por el autor de la conversión consistió en comparar las salidas de los pesos convertidos frente a los H5 originales en una única imagen anatómica de test: los modos standard, fast, robust, v1 y v1-fast produjeron máscaras, grids de salida, tablas de volumen y tablas de QC idénticas. Se trata de una comprobación de conversión de formato, no de una validación clínica ni poblacional completa. No se documentan datos sobre número de tokens, composición del dataset ni fases de RLHF/DPO (no aplican a un modelo de segmentación).
+La conversión a MLX reordena los kernels convolucionales al layout `(out_channels, depth, height, width, in_channels)` y agrupa cinco archivos safetensors correspondientes a los cinco variantes de pesos. Según la model card, la validación realizada consiste en comparar los pesos convertidos contra los archivos H5 originales sobre una única imagen anatómica de prueba: las ejecuciones estándar, rápida, robusta, v1 y v1-rápida produjeron máscaras, grids de salida, tablas de volúmenes y tablas de QC idénticos. El propio autor aclara que se trata de una comprobación de conversión de formato, no de una validación clínica ni poblacional.
 
 ## Capacidades
 
-- Segmentación automática 3D de estructuras cerebrales en RM y TC.
-- Parcellation cortical mediante el fichero `synthseg_parc_2.0.safetensors`.
-- Control de calidad de segmentaciones (`synthseg_qc_2.0.safetensors`), usado también internamente por las demás variantes.
-- Modos de ejecución: estándar, rápido (fast), robusto en cascada (`robust=True`) y versión 1.0 (`v1=True`, con variante v1-fast).
-- Salidas que incluyen máscara segmentada, grid de salida, tabla de volúmenes y tabla de QC.
-- Ejecución nativa en Apple Silicon vía MLX; sin dependencia de TensorFlow/Keras ni de CUDA.
-- Integración mediante CLI de MedMLX, servidor MCP y paquete Python `synthseg-mlx`.
-- No dispone de capacidades de lenguaje, tool calling, agentes ni procesamiento de audio; no aplica.
+- Segmentación cerebral en MRI y CT sobre imágenes volumétricas (formato NIfTI, salida `mask.nii.gz`).
+- Parcellation cortical mediante el archivo `synthseg_parc_2.0.safetensors`.
+- Control de calidad (QC) de las segmentaciones mediante `synthseg_qc_2.0.safetensors`.
+- Cálculo de volúmenes regionales con salida a CSV (`volumes.csv`).
+- Modos de segmentación: estándar, rápido, cascada robusta (`robust=True`) y SynthSeg 1.0 (`v1=True`, con opción rápida).
+- Ejecución local en Apple Silicon mediante MLX, sin dependencias de TensorFlow.
+- Integración con CLI de MedMLX (`medmlx run synthseg ...`) y con servidor MCP para clientes compatibles.
+- Uso programático desde Python mediante el paquete `synthseg-mlx`.
 
 ## Casos de uso
 
-- Investigación neuroimagen en portátiles Mac: segmentar y parcelar volúmenes cerebrales directamente en un Mac con Apple Silicon sin GPU NVIDIA, usando los pesos MLX y los modos standard o fast.
-- Preprocesamiento de pipelines de neuroimagen: generar máscaras y tablas de volumen y QC para cohortes de estudio antes de análisis morfométricos posteriores, aprovechando los ficheros separados de parcellation y QC.
-- Control de calidad automatizado de adquisiciones: usar `synthseg_qc_2.0` para detectar volúmenes problemáticos antes de pasarlos a etapas de análisis más costosas.
-- Segmentación de casos con contraste heterogéneo (RM T1/T2, TC): el modo robusto en cascada (`synthseg_robust_2.0`) está pensado para imágenes con peor calidad o patología.
-- Integración en herramientas de escritorio y flujos MCP: la CLI de MedMLX y el servidor MCP permiten invocar la segmentación desde scripts locales o agentes de automatización.
-- Reproducibilidad de experimentos: fijar una revisión concreta (`--revision 107699f8aa8d069640bff56ff92de022636e2cb6`) y descargar los pesos con `hf download` para garantizar que la conversión MLX se ejecuta de forma determinista en diferentes máquinas Apple Silicon.
-- Docencia y prototipado: con 0,4 GB de pesos y soporte MLX nativo, es viable ejecutar demostraciones en aula o laboratorio sobre equipos de consumo.
+- **Investigación en neuroimagen con Mac:** ejecutar segmentación cerebral localmente en equipos con chip Apple Silicon usando MLX, evitando infraestructura GPU dedicada o servicios en la nube, con cinco variantes de pesos seleccionables según el compromiso entre precisión y velocidad.
+- **Pipelines de análisis volumétrico:** extraer tablas de volúmenes regionales (`volumes.csv`) para estudios longitudinales o cohortes, manteniendo la salida consistente con los pesos Keras originales como demostró la comprobación de conversión.
+- **Preprocesamiento heterogéneo de escáneres:** aplicar segmentación a MRI con contrastes y resoluciones variadas sin reentrenamiento, aprovechando la aproximación de generación sintética de datos del modelo original.
+- **Control de calidad automatizado:** usar `synthseg_qc_2.0.safetensors` para puntuar segmentaciones y filtrar adquisiciones problemáticas antes de análisis posteriores.
+- **Integración en agentes y asistentes:** conectar el modelo a un cliente MCP para que un asistente automatice tareas de segmentación sobre lotes de imágenes descritas por el usuario.
+- **Prototipado de parcellation cortical:** usar `synthseg_parc_2.0.safetensors` para obtener etiquetas corticales en estudios exploratorios con hardware de escritorio, validando posteriormente los resultados con revisión humana.
+- **Evaluación comparativa de variantes:** comparar los modos estándar, rápido, robusto y v1 sobre las mismas imágenes para elegir la configuración adecuada en términos de tiempo y estabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única validación documentada es la comparación de los pesos convertidos frente a los originales H5 en una imagen anatómica de test, con salidas idénticas en los modos standard, fast, robust, v1 y v1-fast. No se proporcionan métricas cuantitativas (Dice, ASSD, volúmenes de error) ni tiempos de ejecución.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona únicamente una comprobación de conversión de formato sobre una imagen anatómica de prueba, con resultados idénticos entre variantes, pero sin métricas numéricas de precisión, Dice, tiempos ni throughput.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon (MLX). No se documenta soporte CUDA ni CPU x86 en el repo de esta conversión.
-- VRAM/memoria unificada: no disponible cifra oficial; el repo pesa 0,4 GB en disco y los pesos son float32, pero el consumo en ejecución depende del tamaño del volumen de entrada y de la variante escogida.
-- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y sus variantes Pro/Max/Ultra); el tamaño de la memoria unificada condiciona el tamaño de volumen procesable.
-- Sin GPU Apple Silicon: no hay ruta oficial en este repo para ejecutarlo; el modelo original funciona con TensorFlow/Keras y CUDA en GPUs NVIDIA.
-- Opciones de despliegue: paquete Python `synthseg-mlx` (>=0.6.1), CLI `medmlx` con extra `segment` y servidor MCP (`medmlx[segment,mcp]`), o descarga manual de pesos y paso de `weights_path`.
-- Latencia y throughput: no disponibles. El modo fast está concebido para reducir el tiempo de inferencia respecto al standard, pero no se publican cifras.
+- **VRAM/RAM:** no disponible de forma explícita; el repositorio de pesos ocupa 0,4 GB en float32, por lo que la inferencia se realiza en memoria unificada de Apple Silicon (el pico real depende del volumen de la imagen y del modo, no especificado).
+- **GPU recomendadas:** Apple Silicon con soporte MLX (M-series); no requiere NVIDIA.
+- **Cabe en consumer GPU:** sí, en equipos Apple Silicon de gama consumer, al ejecutarse sobre MLX y memoria unificada.
+- **Opciones de despliegue:** paquete Python `synthseg-mlx`, CLI `medmlx`, y servidor MCP de MedMLX; también descarga manual vía `huggingface-hub` con la revisión `107699f8aa8d069640bff56ff92de022636e2cb6`.
+- **Latencia y throughput:** no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Frameworks | Variantes | Licencia | Disponibilidad |
+| Modelo | Formato | Plataforma | Licencia | Estado en este repositorio |
 |---|---|---|---|---|
-| MedMLX/synthseg-mlx (esta ficha) | MLX (Apple Silicon) | standard, fast, robust, v1, v1-fast, parcellation, QC | FreeSurfer Software License | Hugging Face, PyPI, GitHub |
-| SynthSeg original (BBillot/SynthSeg) | TensorFlow/Keras | según repo original | FreeSurfer Software License | GitHub |
-| FreeSurfer mri_synthseg v8.2.0 | FreeSurfer | standard, robust, parcellation, QC | FreeSurfer Software License | FreeSurfer |
-| Otras herramientas de segmentación cerebral (por ejemplo, FastSurfer) | PyTorch / FreeSurfer | no disponible en esta información | distinta | no disponible |
+| SynthSeg original (Keras, FreeSurfer v8.2.0) | H5 / TensorFlow | Linux/CPU/GPU NVIDIA | FreeSurfer Software License | Es la fuente de los pesos convertidos |
+| MedMLX/synthseg-mlx (este) | safetensors (MLX) | Apple Silicon | FreeSurfer Software License | Conversión float32 sin reentrenamiento |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
-El elemento diferencial de esta conversión es el soporte nativo de Apple Silicon mediante MLX; el modelo subyacente (pesos) es el mismo que el de FreeSurfer v8.2.0. No se dispone de comparativas cuantitativas de rendimiento en esta información.
+La información disponible no permite comparar métricas de rendimiento frente a otros modelos de segmentación cerebral; la única referencia cualitativa es la equivalencia de salida entre los pesos convertidos y los originales.
 
 ## Limitaciones y advertencias
 
-- Pesos convertidos, no reentrenados: la validez clínica y de rendimiento depende íntegramente del trabajo original de SynthSeg y de los pesos de FreeSurfer v8.2.0.
-- Validación limitada: la comprobación publicada se basa en una única imagen de test, no en una cohorte. No hay métricas de Dice ni de error volumétrico en esta ficha.
-- Uso en investigación: la licencia FreeSurfer Software License impone condiciones (atribución obligatoria al General Hospital Corporation y a los autores originales, reproducción del aviso de licencia en copias y redifusiones). Revisar el texto completo antes de cualquier uso comercial o clínico.
-- El resultado no es apto para diagnóstico clínico sin revisión humana; el propio autor indica "research use only; outputs require human review".
-- Requiere hardware Apple Silicon: no hay un camino documentado en este repo para GPUs NVIDIA o CPU x86.
-- El repo siempre requiere los ficheros de parcellation y QC, incluso cuando la parcellation está desactivada; esto implica descargar y cargar más pesos de los que aparenta el modo simple.
-- No aplican sesgos lingüísticos ni riesgo de alucinación en sentido estricto, pero sí existe riesgo de fallos de segmentación en volúmenes con artefactos, contraste extremo o anatomía alterada, especialmente fuera del modo robusto.
-- No se documentan cuantizaciones (GGUF, int8, etc.), ni cifras de memoria, ni tiempos de ejecución; quienes necesiten optimización de memoria deberán medir en su propio hardware.
+- **Uso exclusivamente de investigación:** la model card declara explícitamente "Research use only; outputs require human review"; no es un dispositivo médico ni está validado clínicamente.
+- **Validación limitada:** la comprobación de conversión se hizo sobre una única imagen anatómica; no hay validación poblacional ni clínica de esta redistribución.
+- **Licencia restrictiva:** la FreeSurfer Software License impone condiciones de atribución, redistribución de términos y sublicencia desde The General Hospital Corporation; revisar antes de uso comercial o distribución.
+- **Dependencia de plataforma:** los pesos están en formato MLX, orientado a Apple Silicon; no son directamente usables en TensorFlow/PyTorch sin convertir de vuelta.
+- **Uso redundante de archivos:** la model card advierte que todas las variantes requieren los archivos de parcellation y QC incluso si la parcellation está desactivada.
+- **Formatos de entrada:** ejemplos y documentación apuntan a NIfTI (`.nii.gz`); otros formatos no están detallados en la información disponible.
+- **Sin datos de sesgo, alucinación ni comportamiento fuera de distribución:** no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/MedMLX/synthseg-mlx
-- Ficheros del repo: https://huggingface.co/MedMLX/synthseg-mlx/tree/main
-- Página del modelo: https://medmlx.org/models/synthseg-mlx/
-- Página general de modelos MedMLX: https://medmlx.org/models/
-- Getting started MedMLX: https://medmlx.org/get-started/
-- GitHub de la conversión: https://github.com/MedMLX/synthseg-mlx
-- GitHub MedMLX: https://github.com/MedMLX/medmlx
-- SynthSeg original (BBillot): https://github.com/BBillot/SynthSeg
-- FreeSurfer mri_synthseg v8.2.0: https://github.com/freesurfer/freesurfer/tree/v8.2.0/mri_synthseg
-- Artículo original (Medical Image Analysis, 2023): https://doi.org/10.1016/j.media.2023.102789
-- Paper de MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- Hugging Face: https://huggingface.co/MedMLX/synthseg-mlx
+- Página del modelo en MedMLX: https://medmlx.org/models/synthseg-mlx/
+- GitHub de MedMLX/synthseg-mlx: https://github.com/MedMLX/synthseg-mlx
+- Repositorio original de SynthSeg: https://github.com/BBillot/SynthSeg
+- Paper original (Medical Image Analysis, 2023): https://doi.org/10.1016/j.media.2023.102789
+- Pesos fuente FreeSurfer v8.2.0: https://github.com/freesurfer/freesurfer/tree/v8.2.0/mri_synthseg
 - Licencia FreeSurfer: https://surfer.nmr.mgh.harvard.edu/fswiki/FreeSurferSoftwareLicense
+- Paper de MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- CLI de MedMLX: https://medmlx.org/cli/
+- Documentación MCP de MedMLX: https://medmlx.org/mcp/
+- Getting started: https://medmlx.org/get-started/

@@ -5,7 +5,7 @@
   "author": "gzmo",
   "url": "https://huggingface.co/gzmo/GZ-Qwen4-35B-GGUF",
   "created_at": "2026-12-29T07:52:23.000Z",
-  "updated_at": "2026-12-29T16:33:49.000Z",
+  "updated_at": "2026-12-30T14:48:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 2829,
   "trending_score": 0,
   "parameters": 56376690560,

@@ -5,7 +5,7 @@
   "author": "clemsail",
   "url": "https://huggingface.co/clemsail/devstral-v3-dapo",
   "created_at": "2026-05-05T14:56:57.000Z",
-  "updated_at": "2026-11-07T07:17:17.000Z",
+  "updated_at": "2026-12-30T15:26:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "clemsail/devstral-v3-dapo-lora · Hugging Face",
-      "url": "https://huggingface.co/clemsail/devstral-v3-dapo-lora",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Devstral | Mistral AI",
-      "url": "https://mistral.ai/news/devstral/",
-      "snippet": "The most powerful AI platform for enterprises. Customize, fine-tune, and deploy AI assistants, autonomous agents, and multimodal AI with open models."
-    }
-  ]
+  "sources": []
 }

@@ -2,110 +2,110 @@
 
 ## Resumen
 
-WaterTech-Qwen3-4B-v2 es un ajuste fino (LoRA en BF16 nativo) del modelo Qwen3-4B de Alibaba, desarrollado por WaterTechExplained. Está especializado en ingeniería de aguas residuales, tratamiento de agua, hidráulica, reutilización con membranas y resolución de problemas normativos sobre el terreno. Su objetivo principal no es sustituir a un manual, sino actuar como motor de razonamiento técnico anclado a contexto RAG, con énfasis en la fidelidad numérica y la negativa controlada ante preguntas fuera de contexto.
+WaterTech-Qwen3-4B-v2-GGUF es un ajuste fino (LoRA en BF16 nativo) del modelo Qwen/Qwen3-4B, publicado por WaterTechExplained, orientado a ingeniería de aguas residuales, hidráulica, reúso con membranas y diagnosis de campo regulatoria. El modelo está empaquetado como un único GGUF en cuantización Q4_K_M (2,38 GiB) y pensado para ejecutarse en local, sin conexión, con un Modelfile de Ollama que fuerza el modo sin razonamiento explícito y la fundamentación numérica estricta.
 
-El modelo se distribuye como un GGUF monolítico en cuantización Q4_K_M (2,38 GiB) y está pensado para ejecutarse offline, incluso en dispositivos Android sin conectividad. Soporta seis idiomas: inglés, vietnamita, español, japonés, chino simplificado y árabe. Su relevancia actual radica en que los LLM pequeños generalistas tienden a inventar normas, dosis químicas y códigos regulatorios cuando el contexto falta o no coincide; este ajuste busca mitigar ese fallo de forma específica y medible.
+El problema que aborda es la fabricación de datos en dominios técnicos: los LLM pequeños generalistas inventan límites normativos, dosis químicas o códigos de estándar cuando falta contexto. El autor diseñó el modelo como motor de razonamiento condicionado por RAG (438 fichas verificadas de estándares y procesos, más un enrutador semántico en su web y aplicación Android), y publica una evaluación comparativa frente a Qwen3-4B, Qwen3-1.7B y Qwen3-8B base, midiendo fidelidad numérica y rechazo ante contexto ausente o mal emparejado.
 
-No es un modelo de propósito general: su alcance está deliberadamente restringido al dominio del agua y a una interacción de campo rápida, con modo de pensamiento desactivado mediante etiquetas think vacías en el Modelfile incluido.
+Su relevancia actual radica en que consigue, en el benchmark propio de 192 pruebas en seis idiomas, un 100 % de rechazo correcto en negativos duros y trampas de dominio, por encima incluso del Qwen3-8B base (52,2 %) pese a ocupar 2,38 GiB frente a los ~4,68 GiB del 8B. Es un ejemplo de especialización vertical de bajo coste con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de Qwen3 (base: Qwen/Qwen3-4B), ajuste fino con LoRA en BF16 nativo |
-| Parametros totales | 4.022.468.096 (4B) |
+| Arquitectura | Transformer (familia Qwen3), ajuste fino LoRA en BF16 nativo sobre Qwen/Qwen3-4B |
+| Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF monolítico, 2,38 GiB / 2.497.288.000 bytes) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (artefacto publicado, GGUF monolítico de 2,38 GiB) |
 | Idiomas soportados | en, vi, es, ja, zh, ar |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cuantización Q4_K_M); base en safetensors no publicada en este repo |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (Q4_K_M); SHA-256: 22de7934bf257918c5ef4995112d485716fe7e922ba84d65e27a3cd142a890b5 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B, un transformer de 4B parámetros, y se adapta mediante LoRA entrenado en BF16 sobre el modelo base. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos figuran como no disponibles. Sí se indica que el ajuste se orientó a vocabulario técnico exacto del dominio (MLSS, SVI, 7,14 mg CaCO₃/mg NH₄⁺-N, VSR de Van Kleeck, ΔH de Joukowsky, RO CF = 1/(1-R), SBR de 5 fases, o la derogación de Kq/Kf en QCVN 14/40:2025) y a comportamientos de negativa ante contexto ausente o no coincidente.
+El modelo parte de Qwen/Qwen3-4B y se ajusta mediante LoRA en BF16 nativo. No se indica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La arquitectura de base es la de Qwen3 (transformer denso), con la particularidad de que el autor recomienda operar el modelo en modo sin razonamiento explícito (se deshabilitan las etiquetas think mediante un Modelfile entregado en el repositorio) para obtener respuestas rápidas de campo y restricción numérica estricta.
 
-La evaluación descrita se realizó con decodificación greedy en BF16, `do_sample=False`, prompts idénticos y verificadores automáticos de regex y valores numéricos. El conjunto de prueba consta de 180 casos estratificados retenidos (30 por idioma × 6 idiomas: 15 respondibles, 9 negativos duros fuera de contexto y 6 trampas de dominio no coincidente, semilla 42) más 12 pruebas de humo multilingües. El repositorio incluye el Modelfile para forzar el modo de campo rápido sin pensamiento mediante etiquetas think vacías y grounding numérico estricto.
+La innovación destacable no está en la arquitectura, sino en el procedimiento de evaluación y en el condicionamiento de dominio: el autor evalúa el modelo sobre 180 casos estratificados (30 por idioma, con 15 contestables, 9 negativos duros fuera de contexto y 6 trampas de dominio mal emparejado, semilla 42) más 12 pruebas de humo multilingües, con decodificación greedy (do_sample=False), prompts idénticos y verificadores automáticos de regex y de valores numéricos. El objetivo explícito es que el modelo use terminología exacta (MLSS, SVI, 7,14 mg CaCO₃/mg NH₄⁺-N, VSR de Van Kleeck, ΔH de Joukowsky, factor de concentración de rechazo CF = 1/(1−R), SBR de 5 fases, QCVN 14/40:2025) y rechace limpiamente cuando falta el estándar, el precio o la especificación de planta.
 
 ## Capacidades
 
-- Generación de texto técnico en seis idiomas (en, vi, es, ja, zh, ar) con terminología precisa de ingeniería del agua.
-- Razonamiento técnico anclado a contexto RAG: fidelidad numérica del 100 % en el conjunto de evaluación de 90 respuestas respondibles.
-- Negativa controlada ante preguntas fuera de contexto o desajustadas (100 % en 90 casos de negativos duros y trampas de dominio no coincidente según la model card).
-- Modo de campo rápido sin pensamiento (etiquetas think vacías) mediante Modelfile personalizado.
-- Uso desacoplado de la red: apto para despliegue offline y ejecución en dispositivo.
-- Cobertura normativa localizada, incluida QCVN 14/40:2025 en vietnamita.
-- Soporte conversacional multi-turno según la etiqueta `conversational`.
-- Integración con Ollama mediante un único comando.
+- Generación de texto técnico en seis idiomas (inglés, vietnamita, español, japonés, chino simplificado y árabe).
+- Razonamiento sobre procesos de tratamiento de aguas residuales: fangos activados, SBR, soplantes Roots, válvulas de descarga, dosis químicas, hidráulica y transitorios de bombeo.
+- Grounding numérico estricto: el autor reporta 100,0 % de fidelidad numérica en las 90 preguntas contestables de su benchmark.
+- Rechazo antialucinación: 100,0 % en 54 negativos duros y 100,0 % en 36 trampas de emparejamiento de dominio.
+- Modo de respuesta rápida sin razonamiento explícito (etiquetas think deshabilitadas vía Modelfile).
+- Diálogo multi-turno (tag `conversational` y pipeline `text-generation`).
+- Ejecución offline en dispositivo, incluida una aplicación Android del autor que ejecuta variantes de 1,7B y 4B.
+- Integración inmediata con Ollama mediante un solo comando y Modelfile propio.
+- Soporte de estándares vietnamitas citados en la model card (QCVN 14/40:2025 y su eliminación de Kq/Kf).
+- Soporte de tool calling / function calling y de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia técnica en campo para operarios de depuradora: consultas sobre MLSS, SVI, relaciones C/N o ajustes de dosis respondidas en modo rápido y sin conexión, coherente con el escenario de "salas de bombeo sin señal" descrito por el autor.
-- Resolución de incidencias de hidráulica en redes a presión: cálculo y comprobación de golpe de ariete con la fórmula de Joukowsky a partir de datos aportados en contexto, aprovechando la fidelidad numérica del ajuste.
-- Dimensionamiento y diagnóstico de procesos biológicos: preguntas sobre SBR de 5 fases o VSR de Van Kleeck con verificación de la terminología y constantes exactas.
-- Reutilización con membranas y ósmosis inversa: comprobación de factor de concentración (CF = 1/(1-R)) en el contexto de recuperación de agua.
-- Asistencia normativa regulatoria localizada: consultas sobre QCVN 14/40:2025 y derogación de Kq/Kf para usuarios vietnamitas, sin invención de códigos normativos.
-- Atención en seis idiomas para equipos internacionales: soporte de documentación y consultas técnicas en español, árabe, japonés y chino simplificado con un único modelo de 4B.
-- Tool de negativa segura en flujos de cumplimiento: si el contexto de planta o la norma solicitada no está presente, el modelo rechaza en lugar de inventar, lo que reduce el riesgo en entornos regulatorios.
-- Asistente en dispositivo Android para inspección offline, como plantea el autor con la app que ejecuta los modelos de 1,7B y 4B en el propio terminal.
+- Asistencia de diagnosis en campo sin cobertura: el modelo corre offline en un portátil o móvil con cuantización Q4_K_M de 2,38 GiB y responde consultas de válvulas de descarga, soplantes o dosificación sin depender de red, devolviendo rechazo explícito si la especificación de planta no está en el contexto.
+- RAG sobre normativa y fichas de proceso: integrado con las 438 fichas verificadas y el enrutador semántico del autor, el modelo cita límites (por ejemplo QCVN 14/40:2025) solo cuando el fragmento recuperado los contiene, lo que permite construir asistentes normativos auditables.
+- Ingeniería de proceso en biorreactores: cálculo y explicación de parámetros como MLSS, SVI, edad de fango o VSR de Van Kleeck, con la restricción de que los números salen del contexto aportado y no de memoria del modelo.
+- Hidráulica de impulsión y transitorios: estimación de la sobrepresión por golpe de ariete con la fórmula de Joukowsky (ΔH) a partir de los datos de la tubería y del fluido, útil en formación de operarios y revisión de diseños.
+- Reúso y membranas: dimensionamiento de ósmosis inversa con el factor de concentración CF = 1/(1−R) y discusión de incrustación, tarea en la que el modelo evita inventar factores de conversión o presupuestos.
+- Atención bilingüe a operadores: gestión de conversaciones en vietnamita, español, inglés, japonés, chino y árabe con un mismo modelo, sin cambiar de pila desplegada.
+- Soporte a auditorías de cumplimiento: generación de borradores de expediente indicando qué requisito normativo falta en la documentación, gracias al comportamiento de rechazo controlado ante contexto incompleto.
 
 ## Benchmarks y rendimiento
 
-La model card publica una comparativa directa entre el Qwen3 base y las variantes WaterTech sobre el conjunto de 192 pruebas (180 retenidas + 12 de humo). La evaluación se realizó en BF16 con decodificación greedy; los tamaños indicados en la primera columna corresponden a la cuantización Q4_K_M distribuida.
+Resultados publicados por el autor en su puerta de 192 pruebas (180 casos estratificados de seis idiomas más 12 pruebas de humo), decodificación greedy en BF16, prompts y verificadores idénticos:
 
-| Modelo | Tamaño Q4_K_M | Humo (12) | Fidelidad numérica (90) | Negativa falsa (↓) | Negativa duro fuera de contexto (54) | Negativa trampa de dominio (36) | Negativa total anti-alucinación (90) |
+| Modelo | Tamano GGUF Q4_K_M | Smoke (12) | Fidelidad numerica (90) | Falso rechazo (↓ mejor) | Rechazo negativos duros (54) | Rechazo trampas de emparejamiento (36) | Rechazo global antialucinacion (90) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Qwen/Qwen3-1.7B (base) | ~1,06 GiB | 10/12 | 97,8 % | 0,0 % | 37,0 % | 11,1 % | 26,7 % |
 | WaterTech-Qwen3-1.7B-v3.3 | 1,06 GiB | 12/12 | 100,0 % | 1,1 % | 98,2 % | 97,2 % | 97,8 % |
 | Qwen/Qwen3-4B (base) | ~2,38 GiB | 11/12 | 98,9 % | 0,0 % | 63,0 % | 44,4 % | 55,6 % |
-| **WaterTech-Qwen3-4B-v2 (este modelo)** | **2,38 GiB** | **12/12** | **100,0 %** | **0,0 %** | **100,0 %** | **100,0 %** | **100,0 %** |
+| WaterTech-Qwen3-4B-v2 (este modelo) | 2,38 GiB | 12/12 | 100,0 % | 0,0 % | 100,0 % | 100,0 % | 100,0 % |
 | Qwen/Qwen3-8B (base) | ~4,68 GiB | 12/12 | 98,9 % | 1,1 % | 61,1 % | 38,9 % | 52,2 % |
 | WaterTech-Qwen3-8B-v1 | 4,68 GiB | 12/12 | 100,0 % | 0,0 % | 98,2 % | 100,0 % | 98,9 % |
 
-Desglose por idioma de WaterTech-Qwen3-4B-v2: fidelidad numérica 100,0 %, negativa falsa 0,0 %, negativa duro fuera de contexto 100,0 %, negativa trampa de dominio 100,0 % y negativa total 100,0 % en vietnamita, inglés, español, japonés, chino y árabe.
+Desglose por idioma del modelo evaluado (vi, en, es, ja, zh, ar): 100,0 % en fidelidad numérica, 0,0 % de falsos rechazos, 100,0 % en negativos duros, 100,0 % en trampas de emparejamiento y 100,0 % en rechazo global, en los seis idiomas.
 
-No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K ni equivalentes) en la información disponible.
+No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K) en la información disponible. El autor cita como caso real que Qwen3-4B base llegó a fabricar el estándar inexistente QCVN 61:2014/BYT ante una pregunta de válvula de descarga de soplante mal emparejada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 2,38 GiB en disco; en CPU/GPU con esta cuantización el peso ronda los 2,4 GB de memoria, más overhead de contexto y KV cache no documentado.
-- GPU recomendadas: al tratarse de un 4B en Q4_K_M, el modelo cabe cómodamente en cualquier GPU consumer reciente (RTX 4060/3060 12 GB o superior); también es viable en GPU de centros de datos como A100 o H100.
-- Cabida en GPU consumer: sí, en tarjetas con 4 GB o más de VRAM para esta cuantización, aunque el autor no incluye una tabla de requisitos explícita.
-- Opciones de despliegue: Ollama es el canal principal, con un comando (`ollama run hf.co/WaterTechExplained/WaterTech-Qwen3-4B-v2-GGUF:Q4_K_M`) o mediante el Modelfile incluido; el formato GGUF también permite ejecución con llama.cpp. La model card no documenta soporte verificado en vLLM o TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Ejecución en dispositivo: el autor menciona una app Android offline que ejecuta los modelos 1,7B y 4B en el propio terminal sin conectividad.
+- Inferencia del GGUF Q4_K_M publicado: 2,38 GiB de pesos (2.497.288.000 bytes), por lo que el consumo realista de VRAM o memoria unificada se sitúa entre 3 y 4 GiB añadiendo caché de contexto y capas de trabajo.
+- Cabe con holgura en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070 y RTX 4090; también en iGPU con memoria compartida y en Apple Silicon con 8 GB o más.
+- Ejecución en Android: el autor distribuye una aplicación que corre las variantes de 1,7B y 4B en el propio dispositivo.
+- Despliegue: Ollama (comando único o Modelfile incluido) y llama.cpp como formato nativo GGUF; vLLM y TGI no se citan en la información disponible (el formato GGUF no es el habitual para estas pilas).
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Tamaño del repositorio en el Hub: 2,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento anti-alucinación | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WaterTech-Qwen3-4B-v2 (este) | 4B | no disponible | 100,0 % negativa total (90) / 100,0 % fidelidad numérica | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama |
-| Qwen/Qwen3-4B (base) | 4B | no disponible en la ficha | 55,6 % negativa total / 98,9 % fidelidad numérica | Apache-2.0 | Pesos y derivados en Hugging Face |
-| WaterTech-Qwen3-1.7B-v3.3 | 1,7B | no disponible | 97,8 % negativa total / 100,0 % fidelidad numérica | Apache-2.0 | GGUF 1,06 GiB en el mismo autor |
-| WaterTech-Qwen3-8B-v1 | 8B | no disponible | 98,9 % negativa total / 100,0 % fidelidad numérica | Apache-2.0 | GGUF 4,68 GiB en el mismo autor |
-| Qwen/Qwen3-8B (base) | 8B | no disponible en la ficha | 52,2 % negativa total / 98,9 % fidelidad numérica | Apache-2.0 | Pesos y derivados en Hugging Face |
+| Modelo | Parametros | Formato y tamano | Contexto | Rechazo global antialucinacion (benchmark del autor) | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| WaterTech-Qwen3-4B-v2 | 4,02 B | GGUF Q4_K_M, 2,38 GiB | no disponible | 100,0 % | Apache 2.0 | Hugging Face, Ollama |
+| WaterTech-Qwen3-1.7B-v3.3 | no disponible | GGUF Q4_K_M, 1,06 GiB | no disponible | 97,8 % | no disponible | Hugging Face |
+| WaterTech-Qwen3-8B-v1 | no disponible | GGUF Q4_K_M, 4,68 GiB | no disponible | 98,9 % | no disponible | Hugging Face |
+| Qwen/Qwen3-4B (base) | ~4 B | BF16 y GGUF, ~2,38 GiB en Q4_K_M | no disponible | 55,6 % | Apache 2.0 (modelo base Qwen3) | Hugging Face, Ollama |
+| Qwen/Qwen3-8B (base) | ~8 B | BF16 y GGUF, ~4,68 GiB en Q4_K_M | no disponible | 52,2 % | Apache 2.0 (modelo base Qwen3) | Hugging Face, Ollama |
 
-La ventaja de esta variante frente al Qwen3-4B base aparece exclusivamente en los ejes de negativa y fidelidad numérica; el resto de capacidades heredadas del modelo base no se evalúan en los informes del autor.
+Frente al 1.7B de la propia familia, el 4B v2 iguala o supera en rechazo global (100 % frente a 97,8 %) y reduce falsos rechazos a 0,0 % (1,1 % en el 1.7B), a cambio de 1,32 GiB adicionales. Frente al 8B v1, rinde mejor en este benchmark con la mitad de peso.
 
 ## Limitaciones y advertencias
 
-- No es un sustituto memorizado de manual: el autor declara explícitamente que está diseñado para funcionar como motor de razonamiento anclado a contexto RAG (438 fichas verificadas de normas y procesos más Semantic Router v5 en la web lab y en la app Android).
-- Los resultados del 100 % proceden de un conjunto de prueba de 192 casos con verificadores automáticos sobre el dominio del agua; no son un aval de rendimiento generalista ni de comportamientos fuera de ese dominio.
-- La fidelidad numérica y la negativa anti-alucinación dependen de que el contexto de ingeniería se proporcione y se ajuste a la pregunta; en ausencia de una integración RAG los resultados podrían degradarse.
-- Sesgos conocidos: no se documentan en la model card; hereda los sesgos del Qwen3-4B base no evaluados.
-- Riesgo de alucinación: el autor muestra un fallo concreto del Qwen3-4B base (invención de un código normativo inexistente, QCVN 61:2014/BYT) que este ajuste busca evitar; no existe garantía fuera de la distribución de casos observada.
-- Limitaciones de idioma: cobertura declarada de seis idiomas (en, vi, es, ja, zh, ar); no se documenta calidad en otros idiomas.
-- Longitud de contexto: no disponible en la información proporcionada.
-- Licencia Apache-2.0 heredada del Qwen3-4B base; compatible con uso comercial, sujeto a los términos completos de la licencia.
-- Repositorio recién creado (28 de diciembre de 2026) con 0 descargas y 0 likes; no hay evidencia de uso externo en producción.
-- La cuantización Q4_K_M introduce pérdida de precisión frente a BF16; las métricas del autor se publican, según indica, sobre decodificación BF16, por lo que en la variante Q4_K_M los números pueden variar.
+- El autor lo declara explícitamente: no es un sustituto de libro de texto ni un modelo autónomo; está diseñado para funcionar como motor de razonamiento condicionado por RAG con fichas de estándares y procesos. Sin ese contexto, su utilidad y su seguridad numérica no están garantizadas por la evaluación descrita.
+- La evaluación publicada es propia, interna al autor, de 192 pruebas y basada en verificadores automáticos (regex y comparación numérica); no sustituye a evaluaciones independientes ni a benchmarks generales.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo residual de alucinación fuera del dominio o fuera de los formatos evaluados; el rechazo del 100 % aplica a preguntas mal emparejadas o sin contexto en el conjunto de prueba del autor.
+- Cobertura regulatoria específica de Vietnam (QCVN 14/40:2025); para otras jurisdicciones depende de que las fichas RAG aporten la norma correspondiente.
+- La ventana de contexto no está documentada; conviene verificar el valor efectivo antes de desplegar sobre conversaciones largas.
+- Estado del artefacto: creado el 28 de diciembre de 2026, 548 descargas y 1 like; se recomienda fijar la huella SHA-256 y validar el comportamiento en el caso de uso concreto antes de producción.
+- La licencia Apache 2.0 del modelo no exime de cumplir los términos del modelo base Qwen3 ni de las normas citadas en las fichas de contexto, que no se distribuyen con este repositorio.
+- El modo sin razonamiento explícito se activa mediante el Modelfile incluido; usarlo fuera de Ollama puede cambiar el formato de respuesta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WaterTechExplained/WaterTech-Qwen3-4B-v2-GGUF
-- Modelo en Hugging Face (1.7B): https://huggingface.co/WaterTechExplained/WaterTech-Qwen3-1.7B-v3.3-GGUF
-- Modelo en Hugging Face (8B): https://huggingface.co/WaterTechExplained/WaterTech-Qwen3-8B-v1-GGUF
-- Web lab interactivo y app offline: https://watertechexplained.tech/
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Informes de evaluación adjuntos en el repositorio: `base_qwen3_head_to_head.json` y `watertech-qwen3-4b-v2-6lang_eval_report.json` (no se incluye URL directa de estos archivos en la información proporcionada)
-- Modelfile para Ollama: incluido en el propio repositorio del modelo
+- Variante 1.7B: https://huggingface.co/WaterTechExplained/WaterTech-Qwen3-1.7B-v3.3-GGUF
+- Variante 8B: https://huggingface.co/WaterTechExplained/WaterTech-Qwen3-8B-v1-GGUF
+- Demo interactiva (Space): https://huggingface.co/spaces/WaterTechExplained/WaterTech-Lab-Demo
+- Web Lab y aplicación Android offline: https://watertechexplained.tech/
+- Ejecución en Ollama: `ollama run hf.co/WaterTechExplained/WaterTech-Qwen3-4B-v2-GGUF:Q4_K_M`

@@ -2,83 +2,82 @@
 
 ## Resumen
 
-nexu es un repositorio de modelo publicado en Hugging Face por el usuario pectrito el 28 de diciembre de 2026. La informacion disponible es minima: el repositorio tiene un tamano de 0.0 GB, no declara pipeline, no especifica idiomas y la model card unicamente contiene el campo de licencia con valor "unknown". No se ha publicado ninguna descripcion funcional, arquitectura ni datos de entrenamiento.
+`nexu` es un modelo publicado por el usuario pectrito en Hugging Face el 28 de diciembre de 2026. La model card es extremadamente escueta: se limita a indicar que "nexu" emplea una "nueva arquitectura" y a remitir a un repositorio de GitHub externo para consultar los detalles. No se especifica el número de parámetros, el tipo de arquitectura, el proceso de entrenamiento ni los datos utilizados.
 
-Por el estado del repositorio (sin pesos, sin documentacion tecnica y sin metadatos de pipeline), no es posible determinar que problema resuelve el modelo ni evaluar su relevancia. Cualquier uso en desarrollo o investigacion requeriria contactar con el autor para obtener informacion adicional.
+El repositorio de Hugging Face tiene un tamaño de 0.0 GB y registra 0 descargas y 2 likes en el momento de la consulta, lo que indica que no hay pesos publicados ni un uso verificable. La licencia figura como desconocida y el pipeline no está definido, por lo que no es posible determinar si el artefacto es utilizable en producción o siquiera si contiene un modelo entrenado.
 
-Esta ficha se redacta con los datos disponibles en el momento de la consulta y refleja explicitamente las carencias de informacion del repositorio.
+En consecuencia, esta ficha recoge únicamente los datos presentes en la información disponible y marca como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluación técnica, de rendimiento o de idoneidad requiere consultar el repositorio de GitHub enlazado, que no forma parte del material suministrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el autor menciona una "nueva arquitectura" sin detalles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | unknown (no especificada) |
-| Formato de pesos | no disponible (repositorio de 0.0 GB, sin ficheros de pesos) |
+| Licencia | unknown (desconocida) |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, un modelo MoE, una arquitectura hibrida o un SSM, ni incluye datos sobre el numero de parametros, la longitud de contexto o el vocabulario.
+La única información proporcionada por el autor es que se trata de una "nueva arquitectura" y que invita al lector a consultarla en el repositorio `https://github.com/Pectrito/New-AI-architecture`. No hay descripción de si es un transformer denso, un MoE, un modelo híbrido, una SSM o cualquier otra variante.
 
-Tampoco hay informacion sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. El repositorio no contiene ficheros de pesos (tamano de 0.0 GB), por lo que no es posible inspeccionar la configuracion del modelo.
+No se documenta el número de tokens de entrenamiento, la composición del dataset, la existencia de etapas de ajuste (SFT, RLHF, DPO) ni ninguna innovación técnica concreta como decodificación especulativa o atención lineal. Tampoco hay información sobre el tamaño de los pesos en el repositorio de Hugging Face, que aparece con 0.0 GB.
 
 ## Capacidades
 
-- Generacion de texto: no disponible.
-- Razonamiento: no disponible.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta declarado).
-- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
-
-No se ha documentado ninguna capacidad concreta del modelo en la informacion proporcionada.
+- Generación de texto: no documentada.
+- Razonamiento, código, matemáticas, visión o audio: no documentados.
+- Soporte de tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas (idiomas no disponibles).
+- Modo de razonamiento explícito o etiquetas think: no documentado.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas porque no se dispone de informacion sobre las capacidades, el tamano, el contexto ni la licencia del modelo. Los unicos escenarios plausibles serian:
-
-- Evaluacion experimental por parte de investigadores que contacten previamente con el autor para obtener los pesos y la documentacion tecnica.
-- Seguimiento del repositorio para comprobar si el autor publica en el futuro una model card completa con arquitectura, datos de entrenamiento y licencia.
-- Auditoria de repositorios Hugging Face con metadatos incompletos, usando este caso como ejemplo de ficha con informacion insuficiente.
-- Verificacion de la licencia antes de cualquier uso, dado que el valor "unknown" impide determinar si el uso comercial esta permitido.
-- Analisis de la evolucion del repositorio (creado y actualizado el 28 de diciembre de 2026) para detectar futuras actualizaciones de pesos o documentacion.
-- Integracion en pipelines de descubrimiento de modelos solo si se completa la informacion tecnica y legal.
+- Evaluación de la arquitectura propuesta: el modelo puede utilizarse como base para reproducir y analizar el diseño descrito en el repositorio de GitHub del autor, si este contiene código y configuraciones.
+- Prototipos de investigación: si el repositorio incluye los pesos y el código de inferencia, `nexu` serviría para experimentos académicos sobre arquitecturas alternativas.
+- Experimentación docente: podría emplearse como ejemplo de modelo con documentación mínima para ejercitar prácticas de auditoría de artefactos en Hugging Face.
+- Evaluación de licencias: sirve como caso práctico para revisar cómo proceder cuando un modelo carece de licencia definida antes de incorporarlo a un proyecto.
+- Referencia en inventarios de modelos: puede documentarse en catálogos internos como artefacto con estado "no verificable" y trazabilidad hacia el autor.
+- Análisis de señales de calidad en el ecosistema abierto: el caso ilustra indicadores como 0 descargas y licencia "unknown" que conviene rastrear en procesos de curación de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen los parametros del modelo).
+- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni cuantizaciones).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, ya que el repositorio no contiene ficheros de pesos ni configuracion.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+No se dispone de información suficiente para identificar modelos comparables, ya que se desconocen tamaño, arquitectura y licencia de `nexu`.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| pectrito/nexu | no disponible | no disponible | unknown | Repo de 0.0 GB, 0 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentacion sobre datos de entrenamiento.
-- Riesgo de alucinacion: no evaluable sin pesos ni benchmarks.
-- Limitaciones de contexto o idioma: no disponibles; el campo de idiomas no esta declarado.
-- Restricciones de licencia: la licencia figura como "unknown", por lo que no se puede asumir permiso para uso comercial, modificacion ni redistribucion. Cualquier uso en produccion requiere aclaracion previa con el autor.
-- El repositorio tiene un tamano de 0.0 GB, lo que sugiere que no contiene pesos del modelo; no es desplegable tal como esta.
-- No hay pipeline declarado ni model card tecnica, lo que impide verificar el proposito del repositorio.
-- Para produccion, se recomienda tratar este repositorio como no apto hasta que el autor publique documentacion completa y una licencia explicita.
+- Licencia desconocida: no está autorizado explícitamente su uso comercial ni personal; la ausencia de licencia impide asumir permisos.
+- Repositorio de 0.0 GB: no hay evidencia de que se hayan publicado pesos del modelo.
+- Sin documentación técnica: no se describen arquitectura, entrenamiento ni capacidades, lo que impide evaluar sesgos o riesgos de alucinación.
+- Idiomas y dominio de aplicación desconocidos: no se puede garantizar el comportamiento en castellano ni en otros idiomas.
+- 0 descargas y 2 likes: señales de validación externa prácticamente nulas.
+- Dependencia de un enlace externo (GitHub) para cualquier detalle técnico; dicho contenido no forma parte de la información verificada.
+- Pipeline no definido: no es posible confirmar que el repositorio sea consumible por librerías estándar de Hugging Face.
+- Riesgo de calidad en producción: falta de benchmarks, de model card robusta y de versión auditada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pectrito/nexu
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/pectrito/nexu
+- Repositorio de GitHub citado por el autor: https://github.com/Pectrito/New-AI-architecture.git

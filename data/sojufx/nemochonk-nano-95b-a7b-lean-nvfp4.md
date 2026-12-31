@@ -2,98 +2,117 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Lean-NVFP4 es una variante cuantizada en NVFP4 del modelo Mistral 5 Nano (arquitectura NemoChonk Nano, MoE de 95B parámetros totales y 7B activos), publicada por el usuario sojufx el 25 de diciembre de 2026. No se trata de un entrenamiento nuevo: el autor combina linealmente los pesos del modelo base de Mistral con el fine-tune Mistral-5-Nano-Concise v2 de detectivevoke, ponderando al 75 % este último, para obtener un modelo que razona de forma más concisa y consume aproximadamente un 60 % menos de tokens en la fase de pensamiento.
+NemoChonk-Nano-95B-A7B-Lean-NVFP4 es una variante cuantizada en NVFP4 del modelo NemoChonk-Nano-95B-A7B-Preview de Mistral (arquitectura MoE con 95.000 millones de parametros totales y 7.000 millones activos), publicada por el usuario sojufx y orientada a inferencia en hardware NVIDIA Blackwell, en concreto DGX Spark y GB10. Parte de dos referencias: los pesos originales de Mistral y el fine-tune Mistral-5-Nano-Concise de detectivevoke, que reduce la verbosidad del razonamiento.
 
-El objetivo es reducir la latencia efectiva de tareas de razonamiento y codificación sin degradar la precisión, manteniendo una tasa de generación (tokens por segundo) equivalente a la del modelo original. El resultado está empaquetado específicamente para hardware NVIDIA Blackwell (DGX Spark, GB10, SM121), con expertos en formato NVFP4 y el resto de componentes (encoder de visión, cabeza de salida y drafter MTP) heredados del build NVFP4 previo del autor.
+La variante Lean interpola el 75 % del cambio introducido por Concise v2 sobre los pesos originales en 312 matrices del tronco, manteniendo el resto de la pila (expertos enrutados en NVFP4, encoder de vision, cabeza de salida y el drafter MTP original). El resultado declarado es una reduccion del 58-64 % en tokens consumidos en tareas de codigo y matematicas, con velocidad por token igual o superior y respuestas entre 2,4 y 2,8 veces mas rapidas en tiempo de escritura.
 
-Es relevante ahora porque permite ejecutar en un único DGX Spark un modelo MoE de 95B con contexto de 1M, visión y tool calling, con un throughput medido de unos 100 tok/s para un usuario y 222 tok/s para cuatro usuarios, y porque la reducción de tokens de pensamiento acorta de forma directa el tiempo hasta la respuesta en cargas de trabajo de agentes y generación de código.
+Su relevancia inmediata es de infraestructura: los pesos usan un layout de expertos NVFP4 que el motor oficial de Mistral todavia no carga, de modo que requieren una receta propia con kernels `sm_121a` para DGX Spark. Ademas, incluye un drafter MTP de 145 MB reentrenado sobre las propias salidas de Lean para aumentar la tasa de aceptacion en decodificacion especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (NemoChonk Nano), con drafter MTP y encoder de vision |
-| Parametros totales | 95B |
-| Parametros activos | 7B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados); resto de matrices en BF16 |
+| Arquitectura | Transformer MoE (mixture of experts) enrutado, con encoder de vision y cabezal de decodificacion especulativa MTP |
+| Parametros totales | 95B (denominacion del modelo: 95B) |
+| Parametros activos | 7B (denominacion A7B) |
+| Longitud de contexto | 1M tokens (segun pruebas del autor con contexto completo) |
+| Tipos de cuantizacion | NVFP4 en expertos enrutados; tronco almacenado en BF16; resto de componentes segun el build NVFP4 base |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Formato consolidado de Mistral (`params.json`, `tekken.json`); 66 GB en total |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (clasificada como `other` con clausulas para Model-as-a-Service y empresas de mas de 1.000 M USD de ingresos) |
+| Formato de pesos | Formato consolidado de Mistral (`params.json`, `tekken.json`, safetensors) para 66 GB; drafter adicional en `drafter/drafter5.safetensors` (145 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura NemoChonk Nano de Mistral (MoE con 95B parámetros totales y 7B activos), según la información disponible. Sobre el build NVFP4 del autor, se han modificado 312 matrices del tronco mediante una interpolación lineal entre los pesos originales de Mistral y el fine-tune Mistral-5-Nano-Concise v2 de detectivevoke: `Lean = original + 0,75 × (Concise v2 − original)`, almacenadas en BF16. El resto de componentes —expertos enrutados en NVFP4, encoder de visión, cabeza de salida y drafter MTP— permanece idéntico al build NVFP4 de referencia.
+El modelo es una mixtura de expertos de 95B totales con 7B activos por token. Los expertos enrutados se almacenan en NVFP4, el tronco en BF16 y se conservan el encoder de vision, la cabeza de salida y el drafter MTP original de Mistral. La variante NVFP4 usa un layout de expertos que los kernels estandar del motor de Mistral no soportan; la receta del autor aporta kernels `moe4` v2 con GDP para `sm_121a`, `w2` disperso y kernels densos NVFP4 no solapados, con soporte de hasta 16 tokens por paso y hasta 8 usuarios concurrentes.
 
-No se ha realizado entrenamiento alguno por parte del autor de esta variante; el ajuste de concisión proviene íntegramente del fine-tune de detectivevoke, y el autor indica que el 75 % de interpolación se eligió porque el 100 % de la señal del fine-tune resultaba descuidado en tareas largas de codificación (16 de 18 tareas resueltas correctamente frente a 18 de 18 con el 75 %). El modelo se distribuye en formato consolidado de Mistral, con un layout de expertos NVFP4 que, según el autor, el motor oficial de Mistral todavía no carga.
+El ajuste Lean es puramente de interpolacion de pesos: en 312 matrices del tronco aplica `Lean = original + 0,75 × (Concise v2 − original)`. No hay entrenamiento adicional del modelo base por parte de sojufx; el unico entrenamiento es el del drafter MTP de 145 MB, afinado sobre las generaciones de Lean para elevar la aceptacion especulativa. El fine-tune Mistral-5-Nano-Concise v2 de detectivevoke es el origen de la reduccion de verbosidad del razonamiento. No se especifican volumen de tokens, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo de pensamiento extenso, con parámetro `reasoning_effort: high` documentado en el modelo base.
-- Generación de código (HumanEval evaluado) y resolución de problemas matemáticos (GSM8K evaluado).
-- Tool calling / function calling (evaluado con 64 llamadas).
-- Soporte de visión mediante encoder de visión incluido en el paquete.
-- Contexto de hasta 1M tokens.
-- Capacidad de reducción de tokens de razonamiento: aproximadamente un 60 % menos de tokens que el original en los tests del autor.
-- Compatibilidad con decodificación especulativa mediante el drafter MTP incluido.
+- Generacion de texto en modo conciso: reduce el numero de tokens de razonamiento sin cambiar la tasa de acierto observada en las pruebas del autor.
+- Razonamiento y matematicas: evaluado en GSM8K (60 preguntas) con el mismo acierto (59 correctas) que la version original y un 58 % menos de tokens.
+- Generacion y edicion de codigo: evaluado en HumanEval (164 tareas) con 160 correctas frente a 159 del original, usando un 64 % menos de tokens; tambien probado en edicion de codigo desde cero y en tareas de multiples pasos con verificaciones ocultas.
+- Tool calling / function calling: 64 llamadas de herramienta resueltas correctamente en 2.054 tokens.
+- Modo pensamiento controlable mediante `reasoning_effort: high`, con las etiquetas think en el prompt y la salida.
+- Vision: el encoder de vision se conserva del modelo base y la receta lo carga junto con tool calling.
+- Decodificacion especulativa con drafter MTP reentrenado sobre las salidas de Lean.
+- Contexto largo: pruebas con prompt de 19.000 tokens y contexto completo de 1M; lectura en frio a ~5.090 tok/s en un prompt de 19K.
+- Servicio multiusuario: hasta 8 usuarios concurrentes segun el kernel, con 4 usuarios medidos.
 
 ## Casos de uso
 
-- **Atención al cliente con contexto largo:** el modelo admite 1M tokens de contexto, lo que permite mantener conversaciones multi-turno con historial extenso y documentos adjuntos sin truncar; la reducción de tokens de pensamiento acorta el tiempo de respuesta percibido.
-- **Generación de código en producción:** soporta tool calling y, en las pruebas del autor, resolvió 160 de 164 tareas de HumanEval consumiendo 79.339 tokens frente a 218.771 del original, lo que reduce el coste de inferencia por tarea en pipelines de CI/CD.
-- **Agentes de múltiples pasos:** la combinación de contexto de 1M, tool calling y menor verbosidad en el razonamiento es adecuada para agentes que encadenan llamadas a herramientas, donde el coste total depende del número de tokens generados.
-- **Asistentes matemáticos y de análisis:** con 59 de 60 aciertos en GSM8K y una reducción del 58 % en tokens, el modelo es utilizable en aplicaciones de resolución de problemas cuantitativos donde la latencia importa.
-- **Despliegue en un único DGX Spark:** el formato NVFP4 y el layout optimizado para SM121 permiten ejecutar el modelo completo (incluida visión y tool calling) en una sola unidad GB10, con unos 100 tok/s para un usuario y 222 tok/s para cuatro.
-- **Procesamiento de documentos con imágenes:** al incluir encoder de visión, puede usarse para extracción y razonamiento sobre documentos escaneados o capturas combinados con texto extenso.
-- **Evaluación interna de modelos MoE cuantizados:** el paquete sirve como referencia reproducible para medir el impacto de la cuantización NVFP4 y de la interpolación de pesos en modelos Mistral.
+- Asistente de codigo en local sobre DGX Spark: el modelo genera ediciones de codigo a 126,3 tok/s y un agente de programacion multi-turno (31K tokens, 22 turnos) sostiene 101 tok/s efectivos, adecuado para un equipo que quiera un asistente de programacion sin salida a la nube.
+- Automatizacion de CI/CD con tool calling: las 64 llamadas de herramienta correctas en 2.054 tokens permiten que el modelo encadene pasos de lectura de repositorio, ejecucion de tests y aplicacion de parches con un coste en tokens muy contenido.
+- Generacion de JSON estructurado para integraciones: 139,2 tok/s en salida JSON estructurada, util para pipelines que necesitan respuestas parseables en sistemas de facturacion, ticketing o extraccion de datos.
+- Atencion al cliente multi-turno en servidor propio: con 4 usuarios se obtienen 243,9 tok/s de prosa y 238,7 tok/s de codigo en total, lo que permite atender conversaciones concurrentes en un unico nodo.
+- Razonamiento matematico de bajo coste: en GSM8K mantiene 59/60 con 6.706 tokens frente a 16.027 del original, lo que reduce el gasto por consulta en asistentes de resolucion de problemas numericos.
+- Procesamiento de documentos largos con vision y contexto extendido: el encoder de vision y la ventana de 1M tokens permiten analizar capturas, PDF renderizado y codigo de repositorio en un unico prompt con lectura en frio de ~5.090 tok/s.
+- Agentes de refactorizacion de multiples pasos con verificacion: en 9 trabajos multi-paso con comprobaciones ocultas, la variante al 75 % obtuvo 18 de 18 ejecuciones completas correctas, frente a 16 de 18 de la variante al 100 %, lo que la hace preferible para tareas de codigo largas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en el modelo card (temperatura 0, `reasoning_effort: high`, una ejecución por prueba en un DGX Spark):
+Evaluaciones del autor a temperatura 0 con `reasoning_effort: high`, una ejecucion por prueba en un DGX Spark:
 
-| Prueba | Original | Lean | Tokens usados (Lean vs. original) |
-|---|---|---|---|
-| HumanEval (164 tareas de código) | 159 correctas, 218.771 tokens | 160 correctas, 79.339 tokens | −64 % |
-| GSM8K (60 preguntas) | 59 correctas, 16.027 tokens | 59 correctas, 6.706 tokens | −58 % |
-| Tool calls (64 llamadas) | no ejecutado | 64 correctas, 2.054 tokens | no disponible |
+| Prueba | Original | Lean | Tokens | Variacion |
+|---|---|---|---|---|
+| HumanEval (164 tareas de codigo) | 159 correctas, 218.771 tokens | 160 correctas, 79.339 tokens | -64 % | +1 acierto |
+| GSM8K (60 preguntas de matematicas) | 59 correctas, 16.027 tokens | 59 correctas, 6.706 tokens | -58 % | igual |
+| Tool calls (64) | no ejecutado | 64 correctas, 2.054 tokens | no disponible | no disponible |
+| 9 trabajos multi-paso, 2 ejecuciones cada uno | no disponible | 100 %: 16/18 completas; 75 %: 18/18 completas | no disponible | no disponible |
 
-El autor calcula que, manteniendo la misma tasa de tokens por segundo, el tiempo de generación se reduce aproximadamente 2,4 veces en matemáticas y 2,8 veces en código. Indica también que, antes de la corrección del motor del 25 de diciembre, la variante Lean obtenía 156 tareas de código correctas con 90.268 tokens, y que no ha comparado ambos modelos en pruebas más difíciles. No hay otros benchmarks publicados en la información disponible.
+El autor advierte que la mejora de un acierto en HumanEval esta dentro del ruido estadistico y que las pruebas con etiquetas think antes del arreglo del motor del 25 de diciembre de 2026 dieron 156 aciertos con 90.268 tokens para Lean.
 
-Rendimiento en hardware (DGX Spark, receta del autor, temperatura 0, 512 tokens de salida): aproximadamente 100 tok/s para un usuario y 222 tok/s para cuatro usuarios (medias de 6 ejecuciones del 26 de diciembre de 2026); lectura de un prompt en frío de 19K tokens a unos 5.090 tok/s.
+Rendimiento medido en un DGX Spark con receta del 30 de diciembre de 2026 (512 tokens de salida, contexto de 1M completo, vision y tool calling):
+
+| Escenario | Rendimiento |
+|---|---|
+| Un usuario, codigo (ediciones) | 126,3 tok/s (18,3-18,4 ms/paso) |
+| Un usuario, JSON estructurado | 139,2 tok/s |
+| Un usuario, codigo desde cero | 115,3 tok/s |
+| Un usuario, prosa | 114,9 tok/s |
+| 4 usuarios, total prosa | 243,9 tok/s |
+| 4 usuarios, total codigo | 238,7 tok/s |
+| Agente de codigo multi-turno (31K tokens, 22 turnos) | 101 tok/s efectivos |
+| Lectura de prompt en frio (19K tokens) | ~5.090 tok/s |
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 66,2 GB en formato consolidado de Mistral, por lo que la inferencia requiere al menos esa cantidad de memoria más overhead.
-- Hardware objetivo declarado: NVIDIA DGX Spark con GB10, arquitectura Blackwell (SM121).
-- No hay información disponible sobre ejecución en GPUs consumer (RTX 4090, etc.) ni sobre VRAM mínima estimada para otras configuraciones.
-- Opciones de despliegue: la model card indica que los pesos usan un layout NVFP4 de expertos que el motor oficial de Mistral todavía no carga, y remite a la receta del autor en github.com/sojufx/Mistral5-Nano-Lean-NVFP4-DGX-Spark. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Parámetros de muestreo recomendados por Mistral: `temperature 1.0`, `top_p 1.0`, `min_p 0.005` (las pruebas del autor se hicieron a temperatura 0).
-- Throughput conocido: ~100 tok/s (1 usuario) y ~222 tok/s (4 usuarios); prefilling de ~5.090 tok/s para 19K tokens.
+- Repositorio de 66,4 GB en formato consolidado de Mistral; el modelo esta pensado para un unico nodo NVIDIA DGX Spark con GPU GB10, con kernels compilados para `sm_121a`.
+- VRAM estimada: no disponible de forma explicita; el tamano de los pesos (66 GB) y la referencia a DGX Spark indican que el objetivo es una GPU Blackwell de esa clase con memoria unificada, no una consumer GPU convencional.
+- No cabe en consumer GPU actuales tipo RTX 4090 (24 GB) por el tamano de los pesos.
+- Opciones de despliegue: la receta propia del autor en `github.com/sojufx/Mistral5-Nano-Lean-NVFP4-DGX-Spark`, que ejecuta `./build.sh` y `start.sh` con carga automatica del drafter `drafter/drafter5.safetensors`. El motor oficial de Mistral no carga todavia el layout NVFP4 de expertos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 18,3-18,4 ms por paso en generacion de codigo; 126,3-139,2 tok/s con un usuario; 238,7-243,9 tok/s con cuatro usuarios.
+- Parametros de muestreo recomendados por Mistral: `temperature 1.0`, `top_p 1.0`, `min_p 0.005` (las pruebas del autor usaron temperatura 0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sojufx/NemoChonk-Nano-95B-A7B-Lean-NVFP4 | 95B totales / 7B activos | 1M | HumanEval 160/164 en 79.339 tokens; GSM8K 59/60 en 6.706 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face (74 descargas, 0 likes) |
-| sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4 | 95B / 7B activos (mismo modelo base) | 1M | Mismo modelo base en NVFP4 sin interpolación Lean; no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| detectivevoke/Mistral-5-Nano-Concise | 95B / 7B activos (fine-tune) | 1M | Fine-tune del que proviene la señal de concisión; no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | 1M | Original: HumanEval 159/164 en 218.771 tokens; GSM8K 59/60 en 16.027 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| NemoChonk-Nano-95B-A7B-Lean-NVFP4 (75 %) | 95B totales / 7B activos | 1M | HumanEval 160/164 con 79.339 tokens; GSM8K 59/60 con 6.706 tokens | Mistral 5 Ecosystem Open-Weight License | 111 descargas, 1 like en Hugging Face |
+| NemoChonk-Nano-95B-A7B-Preview original | 95B totales / 7B activos | 1M | HumanEval 159/164 con 218.771 tokens; GSM8K 59/60 con 16.027 tokens | Mistral 5 Ecosystem Open-Weight License | Modelo base de Mistral |
+| Mistral-5-Nano-Concise v2 (detectivevoke) | 95B totales / 7B activos | 1M | no disponible | Mistral 5 Ecosystem Open-Weight License | Fine-tune comunitario en Hugging Face |
+| NemoChonk-Nano-95B-A7B-Preview-NVFP4 (sojufx) | 95B totales / 7B activos | 1M | no disponible | Mistral 5 Ecosystem Open-Weight License | Build NVFP4 previo del mismo autor |
+
+La comparativa se limita a las variantes de la misma familia NemoChonk-Nano 95B-A7B; no hay datos de benchmarks frente a modelos de terceros de tamano o categoria equivalentes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia con restricciones: la Mistral 5 Ecosystem Open-Weight License establece condiciones específicas para negocios de modelo como servicio y para empresas con más de 1.000 millones de dólares de ingresos.
-- El modelo no ha sido entrenado por el autor de la variante; la calidad depende de la interpolación lineal de pesos, no de un ajuste supervisado sobre el resultado.
-- Las evaluaciones publicadas son reducidas (164 tareas de HumanEval, 60 de GSM8K, 64 tool calls) y de una sola ejecución a temperatura 0; el autor reconoce que no ha comparado ambos modelos en pruebas más difíciles.
-- El 75 % de interpolación se eligió de forma empírica; la model card no publica curvas de calidad frente a distintos porcentajes.
-- El layout NVFP4 de expertos no es cargable por el motor oficial de Mistral, lo que limita las opciones de despliegue a la receta del autor y reduce su portabilidad.
-- El repositorio tiene 74 descargas y 0 likes, y el modelo se publicó el 25 de diciembre de 2026, por lo que existe poca evidencia externa de uso en producción.
-- No hay información disponible sobre sesgos, idiomas soportados ni riesgos de alucinación específicos de esta variante; se remite a la model card original de Mistral para el uso pretenso y la seguridad.
-- Existe un bug conocido corregido el 25 de diciembre de 2026 en la receta del autor: las instalaciones anteriores deben actualizar la receta y reconstruir, aunque los pesos no cambian.
+- Licencia restrictiva: la Mistral 5 Ecosystem Open-Weight License impone condiciones adicionales para negocios de Model-as-a-Service y para empresas con mas de 1.000 M USD de ingresos; el aviso completo esta en `LICENSE.md`.
+- Requiere infraestructura especifica: el layout NVFP4 de expertos no lo carga el motor oficial de Mistral; sin la receta del autor y kernels para `sm_121a` los pesos no son directamente utilizables.
+- Riesgo de alucinacion: no se han publicado evaluaciones de seguridad, veracidad ni tasas de alucinacion; el autor remite a la model card original de Mistral para uso previsto y seguridad.
+- Idiomas no documentados: la ficha no declara idiomas soportados; el rendimiento multilingue no esta evaluado.
+- Evaluaciones pequenas y de una sola ejecucion: 164 tareas de codigo, 60 preguntas de matematicas y 64 llamadas de herramienta, a temperatura 0. Las diferencias de uno o dos aciertos no son significativas.
+- El propio autor indica que no ha comparado original y Lean en pruebas mas dificiles, y que las cifras originales se tomaron antes del arreglo del motor del 25 de diciembre de 2026.
+- La variante al 100 % de la interpolacion, aunque produce menos tokens, resulto menos fiable en trabajos de codigo largos (16/18 frente a 18/18 al 75 %).
+- El drafter MTP debe cargarse explicitamente (variable `NEMO_DRAFTER` o el script `start.sh`); sin el, la decodificacion especulativa rinde menos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- [Hugging Face: sojufx/NemoChonk-Nano-95B-A7B-Lean-NVFP4](https://huggingface.co/sojufx/NemoChonk-Nano-95B-A7B-Lean-NVFP4)
-- [Repositorio de la receta: github.com/sojufx/Mistral5-Nano-Lean-NVFP4-DGX-Spark](https://github.com/sojufx/Mistral5-Nano-Lean-NVFP4-DGX-Spark)
-- [Build NVFP4 de referencia: sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4](https://huggingface.co/sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4)
-- [Fine-tune de concisión: detectivevoke/Mistral-5-Nano-Concise](https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise)
-- [Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- Hugging Face: https://huggingface.co/sojufx/NemoChonk-Nano-95B-A7B-Lean-NVFP4
+- Receta y motor de inferencia (GitHub): https://github.com/sojufx/Mistral5-Nano-Lean-NVFP4-DGX-Spark
+- Build NVFP4 base del mismo autor: https://huggingface.co/sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4
+- Fine-tune Mistral-5-Nano-Concise: https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise
+- Modelo base de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Model card original de Mistral (archivo incluido en el repo): `README.upstream.md`
+- Perfil del colaborador del kernel `moe4` para 16 tokens por paso: https://github.com/pos-ei-don

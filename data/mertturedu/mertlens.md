@@ -1,76 +1,90 @@
 # mertturedu/mertlens
 
 ## Resumen
-mertlens es un modelo de generacion de imagenes texto-a-imagen (y soporta tambien imagen-a-imagen) publicado en Hugging Face bajo el usuario mertturedu, con identificador `mertturedu/mertlens`. Se trata de un modelo afinado o derivado de `Tongyi-MAI/Z-Image-Turbo` (y en su metadata se referencia tambien `black-forest-labs/FLUX.2-klein-4B` como modelo base), orientado especificamente a la generacion de personas sinteticas de nacionalidad turca, segun indican los tags `turkish` y `synthetic-people`.
 
-El modelo se distribuye en formatos ONNX y safetensors, con integracion declarada para la libreria `mflux` (Apple Silicon / MLX), lo que apunta a un enfoque de despliegue en hardware Apple y en entornos con ONNX Runtime. El repo ocupa 19.8 GB y esta bajo licencia Apache 2.0, pero su acceso esta restringido (gated): es necesario aceptar las condiciones en la pagina del modelo antes de descargarlo.
+mertlens es un modelo de generación de imágenes texto-a-imagen (text-to-image) y imagen-a-imagen (image-to-image) publicado por el usuario mertturedu en Hugging Face, derivado del modelo base Tongyi-MAI/Z-Image-Turbo (y relacionado también con black-forest-labs/FLUX.2-klein-4B según los metadatos). Está orientado a la generación de personas sintéticas con sesgo cultural turco, como indican sus etiquetas (`turkish`, `synthetic-people`, `tr`).
 
-Es relevante ahora porque combina una arquitectura generativa de ultima generacion (Z-Image-Turbo, de caracter turbo/distilado) con un dominio muy concreto y poco cubierto: la representacion de identidades turcas sinteticas, con soporte declarado para MLX/mflux, lo que facilita su ejecucion local en equipos con Apple Silicon.
+La relevancia técnica del repositorio reside en su enfoque de despliegue: se distribuye en formatos ONNX y safetensors, con soporte para la librería `mflux` y la pila de Apple Silicon (MLX), lo que permite ejecutar el modelo en hardware de Apple en lugar de depender exclusivamente de GPUs NVIDIA. El repositorio ocupa 19,8 GB y declara licencia Apache-2.0, aunque el acceso está restringido (gated) y exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+
+Se trata de un artefacto con actividad mínima en la plataforma (1 descarga y 1 like en el momento de la consulta, publicada el 28 de diciembre de 2026 y actualizada dos días después). Por su base declarada, es relevante para desarrolladores que quieran generar retratos o figuras humanas sintéticas con estética turca y ejecutar la inferencia en Mac con chip Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Z-Image-Turbo; difusion texto-a-imagen) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se ofrece en ONNX y safetensors) |
-| Idiomas soportados | turco (tr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Arquitectura | Modelo de difusion para generacion de imagenes (derivado de Tongyi-MAI/Z-Image-Turbo); arquitectura interna no disponible |
+| Parametros totales | no disponible (el nombre del modelo base FLUX.2-klein-4B sugiere ~4B, dato no confirmado para este derivado) |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no aplica (modelo de imagen; resolucion de salida no disponible) |
+| Tipos de cuantizacion | Pesos safetensors y ONNX; cuantizaciones especificas no disponible |
+| Idiomas soportados | Turco (tr) segun metadatos; prompts en otros idiomas no documentados |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors y ONNX (ejecucion via libreria mflux / MLX) |
 
 ## Arquitectura y entrenamiento
-La informacion disponible no detalla la arquitectura interna mas alla de estar basada en `Tongyi-MAI/Z-Image-Turbo`, con referencia adicional a `black-forest-labs/FLUX.2-klein-4B`. Se trata, por tanto, de un modelo de difusion (familia FLUX/Z-Image) para generacion de imagenes. El tag `turbo` del modelo base sugiere una variante optimizada para pasos reducidos de muestreo, aunque no se confirma.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo procesos de alineacion (RLHF/DPO) o fine-tuning supervisado. El dominio declarado (personas turcas sinteticas) y el idioma 'tr' indican un ajuste especifico hacia ese tipo de contenido.
+No hay informacion publicada en la model card sobre la arquitectura interna, el proceso de entrenamiento, el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO. Los metadatos indican que el modelo se construye sobre Tongyi-MAI/Z-Image-Turbo y que guarda relacion con black-forest-labs/FLUX.2-klein-4B (base_model), lo que sugiere una arquitectura de difusion con bloques transformer propia de la familia FLUX, pero el repositorio no documenta detalles adicionales.
+
+La innovacion operativa destacable es el empaquetado: el modelo se distribuye en safetensors y ONNX y esta etiquetado para `mflux` y MLX, orientado a inferencia en Apple Silicon. El resto de innovaciones tecnicas (atencion lineal, decodificacion especulativa, destilacion de pasos, etc.) no esta documentado en la informacion disponible.
 
 ## Capacidades
-- Generacion de imagenes texto-a-imagen a partir de prompts en turco.
-- Generacion imagen-a-imagen (pipeline declarado como text-to-image, con tag `image-to-image`).
-- Enfoque en sintesis de personas turcas realistas (tag `synthetic-people`).
-- Ejecucion en Apple Silicon via MLX/mflux (tags `mlx`, `apple-silicon`, `mflux`).
-- Compatibilidad con ONNX Runtime para despliegue.
-- No disponible: capacidades de tool calling, agentes, razonamiento multi-paso, vision/audio o modos de pensamiento (es un modelo de generacion de imagenes).
+
+- Generacion de imagenes a partir de texto (pipeline text-to-image).
+- Edicion de imagenes (image-to-image) segun las etiquetas del repositorio.
+- Generacion de personas sinteticas con estetica y contexto cultural turco (`turkish`, `synthetic-people`).
+- Ejecucion en Apple Silicon mediante MLX y la libreria mflux.
+- Exportacion/distribucion en ONNX para inferencia portable.
+- Soporte de idioma turco en prompts; otros idiomas no documentados.
+- Tool calling, agentes, vision, audio, razonamiento multi-paso y modo thinking: no aplica (es un modelo de imagen).
 
 ## Casos de uso
-- Generacion de avatares sinteticos para productos turcos: crear retratos de usuarios ficticios para pruebas de interfaz y prototipos sin depender de datos personales reales.
-- Bases de datos de rostros sinteticos para investigacion en vision por computador: generar conjuntos balanceados de rostros de apariencia turca para entrenar o evaluar modelos de reconocimiento facial respetando la privacidad.
-- Marketing y publicidad localizada: producir imagenes de personas con rasgos turcos para campanas en Turquia, adaptando el tono y la estetica al mercado.
-- Prototipado de aplicaciones moviles con Apple Silicon: gracias al soporte MLX/mflux, ejecutar la inferencia en un Mac para iterar rapidamente sin GPU dedicada.
-- Generacion imagen-a-imagen para edicion creativa: tomar una imagen de referencia y transformarla manteniendo rasgos turcos coherentes.
-- Contenido editorial y multimedia: ilustrar articulos o piezas de blog sobre sociedad turca con imagenes generadas.
-- Despliegue en pipelines ONNX: integrar la generacion en servicios backend que ya usan ONNX Runtime para inferencia.
+
+- Generacion de retratos sinteticos para roadshows de producto: el modelo permite crear figuras humanas con apariencia turca sin depender de bancos de imagenes ni de rostros reales, lo que simplifica cuestiones de derechos de imagen.
+- Maquetacion de anuncios y creatividades localizados: util para agencias que necesitan material visual con estetica turca en campanas de marketing, generando variantes a partir de prompts en turco.
+- Prototipado de UX en apps sociales: los disenadores pueden producir avatares de prueba (imagen-to-image) para validar interfaces sin exponer datos personales reales.
+- Investigacion sobre sesgo en modelos de generacion de imagen: al tratarse de un derivado afinado hacia una nacionalidad concreta, sirve como caso de estudio para medir estereotipos culturales con licencia Apache-2.0.
+- Flujos de anonimizado sintetico para datos visuales: generacion de caras ficticias para poblar datasets de deteccion facial o reconocimiento de emociones sin usar individuos reales.
+- Despliegue en Apple Silicon para estudios y freelancers: gracias a los pesos ONNX y a la integracion con mflux/MLX, se puede correr en un Mac con chip Apple con un pipeline estandarizado, sin infraestructura GPU NVIDIA.
+- Generacion de material educativo ilustrativo: imagenes de personas para presentaciones y cursos en turco, producidas on-device en un portatil Apple.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible (el repo pesa 19.8 GB en safetensors y ONNX, lo que orienta a un modelo de varios miles de millones de parametros; ajustar segun cuantizacion).
-- GPU recomendadas: no disponible. Con formatos ONNX, compatible con GPUs NVIDIA, pero no hay datos confirmados.
-- Apple Silicon: soporte explicito para MLX/mflux, apto para Mac con chips Apple Silicon.
-- Opciones de despliegue: MLX/mflux, ONNX Runtime; no se confirman vLLM, llama.cpp, Ollama ni TGI (son propios de LLM, no de difusion).
+
+- VRAM estimada: no disponible. El repositorio pesa 19,8 GB, lo que da una cota inferior aproximada del espacio en disco necesario para los pesos; la VRAM depende de la cuantizacion (los derivados safetensors/ONNX sin cuantizar suelen requerir bastante mas que los formatos cuantizados).
+- GPU recomendadas: no disponible. Los metadatos apuntan a Apple Silicon (etiqueta `apple-silicon` y libreria `mflux`/`mlx`) como plataforma principal de inferencia.
+- ¿Cabe en consumer GPU? No hay informacion especifica. Al estar empaquetado para Apple Silicon, se espera que sea ejecutable en Mac con chip Apple de gama alta, pero el repositorio no documenta requisitos minimos de memoria unificada.
+- Opciones de despliegue: mflux (libreria declarada) y MLX en Apple Silicon; tambien es posible cargar los safetensors/ONNX con cualquier runtime de difusion que los soporte, aunque no esta documentado.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mertlens | no disponible | no disponible | Apache 2.0 | Gated (requiere aceptar condiciones) |
-| Tongyi-MAI/Z-Image-Turbo | no disponible en esta ficha | no disponible | no disponible | Publico |
-| black-forest-labs/FLUX.2-klein-4B | 4B (segun nombre) | no disponible | no disponible | Publico/gated segun repo |
+| Modelo | Parametros | Tipo | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| mertlens | no disponible (~4B sugerido por base FLUX.2-klein-4B) | Text-to-image / image-to-image, MLX/ONNX | Apache-2.0 | Gated en Hugging Face | Afinado para personas sinteticas turcas |
+| Tongyi-MAI/Z-Image-Turbo | no disponible | Text-to-image | no disponible en esta ficha | no disponible | Modelo base declarado |
+| black-forest-labs/FLUX.2-klein-4B | ~4B segun denominacion | Text-to-image | no disponible en esta ficha | no disponible | Base relacionada; 4B |
+| FLUX.1-dev (referencia de la familia, no en la busqueda) | ~12B | Text-to-image | no disponible en esta ficha | no disponible | No verificado en la informacion disponible |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos.
+La comparativa con modelos alternativos queda limitada porque la informacion proporcionada solo describe el propio repositorio y las referencias a sus modelos base; no hay datos de rendimiento, contexto ni requisitos de los comparadores.
 
 ## Limitaciones y advertencias
-- Sesgos: el modelo esta enfocado especificamente a personas turcas, lo que puede limitar la diversidad etnica en otras aplicaciones.
-- Riesgo de alucinacion: como modelo generativo de imagenes, puede producir artefactos visuales y rostros irreales; no hay evaluacion publicada.
-- Contexto/idioma: declarado unicamente para turco (tr); no se confirma el soporte en otros idiomas.
-- Licencia: Apache 2.0, pero con acceso restringido (gated); es necesario aceptar las condiciones antes de su uso, lo que puede afectar a automatizaciones y CI/CD.
-- Produccion: sin benchmarks ni parametros confirmados, se recomienda evaluar manualmente la calidad antes de un uso en produccion. El enfoque en rostros sinteticos puede plantear consideraciones legales sobre generacion de personas.
-- No disponible: informacion sobre politica de uso responsable o limitaciones de generacion de contenido sensible.
+
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos; la integracion automatizada en CI/CD requiere token de acceso y aceptacion previa.
+- Riesgo de sesgo cultural: al estar afinado para personas sinteticas turcas, la diversidad etnica y de rasgos puede quedar sesgada hacia un fenotipo concreto; conviene auditar resultados antes de usarlo en produccion.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede producir artefactos, anatomias incorrectas o artefacts en manos, ojos y texto dentro de la imagen.
+- Idioma: los metadatos solo declaran turco (`tr`); el rendimiento con prompts en castellano, ingles u otros idiomas no esta documentado.
+- Documentacion tecnica ausente: el repositorio no publica arquitectura interna, numero de pasos de inferencia, resoluciones soportadas ni requisitos de hardware, lo que complica su evaluacion rigurosa.
+- Actividad minima en la plataforma (1 descarga y 1 like en la fecha de consulta): no es un modelo ampliamente validado por la comunidad.
+- Licencia Apache-2.0 favorable a uso comercial, pero deben respetarse tambien las condiciones de los modelos base (Tongyi-MAI/Z-Image-Turbo y FLUX.2-klein-4B), cuyas licencias no figuran en esta ficha y conviene verificar antes de uso comercial.
+- El uso de personas sinteticas esta sujeto a normativa sobre deepfakes y contenido generado por IA en la UE (reglamento de IA): debe etiquetarse el contenido generado en contextos publicitarios o informativos.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/mertturedu/mertlens
-- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Modelo base Tongyi-MAI/Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
 - Modelo base FLUX.2-klein-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Libreria mflux: no se ha proporcionado URL en la busqueda
+- Paper, blog o demo del modelo: no disponible

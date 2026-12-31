@@ -2,114 +2,98 @@
 
 ## Resumen
 
-atlas-fiber-2D es un modelo de segmentación de imágenes desarrollado por Qualzz20 para el trazado de fibras anchas en superficies de papiro a partir de tomografías computarizadas (CT) en escala de grises. El modelo predice un mapa denso de probabilidad de cinta, la geometría de la línea central, la anchura local y evidencia de interrupciones, y se acompaña de código de trazado que exporta fibras individuales como polilíneas de anchura variable.
+atlas-fiber-2D es un modelo de segmentación de imagen desarrollado por Qualzz20 que detecta y traza fibras anchas de papiro sobre imágenes de TC aplanadas en escala de grises. El modelo predice un mapa denso de probabilidad de cinta (ribbon), geometría de línea central, anchura local y evidencia de interrupciones, y dispone de código de trazado asociado que exporta fibras individuales como polilíneas de anchura variable, permitiendo mantener una identidad compartida entre tramos visiblemente separados. Su relevancia radica en el contexto del Vesuvius Challenge, donde la lectura automatizada de papiros carbonizados requiere reconstruir la estructura física de las fibras a partir de tomografías de rayos X.
 
-Se trata de un encoder–decoder residual de 6,86 millones de parámetros (6.881.752 según los metadatos del Hub; 6.864.232 según la model card) que opera a resolución de entrada y predice ocho canales. Su relevancia actual radica en su aplicación al Vesuvius Challenge, donde la reconstrucción de la estructura física del papiro es un paso previo a la lectura de los textos carbonizados de Herculano. El modelo forma parte de un ecosistema que incluye el conjunto de datos ATLAS-30K y un repositorio de código para reproducir el entrenamiento y la evaluación.
-
-El checkpoint se publica bajo licencia MIT, con pesos en formato safetensors, y está entrenado íntegramente sobre anotaciones derivadas de ATLAS-30K.
+El modelo es un encoder–decoder residual con 6.881.752 parámetros totales en el repositorio (la model card detalla 6.864.232 parámetros en el encoder–decoder descrito) que opera sobre ventanas de 448 × 448 píxeles y predice ocho canales a la resolución de entrada. Se distribuye bajo licencia MIT y los pesos en formato safetensors, junto con los umbrales de trazado almacenados en el mismo fichero. El pipeline declarado es `image-segmentation`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | encoder–decoder residual (predicción densa a resolución de entrada, 8 canales) |
-| Parametros totales | 6.881.752 (metadatos del Hub); 6.864.232 (model card) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión; ventana de entrenamiento de 448 × 448 px) |
+| Arquitectura | Encoder–decoder residual (PyTorch); 8 canales de salida a resolución de entrada |
+| Parametros totales | 6.881.752 (metadatos del Hub); 6.864.232 según la model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de entrenamiento de 448 × 448 píxeles) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (código y pesos) |
+| Formato de pesos | safetensors (`model.safetensors`); salidas en TIFF float32, SVG y JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder–decoder residual que recibe un plano en escala de grises renderizado y predice ocho canales a la resolución de entrada: probabilidad densa de cinta, geometría de línea central, anchura local y evidencia de interrupciones, entre otros. El entrenamiento parte de inicialización aleatoria con ventanas de 448 × 448 px, 22 muestras por actualización, optimizador AdamW, tasa de aprendizaje máxima de 0,0013 y 14.500 actualizaciones. La validación selecciona los pesos de media móvil y los umbrales globales de trazado, que se almacenan junto con los pesos en `model.safetensors`.
+El modelo es un encoder–decoder residual de aproximadamente 6,86 millones de parámetros que toma un plano en escala de grises renderizado y predice ocho canales a la resolución de entrada. Entre las salidas descritas están la probabilidad densa de cinta, la geometría de línea central, la anchura local y la evidencia de interrupciones. Los pesos y los umbrales globales de trazado se almacenan juntos en `model.safetensors`; la validación selecciona los pesos de media móvil y los umbrales.
 
-Toda la supervisión de fibras proviene de la tabla de superficies de ATLAS-30K, cuyas anotaciones de fibras fueron generadas con un modelo privado. La partición evita fugas agrupando parches con identificador de grupo común o cajas delimitadoras 3D cercanas en el mismo split. El conjunto de entrenamiento contiene 27.597 superficies y 95.359 trazas de fibra; el de validación, 881 superficies y 2.892 trazas; el de test, 881 superficies y 3.013 trazas. Los 36 papiros contribuyen imágenes de entrenamiento.
+El entrenamiento parte de inicialización aleatoria con ventanas de 448 × 448 píxeles, 22 muestras por actualización, optimizador AdamW, tasa de aprendizaje máxima de 0.0013 y 14.500 actualizaciones. Toda la supervisión de fibras procede de la tabla de superficies de ATLAS-30K (las anotaciones de fibras se generaron con un modelo privado). La división del dataset es: entrenamiento con 27.597 superficies y 95.359 trazos de fibra; validación con 881 superficies y 2.892 trazos; test con 881 superficies y 3.013 trazos. Los parches con un identificador de grupo común o con cajas delimitadoras 3D cercanas permanecen en la misma partición, y los 36 papiros contribuyen con imágenes de entrenamiento. No se menciona RLHF ni DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Predicción de un mapa denso de probabilidad de cinta a resolución de entrada.
+- Segmentación de fibras anchas de papiro sobre imágenes de TC aplanadas en escala de grises (8 y 16 bits, PNG o TIFF).
+- Predicción de un mapa denso de probabilidad de cinta (campo float32 en TIFF).
 - Estimación de geometría de línea central y anchura local de cada fibra.
-- Detección de evidencias de interrupción y propuesta de enlaces entre tramos separados.
-- Exportación de fibras individuales como polilíneas de anchura variable en SVG y JSON (identificadores, puntuaciones, tramos visibles y enlaces propuestos).
-- Mantenimiento de identidad compartida entre tramos visibles separados cuando el enlace supera el umbral configurado.
-- Entrada en PNG o TIFF de 8 o 16 bits en escala de grises; los píxeles a cero marcan material ausente.
-- Soporte de coordenadas TIFXYZ mediante los argumentos `--tifxyz` y `--volume`.
-- Modo `--fields` para obtener mapas densos de puntuación y geometría, y `--max-gap 0` para desactivar el enlazado.
+- Detección de evidencia de interrupciones en las fibras.
+- Exportación de fibras individuales como polilíneas de anchura variable (SVG y JSON), con coordenadas `[x_px, y_px, full_width_px]`.
+- Enlazado de tramos separados que comparten identidad de fibra (desactivable con `--max-gap 0`).
+- Soporte de coordenadas TIFXYZ mediante `--tifxyz` y `--volume`.
+- Modo `--fields` para añadir mapas densos de puntuación y geometría.
+- Inferencia en CPU verificada en el ejemplo de release (5 fibras en 7 tramos visibles sobre una imagen de 390 × 340).
 
 ## Casos de uso
 
-- Reconstrucción de la estructura del papiro en el Vesuvius Challenge: el modelo traza fibras anchas sobre superficies aplanadas de CT y permite reconstruir la disposición física del papiro antes de abordar la lectura de texto.
-- Segmentación de superficies en pipelines de investigación: integrado en un flujo que renderiza planos en escala de grises desde volúmenes CT y exporta trazas vectoriales para análisis posteriores.
-- Análisis de daño y continuidad: la predicción de interrupciones y los enlaces propuestos permiten estudiar roturas y reconstruir tramos separados de una misma fibra, siempre con verificación independiente.
-- Medición de anchura de fibra: la salida de anchura local con error absoluto medio de 0,51 px en líneas centrales emparejadas sirve para caracterizar la morfología de la fibra.
-- Generación de anotaciones asistidas: las trazas exportadas en JSON y SVG pueden usarse como punto de partida para revisión humana o para entrenar modelos adicionales.
-- Procesamiento por lotes de parches en CPU: el ejemplo de la model card procesa una imagen de 390 × 340 px en CPU y devuelve 5 fibras en 7 tramos visibles, lo que permite ejecutar el trazado en equipos sin GPU.
-- Investigación sobre tomografía de papiros: el modelo y su código de evaluación sirven como línea base reproducible para comparar métodos de trazado de fibras.
+- Reconstrucción de papiros del Vesuvius Challenge: el modelo traza fibras anchas sobre cortes aplanados de TC y exporta polilíneas que sirven como paso previo para reconstruir la estructura física del papiro antes de tareas de lectura o segmentación de capas.
+- Anotación asistida de datasets de TC de papiros: las salidas JSON con identificadores, puntuaciones y tramos permiten generar candidatos de anotación que revisores humanos validan, acelerando la creación de nuevas superficies etiquetadas al estilo de ATLAS-30K.
+- Análisis de continuidad de fibras entre interrupciones: el enlazado de tramos (con `--max-gap`) propone vínculos entre fragmentos separados por roturas, útil para estudiar la integridad física de una hoja dañada.
+- Control de calidad de escaneos: comparar la densidad y trazado de fibras detectadas entre volúmenes o segmentos permite detectar anomalías de reconstrucción (por ejemplo, zonas con material ausente marcado con píxeles a cero).
+- Investigación en morfometría de fibras: la anchura local y la longitud de línea central exportadas permiten medir estadísticas de anchura y curvatura de fibras en colecciones de cortes, con un error absoluto medio de anchura de 0,51 px sobre líneas centrales emparejadas.
+- Integración en pipelines de imagen científica: al admitir TIFF/PNG de 8 y 16 bits y coordenadas TIFXYZ con volúmenes zarr, el modelo puede insertarse en flujos existentes de renderizado y aplanado de cortes sin conversiones adicionales.
+- Prototipado rápido en CPU: el ejemplo de release funciona en CPU sobre parches de unos cientos de píxeles, lo que permite validar el pipeline completo (descarga de pesos, reconstrucción del parche y trazado) antes de escalar a GPU.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden la concordancia con las anotaciones de ATLAS-30K sobre las 881 imágenes de test a resolución original (una vista por imagen). No constituyen una medida de identidad física de la fibra, que carece de verdad de referencia independiente.
+Los datos publicados miden la concordancia con las anotaciones de ATLAS-30K sobre las 881 imágenes de test a resolución original (una vista por imagen). No hay verdad de referencia independiente de identidad física de fibra en esta evaluación.
 
-| Medición | Precisión | Recuperación | F1 |
+| Medición | Precision | Recall | F1 |
 |---|---:|---:|---:|
-| Longitud de línea central visible | 94,89 % | 98,23 % | 96,53 % |
-| Fibras individuales | 95,41 % | 97,91 % | 96,64 % |
-| Enlaces entre interrupciones | 84,95 % | 86,81 % | 85,87 % |
+| Longitud de línea central visible | 94,89% | 98,23% | 96,53% |
+| Fibras individuales | 95,41% | 97,91% | 96,64% |
+| Enlaces entre interrupciones | 84,95% | 86,81% | 85,87% |
 
-Métricas adicionales:
-
-| Métrica | Valor |
-|---|---|
-| Dice de cinta (umbral 0,5) | 95,80 % |
-| Error absoluto medio de anchura en líneas centrales emparejadas | 0,51 px |
-| Fibras de referencia emparejadas | 2.950 de 3.013 |
-| Enlaces de referencia emparejados | 237 de 273 |
-
-Criterios de evaluación: las líneas centrales se emparejan dentro de 3 px y se ponderan por longitud de arco; el emparejamiento uno a uno de fibras exige al menos la mitad de la longitud visible de cada traza; los enlaces se puntúan por separado con ambos extremos dentro de 10 px en cualquier orden.
+Métricas adicionales: Dice de cinta con umbral 0,5 de **95,80%**; error absoluto medio de anchura sobre líneas centrales emparejadas de **0,51 px**. Criterios de evaluación: las líneas centrales coinciden dentro de 3 px y se ponderan por longitud de arco; el emparejamiento uno a uno de fibras exige al menos la mitad de la longitud visible de cada trazo; los enlaces se puntúan por separado con ambos extremos dentro de 10 px en cualquier orden. El modelo emparejó 2.950 de 3.013 fibras de referencia y 237 de 273 enlaces de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 6,86 millones de parámetros y predicción a resolución de entrada, el consumo es reducido y compatible con CPU.
-- GPU recomendadas: no disponible; el ejemplo de la model card se ejecutó en CPU.
-- Compatibilidad con GPU de consumo: previsiblemente sí (el tamaño de pesos es de decenas de megabytes), aunque no se publican requisitos oficiales.
-- Despliegue: inferencia mediante el script `predict.py` del repositorio oficial con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; la model card solo indica que el ejemplo en CPU procesó una imagen de 390 × 340 px y devolvió 5 fibras en 7 tramos visibles, sin tiempos.
-- Entorno: Python 3.12 y una build de PyTorch adecuada al dispositivo.
+- VRAM estimada: el modelo tiene ~6,88 millones de parámetros; con pesos en punto flotante de 32 bits el peso ronda los 27,5 MB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo y también en CPU (verificado en el ejemplo de release: 5 fibras en 7 tramos sobre 390 × 340 píxeles).
+- GPU recomendadas: no se especifican en la documentación; por tamaño, cualquier GPU consumer (por ejemplo, gamas RTX) es suficiente, y el entrenamiento con ventanas de 448 × 448 y lotes de 22 muestras puede requerir más memoria que la inferencia.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con unos pocos cientos de MB de VRAM libre; no hay cifras oficiales de VRAM publicadas.
+- Opciones de despliegue: PyTorch (script `predict.py` del repositorio), con soporte de CPU y GPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentación).
+- Latencia y throughput: no disponibles; solo se documenta la inferencia de ejemplo en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los benchmarks publicados solo comparan el modelo con las anotaciones de ATLAS-30K.
-
-| Modelo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| atlas-fiber-2D | 6,88 M | 448 × 448 px (entrenamiento) | F1 96,53 % en línea central, Dice 95,80 % | MIT | Hub de Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de segmentación o trazado de fibras en papiros con los que contrastar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Las fibras muy finas, muy curvadas, con grandes cambios de tamaño de píxel, superficies rasgadas o láminas superpuestas degradan la precisión.
-- La mayoría de los parches tienen fibras aproximadamente horizontales, lo que introduce un sesgo de orientación.
-- El paso de origen varía entre 7,9 y 9,6 µm por píxel; fuera de ese rango el rendimiento no está caracterizado.
+- Las fibras muy finas, muy curvas, con grandes cambios de tamaño de píxel, superficies rasgadas o hojas superpuestas pueden degradar la precisión.
+- La mayoría de los parches tienen fibras aproximadamente horizontales; el rendimiento en orientaciones muy distintas no está caracterizado.
+- El rango de resolución de origen es de aproximadamente 7,9 a 9,6 µm por píxel; fuera de ese rango la precisión puede resentirse.
 - Todas las imágenes de test contienen al menos una fibra anotada, por lo que los falsos positivos en superficies vacías no están medidos.
-- Un enlace propuesto necesita verificación independiente antes de establecer continuidad física.
+- Los vínculos propuestos entre interrupciones necesitan verificación independiente antes de establecer continuidad física.
 - Los identificadores de fibra son locales a una única imagen de entrada.
-- La evaluación mide concordancia con anotaciones generadas por un modelo privado, no identidad física de la fibra.
-- Riesgo de alucinación en sentido literal no aplica (no es un modelo generativo de texto), pero sí existe el riesgo de trazar fibras inexistentes en superficies sin anotación supervisada.
-- Sesgos conocidos no documentados; el dataset procede de 36 papiros del Vesuvius Challenge, lo que limita la generalización a otros materiales o escaneos.
-- Licencia MIT para código y pesos; los escaneos CT enlazados mantienen sus propios términos de datos y citación, que deben respetarse.
-- Discrepancia menor entre el número de parámetros de los metadatos del Hub (6.881.752) y de la model card (6.864.232).
+- Las métricas miden concordancia con anotaciones de ATLAS-30K generadas con un modelo privado; no existe verdad de referencia independiente de identidad física de fibra.
+- Los datos de imagen del Vesuvius Challenge (por ejemplo, el recorte de Cass94) conservan la licencia CC BY-NC 4.0, con restricción de uso no comercial de esas imágenes fuente, aunque el código y los pesos son MIT.
+- No hay información sobre sesgos ni sobre idiomas (no aplica a un modelo de segmentación).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Qualzz20/atlas-fiber-2D
 - Pesos: https://huggingface.co/Qualzz20/atlas-fiber-2D/blob/main/model.safetensors
-- Licencia: https://huggingface.co/Qualzz20/atlas-fiber-2D/blob/main/LICENSE
-- Informe de test completo: https://huggingface.co/Qualzz20/atlas-fiber-2D/blob/main/test.json
 - Código y entrenamiento: https://github.com/Qualzz/atlas-fiber-2D
-- Código de evaluación: https://github.com/Qualzz/atlas-fiber-2D/blob/main/atlas_fiber/metrics.py
 - Dataset ATLAS-30K: https://huggingface.co/datasets/Qualzz20/ATLAS-30K
-- Tabla de superficies de ATLAS-30K: https://huggingface.co/datasets/Qualzz20/ATLAS-30K/tree/b1761069bea4b9aa3fe8f788c8417e5dd18b7fed/surfaces
-- Datos y condiciones del Vesuvius Challenge: https://scrollprize.org/data
-- Volumen PHerc1756p (distribución Volcomp de Forrest McDonald): https://dl.ash2txt.org/community-uploads/forrest/volcomp/PHerc1756p/volumes/
+- Tabla de superficies ATLAS-30K: https://huggingface.co/datasets/Qualzz20/ATLAS-30K/tree/b1761069bea4b9aa3fe8f788c8417e5dd18b7fed/surfaces
+- Informe de test completo: https://huggingface.co/Qualzz20/atlas-fiber-2D/blob/main/test.json
+- Código de evaluación: https://github.com/Qualzz/atlas-fiber-2D/blob/main/atlas_fiber/metrics.py
+- Licencia: https://huggingface.co/Qualzz20/atlas-fiber-2D/blob/main/LICENSE
+- Imagen de ejemplo Cass94 (resolución completa): https://huggingface.co/Qualzz20/atlas-fiber-2D/resolve/main/cass94-fibers-full.png
+- Escaneo de referencia Cass94: https://dl.ash2txt.org/community-uploads/qual/cass94snumero/sandwich-cass94/segments/000167/
+- Datos del Vesuvius Challenge: https://scrollprize.org/data
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

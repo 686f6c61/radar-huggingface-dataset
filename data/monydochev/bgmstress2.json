@@ -5,7 +5,7 @@
   "author": "monydochev",
   "url": "https://huggingface.co/monydochev/bgmstress2",
   "created_at": "2026-12-28T01:15:57.000Z",
-  "updated_at": "2026-12-28T03:49:06.000Z",
+  "updated_at": "2026-12-31T00:19:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -25,7 +25,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

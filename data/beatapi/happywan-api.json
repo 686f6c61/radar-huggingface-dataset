@@ -5,7 +5,7 @@
   "author": "beatapi",
   "url": "https://huggingface.co/beatapi/HappyWan-API",
   "created_at": "2026-12-30T02:02:08.000Z",
-  "updated_at": "2026-12-30T02:02:09.000Z",
+  "updated_at": "2026-12-30T02:42:55.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",
@@ -38,7 +38,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

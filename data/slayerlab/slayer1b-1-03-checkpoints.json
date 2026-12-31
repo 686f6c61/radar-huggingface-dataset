@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FabrykaAI/Slayer1B-1.03-checkpoints",
+  "renamed_at": "2026-12-31T06:29:17.777Z",
   "benchmarks": [],
   "sources": []
 }

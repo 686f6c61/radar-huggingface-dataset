@@ -2,118 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF es una cuantizacion GGUF de 4 bits (ROCmFP4, 4,27 bits por peso de media) del modelo Qwen3.8-Flash-Next en su variante sin censura, publicada por el usuario kingjones777. El objetivo no es ofrecer un modelo nuevo, sino un artefacto ejecutable en hardware AMD: concreta­mente en el Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GiB de memoria unificada, donde el modelo completo cabe en una única maquina consumer con 94,4 GB de pesos.
+Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF es una cuantizacion en formato GGUF de 4 bits (ROCmFP4) del modelo Qwen3.8-Flash-Next en su variante sin censura (uncensored), publicada por el usuario kingjones777. El modelo base es Qwen3.8-Flash-Next de Qwen, y sobre el se han aplicado dos transformaciones: primero una variante uncensored de orcarouter, y despues una cuantizacion optimizada para GPUs AMD con arquitectura gfx1151 (Ryzen AI Max+ 395 / Strix Halo).
 
-El modelo tiene 176.943.899.520 parametros totales segun los metadatos del Hub y una arquitectura `qwen4exp` (termino usado por el autor del runtime), con capas recurrentes, mezcla de expertos, cabezales de prediccion multi-token y soporte multimodal via un `mmproj` BF16 de 0,91 GB. Requiere un fork especifico de llama.cpp (ROCmFPX de kingjones30) que introduce los tipos de tensor ROCmFP4 y la arquitectura `qwen4exp`: el llama.cpp oficial no carga estos ficheros.
+La relevancia de esta ficha radica en que se trata de una cuantizacion muy agresiva (4,27 bits por peso, 94,41 GB) disenada especificamente para correr modelos de gran tamano en hardware AMD integrado con memoria unificada de 128 GB. Incluye soporte multimodal (archivo mmproj en BF16), razonamiento con etiquetas think, tool calling y una ventana de contexto de 131.072 tokens. Es una opcion de investigacion para entornos con Strix Halo donde no se dispone de GPUs NVIDIA.
 
-Su relevancia es practica: demuestra inferencia de un modelo de ~177 mil millones de parametros en un chip AMD con memoria unificada, con cifras medidas de 2.171 tok/s de procesamiento de prompt (8.192 tokens) y 86,5 tok/s de generacion en condiciones concretas (Super Roc 0.22.8 y Lemonade 0.26.6), y publica limites claros sobre versiones de ROCm y compilacion.
+El acceso practico esta condicionado: no funciona con llama.cpp estandar, sino que requiere un fork especifico (kingjones30/ROCmFPX) que incorpora los tipos de tensor ROCmFP4 y la arquitectura qwen4exp, ademas de parches de correccion incluidos en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4exp (transformer con mezcla de expertos, capas recurrentes y cabezal de prediccion multi-token), multimodal con proyector `mmproj` |
-| Parametros totales | 176.943.899.520 (~177 mil millones) |
+| Arquitectura | qwen4exp (hibrida: capas de atencion, recurrentes/SSM y expertos mezclados, segun los descriptores del GGUF) |
+| Parametros totales | 176.943.899.520 (aprox. 176,9 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (cargado en la medicion publicada) |
-| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso, una escala por cada 32 pesos) para expertos, embeddings, atencion, capas recurrentes y feed-forward; Q6_K para el cabezal de salida; FP32 para routers y capas recurrentes; BF16 para el `mmproj` |
+| Longitud de contexto | 131.072 tokens (configurada en el ejemplo de despliegue) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso) para expertos, embeddings, atencion, capas recurrentes y feed-forward; Q6_K (6,56 bits) para la cabeza de salida; FP32 (32 bits) para routers y capas recurrentes; media ponderada 4,27 bits; mmproj en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en el Hub) |
-| Formato de pesos | GGUF (shards `Q4_0-ROCmFP4-FAST-00001-of-00003.gguf` y siguientes), mas `mmproj-...-BF16.gguf` |
-
-Precision declarada en la model card: 4,27 bits por peso de media, 94,41 GB totales. Desglose: 93,63 GB en ROCmFP4, 0,52 GB en Q6_K y 0,26 GB en FP32. Tamano del repositorio en el Hub: 95,3 GB.
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (sharded, 3 archivos, 95,3 GB totales en el repo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura identificada en los metadatos del runtime es `qwen4exp`. La model card enumera los componentes que la cuantizacion distingue: expertos (lo que confirma mezcla de expertos), embeddings de entrada, atencion, capas recurrentes, capas feed-forward y expertos compartidos. Tambien menciona un cabezal de prediccion multi-token (MTP) que puede usarse como drafter con `--spec-type draft-mtp`, una tecnica de decodificacion especulativa que acelera la generacion reutilizando predicciones del propio modelo. La coexistencia de atencion y capas recurrentes apunta a un diseno hibrido, pero la model card no detalla la proporcion ni el mecanismo exacto de atencion.
+La arquitectura declarada en el fork de runtime es qwen4exp, que combina capas de atencion, capas recurrentes (descritas en la model card como "recurrent layers") y expertos mezclados seleccionados por routers almacenados en FP32. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. El proceso conocido es el de cuantizacion: el modelo original Qwen3.8-Flash-Next paso por una variante uncensored (orcarouter/Qwen3.8-Flash-Next-Uncensored) y posteriormente por la cuantizacion ROCmFP4 con la receta FAST de kingjones777, orientada a GPUs AMD.
 
-No se publica informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre fases de ajuste como RLHF o DPO. El modelo deriva de `Qwen/Qwen3.8-Flash-Next` y de `orcarouter/Qwen3.8-Flash-Next-Uncensored`, y esta publicacion solo aplica cuantizacion (relacion `quantized`). La etiqueta "uncensored" indica un ajuste previo para eliminar rechazos, pero no se documenta el metodo de ese ajuste.
+La innovacion tecnica destacable es el formato ROCmFP4, un formato de 4 bits disenado para GPUs AMD que almacena un unico factor de escala por cada 32 pesos. Ademas, la model card menciona una cabeza de prediccion multi-token (MTP) utilizable con `--spec-type draft-mtp` para decodificacion especulativa, y soporte de "thinking mode" controlable por peticion mediante `chat_template_kwargs.enable_thinking`. La ejecucion requiere el fork kingjones30/ROCmFPX, que aporta los tipos de tensor ROCmFP4 y la arquitectura qwen4exp ausentes en llama.cpp estandar.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 131.072 tokens.
-- Modo de razonamiento activable por peticion mediante `chat_template_kwargs.enable_thinking` (la model card menciona etiquetas think, y el comando de ejemplo usa `--think off`).
-- Capacidades de vision: el repositorio incluye un proyector `mmproj` en BF16 de 0,91 GB y la tabla de mediciones registra "Vision: pass".
-- Soporte de tool calling: la medicion publicada reporta 7/8 aciertos tanto en modo `required` como en modo `auto`.
-- Agentes y razonamiento multi-paso: no documentado explicitamente, aunque la presencia de tool calling y MTP habilita flujos iterativos.
-- Decodificacion especulativa mediante el cabezal MTP del propio modelo (`--spec-type draft-mtp`), que requiere un parche concreto del fork.
-- Capacidades multilingues: no disponibles (no se enumeran idiomas).
-- Sistema de cache de prompt: la medicion muestra 6.961 tokens servidos de cache sobre un prompt de 6.986 tokens en el segundo turno.
+- Generacion de texto conversacional multi-turno con ventana de contexto de 131.072 tokens.
+- Razonamiento con modo thinking activable o desactivable por peticion (etiquetas think).
+- Tool calling y function calling (la model card reporta 7/8 aciertos en pruebas de llamadas a herramientas en modo "required" y "auto").
+- Capacidades de vision: la model card incluye un archivo mmproj en BF16 y reporta "Vision: pass" en sus mediciones.
+- Generacion de codigo (medida a 32,9 tok/s en la propia model card).
+- Soporte de agentes y razonamiento multi-paso mediante MTP y decodificacion especulativa (opcional).
+- Variante "uncensored": el modelo base fue modificado para reducir rechazos de contenido, orientado a investigacion.
+- Capacidades multilingues: no detalladas en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de ~177 mil millones de parametros en un Ryzen AI Max+ 395 de 128 GiB: el peso cuantizado en ROCmFP4 ocupa 94,4 GB y cabe en memoria unificada, lo que permite ejecutar en un solo equipo lo que normalmente exige un servidor con varias GPU.
-- Servidor de chat conversacional con contexto largo: con 131.072 tokens de ventana y cache de prompt efectiva (6.961 de 6.986 tokens reutilizados en el turno 2), es adecuado para asistencia tecnica con documentos extensos cargados una vez y consultas sucesivas.
-- Documentacion asistida con vision: el proyector BF16 permite pasar imagenes (capturas, diagramas, tablas escaneadas) al modelo junto al texto; util para extraer informacion de figuras en informes tecnicos.
-- Automatizacion con tool calling: los 7/8 aciertos en modo required y auto permiten usar el modelo como nodo decisional en agentes que invocan funciones locales, aunque con una tasa de fallo de 1/8 que obliga a validacion en produccion.
-- Replicacion y comparacion de cuantizaciones: el repositorio sirve como referencia reproducible para medir ROCmFP4 frente a otras recetas (la card contrasta con un build anterior que daba 33,76 tok/s de generacion frente a los 86,5 tok/s del servicio Super Roc).
-- Investigacion sobre modelos sin censura: el modelo base lleva el sufijo Uncensored y la etiqueta `research`, lo que encaja en estudios sobre robustez, red teaming y evaluacion de riesgos en modelos abiertos.
-- Evaluacion comparativa de runtimes en AMD: las cifras publicadas (ROCm 7.13 frente a ROCm 10.2, con ~8 % de diferencia en procesamiento de prompt: 1.909 frente a 2.062 tok/s) sirven para medir el impacto de la version de ROCm sobre el rendimiento real.
+- Investigacion en entornos sin GPUs NVIDIA: el modelo se ejecuta en APUs AMD Ryzen AI Max+ 395 (gfx1151) con 128 GB de memoria unificada, permitiendo experimentar con un modelo de ~177 B parametros en hardware de escritorio.
+- Asistencia conversacional con contexto largo: los 131.072 tokens de ventana permiten mantener conversaciones extensas o analizar documentos completos sin truncar; la model card reporta 1.909 tok/s de prompt processing en prompts de 14.400 a 22.200 tokens a traves de Lemonade.
+- Agentes con tool calling: el soporte de function calling (7/8 en las pruebas referidas) permite integrar el modelo en flujos de automatizacion con llamadas a APIs y ejecucion de acciones encadenadas.
+- Generacion de codigo local: con 32,9 tok/s de generacion de codigo en el hardware de referencia, es viable como asistente de programacion offline en un equipo AMD.
+- Analisis de imagenes y documentos escaneados: el archivo mmproj BF16 habilita entrada multimodal, util para extraer informacion de capturas, diagramas o PDFs renderizados.
+- Evaluacion de seguridad y sesgos en IA: al tratarse de una variante uncensored, resulta util como objeto de estudio para medir comportamientos de modelos sin filtros y disenar contramedidas.
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion proporcionada. Las unicas metricas publicadas son de rendimiento de inferencia y de capacidad funcional en Ryzen AI Max+ 395 (128 GB):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son mediciones de velocidad de inferencia en Ryzen AI Max+ 395:
 
-| Metrica | Valor | Contexto |
+| Metrica | Valor | Contexto de medicion |
 |---|---|---|
-| Prompt processing (8.192 tokens) | 2.171 tok/s | Super Roc 0.22.8, build STRIX_LEAN, ROCm 7.13 |
-| Prompt processing (2.048 tokens) | 2.063 tok/s | Super Roc 0.22.8 |
-| Prompt processing en Lemonade (prompts de 14.400 a 22.200 tokens) | 1.909 tok/s | Lemonade, build con ROCm 10.2, 2026-12-20 |
-| Generacion | 86,5 tok/s | Lemonade 0.26.6, mediana de tres primeras peticiones sin cache |
-| Generacion (Super Roc 0.20.2) | 33,76 tok/s | Medida anterior, 2026-11-24 |
-| Generacion de codigo (Super Roc 0.20.2) | 32,9 tok/s | Media de dos prompts de codigo |
+| Prompt processing (p8k) | 2.171 tok/s | Super Roc 0.22.8, ROCm 7.13, 8.192 tokens |
+| Prompt processing (p2k) | 2.063 tok/s | Super Roc 0.22.8, ROCm 7.13, 2.048 tokens |
+| Generacion | 86,5 tok/s | Lemonade 0.26.6, mediana de 3 peticiones, sin cache |
+| Prompt processing | 1.909 tok/s | Lemonade, prompts de 14.400-22.200 tokens |
+| Prompt p1k | 1.446,2 tok/s | Super Roc 0.20.2, 24-11-2026 |
+| Prompt p8k | 1.567,1 tok/s | Super Roc 0.20.2, 24-11-2026 |
+| Generacion (p1k) | 33,76 tok/s | Super Roc 0.20.2, 24-11-2026 |
+| Generacion (p8k) | 33,35 tok/s | Super Roc 0.20.2, 24-11-2026 |
+| Generacion de codigo | 32,9 tok/s | Super Roc 0.20.2, media de 2 prompts |
 | Tool calls (required / auto) | 7/8 / 7/8 | Super Roc 0.20.2 |
+| Cache turno 2 | 6.961 / 6.986 tokens cacheados | Super Roc 0.20.2 |
 | Tiempo de carga | 18 s | Super Roc 0.20.2 |
-| Vision | pass | Super Roc 0.20.2 |
 
-Advertencia de contexto: estas cifras no son comparables entre si porque corresponden a dos motores distintos (Super Roc y Lemonade), dos versiones del motor y dos compilaciones. La diferencia de generacion entre 33,76 tok/s y 86,5 tok/s esta registrada como tal, sin explicar el porque en la model card.
+Nota: las velocidades altas (86,5 tok/s y 2.171 tok/s) corresponden a la receta STRIX_LEAN con cabeza MTP; los archivos de este repositorio usan la receta FAST sobre los pesos uncensored, por lo que las cifras exactas pueden diferir ligeramente.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 94,4 GB de pesos en ROCmFP4, mas 0,91 GB del `mmproj` BF16 y la memoria del estado KV para 131.072 tokens (no cuantificada en la informacion disponible). El repositorio ocupa 95,3 GB.
-- Hardware de referencia: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GiB de memoria unificada. Es el chip para el que esta compilado y optimizado.
-- Otras GPUs AMD en preview: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) con el build "AMD Preview 1". No hay velocidades publicadas para esos chips.
-- GPU con menos memoria que el modelo: algunas capas pueden residir en memoria de sistema, con perdida de velocidad.
-- GPUs NVIDIA (A100, H100, RTX 4090): no disponibles. Los tipos de tensor ROCmFP4 son propios de AMD y el llama.cpp oficial no carga estos ficheros.
-- Compilacion obligatoria: fork `kingjones30/ROCmFPX` (rama `main`), con `-DGGML_HIP=ON -DGPU_TARGETS=gfx1151`, y aplicando los parches `qwen4exp-qsa-checkpoint-fix.patch` (siempre) y `qwen4exp-mtp-graph-fork.patch` (si se quiere `--spec-type draft-mtp`).
-- Version de ROCm: usar una compilacion con ROCm 7.13; con ROCm 10.2 el procesamiento de prompt cae alrededor de un 8 %.
-- Opciones de despliegue: `superroc serve` (motor propio para Strix Halo), Lemonade configurando `llamacpp.rocm_bin=/opt/superroc/lemonade`, o `llama-server` del fork anterior. No funciona con llama.cpp upstream, Ollama, vLLM ni TGI tal cual.
-- Latencia y throughput: los valores de la tabla de la seccion anterior, medidos con una peticion simultanea.
+- VRAM o memoria unificada estimada: 95,3 GB de repo (94,41 GB de pesos segun cabeceras del archivo mas el mmproj de 0,91 GB). En Ryzen AI Max+ 395 con 128 GB el modelo cabe completo.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151) es el objetivo principal y unico con velocidades publicadas. En modo preview funcionan tambien RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin cifras de rendimiento publicadas.
+- GPU consumer NVIDIA: no viable con llama.cpp estandar porque no soporta los tipos de tensor ROCmFP4; el formato esta disenado para AMD.
+- Despliegue: Super Roc (motor de inferencia local para Strix Halo), Lemonade (integracion con `lemonade config set llamacpp.rocm_bin`), y llama-server del fork kingjones30/ROCmFPX compilado con `-DGGML_HIP=ON -DGPU_TARGETS=gfx1151`.
+- Latencia y throughput: 86,5 tok/s de generacion y 2.171 tok/s de prompt processing en la mejor medicion; 33,76 tok/s y 1.446,2 tok/s en la medicion anterior con Super Roc 0.20.2. Con ROCm 10.2 el prompt processing baja aproximadamente un 8 %.
+- Requiere aplicar los parches incluidos `qwen4exp-qsa-checkpoint-fix.patch` (siempre) y `qwen4exp-mtp-graph-fork.patch` (si se usa `--spec-type draft-mtp`) antes de compilar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF (esta ficha) | 176.943.899.520 | 131.072 tokens | ROCmFP4 + Q6_K + FP32, GGUF | qwen-community-1.0 | Ryzen AI Max+ 395 / gfx1151, preview en RDNA 3 y 4 |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored (base sin cuantizar) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Otras cuantizaciones GGUF de la misma familia (p. ej. recetas distintas de la serie FAST) | ~177 mil millones | 131.072 tokens | GGUF con tipos estandar | qwen-community-1.0 | llama.cpp estandar |
-
-Para una comparacion con alternativas de igual tamano en la comunidad abierta (por ejemplo, otros modelos MoE de tres cifras de miles de millones) no hay datos de benchmarks en la informacion disponible que permitan establecer la comparacion.
+| Este modelo (ROCmFP4 FAST GGUF) | 176,9 mil millones | 131.072 tokens | qwen-community-1.0 | Hugging Face (GGUF) | 4,27 bits/peso, 94,41 GB, solo AMD via fork |
+| Qwen3.8-Flash-Next (original) | no disponible | no disponible | qwen-community-1.0 | Hugging Face | Modelo base sin cuantizar, pesos completos |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored | no disponible | no disponible | no disponible | Hugging Face | Modelo base intermedio, sin cuantizar |
+| Otras cuantizaciones GGUF del mismo modelo | no disponible | no disponible | qwen-community-1.0 | no disponible | Compatibles con llama.cpp estandar, sin ROCmFP4 |
 
 ## Limitaciones y advertencias
 
-- Dependencia critica de runtime: sin el fork `kingjones30/ROCmFPX` (tipos ROCmFP4 mas arquitectura `qwen4exp`) el modelo no carga. Es un riesgo de mantenimiento importante: el fork es de un tercero y la compatibilidad con futuras versiones de llama.cpp no esta garantizada.
-- Hardware muy restringido: la cuantizacion ROCmFP4 esta disenada para GPUs AMD. No hay soporte en NVIDIA ni en llama.cpp upstream, y las velocidades solo estan medidas en gfx1151.
-- Rendimiento dependiente de la version de ROCm: con ROCm 10.2 se pierde cerca de un 8 % en procesamiento de prompt. El propio autor recomienda fijar ROCm 7.13.
-- Inconsistencia en las cifras publicadas: 33,76 tok/s (Super Roc 0.20.2) frente a 86,5 tok/s (Lemonade 0.26.6) de generacion sin que la card explique la diferencia de entorno; hay que tratar estas cifras con cautela.
-- Modelo "Uncensored": el ajuste previo del modelo base esta orientado a eliminar rechazos, lo que aumenta el riesgo de generar contenido danino, legalmente problematico o sesgado sin filtros. Requiere moderacion adicional si se expone a usuarios.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad, tasas de alucinacion ni calibracion; el modelo integra un modo de razonamiento (etiquetas think) que puede consumir contexto y latencia si no se controla con `enable_thinking`.
-- Tool calling imperfecto: 7 de 8 llamadas correctas en las mediciones; un 12,5 % de fallos exige validacion y reintentos en produccion.
-- Idiomas no declarados: no hay lista de idiomas soportados, por lo que la cobertura multilingue es un riesgo a validar antes de usarlo en entornos no angloparlantes.
-- Licencia: `qwen-community-1.0` es una licencia "other" de la comunidad de Qwen; sus condiciones de uso comercial no se detallan en la informacion disponible y deben revisarse en el texto oficial antes de cualquier despliegue productivo.
-- Sin parametros activos publicados: al no conocerse los parametros activos del MoE, no se pueden calcular costes de inferencia ni requisitos minimos con precision.
-- Etiqueta de investigacion: los repositorios con `uncensored` y `research` no suelen estar pensados para uso productivo sin supervision.
+- Sesgos conocidos: al ser una variante uncensored, el modelo puede generar contenido que otros modelos rechazan; no se detallan los sesgos especificos ni el metodo de "descensurado" aplicado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; los modelos de gran tamano mantienen riesgo de alucinacion, agravado por la falta de filtros.
+- Limitaciones de contexto e idioma: el contexto util es de 131.072 tokens, pero el rendimiento degrada con prompts muy largos; los idiomas soportados no estan documentados.
+- Restricciones de licencia: la licencia qwen-community-1.0 es "other" y no se detallan las restricciones comerciales en la informacion disponible; es necesario revisar los terminos completos antes de uso en produccion.
+- Compatibilidad restringida: no funciona con llama.cpp estandar; requiere el fork kingjones30/ROCmFPX y los parches incluidos. La cuantizacion ROCmFP4 no es reconocida por las herramientas de Hugging Face, por lo que la etiqueta oficial del repo puede mostrar cifras distintas a las reales del archivo.
+- Hardware especifico: las velocidades publicadas solo aplican a gfx1151 (Ryzen AI Max+ 395). En otras GPUs AMD el soporte es "preview" y puede requerir volcar capas a memoria del sistema con fuerte caida de rendimiento.
+- Version de ROCm: con ROCm 10.2 el prompt processing baja aproximadamente un 8 % respecto a ROCm 7.13; se recomienda usando ROCm 7.13.
+- Mediciones no reproducidas por terceros: las cifras de rendimiento son del autor del modelo (kingjones777) y de sus propias builds.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF
-- Modelo base cuantizado: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Fork de llama.cpp requerido: https://github.com/kingjones30/ROCmFPX
-- Upstream ROCmFPX: https://github.com/charlie12345/ROCmFPX
-- Motor Super Roc: https://github.com/kingjones30/superroc
-- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Build de preview para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Incidencias de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4
-- Video de demostracion: https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF/resolve/main/media/qwen3.8-flash-next.mp4
+- Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF
+- Repositorio del fork de runtime: https://github.com/kingjones30/ROCmFPX
+- Repositorio upstream de ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Motor de inferencia Super Roc: https://github.com/kingjones30/superroc
+- Documentacion de integracion con Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Release de preview para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue para reportes de compatibilidad GPU: https://github.com/kingjones30/superroc/issues/4
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Variante uncensored intermedia: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored

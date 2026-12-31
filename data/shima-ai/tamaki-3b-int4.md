@@ -2,107 +2,112 @@
 
 ## Resumen
 
-Tamaki-3B-INT4 es la variante cuantizada a 4 bits del modelo de razonamiento Tamaki-3B v1.0, desarrollado por Shima AI a partir de Nanbeige/Nanbeige4.3-3B. Se distribuye como checkpoint NF4 de doble cuantización con computo en BF16 mediante bitsandbytes (3,43 GiB en disco y 3,47 GiB de VRAM), orientado a inferencia en GPU de consumo.
+Tamaki-3B v1.0 INT4 es la variante cuantizada en 4 bits del modelo de razonamiento Tamaki-3B v1.0, desarrollado por Shima AI. Deriva de Nanbeige4.3-3B (3B parametros) y aplica una arquitectura de cache KV comprimida basada en atencion de ventana deslizante (`W=4096, S=256`), comparticion de KV entre bucles y destilacion on-policy con GRPO, lo que reduce el KV cache a 512K de contexto de 24,75 GiB a 5,68 GiB en `q4_0`, un recorte de 4,4x.
 
-El modelo resuelve uno de los cuellos de botella del modelo base: la cache KV de 44 capas logicas en bucle. Tamaki reduce esa cache 4,4 veces (de 24,75 GiB a 5,68 GiB en q4_0 a 512K de contexto) combinando atencion de ventana deslizante (W=4096, S=256), comparticion de KV entre bucles y destilacion on-policy anti-colapso, seguida de LoRA-GRPO entrenado en una unica RTX 5060 Ti de 16 GB.
-
-Su relevancia actual radica en que acerca capacidades de razonamiento y contexto largo (evaluado hasta 128K) a hardware asequible, a costa de un rendimiento inferior al del modelo base completo, lo que lo posiciona en la frontera Pareto de modelos de razonamiento compactos de 3 a 4B.
+La relevancia de esta variante esta en la eficiencia de despliegue: cuantizada con NF4 double-quant de bitsandbytes y computo en BF16, ocupa 3,43 GiB en disco y 3,47 GiB de VRAM, lo que permite inferencia conversacional y de contexto largo en GPUs de consumo como una RTX 5060 Ti de 16 GB. El modelo esta orientado a razonamiento con modo thinking y contexto largo, y se distribuye bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion de ventana deslizante y comparticion de KV entre bucles (loop-KV sharing); configuracion `10G_loopshare_8KV` |
-| Parametros totales | No disponible de forma verificada; el recuento de parametros es sin verificar y no debe inferirse el tamano de pesos a partir de el |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | Hasta 512K segun la cache KV disenada; evaluado en inferencia real hasta 128K (RULER) |
-| Tipos de cuantizacion | INT4 / NF4 con doble cuantizacion y computo BF16 (bitsandbytes) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer con atencion de ventana deslizante híbrida y comparticion de KV entre bucles (loop-KV sharing); modelo base Nanbeige4.3-3B |
+| Parametros totales | 3B (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 128K verificado en RULER; arquitectura disenada con cache KV comprimida para 512K |
+| Tipos de cuantizacion | INT4 / NF4 4-bit con double-quant y computo en BF16 (bitsandbytes); variantes del proyecto: BF16, FP8, INT4, NVFP4 |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers, `trust_remote_code=True`) |
+| Formato de pesos | safetensors (requiere `transformers` con `trust_remote_code=True` y `bitsandbytes`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Nanbeige4.3-3B, un transformer de 44 capas logicas en bucle. Sobre esa base, Tamaki v1.0 aplica una cache KV híbrida con 10 slots globales unicos (`[1, 2, 6, 8, 9, 10, 11, 15, 38, 39]`), 23 slots de ventana deslizante (W=4096, S=256) y 11 slots compartidos entre bucles (`Loop 1 ← Loop 0`), lo que reduce el consumo de cache KV de 24,75 GiB a 5,68 GiB en q4_0 a 512K de contexto.
+El modelo parte de Nanbeige4.3-3B, con 44 capas logicas en bucle. La innovacion principal es la configuracion `10G_loopshare_8KV`: mantiene 10 slots globales de KV, 23 slots de ventana deslizante (`W=4096, S=256`) y 11 slots compartidos entre bucles (Loop 1 reutiliza KV de Loop 0), reduciendo el cache KV a 512K de contexto de 24,75 GiB (configuracion stock de 44 slots globales) a 5,68 GiB en `q4_0`. Los slots globales unicos son `[1, 2, 6, 8, 9, 10, 11, 15, 38, 39]`, con mapeo de comparticion entre bucles que enlaza, entre otros, `24←2`, `26←4` y `35←13`.
 
-El entrenamiento se estructura en tres fases. Las etapas 1 y 2 realizan autodestilacion offline y online a partir de una cache de profesor Top-32, produciendo la iteracion S2v2 (50/50 de validez JSON/XML, RULER 91,7%). La etapa 3A v2 aplica destilacion on-policy con 15M de tokens totales y receta anti-colapso: Teacher Top-K Local Support Matching (K=64), hibrido rKL/fKL (`fkl_weight=0.20`), `trunc_weight=0.0`, `unclosed_weight=0.25`, enmascarado de colas de repeticion y Muon con momento cero. La fase 3B ejecuta BF16 LoRA-GRPO (rango 32, 47,9M de parametros entrenables, `G=8`, `B=4`, secuencia 8208, 144 pasos y 6,01M de tokens de rollout), con pico de 14,1/16,3 GiB de VRAM en una RTX 5060 Ti.
+El entrenamiento se estructuro en tres fases: (1-2) autodestilacion offline y online con cache de profesor Top-32 sobre A100, obteniendo `S2v2` (91,7% en RULER); (3A v2) destilacion on-policy de 15M de tokens con receta anti-colapso que combina Teacher Top-K Local Support Matching (`K=64`), rKL/fKL hibrido (`fkl_weight=0.20`), `trunc_weight=0.0`, `unclosed_weight=0.25`, enmascarado de cola por repeticion y Muon sin momento; (3B) LoRA-GRPO en BF16 con rango 32 (`47,9M` parametros entrenables, `β=0.03`, `G=8`, `B=4`, longitud de secuencia 8208) ejecutado en 144 pasos sobre una unica RTX 5060 Ti de 16 GB, con pico de 14,1/16,3 GiB de VRAM.
 
 ## Capacidades
 
-- Generacion de texto conversacional con modo de razonamiento (thinking mode) y plantilla de chat aplicada con `apply_chat_template`.
-- Razonamiento matematico y cientifico de multiples pasos, evaluado en GPQA-Diamond y AIME 2026.
-- Contexto largo real: resultados RULER del 100,0% a 32K, 86,7% a 64K y 100,0% a 128K.
-- Destilacion y datos fuente de la familiaridad con salidas estructuradas JSON/XML (50/50 en S2v2).
-- Capacidades de codigo y uso de herramientas en roadmap (v1.1 plantea recompensas verificables de coding agentico y tool-use), no disponibles de forma consolidada en esta version.
-- Multilingue limitado al ingles.
+- Generacion de texto y razonamiento en modo thinking, con parametros recomendados `T=0.6`, `top_p=0.95`, `top_k=20`.
+- Razonamiento matematico y cientifico de competicion (evaluado en AIME 2026 y GPQA-Diamond).
+- Contexto largo con recuperacion fiable hasta 128K (95,6% global en RULER sobre `multi_needle`, `var_tracking` y `frequent_key`).
+- Formato conversacional (chat template via `apply_chat_template`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: cache KV comprimida de 4,4x que habilita contexto largo en GPU de consumo; variante INT4 pensada para despliegue con poca VRAM.
 
 ## Casos de uso
 
-- Analisis de documentos extensos en una sola pasada: el modelo mantiene 128K de contexto funcional (100% en RULER 128K) y reduce la cache KV 4,4 veces, lo que permite procesar novelas, informes o expedientes en una RTX 5060 Ti de 16 GB sin fragmentar la entrada.
-- Agente de investigacion con multiples iteraciones: los slots de ventana deslizante y comparticion entre bucles mantienen el contexto de trabajo en conversaciones largas, adecuado para pipelines con encadenamiento de pasos y memoria de largo plazo.
-- Generacion y validacion de salidas estructuradas JSON/XML: la muestra de destilacion reporta un 50/50 de validez en ambos formatos, util para extraccion de campos y respuestas de API.
-- Asistente de resolucion de problemas matematicos y cientificos en local: el thinking mode con T=0.6, top_p=0.95 y top_k=20 obtiene 66,67% en AIME 2026 y 69,53% en GPQA-Diamond sobre respuestas completadas, util para tutorizacion offline sin nube.
-- Prototipado en estaciones de trabajo con GPU de consumo: requiere solo 3,47 GiB de VRAM para los pesos cuantizados NF4 mas la cache KV, por lo que cabe en tarjetas de 8 GB junto con contexto medio.
-- Evaluacion de tecnicas de compresion de cache KV en investigacion: la configuracion `10G_loopshare_8KV` con slots documentados sirve como referencia reproducible para estudiar comparticion de KV en modelos en bucle.
-- Sumarizacion de trazas largas y logs: el preset de contexto largo y la cache reducida permiten procesar trazas de sistemas sin troceado agresivo.
+- Analisis de documentos extensos en GPU de consumo: con 3,47 GiB de VRAM y contexto verificado hasta 128K, puede ejecutarse en una RTX 5060 Ti de 16 GB para resumir o responder preguntas sobre contratos, informes o repositorios largos sin servicios en la nube.
+- Razonamiento matematico asistido en local: el modo thinking y los entrenamientos GRPO/destilacion lo hacen adecuado para resolver problemas de tipo competicion en entornos sin conexion, aceptando truncamientos en presupuestos muy cortos.
+- Prototipado rapido de chatbots conversacionales en ingles: su formato conversacional y su baja huella de VRAM permiten desplegar un asistente multi-turno en una unica GPU de consumo.
+- Evaluacion e investigacion de tecnicas de compresion de KV cache: la configuracion `10G_loopshare_8KV` y las metricas RULER publicadas lo convierten en un banco de pruebas reproducible para estudiar comparticion de KV entre bucles y atencion deslizante.
+- Fine-tuning ligero en hardware modesto: el autor demostro LoRA-GRPO en una RTX 5060 Ti de 16 GB, por lo que el modelo sirve como punto de partida para ajustes de dominio con LoRA de rango bajo en ingles.
+- Extraccion de informacion en contextos largos: las tareas RULER (`multi_needle`, `var_tracking`, `frequent_key`) indican buen desempeno recuperando datos clave en secuencias de 32K a 128K, util para pipelines de extraccion sobre expedientes o logs extensos.
+- Comparativa de cuantizaciones en produccion: al existir variantes BF16, FP8, INT4 y NVFP4 del mismo modelo, puede usarse para medir el compromiso entre precision y rendimiento en despliegues reales.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (modo thinking, T=0.6, top_p=0.95, top_k=20, con topes estrictos de finalizacion: GPQA-198 a 16K y AIME-30 a 48K):
+Resultados de razonamiento (comparados con modelos base y de tamano similar, segun la model card):
 
-| Modelo | Parametros | KV @ 512K (q4_0) | GPQA-Diamond | AIME 2026 | RULER (32K / 64K / 128K) |
-|---|---:|---:|---:|---:|---:|
-| Nanbeige4.3-3B (base) | 3B | 24,75 GiB (44G) | 89,40% | 95,08% | No disponible |
-| Spark X2.6-4B | 4B | No disponible | 77,10% | 89,30% | No disponible |
-| MiniCPM5-2B | 2B | No disponible | 70,20% | 86,50% | No disponible |
-| Qwen3-4B-Thinking-2507 | 4B | No disponible | 65,80% | 81,30% (AIME25) | No disponible |
-| LFM3-1.7B | 1,7B | No disponible | 63,37% | 68,33% | No disponible |
-| Tamaki-3B v1.0 (raw, con topes) | 3B | 5,68 GiB (10G) | 57,07% (113/198 a 16K) | 33,33% (10/30 a 48K) | 100,0% / 86,7% / 100,0% (media 95,6%) |
-| Tamaki-3B v1.0 (solo finalizadas) | 3B | 5,68 GiB (10G) | 69,53% (89/128; 35,4% truncados) | 66,67% (10/15; 50,0% truncados) | 100,0% / 86,7% / 100,0% (media 95,6%) |
+| Modelo | Parametros | KV @ 512K (`q4_0`) | GPQA-Diamond | AIME 2026 |
+|---|---:|---:|---:|---:|
+| Nanbeige4.3-3B (base) | 3B | 24,75 GiB (44G) | 89,40% | 95,08% |
+| Spark X2.6-4B | 4B | no disponible | 77,10% | 89,30% |
+| MiniCPM5-2B | 2B | no disponible | 70,20% | 86,50% |
+| Qwen3-4B-Thinking-2507 | 4B | no disponible | 65,80% | 81,30% (AIME25) |
+| LFM3-1.7B | 1,7B | no disponible | 63,37% | 68,33% |
+| Tamaki-3B v1.0 (raw, con topes estrictos) | 3B | 5,68 GiB (10G) | 57,07% (113/198 @16K) | 33,33% (10/30 @48K) |
+| Tamaki-3B v1.0 (solo completados) | 3B | 5,68 GiB (10G) | 69,53% (89/128; 35,4% trunc) | 66,67% (10/15; 50,0% trunc) |
 
-Notas de los resultados: RULER se evaluo a longitudes tokenizadas reales de 32.768, 65.536 y 131.072 con 5 ensayos por tarea (43/45 = 95,6%); la version de 128K corrio en BF16 completo en una RTX 5060 Ti de 16 GB. En un seguimiento parcial de AIME a 128K sobre 7 items truncados, un item (indice 5) se resolvio en 4.001 tokens, mientras que ninguno de los 6 restantes por encima de 48K recupero la respuesta correcta.
+Progresion en RULER de contexto largo (tres tareas, exact-length):
 
-Velocidad de decodificacion local reportada en la model card (RTX 5060 Ti 16 GB, BF16, 512 prompt + 256 generacion): B=1 con 26,8 tok/s y 8,37 GiB; B=4 con 93,7 tok/s y 10,08 GiB; B=8 con 163,6 tok/s y 12,39 GiB. Estas cifras corresponden al modelo en BF16, no a la variante INT4.
+| Version | 32K | 64K | 128K | Global |
+|---|---:|---:|---:|---:|
+| Preview (`S1 step_1600`) | no disponible | no disponible | 58,3% ± 14,2% (7/12) | 58,3% ± 14,2% |
+| `S2v2` (destilacion online) | 100,0% ± 0,0% (6/6) | 83,3% ± 15,2% (5/6) | 100,0% ± 0,0% (6/6) | 94,4% ± 5,4% |
+| `S3v2 12M` | 100,0% ± 0,0% (15/15) | 80,0% ± 10,3% (12/15) | no disponible | 90,0% ± 5,5% (27/30) |
+| Tamaki-3B v1.0 | 100,0% ± 0,0% (15/15) | 86,7% ± 8,8% (13/15) | 100,0% ± 0,0% (15/15) | 95,6% ± 3,1% (43/45) |
+
+Velocidad de decodificacion en una RTX 5060 Ti de 16 GB (BF16, 512p+256g): B=1 con 26,8 tok/s (8,37 GiB), B=4 con 93,7 tok/s (10,08 GiB) y B=8 con 163,6 tok/s (12,39 GiB). No se publican cifras especificas de throughput para la variante INT4.
 
 ## Requisitos de hardware
 
-- Pesos de la variante INT4: 3,43 GiB en disco y 3,47 GiB de VRAM, segun la model card; la VRAM total sera pesos mas cache KV mas overhead del framework.
-- Cache KV: 5,68 GiB en q4_0 a 512K de contexto con la configuracion `10G_loopshare_8KV`.
-- GPU recomendadas: cualquier GPU con bitsandbytes y BF16; en inferencia BF16 la model card documenta una RTX 5060 Ti de 16 GB con un pico de 13,26 GiB para B=1 y 128K.
-- Consumo en GPU de consumo: la variante INT4 cabe en tarjetas de 8 GB para contexto medio y en 16 GB con contexto largo; el entrenamiento LoRA-GRPO del modelo base se realizo con pico de 14,1/16,3 GiB en una RTX 5060 Ti.
-- Opciones de despliegue: transformers con `bitsandbytes` y `accelerate` (quickstart oficial); las conversiones GGUF, Ollama y vLLM no se documentan en la informacion disponible.
-- Rendimiento: 26,8 tok/s (B=1), 93,7 tok/s (B=4) y 163,6 tok/s (B=8) con BF16 en RTX 5060 Ti; no hay cifras de throughput específicas para INT4.
+- VRAM de la variante INT4: 3,47 GiB segun la model card (3,43 GiB en disco); la variante BF16 requiere 8,37 GiB para B=1 y hasta 12,39 GiB con B=8.
+- GPU de consumo: cabe holgadamente en GPUs de 8 GB o superiores; validada en RTX 5060 Ti de 16 GB, donde el entrenamiento LoRA-GRPO pico a 14,1/16,3 GiB.
+- Inferencia de contexto largo: 128K completo en BF16 cabe en una RTX 5060 Ti de 16 GB con 13,26 GiB de pico de VRAM.
+- GPUs de centro de datos: no se publican datos especificos para A100/H100 con esta variante.
+- Despliegue: la model card solo documenta `transformers` con `bitsandbytes` y `accelerate` (`trust_remote_code=True`); no se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para INT4; para BF16, 26,8 tok/s con B=1 en RTX 5060 Ti.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Tamaki-3B-INT4 | Nanbeige4.3-3B (base) | Qwen3-4B-Thinking-2507 | Spark X2.6-4B |
-|---|---|---|---|---|
-| Parametros | 3B | 3B | 4B | 4B |
-| Contexto | Hasta 512K (RULER hasta 128K) | 44 capas logicas, contexto largo | No disponible | No disponible |
-| Cache KV @ 512K | 5,68 GiB (10G) | 24,75 GiB (44G) | No disponible | No disponible |
-| GPQA-Diamond | 57,07% (raw) / 69,53% (finalizadas) | 89,40% | 65,80% | 77,10% |
-| AIME | 33,33% raw / 66,67% finalizadas (2026) | 95,08% | 81,30% (AIME25) | 89,30% |
-| Cuantizacion | INT4 / NF4 disponible | No disponible | No disponible | No disponible |
-| Licencia | Apache-2.0 | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tamaki-3B v1.0 INT4 | 3B | 128K verificado; diseno para 512K | RULER global 95,6%; GPQA 57,07% raw / 69,53% completados | Apache-2.0 | Hugging Face (INT4, BF16, FP8, NVFP4) |
+| Tamaki-3B v1.0 BF16 | 3B | Igual | Mismos resultados con mayor precision | Apache-2.0 | Hugging Face |
+| Nanbeige4.3-3B (base) | 3B | Igual | GPQA 89,40%, AIME 95,08% | Segun su model card | Hugging Face |
+| Qwen3-4B-Thinking-2507 | 4B | no disponible | GPQA 65,80%, AIME25 81,30% | Segun su model card | Hugging Face |
+| MiniCPM5-2B | 2B | no disponible | GPQA 70,20%, AIME 86,50% | Segun su model card | Hugging Face |
 
-Tamaki prioriza la eficiencia de cache KV (4,4 veces menor que su modelo base) y el rendimiento en contexto largo, sacrificando puntuacion en GPQA y AIME frente al Nanbeige4.3-3B sin comprimir.
+La ventaja diferencial de Tamaki INT4 es la huella de VRAM (3,47 GiB) y la compresion de KV cache, a costa de una caida significativa en GPQA y AIME frente al base Nanbeige y a modelos como Qwen3-4B-Thinking-2507.
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente que no reclama paridad con el modelo base de 44 capas logicas; el rendimiento bruto en razonamiento es inferior.
-- Truncamiento elevado con topes estrictos: 35,4% en GPQA-198 a 16K y 50,0% en AIME-30 a 48K, lo que hunde las puntuaciones "raw".
-- Los benchmarks de la model card corresponden al modelo en BF16; no se documentan evaluaciones especificas de esta variante INT4, por lo que el impacto de la cuantizacion a 4 bits en calidad no esta cuantificado.
-- Solo idioma ingles; no se reportan capacidades multilingues.
-- Requiere `trust_remote_code=True` y `bitsandbytes`, con el riesgo de seguridad y portabilidad que implican las dependencias de codigo personalizado.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar la licencia del modelo base Nanbeige4.3-3B al redistribuir derivados.
-- Riesgo de alucinacion no medido en la informacion disponible; los resultados de AIME con respuestas truncadas sugieren inconsistencias en cadenas de razonamiento largas.
-- Comunidad y ecosistema muy reducidos: 11 descargas y 0 likes en el momento de la consulta, con fecha de creacion el 24 de diciembre de 2026.
+- La cuantizacion INT4 degrada la precision frente a BF16; ademas, solo se documentan benchmarks de nanbeige y de la version BF16, no evaluaciones especificas de esta variante cuantizada.
+- El rendimiento en razonamiento es notablemente inferior al base: 57,07% en GPQA-Diamond y 33,33% en AIME 2026 con topes estrictos; con solo completados sube a 69,53% y 66,67%, pero con un 35,4% y un 50,0% de truncamientos respectivamente.
+- Riesgo de truncamiento de trazas largas: en AIME @48K se truncan la mitad de las respuestas; en seguimiento @128K solo 1 de 7 elementos truncados se recupero.
+- Solo soporta ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
+- Riesgo de colapso en destilacion debidamente mitigado segun la model card (receta anti-colapso), pero sin evaluaciones independientes publicadas.
+- Licencia Apache-2.0 permite uso comercial; sin embargo, requiere `trust_remote_code=True` y `bitsandbytes`, lo que implica revisar el codigo remoto antes de produccion.
+- El texto de la model card no detalla sesgos conocidos; no hay informacion disponible al respecto.
+- El recuento de parametros no esta verificado y el tamano del repo (7,4 GB) incluye artefactos adicionales al peso INT4; no debe inferirse VRAM del tamano del repo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shima-ai/Tamaki-3B-INT4
-- Variante BF16: https://huggingface.co/shima-ai/Tamaki-3B
+- Modelo INT4 en Hugging Face: https://huggingface.co/shima-ai/Tamaki-3B-INT4
+- Modelo base BF16: https://huggingface.co/shima-ai/Tamaki-3B
 - Variante FP8: https://huggingface.co/shima-ai/Tamaki-3B-FP8
 - Variante NVFP4: https://huggingface.co/shima-ai/Tamaki-3B-NVFP4
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Modelo de referencia: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+- Modelo original Nanbeige: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Modelo de comparacion Qwen3: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507

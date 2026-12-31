@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-oQ2.7e-mtp es una cuantización de 2 bits del modelo de lenguaje de mezcla de expertos (MoE) Ornith-1.5-35B-A3B, desarrollado por Ornith AI. Este modelo base activa aproximadamente 3 mil millones de parámetros por token, a pesar de tener 35 mil millones en total, y está diseñado específicamente para tareas de codificación y agénticas. La versión cuantizada, publicada por el usuario dotyerts, utiliza la librería oMLX (oQ) para comprimir los pesos a 2 bits con un grupo de tamaño 64, reduciendo el peso total a 15,3 GB y permitiendo su ejecución en hardware con memoria limitada.
+Ornith-1.5-35B-A3B-oQ2.7e-mtp es una cuantización en formato MLX del modelo base ornith-ai/Ornith-1.5-35B-A3B, publicada por el usuario dotyerts. Se trata de una versión de precisión mixta de 2 bits (con tamaño de grupo 64) generada con la herramienta oQ de oMLX v0.6.3rc2, pensada para ejecutar el modelo en equipos Apple Silicon (Macs) mediante la librería MLX. El autor del modelo original es ornith-ai y la licencia declarada es MIT.
 
-El modelo se enmarca en la familia Ornith-1.5, que introduce un enfoque de auto-mejora (self-scaffolding y self-improvement): el modelo propone nuevas tareas, genera andamiajes específicos y produce soluciones para entrenamiento por refuerzo. Aunque la cuantización a 2 bits puede degradar ligeramente la calidad de las respuestas, mantiene la capacidad de ejecutar el modelo en GPUs de consumo y en Apple Silicon mediante MLX. Es relevante para desarrolladores que buscan un modelo de codificación y agente de código abierto, compacto y ejecutable localmente, con un rendimiento que según los benchmarks supera a modelos densos más grandes como Gemma 4-31B.
+El modelo base pertenece a la familia qwen3_5_moe y, por su nomenclatura, emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 35B de parámetros totales y unos 3B activos por token, aunque los metadatos del repositorio cuantizado no verifican el recuento de parámetros. El sufijo "mtp" sugiere soporte de predicción multitoken (multi-token prediction), si bien la model card no detalla su implementación.
 
-## Especificaciones técnicas
+Su relevancia radica en la disponibilidad de una versión cuantizada de un modelo MoE de 35B con un peso de repositorio de 15,3 GB, que permite ejecutar un modelo de esta escala en memoria unificada de Mac con hardware de consumo, a costa de una cuantización agresiva a 2 bits. No obstante, el repositorio es reciente (creado en agosto de 2026), tiene un uso muy bajo (37 descargas, 0 likes) y carece de documentación sobre idiomas, contexto o benchmarks.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (MoE basada en Qwen 3.5) |
-| Parámetros totales | 35B (según nombre); 4.611.898.288 (según safetensors) |
-| Parámetros activos | ~3B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 2 bits (oQ2.7e-mtp), grupo de 64, precisión mixta |
-| Idiomas soportados | no disponible (se presume multilingüe, sin confirmar) |
-| Licencia | no disponible |
+| Arquitectura | qwen3_5_moe (mezcla de expertos, Metadatos del repositorio) |
+| Parametros totales | No disponible (el recuento no esta verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 2 bits, precision mixta, grupo de 64 (oQ / oMLX) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
 | Formato de pesos | MLX safetensors |
-
-Nota: La discrepancia entre los parámetros totales del nombre (35B) y los almacenados en los safetensors (4.6B) sugiere que el repositorio contiene solo los pesos cuantizados de los expertos activos, o que la cuantización a 2 bits ha reducido el número de parámetros almacenados. El tamaño del repositorio es de 15,3 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-35B-A3B utiliza una arquitectura de mezcla de expertos (MoE) de tipo `qwen3_5_moe`, similar a la familia Qwen 3.5, pero adaptada con el enfoque de auto-mejora de Ornith AI. En esta arquitectura, solo se activan aproximadamente 3B parámetros por token, lo que reduce el coste computacional en comparación con un modelo denso de 35B. El entrenamiento se basa en el framework de auto-scaffolding introducido en Ornith-1.0 y ampliado en la versión 1.5: el modelo genera sus propias tareas, construye andajes (scaffolds) específicos y produce soluciones que se utilizan para aprendizaje por refuerzo (RL), creando un ciclo continuo de auto-mejora.
+La model card indica que el modelo base es de tipo qwen3_5_moe, una arquitectura de mezcla de expertos (MoE) del linaje Qwen 3.5. Esto implica que, por cada token, solo se activa un subconjunto de los expertos del modelo, lo que reduce el coste computacional por token frente a un transformer denso de 35B parametros. El nombre del repositorio incluye el sufijo "mtp", compatible con decodificacion mediante prediccion multitoken (multi-token prediction), aunque la model card no detalla como se entrena ni aplica esta tecnica.
 
-La cuantización oQ (oMLX v0.6.3rc2) aplica una compresión mixta de 2 bits con un grupo de 64, y el sufijo `mtp` sugiere la inclusión de decodificación multi-token (multi-token prediction). No se dispone de detalles sobre el conjunto de datos de entrenamiento ni el número de tokens utilizados, pero el modelo base está optimizado para tareas de codificación y agentes, como indican los benchmarks publicados.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO. Asimismo, se desconoce si hubo entrenamiento con datos multilingues o de codigo. La unica innovacion tecnica documentada es el proceso de cuantizacion: la herramienta oQ de oMLX v0.6.3rc2 aplica una cuantizacion mixta de 2 bits con tamaño de grupo 64 y produce pesos en el formato MLX safetensors, optimizado para la libreria MLX de Apple.
 
 ## Capacidades
 
-- Generación de texto y código de alta calidad, con especialización en tareas de programación y agentes.
-- Soporte de razonamiento multi-paso y uso de herramientas (tool calling), aunque no se especifica explícitamente en la información disponible.
-- Capacidad de actuación como agente autónomo: el modelo puede proponer tareas, generar andajes y ejecutar soluciones, según el enfoque de auto-mejora.
-- Multilingüe probable, pero no confirmado en la documentación.
-- Cuantización de 2 bits que permite ejecución en dispositivos con memoria limitada, incluidos Apple Silicon mediante MLX.
-- Compatible con el formato MLX safetensors, lo que facilita su uso con la librería oMLX.
+- Generacion de texto y razonamiento: capacidades heredadas del modelo base Qwen 3.5 MoE, sin detalle especifico en la model card.
+- Generacion de codigo y matematicas: previsible por el linaje Qwen 3.5, aunque no esta confirmado en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la documentacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el repositorio no lista idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Ejecucion en Apple Silicon mediante MLX: confirmada por la libreria del repositorio.
+- Decodificacion especulativa multitoken: sugerida por el sufijo "mtp" del nombre, sin documentacion adicional.
 
 ## Casos de uso
 
-- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para generar o completar código, con soporte de tool calling y razonamiento multi-paso. Su tamaño cuantizado lo hace viable en servidores con una sola GPU de 16 GB.
-- Agente de desarrollo autónomo: gracias a su entrenamiento en auto-scaffolding, puede descomponer tareas complejas en subtareas, generar soluciones y ejecutarlas, útil en entornos de desarrollo asistido.
-- Asistente de programación en local: para desarrolladores que deseen ejecutar un modelo de codificación sin conexión, en portátiles con Apple Silicon o GPUs de consumo (16 GB VRAM), con una calidad comparable a modelos más grandes.
-- Aprendizaje por refuerzo en investigación: el modelo base está diseñado para auto-mejora, por lo que puede ser utilizado en experimentos de RL y generación de datos sintéticos.
-- Automatización de tareas de agente: el modelo puede gestionar flujos de trabajo que requieren múltiples pasos, como navegación web, ejecución de comandos o integración con APIs, gracias a su capacidad de razonamiento y uso de herramientas.
-- Prototipado rápido de aplicaciones de IA: al ser ligero (15,3 GB) y ejecutable en MLX, es adecuado para prototipos en Apple Silicon, reduciendo la latencia de despliegue en entornos de desarrollo.
+- Inferencia local en Macs con Apple Silicon: la version MLX de 2 bits reduce el peso a 15,3 GB, lo que hace viable cargar un MoE de 35B en memoria unificada de un Mac Studio o MacBook Pro de gama alta para tareas de generacion de texto sin conexion a la nube.
+- Prototipado de aplicaciones con MLX: desarrolladores que construyen pipelines con la libreria MLX pueden integrar esta version para pruebas de rendimiento y calidad en el ecosistema Apple antes de desplegar el modelo base completo.
+- Pruebas de compresion de modelos: este repositorio sirve como referencia de cuantizacion mixta de 2 bits con oQ, permitiendo comparar la degradacion de calidad frente al modelo base de mayor precision.
+- Evaluacion de modelos MoE en memoria limitada: para investigadores que quieren validar el comportamiento de un modelo qwen3_5_moe bajo una compresion agresiva, este checkpoint permite medir calidad de razonamiento y coherencia con 15,3 GB de peso.
+- Desarrollo de herramientas compatibles con MLX: integradores que necesitan un modelo grande de prueba para validar el soporte de formatos MLX safetensors, tokenizadores y carga de pesos en aplicaciones propias.
+- Análisis de decodificacion multitoken: la nomenclatura "mtp" permite usar el checkpoint para experimentar con tecnicas de prediccion multitoken en MLX, aunque no se documenta su configuracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks detallados en la información disponible. Sin embargo, la documentación del modelo original indica que Ornith-1.5-35B-A3B supera a Qwen 3.6-35B en todos los benchmarks de codificación y agentes, y también supera a modelos densos como Gemma 4-31B y Muse Glimmer-30B. No se proporcionan valores numéricos concretos en las fuentes consultadas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamaño del repositorio es de 15,3 GB, por lo que se recomienda al menos 16 GB de VRAM para cargar el modelo completo en memoria.
-- GPUs recomendadas: NVIDIA RTX 4080/4090 (16-24 GB), RTX 3080/3090 (10-24 GB), o GPUs de centro de datos con más memoria. También compatible con Apple Silicon (M1 Pro/Max o superiores) mediante MLX.
-- Consumer GPUs: puede caber en una RTX 4090 (24 GB) o RTX 4080 (16 GB) con cuantización adicional, pero se recomienda verificar el uso de memoria.
-- Opciones de despliegue: MLX (Apple Silicon), oMLX (para cuantización), y potencialmente conversión a GGUF para llama.cpp si se desea ejecución en CPU/GPU genérica.
-- Latencia y throughput: no disponible, pero se espera que la cuantización de 2 bits aumente la velocidad de inferencia en comparación con el modelo original, a costa de una posible pérdida de calidad.
+- VRAM/memoria estimada para inferencia: el repositorio ocupa 15,3 GB de pesos en 2 bits; a esta cifra hay que sumar el espacio de contexto y la memoria de trabajo de MLX. No se proporciona una estimacion oficial.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente para cargar los pesos (el formato MLX esta disenado para GPUs de Apple; no se documenta soporte en NVIDIA).
+- Cabe en GPU de consumo: si, en Macs de gama alta con memoria unificada; la cifra concreta de memoria no esta disponible.
+- Opciones de despliegue: libreria MLX; no se documenta vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato/Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B (base) | 35B | ~3B | no disponible | no disponible | safetensors |
-| Qwen 3.6-35B | ~35B | no disponible | no disponible | no disponible | safetensors |
-| Gemma 4-31B | ~31B | 31B | no disponible | no disponible | safetensors |
-| Muse Glimmer-30B | ~30B | 30B | no disponible | no disponible | safetensors |
+| dotyerts/Ornith-1.5-35B-A3B-oQ2.7e-mtp | No verificado (~35B nominales) | No disponible | No disponible | MIT | MLX safetensors, 2 bits, 15,3 GB |
+| ornith-ai/Ornith-1.5-35B-A3B | No disponible | No disponible | No disponible | MIT (según model card) | Modelo base, precision sin cuantizar |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información completa sobre los modelos comparados; los datos se basan en la documentación de Ornith AI, que indica que Ornith supera a estos modelos en benchmarks de codificación y agentes.
+La unica comparacion disponible es con el modelo base ornith-ai/Ornith-1.5-35B-A3B, del que esta version es una cuantizacion MLX de 2 bits con licencia MIT. No se dispone de datos de otros modelos de la misma categoria para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica si el modelo es de código abierto ni si permite uso comercial; se recomienda contactar con el autor antes de usarlo en producción.
-- Cuantización de 2 bits: puede degradar la calidad de las salidas en comparación con la versión original, especialmente en tareas de razonamiento complejo o matemáticas.
-- Sesgos y alucinaciones: no se han documentado sesgos específicos, pero el modelo puede presentar alucinaciones, como cualquier LLM, especialmente en tareas no relacionadas con codificación.
-- Contexto limitado: no se especifica la longitud de contexto, por lo que puede ser inferior a modelos de la competencia.
-- Falta de soporte de la comunidad: el modelo tiene 0 descargas y 0 likes, lo que indica que es una publicación reciente sin validación externa.
-- Dependencia de la librería oMLX: la cuantización requiere el uso de oMLX, lo que puede limitar su integración en otros frameworks (como vLLM o TGI).
+- Sesgos conocidos: no disponibles; al ser una cuantizacion del modelo base, hereda los sesgos de este, que no estan documentados en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; la cuantizacion agresiva de 2 bits puede incrementar la degradacion de la calidad respecto al modelo base.
+- Limitaciones de contexto e idioma: no disponibles; el repositorio no especifica ventana de contexto ni idiomas soportados.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion.
+- Recuento de parametros no verificado: la etiqueta del repositorio lo indica explicitamente, por lo que no debe usarse para estimar tamaño de pesos o VRAM.
+- Soporte limitado: el formato MLX esta orientado a Apple Silicon; no se documenta compatibilidad con plataformas CUDA.
+- Uso reducido: 37 descargas y 0 likes; sin validaciones independientes publicadas.
+- Sin pipeline de inferencia definido: el campo "pipeline" del repositorio es no disponible.
+- La documentacion carece de informacion sobre configuracion de "mtp", por lo que no puede asumirse que la decodificacion multitoken este activa o configurada de forma estandar.
 
 ## Enlaces
 
-- Modelo cuantizado en Hugging Face: https://huggingface.co/dotyerts/Ornith-1.5-35B-A3B-oQ2.7e-mtp
-- Modelo original en Hugging Face: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Modelo en ModelScope: https://www.modelscope.cn/models/ornith-ai/Ornith-1.5-35B-A3B
-- Página oficial de Ornith AI: https://ornith.ai/ornith_1_5.html
-- Guía de Ornith AI (VRAM, benchmarks, setup): https://ornith.online/
+- Hugging Face: https://huggingface.co/dotyerts/Ornith-1.5-35B-A3B-oQ2.7e-mtp
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

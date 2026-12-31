@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Petroleum Engineering Specialist (Demo) es un modelo de lenguaje especializado en ingenieria de petroleo publicado por ambitionmagician (Dr. Brent Allen Jensen, Radical Blueprinting Research) el 19 de diciembre de 2026. Se trata de un fine-tune del modelo base HuggingFaceTB/SmolLM3-3B (3.075.098.624 parametros) al que se ha fusionado un adaptador especializado y que se distribuye unicamente en formato GGUF cuantizado Q4_K_M, con un tamano de repositorio de 1,9 GB.
+Modelo especializado en ingenieria de petroleo publicado por el usuario ambitionmagician bajo el paraguas de "Dr. Brent Allen Jensen, independent researcher, Radical Blueprinting Research". Se trata de un ajuste fino (adapter fusionado) del modelo base HuggingFaceTB/SmolLM3-3B, distribuido unicamente en formato GGUF cuantizado Q4_K_M, con un enfoque declarado de asistente de estudio y referencia para conceptos de reservorios, perforacion y produccion.
 
-El modelo esta disenado para responder preguntas directas sobre comportamiento de reservorios, estrategias de perforacion y fundamentos de produccion, con el objetivo de funcionar localmente en hardware convencional sin servicios en la nube ni registro de cuentas. Su relevancia practica radica en que permite consulta offline en campo y estudio de curvas de declinacion, informes de pozos y discusiones del sector energetico en equipos con recursos limitados.
+El modelo se presenta como una "demo gratuita" orientada a ejecucion local y sin conexion, con instrucciones para lanzarlo mediante Ollama o cualquier runner compatible con llama.cpp. Su relevancia practica es limitada pero concreta: ofrece un asistente de dominio muy nichado que cabe en hardware domestico (1,9 GB de pesos) y funciona sin servicios en la nube.
 
-El autor lo presenta explicitamente como una edicion demo complementaria, con una licencia Apache-2.0 permisiva y un unico idioma soportado, el ingles. El modelo acumula 423 descargas y no cuenta con likes en el momento de la consulta.
+La documentacion destaca un unico dato cuantitativo de rendimiento: una mejora de +0,6473 en F1 medio de conjuntos de tokens sobre el modelo base en un examen propio de ingenieria de petroleo con ejercicios plantillados dentro de distribucion. El autor advierte explicitamente de que puede ser fluido y equivocado, y de que no sustituye juicio profesional licenciado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only segun el modelo base SmolLM3-3B (no se detalla en la model card) |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria: gguf) |
+| Arquitectura | Transformer decoder-only (derivada de SmolLM3-3B), con adapter fusionado y cuantizada a GGUF |
+| Parametros totales | 3.075.098.624 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica variante publicada en el repo) |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B como modelo base y le fusiona un adaptador especializado en ingenieria de petroleo elaborado por el autor. El resultado se cuantiza a GGUF Q4_K_M, lo que explica que el repositorio pese 1,9 GB frente a los 3.075 millones de parametros en precision completa.
+El modelo parte del transformer decoder-only SmolLM3-3B de HuggingFaceTB, sobre el que se ha fusionado un adapter especifico de ingenieria de petroleo desarrollado por el autor. Posteriormente el resultado se cuantiza a GGUF Q4_K_M, lo que explica que el tamano del repositorio (1,9 GB) sea menor que el de los pesos completos de 3.075 millones de parametros indicados en los metadatos del Hub. No se proporciona informacion sobre el volumen de tokens de entrenamiento del adapter, la composicion del dataset ni la aplicacion de tecnicas de alineacion como RLHF o DPO.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO. La unica metrica de entrenamiento aportada es un "recibo de examen sellado": un incremento de +0,6473 en F1 medio de conjuntos de tokens sobre el modelo base en un examen interno de ingenieria de petroleo con ejercicios plantillados en distribucion. El propio autor advierte que una puntuacion en este tipo de ejercicios no constituye una garantia de rendimiento en campo.
+La innovacion tecnica relevante para el usuario final no es arquitectonica, sino de empaquetado: el modelo se distribuye ya fusionado y cuantizado, listo para su ejecucion en entornos locales (Ollama, llama.cpp) sin pasos adicionales. El autor reporta como unico dato de entrenamiento un "sealed exam receipt" con una mejora de +0,6473 en F1 medio de conjuntos de tokens sobre el base en su examen propio titulado "Petroleum Engineering exam", compuesto por ejercicios plantillados dentro de distribucion. Este dato procede del autor y no de una evaluacion externa.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre comportamiento de reservorios, estrategias de perforacion y fundamentos de produccion.
-- Explicacion de conceptos del sector, comparacion entre opciones tecnicas y resolucion de ejemplos trabajados.
-- Estudio guiado: el autor sugiere usarlo para repasar antes de un examen planteando preguntas.
-- Apoyo en la interpretacion de informes de pozos y curvas de declinacion.
-- Ejecucion local y offline en hardware cotidiano sin dependencia de la nube.
-- Compatibilidad con endpoints y runners conversacionales; funciona con Ollama y con cualquier runner compatible con llama.cpp.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso con agentes, vision ni audio.
+- Generacion de texto conversacional en ingles.
+- Explicaciones de conceptos de ingenieria de petroleo: comportamiento de reservorios (analogia de la esponja con poros, petroleo, gas y agua a presion), estrategias de perforacion y fundamentos de produccion.
+- Interpretacion y discusion de informes de pozo y estudio de curvas de declinacion.
+- Apoyo al estudio: explicar ideas de forma sencilla, comparar dos opciones, resolver ejemplos guiados y plantear preguntas de examen.
+- Ayuda para redactar preguntas dirigidas aun experto real.
+- Ejecucion completamente local y sin conexion (adecuado para uso en campo o sin cobertura).
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso agentico, vision, audio ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Estudio previo a examenes: el modelo puede plantear preguntas, explicar conceptos de forma sencilla y resolver ejemplos trabajados paso a paso, funcionando como companero de estudio offline en ingles.
-- Consulta en campo sin conectividad: al ejecutarse completamente local en formato GGUF Q4_K_M (1,9 GB), permite resolver dudas basicas sobre perforacion y produccion en ubicaciones sin acceso a internet, como plataformas o vuelos.
-- Apoyo a la interpretacion de informes de pozos: el modelo ayuda a revisar terminologia y a entender la estructura de un informe, si bien toda cifra critica debe contrastarse con fuentes primarias.
-- Analisis preliminar de curvas de declinacion: puede explicar la forma y las implicaciones de una curva de declinacion y comparar tendencias, util como primer paso antes de un analisis con software especializado.
-- Preparacion de preguntas para especialistas: el modelo puede ayudar a redactar listas de preguntas tecnicas para plantear a un ingeniero cualificado o a un proveedor.
-- Formacion y divulgacion en el sector energetico: puede servir para seguir discusiones del sector con soporte de consulta inmediata, entrenar personal junior en conceptos basicos y revisar material divulgativo.
-- Prototipado y demos integrados con Ollama: al estar disponible en el registro de Ollama, se puede desplegar en minutos para demos internas o validar flujos conversacionales en ingles.
+- Asistente de estudio para estudiantes de ingenieria de petroleo: el modelo funciona como companero de repaso, explicando conceptos de reservorios y perforacion en lenguaje sencillo y generando preguntas de autoevaluacion.
+- Consulta rapida en el campo o en zonas sin cobertura: al ejecutarse en local con llama.cpp u Ollama y requerir solo ~1,9 GB de pesos, permite consultar terminologia y conceptos basicos desde un portatil o estacion de trabajo.
+- Revision de informes de pozo: apoyo para resumir o aclarar la terminologia de un informe, siempre con verificacion humana posterior dado el riesgo de alucinacion.
+- Analisis introductorio de curvas de declinacion: el modelo puede explicar el significado cualitativo de una curva de declinacion, sin pretender sustituir el analisis cuantitativo profesional.
+- Preparacion de preguntas para expertos: generar una bateria de preguntas tecnicas que el usuario pueda llevar a una reunion con un ingeniero cualificado.
+- Formacion interna de personal no especializado: introducir a administrativos o personal nuevo en conceptos basicos del sector sin exponer datos a servicios en la nube.
+- Prototipado de asistentes de dominio: servir como punto de partida (formato GGUF compatible con Ollama) para desarrolladores que quieran evaluar la viabilidad de un asistente especializado en un dominio tecnico.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Referencia |
-|---|---|---|
-| Examen interno de ingenieria de petroleo (F1 medio de conjuntos de tokens) | +0,6473 (delta sobre el modelo base) | Ejercicios plantillados en distribucion; no es una garantia de campo |
+Unico dato reportado por el autor (no verificado de forma independiente):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica reportada es la delta de F1 sobre el modelo base en el examen interno del autor.
+| Metrica | Valor | Modelo de referencia | Contexto |
+|---|---|---|---|
+| F1 medio de conjuntos de tokens (examen propio de Petroleum Engineering) | +0,6473 (delta) | HuggingFaceTB/SmolLM3-3B | Ejercicios plantillados dentro de distribucion |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB; con overhead de contexto y KV cache se puede ejecutar con around 2,5-3 GB de memoria disponible.
-- GPU recomendadas: cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4060, RTX 4070 y RTX 4090; tambien en GPU de datacenter como A100 y H100, aunque estas estan sobredimensionadas para el tamano del modelo.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 3 GB o mas de VRAM; tambien es viable en CPU con llama.cpp.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-petroleum-engineering`), llama.cpp y cualquier runner compatible con GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,9 GB solo considerar los pesos GGUF Q4_K_M; con overhead de contexto y estado de la aplicacion, un margen de 2 a 3 GB de VRAM o RAM es una estimacion razonable (no confirmada en la informacion disponible).
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070, o superiores). Tambien puede ejecutarse solo en CPU con RAM suficiente.
+- GPU recomendadas de mayor capacidad (A100, H100) no aportan ventaja significativa para un modelo de este tamano.
+- Opciones de despliegue: Ollama (comando `ollama run ambitionmagician/drbrentallenjensen-petroleum-engineering` indicado en la model card), cualquier runner compatible con llama.cpp, y compatibilidad declarada con endpoints (tag `endpoints_compatible`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-petroleum-engineering | 3,075 M | no disponible | Apache-2.0 | GGUF Q4_K_M en HF y Ollama |
-| HuggingFaceTB/SmolLM3-3B | 3,075 M | no disponible en la informacion | Apache-2.0 | HF (modelo base) |
-| Modelos generalistas de ~3B en GGUF (p. ej. familias Llama o Qwen) | ~3-4 M | no disponible en la informacion | variables | GGUF en HF |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ambitionmagician/drbrentallenjensen-petroleum-engineering | 3,075 M | no disponible | Delta +0,6473 F1 (examen propio del autor) | Apache-2.0 | GGUF Q4_K_M en HF y Ollama |
+| HuggingFaceTB/SmolLM3-3B (base) | ~3,000 M | no disponible | Referencia base del delta anterior | Apache-2.0 | safetensors y GGUF en HF |
+| Otros modelos especializados de 3B en GGUF | ~3,000 M | no disponible | no disponible | variable | variable |
 
-La comparativa mas directa es frente a su modelo base, SmolLM3-3B: el specialista anade un adaptador de dominio con una mejora reportada de +0,6473 F1 en ejercicios internos del dominio, a costa de reducirse a un unico idioma (ingles) y una unica cuantizacion publicada (Q4_K_M). No hay datos en la informacion disponible sobre su rendimiento frente a modelos generalistas de tamano equivalente en tareas fuera del dominio de petroleo.
+La comparativa con modelos especializados equivalentes en otro dominio (medicina, derecho, finanzas) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo pequeno de 3B y el propio autor advierte que "puede ser fluido y equivocado": riesgo relevante de alucinacion en datos tecnicos, cifras y normativas.
-- El examen interno se compone de ejercicios plantillados en distribucion; la mejora reportada no garantiza rendimiento en problemas de campo reales.
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- No sustituye el juicio de un ingeniero licenciado, la normativa vigente ni los procedimientos de sitio; cualquier dato critico debe verificarse con fuentes primarias.
-- No se documenta la longitud de contexto soportada ni capacidades de tool calling o uso en agentes, lo que limita su integracion en pipelines automatizados.
-- Licencia Apache-2.0 permisiva, sin restricciones documentadas para uso comercial, pero al ser una edicion demo complementaria conviene revisar los terminos del modelo base SmolLM3-3B.
-- Repositorio con 423 descargas y 0 likes: poca validacion comunitaria hasta la fecha.
+- Riesgo de alucinacion explicitamente advertido por el autor: "It can be fluent and wrong". No debe usarse como fuente autoritativa sin verificacion contra fuentes primarias.
+- Es un modelo de 3B de parametros: la profundidad tecnica es limitada y los errores facticos en detalles de ingenieria son probables.
+- Solo idioma ingles; no se documenta soporte multilingue, y no es adecuada su uso en castellano.
+- El unico dato de rendimiento procede del autor y evalua ejercicios plantillados dentro de distribucion; no es una garantia de desempeno en el campo.
+- La model card declara que el modelo es "a study and reference aid, not a substitute for licensed professional judgment, current regulations, or site procedure". En aplicaciones de ingenieria real esta advertencia debe tomarse de forma literal.
+- Licencia Apache-2.0: permite uso comercial con atribucion y cumplimiento de los terminos, aunque la model card no detalla restricciones adicionales.
+- La model card incluye direcciones de criptomonedas para donaciones y enlaces a una tienda Gumroad con kits "Pro"; conviene tratarlo como informacion promocional del autor, sin valor tecnico ni de evaluacion.
+- No se documentan restricciones de contexto ni longitud maxima; no obstante, al ser un derivado de SmolLM3-3B, la ventana de contexto estara acotada por la del base (no confirmada en esta ficha).
+- Marcas de calidad: 0 likes y 524 descargas en el momento de la consulta; el repositorio no aporta evaluaciones independientes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-petroleum-engineering
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-petroleum-engineering
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

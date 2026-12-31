@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Phosphor Voice es un checkpoint acústico de síntesis de voz en formato nativo E2, publicado el 17 de diciembre de 2026 y distribuido de forma aislada por el usuario `cudabenchmarktest`. Se trata de un ajuste fino del modelo base `adventists-ai/Sophon-Realtime-4B-E2E`, del que hereda la pila de síntesis (Talker, HiFT y acondicionamiento de voz) que no se incluye en esta descarga. El paquete aporta únicamente el decodificador acústico fusionado (`model.safetensors`) junto con su configuración y metadatos de reproducibilidad.
+Phosphor Voice es un checkpoint acústico de síntesis de voz (pipeline `audio-to-audio`) derivado del modelo base `adventists-ai/Sophon-Realtime-4B-E2E` y publicado por el usuario `cudabenchmarktest` el 22 de diciembre de 2026. Se trata de un componente aislado: contiene únicamente los pesos acústicos E2 fusionados, la configuración correspondiente y metadatos de reproducibilidad, y no incluye el resto de la pila de voz (Talker, HiFT y condicionamiento de voz), que debe aportarse desde el bundle completo Phosphor.
 
-El modelo resuelve la parte de generación de audio de una arquitectura de voz en tiempo real de tipo duplex, empleada en los experimentos Phosphor y Phosphor-Prism. Su relevancia radica en que permite reproducir exactamente las salidas PCM y mel del entrenamiento original: los 280 casos de evaluación registrados coinciden bit a bit con el replay de producción. La descarga pesa 3,2 GB y el archivo de pesos principal ocupa 3.173.884.452 bytes con SHA-256 `4f094c2a1f0190eb3fd33a338a9c559c556d13e52c714149f8806a55223fe5e3`.
+El problema que resuelve es el rendering de voz en el stack Phosphor: el checkpoint acústico recibe texto público y produce audio especulativo, que se retiene hasta que la pila de decisión (un "Thinker" local de 9B en los experimentos de duplex grafting) admite el turno. La selección de herramientas y los argumentos permanecen en el canal de tools, y la respuesta tras el resultado de una herramienta se emite como un segmento hablado nuevo.
 
-Los metadatos del Hub declaran 793.452.961 parámetros en los tensores publicados, una cifra que no concuerda con los 4B del nombre del modelo base ni con el tamaño del archivo; la discrepancia no se explica en la documentación disponible. No se publican idiomas soportados ni resultados de benchmarks.
+Es relevante por su enfoque de duplex grafting: el protocolo Sophon de turnos puntúa cuatro estados posibles de turno en la etapa cero, y la implementación aplica umbrales del checkpoint a esa distribución para decidir cuándo se puede hablar. El modelo tiene 793.452.961 parámetros de pesos completos según los metadatos del Hub, un tamaño de repositorio de 3,2 GB y 91 descargas; no declara idiomas soportados ni longitud de contexto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador acustico de voz en tiempo real (stack Sophon: Talker + HiFT + acondicionamiento de voz); arquitectura interna detallada no disponible |
-| Parametros totales | 793.452.961 segun metadatos del Hub (modelo base etiquetado como 4B; discrepancia no explicada) |
-| Parametros activos | No aplica (no se describe como MoE) |
+| Arquitectura | No disponible (checkpoint acústico de síntesis de voz; el modelo base Sophon-Realtime-4B-E2E no detalla arquitectura en la información disponible) |
+| Parametros totales | 793.452.961 (según metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos safetensors sin cuantizar) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | `other` / `component-terms` (terminos de componente; enlace en la model card) |
-| Formato de pesos | safetensors (`model.safetensors`), 3,2 GB de repo |
+| Licencia | `other` (`component-terms`), enlace a LICENSE.md del repositorio Phosphor |
+| Formato de pesos | safetensors (`model.safetensors`; tamaño del checkpoint acústico: 3.173.884.452 bytes, SHA-256 `4f094c2a1f0190eb3fd33a338a9c559c556d13e52c714149f8806a55223fe5e3`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint corresponde a la interfaz acústica nativa E2 del stack Sophon: un módulo Talker, un vocoder HiFT y un componente de acondicionamiento de voz que, en esta release aislada, no se incluyen y deben obtenerse del bundle completo de Phosphor. Los experimentos de injerto duplex de 9B y 35B modificaron la interfaz acústica hacia el Thinker reutilizando exactamente estos pesos E2 del 17 de diciembre. Durante el entrenamiento, el profesor original de 4B proporcionó probabilidades de turno archivadas; cada Thinker objetivo responde ahora la pregunta de turno de cuatro opciones y genera sus propias respuestas.
+La información disponible describe el checkpoint como el "operator-approved native E2 acoustic checkpoint" del 17 de diciembre de 2026, con los pesos E2 fusionados y la configuración E2 coincidente. En los experimentos de grafting con Thinkers de 9B y 35B se cambió la interfaz acústica hacia el Thinker, reutilizando exactamente estos pesos E2. La pila completa incluye un Talker Sophon original, HiFT, un embedding de voz, configuración de runtime y una torre de voz de entrada separada; el paquete aislado solo aporta el decodificador acústico y su configuración.
 
-La verificación de reproducibilidad es el dato técnico más relevante: el replay de producción coincidió con el PCM y el mel de entrenamiento en los 280 casos de evaluación. El harness puede preparar un primer bloque de habla privado mientras la decisión de turno está pendiente, y delimita la reproducción y las llamadas a herramientas sobre la generación aceptada. No se detallan el número de tokens de audio, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento del modelo base no se detalla (no se indican número de tokens, composición del dataset ni uso de RLHF o DPO). Sí se documenta un mecanismo de turnos: el protocolo Sophon de turnos (`duplex.py`) pide a la etapa cero un token y puntúa cuatro estados posibles de turno; la implementación de "floor" de Phosphor aplica los umbrales del checkpoint a esa distribución. El profesor original de 4B proporcionaba probabilidades de turno archivadas durante el entrenamiento, y cada Thinker objetivo responde ahora la pregunta de cuatro opciones de turno y genera sus propias respuestas. La guía de timing mide las rutas completas de replay.
 
 ## Capacidades
 
-- Síntesis de voz a partir de audio de entrada (pipeline `audio-to-audio`) y de las condiciones de voz del stack Sophon.
-- Generación de señal acústica en formato PCM y mel, con coincidencia exacta respecto al entrenamiento en los 280 casos evaluados.
-- Integración en arquitecturas duplex de tiempo real con decisión de turno de cuatro opciones.
-- Preparación anticipada de un primer bloque de habla mientras se resuelve el turno.
-- Delimitación (fencing) de la reproducción y de las llamadas a herramientas sobre la generación aceptada.
-- Compatibilidad con los injertos duplex de 9B y 35B de Phosphor-Prism mediante el bloqueo de hashes (`DUPLEX_GRAFT_LOCK.json`).
-- Capacidades multilingües: no disponibles.
-- No se documentan tool calling, agentes autónomos, visión ni modo de razonamiento propios de este checkpoint.
+- Síntesis de voz (speech-synthesis) con el decodificador acústico E2: generación de audio a partir de texto público.
+- Speech especulativo: el harness puede preparar un primer bloque de voz privado mientras la decisión de turno está pendiente.
+- Integración con tool calling: los nombres y argumentos de las funciones se mantienen en el canal de tools y son separados de los campos hablados; la primera llamada lleva un acuse de voz corto en un campo propio.
+- Soporte de turnos duplex: la decisión de aceptar el turno se toma con los umbrales del checkpoint sobre cuatro estados; la entrada reanudada invalida el draft.
+- Emisión de segmentos hablados tras el resultado de una herramienta.
+- No se documentan capacidades multilingües, visión, audio de entrada o modo "thinking" en la información disponible.
 
 ## Casos de uso
 
-- Reproducción exacta de evaluaciones acústicas: usar el checkpoint como referencia para comparar salidas PCM y mel de nuevos pipelines frente a los 280 casos de aprobación, gracias a los hashes y metadatos de reproducibilidad incluidos.
-- Integración en un stack de voz duplex en tiempo real: sustituir `speech/e2/model.safetensors` en el bundle Phosphor para habilitar la síntesis del Talker con las condiciones de voz originales.
-- Experimentos de injerto de Thinker: emplear los pesos E2 como interfaz acústica fija mientras se varía el Thinker (9B o 35B) en los grafts de Phosphor-Prism, seleccionando el stack mediante los hashes del lock.
-- Agentes de voz con herramientas: el harness delimita las llamadas a herramientas sobre la generación aceptada, lo que permite construir asistentes que solo ejecutan acciones tras confirmar el turno.
-- Investigación en decisión de turno: entrenar o evaluar modelos que respondan la pregunta de turno de cuatro opciones usando las probabilidades archivadas del profesor de 4B como referencia.
-- Validación de despliegue en producción: verificar que una instalación concreta reproduce el checkpoint aprobado comparando el SHA-256 del archivo y el replay de los casos de evaluación.
+- Asistentes de voz locales con respuesta inmediata: el checkpoint permite renderizar un acuse de apertura privado mientras el Thinker decide, y solo se emite playback cuando el turno se admite.
+- Integración con herramientas y agentes: en la pila Phosphor, las llamadas a función se mantienen en el canal de tools y el resultado se comunica como un nuevo segmento de voz, lo que permite flujos multi-paso hablados.
+- Duplex grafting con Thinkers de 9B y 35B: reutilizar estos pesos E2 como interfaz acústica de modelos de decisión más grandes en experimentos de tiempo real.
+- Replay y verificación de audio: el checkpoint permite comparar PCM y mel de forma exacta en los 280 casos de evaluación, útil como referencia de regresión.
+- Aplicaciones de voz embebidas con control de "floor": el protocolo de turnos con umbrales permite decidir cuándo corresponde hablar y evitar intervenciones prematuras durante la captura.
+- Estudio de arquitecturas de voz en tiempo real: como componente acústico aislado con hashes y configuración, sirve para reproducir experimentos de duplex sin arrastrar el resto del bundle.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la coincidencia exacta de PCM y mel en 280 casos de evaluación frente al replay de producción; la tabla de tiempos del bundle completo mide rutas de replay completas, pero no se incluye en esta release.
+No se han publicado resultados de benchmarks en la información disponible. Como dato de verificación, el checkpoint reporta coincidencia exacta de PCM y mel con el replay de producción original en los 280 casos de evaluación; no se ofrecen cifras de WER, MOS ni latencias medidas en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación; el archivo de pesos ocupa 3,17 GB, por lo que en fp16 el decodificador rondaría los 3-4 GB, pero faltan Talker, HiFT y acondicionamiento de voz del bundle completo.
-- GPU recomendadas: no disponibles.
-- Cabe en GPU de consumo: no confirmado; el tamaño del checkpoint aislado es compatible con GPUs de 8-12 GB, pero el stack completo no está cuantificado.
-- Opciones de despliegue: el runtime indicado es Phosphor Harness (repositorio `robit-man/phosphor-harness`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el diseño apunta a tiempo real duplex, pero no hay cifras publicadas.
+- No se indican requisitos de VRAM en la información disponible.
+- El checkpoint acústico pesa 3,17 GB en bytes; el repositorio completo, 3,2 GB. Con 793 millones de parámetros totales, la inferencia en fp16 requeriría del orden de 1,6-3,2 GB de VRAM añadidos a la sobrecarga del runtime, aunque esto no está confirmado por el autor.
+- GPU recomendadas: no disponibles. El stack se ejecuta en local (Phosphor Harness 0.4.150); no se especifican modelos de GPU.
+- Opciones de despliegue: Phosphor Harness (`phosphor-harness`), con runtime `sophon_runtime.py` de `fine_tuning_suite`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la guía de grafting incluye una tabla de timing de rutas completas de replay, pero su contenido no está en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Phosphor Voice (este) | 793.452.961 (metadatos Hub) | No disponible | Replay exacto en 280 casos | component-terms | Hugging Face, 32 descargas |
-| adventists-ai/Sophon-Realtime-4B-E2E (base) | Etiquetado 4B en el nombre | No disponible | No disponible | No disponible | Hugging Face |
-| Phosphor (bundle completo) | No disponible | No disponible | Incluye Talker, HiFT y voz | No disponible | Hugging Face |
-| Phosphor-Prism | Injertos de 9B y 35B | No disponible | No disponible | No disponible | Hugging Face |
-
-No hay datos suficientes para comparar con modelos de síntesis de voz de terceros.
+No disponible.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no es autosuficiente: requiere Talker, HiFT, embeddings de voz y configuración del bundle completo de Phosphor para funcionar.
-- La licencia `component-terms` remite a un documento externo; las restricciones de uso comercial no están resumidas en la model card y deben revisarse antes de producción.
-- Discrepancia entre los 793.452.961 parámetros declarados en el Hub, el nombre del modelo base (4B) y el tamaño del archivo (3,17 GB); conviene verificar antes de planificar recursos.
-- Solo existe verificación en los 280 casos de evaluación del checkpoint original; el comportamiento fuera de esa distribución no está medido.
-- Los benchmarks de los injertos duplex de 9B y 35B no se publican en esta release.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
-- El modelo procede de un usuario con muy poca tracción (32 descargas, 0 likes) y fecha de creación reciente (22 de diciembre de 2026), por lo que la reproducibilidad externa es limitada.
+- Es un componente parcial: requiere el Talker, HiFT y el condicionamiento de voz del bundle completo Phosphor; por sí solo no produce voz funcional.
+- La licencia es `component-terms` con enlace a los términos en el repositorio Phosphor; no se detallan las restricciones de uso comercial, por lo que hay que revisar LICENSE.md antes de producción.
+- No se declaran idiomas soportados; las capacidades multilingües no están verificadas.
+- Es un experimento de duplex grafting. El paquete de voz no contiene nuevos pesos de decisión; la selección de herramientas ocurre en el Thinker local de 9B.
+- Las métricas exactas de PCM y mel se refieren al checkpoint acústico original, no a los grafts completo.
+- El modelo tiene 0 likes y 91 descargas, y no se ofrecen benchmarks públicos de calidad de voz; el riesgo de degradar el audio fuera de los 280 casos evaluados no está cuantificado.
+- Hay que usar los hashes del lock para emparejar el stack de voz correcto; una combinación incorrecta puede producir salida inválida.
+- No hay evidencia sobre sesgos ni riesgo de alucinación en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cudabenchmarktest/phosphor-voice
+- Hugging Face: https://huggingface.co/cudabenchmarktest/phosphor-voice
 - Modelo base: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-E2E
-- Bundle Phosphor: https://huggingface.co/cudabenchmarktest/Phosphor/tree/855bddee8638207b4e7805592d2f6742f54a8790
-- Bundle Phosphor-Prism: https://huggingface.co/cudabenchmarktest/Phosphor-Prism/tree/cb9f26d60cfe78211d2ca7c6b467f52a2d50c781
+- Phosphor: https://huggingface.co/cudabenchmarktest/Phosphor/tree/855bddee8638207b4e7805592d2f6742f54a8790
+- Phosphor-Prism: https://huggingface.co/cudabenchmarktest/Phosphor-Prism/tree/cb9f26d60cfe78211d2ca7c6b467f52a2d50c781
 - Licencia: https://huggingface.co/cudabenchmarktest/Phosphor/blob/855bddee8638207b4e7805592d2f6742f54a8790/LICENSE.md
-- Evaluación del checkpoint: https://huggingface.co/cudabenchmarktest/Phosphor/blob/855bddee8638207b4e7805592d2f6742f54a8790/speech/checkpoints/2026-12-17-provider-rich/checkpoint.json
-- Runtime: https://github.com/robit-man/phosphor-harness
-- Código de entrenamiento: https://github.com/robit-man/fine_tuning_suite/tree/19c8baf6986f2e928487c011d0a9d9d8a4eda650/experiments/phosphor-prism
+- Evaluación del release: https://huggingface.co/cudabenchmarktest/Phosphor/blob/855bddee8638207b4e7805592d2f6742f54a8790/speech/checkpoints/2026-12-17-provider-rich/checkpoint.json
+- Phosphor Harness 0.4.150: https://www.npmjs.com/package/phosphor-harness/v/0.4.150
+- Speech runtime: https://github.com/robit-man/fine_tuning_suite/blob/25e7d5bffccad192c66ae7bec39034b3623ccdba/training_suite/sophon_runtime.py
+- Guía del runtime local: https://github.com/robit-man/phosphor-harness/blob/f4731cb35fbc0dc025c2a1f8cecd2e64c5252fc1/README.md#spoken-tasks-and-system-message
+- Protocolo Sophon de turnos: https://github.com/adventists-ai/sophon-realtime/blob/2eddefbdee84fe32e4b27b8c1b67b5e3af0e68b6/e2e/plugin/sophon_realtime/duplex.py
+- Implementación del floor de Phosphor: https://github.com/robit-man/fine_tuning_suite/blob/25e7d5bffccad192c66ae7bec39034b3623ccdba/training_suite/sophon_model_floor.py
+- HARNESS.md (hashes de runtime y componentes): https://huggingface.co/cudabenchmarktest/phosphor-voice/blob/main/HARNESS.md
+- Guía de grafting: https://huggingface.co/cudabenchmarktest/phosphor-voice/blob/main/GRAFTING.md
+- Despliegue y verificación: https://huggingface.co/cudabenchmarktest/phosphor-voice/blob/main/DUPLEX_RELEASE.md
+- Lock de pesos y evaluación: https://huggingface.co/cudabenchmarktest/phosphor-voice/blob/main/DUPLEX_GRAFT_LOCK.json
+- Código fuente de Phosphor-Prism: https://github.com/robit-man/fine_tuning_suite/tree/19c8baf6986f2e928487c011d0a9d9d8a4eda650/experiments/phosphor-prism
+- Repositorio Phosphor Harness: https://github.com/robit-man/phosphor-harness

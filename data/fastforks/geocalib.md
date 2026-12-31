@@ -2,114 +2,107 @@
 
 ## Resumen
 
-GeoCalib es un modelo de calibración de cámara a partir de una sola imagen, presentado por Veicht et al. en ECCV 2024. Resuelve un problema clásico de visión por computador: estimar los parámetros intrínsecos de una cámara (distancia focal, campo de visión vertical) y la dirección de la gravedad (roll y pitch) sin necesidad de patrones de calibración ni de múltiples vistas. El modelo predice, píxel a píxel, campos de perspectiva (vectores "up" y latitud) con sus confianzas asociadas, y posteriormente ajusta la cámara mediante un optimizador Levenberg-Marquardt diferenciable.
+GeoCalib es un modelo de calibración de cámara a partir de una única imagen RGB, desarrollado originalmente por Veicht et al. (ECCV 2024) en el CVG de la Universidad de Cambridge. El repositorio `fastforks/geocalib` no aloja pesos: es una tarjeta de modelo de un envoltorio (fastforks) que descarga los pesos originales de los autores, los valida por SHA-256 y ofrece dos backends de ejecución (`portable` y `kernels`).
 
-La ficha que nos ocupa corresponde al repositorio `fastforks/geocalib`, un empaquetado de terceros que no aloja pesos: descarga los pesos originales de los autores y los verifica contra hashes SHA-256. La red troncal es una MSCAN-L, y el modelo está etiquetado como experimental dentro del ecosistema fastforks, con dos backends (`portable` y `kernels`). Su relevancia actual radica en que permite obtener intrínsecos y orientación de cámara en un único paso, con latencias de decenas de milisegundos en GPU consumer, lo que lo hace útil para pipelines de fotogrametría, realidad aumentada o preprocesado de datasets de imágenes.
+La arquitectura combina una red MSCAN-L que predice campos de perspectiva por píxel (vectores "up" y latitud con confianzas) y un optimizador Levenberg-Marquardt diferenciable que ajusta la longitud focal y la dirección de la gravedad (roll y pitch) a esas predicciones. Como salida devuelve intrínsecos `[3, 3]`, gravedad, roll, pitch, FoV vertical y sus incertidumbres.
 
-La licencia de los pesos es CC-BY-4.0 (uso comercial permitido), mientras que el código original es Apache-2.0. El modelo está pensado para imágenes RGB de cualquier resolución con lados múltiplos de 32 y al menos 32 píxeles.
+Su relevancia para desarrolladores es práctica: ofrece una alternativa de inferencia hasta 11,9x más rápida que el código original (8,91 ms frente a 106 ms en 1080x1920 con backend `kernels`, RTX 5060 Ti) con la misma precisión reportada, y un consumo de memoria pico de 235 MiB en ese modo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MSCAN-L (red de predicción de campos de perspectiva) + optimizador Levenberg-Marquardt diferenciable |
+| Arquitectura | MSCAN-L (predictor de campos de perspectiva por píxel) + optimizador Levenberg-Marquardt diferenciable |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | fp16, fp32 (TensorRT en fp16/fp32); no se documentan cuantizaciones de enteros |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | pesos CC-BY-4.0; código original Apache-2.0 |
-| Formato de pesos | pesos originales de los autores (`.tar` con checkpoint); no se publican safetensors ni GGUF en este repo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de cualquier H x W >= 32, con padding a múltiplo de 32) |
+| Tipos de cuantizacion | no disponible (el repositorio reporta fp16 y fp32 en los benchmarks) |
+| Idiomas soportados | no disponible (modelo de imagen; no procesa texto) |
+| Licencia | CC-BY-4.0 para los pesos; Apache-2.0 para el código original |
+| Formato de pesos | no disponible en la tarjeta (descarga de `geocalib-pinhole.tar` desde las releases del repositorio de los autores) |
 
 ## Arquitectura y entrenamiento
 
-GeoCalib combina una red neuronal convolucional MSCAN-L que predice, para cada píxel, un campo de perspectiva (vector "up" y latitud) junto con una confianza, y un optimizador Levenberg-Marquardt diferenciable que ajusta los parámetros de la cámara (distancia focal y dirección de gravedad) minimizando el error entre los campos predichos y los que generaría una cámara candidata. De este ajuste se derivan los intrínsecos `[3,3]`, la gravedad en el sistema de la cámara, roll, pitch y el campo de visión vertical (vfov).
+La red MSCAN-L predice, para cada píxel, un vector de dirección "up" y una latitud, junto con sus confianzas. Sobre esas predicciones, un optimizador Levenberg-Marquardt diferenciable ajusta los parámetros de cámara: longitud focal y dirección de la gravedad (roll y pitch). El resultado es un modelo de calibración de una sola imagen que, además de los intrínsecos, estima la orientación vertical de la escena y el campo de visión vertical, con incertidumbres asociadas.
 
-El entrenamiento se realizó sobre OpenPano, un dataset construido a partir de recortes en perspectiva de aproximadamente 2.800 panoramas de 360 grados públicos (PolyHaven, HDRMaps, AmbientCG, BlenderKit). Según la model card, la supervisión se basa en los campos de perspectiva generados a partir de la geometría conocida de los recortes. No se documentan en la información disponible detalles sobre RLHF, DPO ni número exacto de tokens o iteraciones de entrenamiento.
+Los datos de entrenamiento son OpenPano: recortes en perspectiva de aproximadamente 2.800 panoramas públicos de 360 grados procedentes de PolyHaven, HDRMaps, AmbientCG y BlenderKit. No se reportan en la tarjeta detalles sobre RLHF/DPO, número de tokens, ni cronología de entrenamiento. La referencia técnica es el artículo de ECCV 2024 de Veicht et al.
+
+El envoltorio `fastforks` añade kernels optimizados para el backend `kernels`, carga en 0,34 s (frente a 1,80 s del código original), y soporta `torch.compile` y exportación a TensorRT/ONNX, aunque en los benchmarks el backend `kernels` es el que ofrece la menor latencia.
 
 ## Capacidades
 
-- Calibración de cámara a partir de una sola imagen RGB: estima intrínsecos `[3,3]`, dirección de gravedad, roll, pitch y campo de visión vertical.
-- Predicción de campos de perspectiva por píxel con mapas de confianza.
-- Ajuste diferenciable de parámetros de cámara mediante Levenberg-Marquardt.
-- Acepta imágenes de cualquier resolución H x W >= 32, con padding a múltiplos de 32; probado hasta 3000x4000 en fp16 con 0,5 GiB de memoria pico.
-- Dos backends de ejecución: `portable` y `kernels`.
-- Compatible con `torch.compile` y con exportación a ONNX/TensorRT (el motor TensorRT acelera solo el predictor de campos; el ajuste de cámara permanece en modo eager).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y geométrico.
+- Calibración de cámara a partir de una sola imagen RGB: devuelve intrínsecos `[3, 3]`, dirección "up" en el marco de la cámara, roll, pitch y campo de visión vertical.
+- Estimación de incertidumbre: `roll_uncertainty`, `pitch_uncertainty`, `vfov_uncertainty`.
+- Entrada de cualquier resolución con H y W >= 32 (con padding a múltiplo de 32); probado hasta 3000x4000 en fp16.
+- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels optimizados).
+- Exportación a ONNX/TensorRT y compatibilidad con `torch.compile`.
+- No es un modelo de texto: no genera lenguaje, no admite tool calling, no tiene modo de razonamiento, ni capacidades multilingües o de audio.
 
 ## Casos de uso
 
-- Preprocesado de datasets de imágenes para fotogrametría: estimar intrínsecos y orientación de cámara de cada imagen antes de un pipeline SfM, reduciendo la dependencia de calibración previa y mejorando la inicialización.
-- Realidad aumentada en dispositivos: obtener roll, pitch y campo de visión vertical de una foto o frame para alinear contenido virtual con la escena sin sensores inerciales, con latencias de ~68 ms en 1080x1920.
-- Corrección automática de horizonte en fotografía: usar roll y pitch estimados para enderezar imágenes en lotes, aprovechando la robustez del ajuste Levenberg-Marquardt frente a ruido en los campos predichos.
-- Reconstrucción 3D y NeRF: proporcionar intrínsecos iniciales a pipelines de reconstrucción cuando los metadatos EXIF son incompletos o poco fiables, acelerando la convergencia.
-- Análisis forense de imágenes: estimar la geometría de captura (vfov, orientación) para verificar coherencia de una imagen con la cámara declarada.
-- Robótica y vehículos autónomos: estimar la orientación relativa a la gravedad de una cámara monocular como comprobación redundante frente a la IMU, con bajo coste computacional (277 MiB pico en backend `kernels`).
-- Indexación y etiquetado de imágenes a gran escala: extraer características geométricas (vfov, roll, pitch) para enriquecer metadatos en catálogos, con throughput adecuado para lotes en GPU consumer.
+- Reconstrucción 3D y fotogrametría: obtener intrínsecos y dirección de la gravedad de una única foto para inicializar o validar la pose de la cámara en pipelines de estructura-por-movimiento.
+- Rectificación de imagen y corrección de perspectiva: usar roll y pitch estimados para alinear verticales y horizontales en fotos de arquitectura o escenas urbanas antes de su publicación o de análisis posteriores.
+- Mejora de flujos de visión por computador en producción: sustituir estimadores lentos (originales ~106 ms en 1080x1920) por el backend `kernels` (8,91 ms) para procesar lotes de imágenes en pipelines de inferencia.
+- Aumento de datos y generación sintética consistente con la cámara: emplear los intrínsecos y la orientación estimados para re-renderizar, aplicar transforms de cámara o generar pares de datos de entrenamiento coherentes.
+- Verificación de calidad en captura móvil: detectar fotos tomadas con horizontes inclinados o ángulos anómalos a partir de roll, pitch y su incertidumbre, y guiar al usuario a rehacer la captura.
+- Análisis de imágenes aéreas o de dron: estimar el FoV vertical y la orientación de la cámara en las que se requiere recuperar parámetros de sensor cuando los EXIF no están disponibles.
+- Integración en herramientas de edición y composición: alinear elementos superpuestos en una imagen (por ejemplo, inserción de gráficos o anuncios) ajustándose a la perspectiva real del fondo.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión sobre LaMAR2k (AUC@5 grados en % para roll / pitch / vfov, protocolo del paper de GeoCalib, `compute_auc(min_error=1)`):
+Calibración sobre LaMAR2k (imágenes a tamaño original, 1440x1920; AUC de error a 5 grados, protocolo del artículo de GeoCalib). Se muestra la primera fila del informe; los datos adicionales de LaMAR2k están truncados en la información disponible.
 
-| Variante | Dataset | original fp32 | portable | kernels | portable + torch.compile | TensorRT |
-|---|---|---|---|---|---|---|
-| geocalib-pinhole | LaMAR2k, 2000 imágenes | 92,6 / 76,8 / 41,6 | 92,6 / 76,8 / 41,6 | 92,6 / 76,8 / 41,6 | no disponible | 92,6 / 76,8 / 41,6 |
-| geocalib-pinhole | LaMAR2k, cada 10ª (200) | 90,2 / 76,7 / 44,0 | 90,2 / 76,6 / 44,0 | 90,2 / 76,6 / 44,0 | no disponible | no disponible |
-| geocalib-pinhole | LaMAR2k, cada 20ª (100) | no disponible | 89,9 / 75,0 / 43,0 | no disponible | 89,9 / 75,0 / 43,0 | no disponible |
-| geocalib-pinhole | LaMAR2k, 97 retratos | no disponible | 89,6 / 74,5 / 42,6 | no disponible | no disponible | 89,6 / ... |
+| Variante | Dataset | Metrica | Original fp32 | Original fp16 | Portable | Portable fp32 | Kernels | torch.compile | TensorRT |
+|---|---|---|---|---|---|---|---|---|---|
+| `geocalib-pinhole` | LaMAR2k (2000 imágenes) | AUC@5° roll / pitch / vFoV (%) | 92,6 / 76,8 / 41,6 | — | 92,6 / 76,8 / 41,6 | 92,6 / 76,8 / 41,6 | 92,6 / 76,8 / 41,6 | — | 92,6 / 76,8 / 41,6 |
 
-Rendimiento en calibración sintética 1080x1920 (RTX 5060 Ti 16 GB, sm_120):
+Latencia y memoria en 1080x1920 (calibración sintética, RTX 5060 Ti 16 GB, sm_120):
 
-| Modelo | Tiempo original | portable | kernels | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
-|---|---|---|---|---|---|---|
-| geocalib-pinhole | 106 ms | 68,0 ms | 68,4 ms | 1,6x | 320 / 376 | 277 / 336 |
+| Modo | Tiempo (ms) | Memoria pico asignada / reservada (MiB) |
+|---|---|---|
+| Original | 106 | 502 / 558 |
+| Portable | 53,9 | 299 / 340 |
+| Kernels | 8,91 | 235 / 312 |
 
-Carga y primera llamada:
-
-| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
-|---|---|---|---|---|---|---|
-| geocalib-pinhole | 1,80 s | 0,27 s | 0,44 s | 0,84 s | 1,84 s | 0,74 s |
-
-Con `torch.compile` y TensorRT (1080x1920): portable 68,0 ms; compile 73,1 ms (28,4 s de compilación en frío); TensorRT con API pública no disponible. En 1920x1440: portable 123 ms; TensorRT 109 ms con motor fp32 (solo predictor de campos, build independiente, 42,9 s de construcción).
+Otras medidas reportadas: en 480x640, `portable` 47,9 ms (251/294 MiB) y `kernels` 48,5 ms (219/276 MiB); en 3000x4000, el modelo se ejecutó en `portable` fp16 con 0,5 GiB asignados en pico. Arranque y primera llamada para `geocalib-pinhole`: carga 1,80 s (original), 0,37 s (portable), 0,34 s (kernels); primera llamada 0,84 s (original), 1,16 s (portable), 0,44 s (kernels).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 320 MiB pico asignados (376 reservados) en backend `portable` para 1080x1920 en fp16; 277 MiB (336 reservados) en backend `kernels`; 433 MiB (560 reservados) en 1920x1440.
-- Probado en RTX 5060 Ti 16 GB, sm_120, fp16; soporta imágenes de hasta 3000x4000 con 0,5 GiB pico asignados y 0,6 GiB reservados.
-- Cabe holgadamente en cualquier GPU consumer con al menos 2 GB de VRAM; no requiere A100 ni H100.
-- Opciones de despliegue: PyTorch nativo (backends `portable` y `kernels`), `torch.compile`, exportación ONNX + TensorRT (solo predictor de campos). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia: ~68 ms por imagen 1080x1920 en portable/kernels; ~123 ms en 1920x1440; carga del modelo en 0,27-0,44 s; primera llamada en 0,74-1,84 s según backend.
+- Memoria: el informe indica 235 MiB asignados / 312 MiB reservados en pico con el backend `kernels` a 1080x1920 en RTX 5060 Ti 16 GB; en `portable` 299 / 340 MiB. Para entrada 3000x4000, 0,5 GiB asignados / 0,6 GiB reservados en `portable` fp16.
+- GPU: el informe está medido en RTX 5060 Ti 16 GB (sm_120). Cabe en GPUs de consumo con poca VRAM; no se aportan cifras para A100/H100.
+- Backends de despliegue: PyTorch (`portable`), `kernels` (de `fastforks/kernel-libs`), `torch.compile`, ONNX y TensorRT. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de calibración).
+- Preparación: compilación con `torch.compile` ~28,4 s de primera llamada en frío; build de ONNX + engine TensorRT ~29,1 s (en 1080x1920) y ~42,9 s (en 1920x1440).
+- Latencia: 8,91 ms con `kernels` frente a 53,9 ms `portable` y 106 ms original en 1080x1920.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parámetros | Contexto / entrada | Precisión | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| GeoCalib (fastforks) | Campos de perspectiva + LM diferenciable | no disponible (MSCAN-L) | Imagen RGB >= 32x32 | AUC@5º roll 92,6 / pitch 76,8 / vfov 41,6 (LaMAR2k) | CC-BY-4.0 (pesos), Apache-2.0 (código) | Pesos vía enlaces de autores, verificación SHA-256 |
-| Perspective Fields (Zhu et al.) | Predicción directa de campos de perspectiva | no disponible | Imagen RGB | no disponible en la información | no disponible | no disponible |
-| DeepCalib | Regresión directa de intrínsecos | no disponible | Imagen RGB | no disponible en la información | no disponible | no disponible |
+No se han publicado en la información disponible comparativas con otros modelos de calibración de cámara de una sola imagen (por ejemplo, DeepCalib, Perspective Fields o la versión original de GeoCalib como implementación de referencia). El único punto de comparación documentado es el propio código original de los autores frente a los backends `portable` y `kernels` del envoltorio:
 
-No se dispone en la información proporcionada de resultados comparativos numéricos frente a estos u otros métodos de calibración monocular; los datos de la tabla de precisión corresponden únicamente a GeoCalib bajo distintos modos de ejecución.
+| Implementacion | Tiempo 1080x1920 | Precisión LaMAR2k (roll/pitch/vFoV) | Licencia |
+|---|---|---|---|
+| Código original (1dedb29f94fc) | 106 ms | 92,6 / 76,8 / 41,6 | Apache-2.0 (código), CC-BY-4.0 (pesos) |
+| `portable` | 53,9 ms | 92,6 / 76,8 / 41,6 | Apache-2.0 / CC-BY-4.0 |
+| `kernels` | 8,91 ms | 92,6 / 76,8 / 41,6 | Apache-2.0 / CC-BY-4.0 |
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como experimental por el empaquetador; no se garantiza estabilidad de API ni de resultados en producción.
-- Solo se documenta la variante `geocalib-pinhole`; no hay variantes para cámaras con distorsión no pinhole en la información disponible.
-- La precisión en vfov es notablemente inferior a la de roll (AUC@5º de 41,6 frente a 92,6 en LaMAR2k), por lo que la estimación del campo de visión vertical debe tratarse con cautela.
-- Entrenado sobre OpenPano (panoramas públicos); puede presentar sesgos hacia escenas y geometrías similares a las del dataset y degradarse en dominios muy distintos (interiores extremos, macro, imágenes sintéticas).
-- Riesgo de alucinación geométrica: en imágenes sin estructura rectilínea o con poca textura, los campos de perspectiva pueden ser inconsistentes y el ajuste LM puede converger a soluciones erróneas.
-- El repositorio no aloja pesos; depende de enlaces externos de los autores y de verificación por SHA-256, lo que introduce un paso adicional de integridad en el despliegue.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero la model card advierte que el paquete es de uso de investigación y que deben revisarse los ficheros `LICENSE` y `LICENSE-WEIGHTS` antes de otros usos.
-- TensorRT solo acelera el predictor de campos; el ajuste de cámara permanece en eager, limitando la ganancia extremo a extremo.
-- No soporta texto, audio ni tareas multimodales más allá de la imagen RGB de entrada.
+- El repositorio `fastforks/geocalib` no contiene pesos: cualquier uso descarga `geocalib-pinhole.tar` de las releases de cvg/GeoCalib y valida el SHA-256 (`86d6aeacd8bb`), por lo que la disponibilidad del artefacto depende de los autores originales.
+- La licencia de pesos es CC-BY-4.0 y el código Apache-2.0; la tarjeta advierte de que es un paquete de uso en investigación y recomienda revisar los textos de licencia antes de cualquier otro uso.
+- No se dispone de métricas de sesgo, alucinación en el sentido lingüístico, ni de cobertura geográfica o de dominios más allá de OpenPano; el modelo asume escenas con verticalidad razonable (horizonte, gravedad) y puede degradar en imágenes aéreas, muy inclinadas o con distorsiones no modeladas.
+- Solo se reporta precisión con el AUC a 5 grados; el FoV vertical (41,6 % en LaMAR2k) es sustancialmente menos fiable que roll (92,6 %) y pitch (76,8 %). Es conveniente usar las incertidumbres devueltas como filtro.
+- En los benchmarks la exportación a TensorRT solo acelera el predictor de campos (entrada 416x320) y se mantiene el ajuste de cámara en modo eager; no se ha medido mejora de latencia por esa vía.
+- No se especifica el número de parámetros ni la arquitectura de cuantización, por lo que no es posible estimar un tamaño de pesos exacto.
+- Solo se evalúa el variante `geocalib-pinhole`; variantes para otros modelos de lente o sensores no están documentadas en la tarjeta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fastforks/geocalib
-- Código del empaquetado fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de GeoCalib (commit 1dedb29f94fc): https://github.com/cvg/GeoCalib
-- Pesos originales (geocalib-pinhole.tar): https://github.com/cvg/GeoCalib/releases/download/v1.0/geocalib-pinhole.tar
-- Fichero de definición de la variante (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/calibration/models/geocalib/card.toml
+- Repositorio Hugging Face: https://huggingface.co/fastforks/geocalib
+- Código del envoltorio: https://github.com/kleinicke/fastforks
+- Kernels backend: https://huggingface.co/fastforks/kernel-libs
+- Código original de GeoCalib: https://github.com/cvg/GeoCalib (commit `1dedb29f94fc`)
+- Descarga de pesos: https://github.com/cvg/GeoCalib/releases/download/v1.0/geocalib-pinhole.tar
+- `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/calibration/models/geocalib/card.toml
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Licencia del código original: https://github.com/cvg/GeoCalib/blob/1dedb29f94fc11b896c5f572005978aeebccd67f/LICENSE
-- README del proyecto original: https://github.com/cvg/GeoCalib/blob/1dedb29f94fc11b896c5f572005978aeebccd67f/README.md
+- Licencia de código original: https://github.com/cvg/GeoCalib/blob/1dedb29f94fc11b896c5f572005978aeebccd67f/LICENSE
+- README original: https://github.com/cvg/GeoCalib/blob/1dedb29f94fc11b896c5f572005978aeebccd67f/README.md
+- Artículo: Veicht et al., "GeoCalib: Learning Single-Image Calibration with Geometric Optimization", ECCV 2024 (enlace directo no disponible en la información proporcionada)

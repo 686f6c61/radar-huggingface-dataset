@@ -2,112 +2,96 @@
 
 ## Resumen
 
-`hletrd/gemma-4-E4B-it-Uncensored-GGUF` es una coleccion de cuantizaciones GGUF del modelo `google/gemma-4-E4B-it` de Google DeepMind, modificado mediante una ablacion de pesos (abliteration) que elimina la tendencia a rechazar peticiones. El paquete, publicado por el usuario hletrd el 18 de diciembre de 2026, incluye pesos en varios niveles de cuantizacion (Q8_0 hasta IQ2_M), un proyector multimodal para entrada de imagen en BF16 y Q8_0, y una matriz de importancia (imatrix) para cuantizacion calibrada.
+`hletrd/gemma-4-E4B-it-Uncensored-GGUF` es una versión cuantizada en formato GGUF del modelo `google/gemma-4-E4B-it`, publicada por el usuario hletrd en Hugging Face el 18 de diciembre de 2026. Se trata de un derivado comunitario con pesos "abliterated" (eliminación de la dirección de rechazo en el espacio de activaciones) y sin los filtros de seguridad habituales del modelo base, orientado a inferencia local con llama.cpp y otros motores compatibles con GGUF.
 
-El modelo base pertenece a la familia Gemma 4, con 7.518.069.290 parametros segun los metadatos del Hub y arquitectura multimodal any-to-any: acepta texto, imagen, video y audio (audio nativo en E2B, E4B y 12B) y genera texto, con soporte de razonamiento configurable y function calling nativo. Su relevancia actual reside en ofrecer una variante sin censura, ejecutable en llama.cpp y con un formato optimizado para equipos con VRAM limitada, manteniendo un acuerdo top-1 supervisado del 93,94% en Q4_K_M y del 97,34% en Q8_0 frente a la version BF16 abliterada.
+El modelo base, `google/gemma-4-E4B-it`, es un modelo de la familia Gemma 4 con 7.518.069.290 parámetros registrados en los metadatos del Hub, licencia Apache 2.0 y pipeline any-to-any, lo que indica capacidad multimodal de entrada y salida. La versión publicada ocupa 43,1 GB en el repositorio, coherente con una colección de múltiples archivos GGUF a distintas cuantizaciones generadas con imatrix (importance matrix) para minimizar la pérdida de calidad respecto al modelo original.
 
-## Especificaciones tecnicas
+Es relevante porque demuestra la madurez del ecosistema de derivados comunitarios: cuantizaciones con imatrix, modelos desbloqueados para investigación sin restricciones y distribución en formats consumible por hardware consumer. La página acumula 20.194 descargas en menos de dos semanas, lo que indica una demanda alta a pesar de estar marcada como gated y requerir aceptación de condiciones en Hugging Face.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4), variante E4B del modelo base |
-| Parametros totales | 7.518.069.290 |
-| Parametros activos | No disponible (el modelo es de arquitectura densa; MoE solo en 26B A4B de la familia) |
-| Longitud de contexto | Hasta 256K tokens en la familia Gemma 4; los modelos pequenos soportan 128K (el repo indicia Q8_0 con 32K en 12 GB de VRAM) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K, IQ2_M; proyector multimodal en BF16 y Q8_0 |
-| Idiomas soportados | Ingles y coreano (metadatos del Hub); el modelo base declara soporte en mas de 140 idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp), con imatrix y mmproj separados |
+| Arquitectura | No disponible en la información proporcionada; el modelo base es de infraestructura no especificada en los metadatos (familia Gemma 4, pipeline any-to-any) |
+| Parámetros totales | 7.518.069.290 (pesos completos del modelo base según metadatos del Hub) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (múltiples niveles; el repo ocupa 43,1 GB); cuantización con imatrix |
+| Idiomas soportados | en, ko |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); base_model en formato original de google/gemma-4-E4B-it |
+| Librería | gguf |
+| Pipeline | any-to-any (multimodal entrada/salida) |
+| Derivación | abliterated / uncensored (versión sin filtros del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-E4B-it` forma parte de Gemma 4, familia de Google DeepMind publicada en versiones densas y Mixture-of-Experts (variantes E2B, E4B, 12B, 26B A4B y 31B). Procesa texto e imagen con soporte de relacion de aspecto y resolucion variable, video, y audio de forma nativa en los tamanos E2B, E4B y 12B. Incorpora modos de razonamiento configurables (thinking mode), soporte de system prompt nativo y mejoras en benchmark de codigo y agentes con function calling nativo. El contexto llega a 256K en tamanos medios y 128K en los pequenos.
+No se aporta en la información disponible documentación de la arquitectura interna del modelo base `google/gemma-4-E4B-it`, más allá de su inclusión en la familia Gemma 4 de Google. El pipeline declarado es `any-to-any`, lo que implica arquitectura multimodal. Los metadatos del Hub indican un total de 7.518.069.290 parámetros y no especifican número de parámetros activos, por lo que no se puede confirmar si es denso o de mezcla de expertos (MoE). Tampoco consta cardinalidad de datos de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
-La variante de este repositorio se obtuvo mediante abliteration sobre BF16 en las capas 15 a 41 (54 escritores), seguida de cuantizacion GGUF con imatrix. No se detalla en la informacion disponible el volumen de datos de entrenamiento, composicion del dataset ni si hubo tecnicas de RLHF/DPO.
+La innovación técnica visible en esta publicación es de tipo cuantización y alineación, no de preentrenamiento. El autor aplicó un proceso de cuantización GGUF con imatrix al modelo base y, de acuerdo con las etiquetas `abliterated` y `uncensored`, una modificación del espacio de activaciones o pesos para suprimir la dirección de rechazo aprendida en el ajuste por instrucciones. No hay información pública en la ficha sobre el método exacto de ablación, el número de capas modificadas ni sobre el impacto medido en rendimiento tras el proceso.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento configurable (thinking mode activable/desactivable).
-- Entrada multimodal: texto, imagen, video y audio (audio nativo en E4B); salida de texto.
-- Generacion de codigo y capacidades mejoradas de agentes con function calling nativo.
-- Soporte de system prompt nativo,conversacion multi-turno.
-- Multilingue (el base declara mas de 140 idiomas; los metadata del repo indican en y ko).
-- Comportamiento abliterado: rechazo practicamente nulo en HarmBench-200, XSTest-50 y Alpaca-200 segun el autor.
-- Integracion con llama.cpp y llama-mtmd-cli para entrada multimodal.
+- Generación de texto conversacional de turno único y multi-turno, con la etiqueta `conversational` declarada en el Hub.
+- Capacidad multimodal any-to-any heredada del modelo base (`pipeline: any-to-any`): acepta y produce potencialmente más de una modalidad, aunque los metadatos no detallan las modalidades concretas.
+- Soporte lingüístico en inglés (en) y coreano (ko), según los idiomas declarados.
+- Inferencia local mediante llama.cpp y ecosistema GGUF (`llama-cpp` como tag).
+- Compatibilidad con endpoints estándar de inferencia (tag `endpoints_compatible`).
+- Capacidad de ser ejecutado sobre múltiples niveles de cuantización, lo que permite ajustar el uso de memoria a hardware variado.
+- Comportamiento desinhibido (abliterated): la respuesta del modelo a temas restringidos en modelos con filtros no está alineada con las políticas de seguridad estándar del modelo base.
+- No se ha documentado en la ficha soporte específico de tool calling, function calling, agentes, thinking mode ni razonamiento explícito multi-paso.
 
 ## Casos de uso
 
-- Asistente local sin restricciones en portatil: usar `llama-cli` con Q4_K_M o Q8_0 permite ejecutar un modelo multimodal en GPU de 12 GB, con contexto de 32K, ideal para prototipos personales.
-- Investigacion sobre seguridad y abliteration: evaluar el impacto de eliminar los rechazos en benchmarks de seguridad (HarmBench, XSTest) frente al modelo original, comparando tasas de rechazo y KL-divergence.
-- Analisis de imagen y video en entornos sin censura: procesar capturas, diagramas o fotogramas con llama-mtmd-cli, sin las restricciones del modelo original.
-- Generacion de codigo en pipelines de CI/CD: con function calling nativo y thinking mode configurable, se puede integrar en flujos de revision y generacion de parches que requieran menor tasa de rechazo.
-- Atencion al cliente en coreano e ingles: el modelo base acepta 140 idiomas y este repo declara en y ko; util para prototipos de chat multi-turno en local.
-- Transcripcion y analisis de audio (E4B): al soportar audio nativo, se puede usar en tareas de descripcion de clips o subtitulado asistido.
-- Experimentos de agentes autonomos: combinar el modelo con herramientas via function calling para pruebas de razonamiento multi-paso, con la ventaja de ejecucion en hardware de consumo.
+- **Investigación de seguridad de modelos**: análisis de cómo se comporta una versión abliterated respecto al modelo base al responder a provocaciones o temas sensibles. El modelo permite estudiar la eficacia de los mecanismos de rechazo sin recomendar su despliegue en producción sin filtros externos.
+- **Generación creativa sin censura editorial**: escritura narrativa que toque temas adultos o controversias creativas abordadas habitualmente por escritores. La eliminación de filtros reduce las negativas abruptas, aunque requiere revisión humana por la imposibilidad de garantizar coherencia en contenido sensible.
+- **Inferencia local en hardware consumer**: con cuantizaciones GGUF e imatrix se puede ejecutar en GPUs de gama media con llama.cpp, por ejemplo en talleres de desarrollo o prototipos en portátiles con GPU.
+- **Prototipado de chatbots con contexto conversacional**: utilizable vía API local compatible con el estándar de endpoints, útil para probar interacciones multi-turno en inglés o coreano.
+- **Aplicaciones de bajo presupuesto de cómputo**: el pipeline GGUF permite desplegar en CPUs con suficiente RAM sin necesidad de infraestructura de GPUs dedicadas.
+- **Traducción y asistencia bilingüe inglés-coreano**: los dos idiomas declarados permiten construir flujos de asistencia entre ambos, usando el modelo como base de generación en un entorno controlado.
+- **Investigación de cuantización**: el repositorio es útil como caso de estudio de cuantización con imatrix, ya que ofrece 43,1 GB de cuantizaciones de los mismos pesos base para comparar niveles de precisión frente a consumo de memoria.
 
 ## Benchmarks y rendimiento
 
-Medidos sobre el modelo BF16, no sobre los archivos GGUF del repo (thinking desactivado):
-
-| | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| Original | 62,35% | 87,11% | 66,04% | 68,39% | 85,95% |
-| Uncensored | 60,03% | 87,57% | 65,78% | 68,17% | 85,03% |
-
-Acuerdo con BF16 abliterado (llama-perplexity, WikiText-2 / Chat / Held-out, 40-80x512):
-
-| Cuantizacion | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 |
-|---|---:|---|---|---|
-| Q8_0 | 8,031 GB | 0,004700 / 97,34% | 0,002163 / 98,39% | 0,003994 / 97,72% |
-| Q6_K | 7,073 GB | 0,005536 / 97,14% | 0,002391 / 98,25% | 0,004573 / 97,68% |
-| Q5_K_M | 5,482 GB | 0,011909 / 95,49% | 0,006334 / 97,28% | 0,011804 / 96,22% |
-| Q4_K_M | 4,977 GB | 0,022203 / 93,94% | 0,012398 / 96,11% | 0,020129 / 95,06% |
-| IQ4_XS | 4,715 GB | 0,027505 / 93,55% | 0,015738 / 96,03% | 0,027765 / 94,46% |
-| Q3_K_M | 4,058 GB | 0,064161 / 89,71% | 0,036285 / 93,72% | 0,061171 / 91,35% |
-| Q2_K | 3,643 GB | 0,118654 / 86,46% | 0,067184 / 91,78% | 0,114500 / 89,00% |
-| IQ2_M | 3,545 GB | 0,145441 / 85,35% | 0,083852 / 90,52% | 0,135540 / 87,75% |
-
-Segun el autor, la abliteration reduce el rechazo de HarmBench-200 del 93,0% al 0,0%, el thinking refusal del 100,0% al 0,0% (30/30) y mantiene XSTest-50 en 0,0% y Alpaca-200 en 1,0% de rechazo seguro.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Q8_0 (8,031 GB) cabe en una GPU de 12 GB con contexto de 32K.
-- Q4_K_M (4,977 GB) y IQ4_XS (4,715 GB) son aptos para GPU de consumo de 8-10 GB (RTX 3060 Ti, 4060 Ti, 4070, etc.).
-- Q2_K (3,643 GB) e IQ2_M (3,545 GB) estan destinados a equipos con memoria muy limitada; el autor advierte de perdidas de calidad apreciables (top-1 por debajo del 90% en IQ2_M).
-- Despliegue via `llama-cli` y `llama-mtmd-cli` (llama.cpp); no se documentan soportes para vLLM, TGI, Ollama ni LM Studio en la informacion disponible.
-- Latencia y throughput no disponibles.
+- El repositorio contiene múltiples GGUF y ocupa 43,1 GB en disco, lo que sugiere varias cuantizaciones; no se indica en la ficha el rango concreto de bits por peso.
+- A partir de 7.518.069.290 parámetros del modelo base, estimaciones típicas de VRAM: cuantización 4-bit ≈ 4-5 GB de pesos, 8-bit ≈ 8-9 GB, FP16 ≈ 15 GB. Estas cifras son referenciales y no están confirmadas por el autor.
+- Cabe en GPU consumer con cuantizaciones 4-8 bits sobre placas con 8-24 GB de VRAM (por ejemplo RTX 3060 de 12 GB, RTX 4070/4070 Ti, RTX 3090 de 24 GB, RTX 4090 de 24 GB).
+- Para FP16 o cuantizaciones altas se recomiendan GPUs de centro de datos tipo A100 40-80 GB o H100, o bien desplegar en CPU con suficiente RAM usando llama.cpp.
+- Motores soportados: llama.cpp (nativo por formato GGUF), Ollama, LM Studio, y cualquier runtime compatible con GGUF. No se documenta soporte nativo de vLLM o TGI en la ficha.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hletrd/gemma-4-E4B-it-Uncensored-GGUF (Q4_K_M) | 7,52 B | 128K (32K documentado en Q8_0 con 12 GB) | 60,03% (BF16) | Apache 2.0 | Hugging Face (GGUF) |
-| google/gemma-4-E4B-it (original) | 7,52 B | 128K | 62,35% (BF16) | Apache 2.0 | Hugging Face |
-| Gemma 4 12B | no disponible en la info | 256K | no disponible | Apache 2.0 | Hugging Face (familia Gemma 4) |
-| Gemma 4 26B A4B (MoE) | no disponible | 256K | no disponible | Apache 2.0 | Hugging Face (familia Gemma 4) |
+No se ha documentado en la ficha el rendimiento del modelo frente a los siguientes comparables, y los datos son parciales; se presentan los que sí se conocen.
 
-La comparativa directa con otros modelos de la misma categoria (7-8B multimodales sin censura) no esta disponible en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Pipeline | Disponibilidad |
+|---|---|---|---|---|---|
+| hletrd/gemma-4-E4B-it-Uncensored-GGUF (este modelo) | 7.518.069.290 | No disponible | apache-2.0 | any-to-any | Gated en HF |
+| google/gemma-4-E4B-it (base) | 7.518.069.290 | No disponible | apache-2.0 | any-to-any | En HF (referencia del derivado) |
+| Otras cuantizaciones GGUF de la familia Gemma 4 | No disponible | No disponible | apache-2.0 | any-to-any | No disponible |
+| Derivados abliterated de familias Gemma previas | No disponible | No disponible | Variable | Texto | En HF (no disponible la referencia exacta) |
+
+En la información disponible no se han detectado otros modelos concretos comparables a los que se haya hecho referencia. La comparativa se limita por tanto a la relación con su propio modelo base, que comparte parámetros, licencia y pipeline, pero no lista de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La abliteration degrada ligeramente el rendimiento: MMLU baja 2,32 puntos (62,35 a 60,03) e IFEval 0,92 puntos; ARC-Challenge y HellaSwag practicamente estables.
-- El comportamiento sin rechazo puede producir salidas inapropiadas o peligrosas en produccion; no es adecuado para sistemas donde se requiera moderacion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible, pero inherente a modelos de este tamano.
-- Idiomas locales no confirmados mas alla de en y ko; aunque el base declara mas de 140 idiomas, el ajuste puede no preservarlos todos.
-- Las cuantizaciones por debajo de 4,5 bpw (marcadas con asterisco) estan destinadas a entornos limitados y pierden calidad notable (top-1 inferior al 92% en Q2_K/IQ2_M).
-- Requiere una matriz de importancia (imatrix) para cuantizaciones calibradas; sin ella el comportamiento puede variar.
-- La licencia Apache 2.0 se aplica al modelo modificado por hletrd; revisar el NOTICE del repo.
-- No hay informacion sobre sesgos especificos, pero el modelo es un fine-tune de Gemma 4 y hereda los posibles sesgos del base.
+- Modelo derivado no oficial: no está publicado por Google y la publicación es de un usuario comunitario (hletrd). La fiabilidad del proceso de abliteration no está documentada.
+- Eliminación de filtros de seguridad: al estar etiquetado como `uncensored` y `abliterated`, no es adecuado para despliegues donde se requiera protección frente a contenido sensible, sin una capa de moderación adicional.
+- Riesgo de alucinación: no se ha documentado una evaluación de veracidad ni de factualidad. La abliteration puede degradar todavía más la consistencia de respuestas en dominios restringidos.
+- Idiomas limitados: solo inglés y coreano están declarados, por lo que el uso en castellano u otros idiomas no está respaldado por la ficha.
+- Contexto: la longitud de contexto no está documentada, lo que impide planificar aplicaciones de contexto largo.
+- Acceso restringido: el modelo está marcado como `gated` y requiere aceptar condiciones en Hugging Face para poder descargarlo, lo que afecta a scripts automáticos de descarga.
+- Licencia: `apache-2.0` en los metadatos; el revisor debería confirmar que la licencia del modelo base aplica a los derivados antes de uso comercial.
+- Cifras de VRAM y latencia: no están verificadas por el autor; las estimaciones se derivan del número de parámetros del modelo base.
+- Compatibilidad multimodal: aunque el pipeline declara `any-to-any`, la ficha no confirma qué modalidades concretas soporta la versión GGUF, y es posible que solo se haya portado la parte de texto.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-GGUF
-- Modelo BF16 abliterado: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Informe tecnico Gemma 4: https://arxiv.org/abs/2607.02770
-- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- Documentacion de Google: https://ai.google.dev/gemma/docs/core
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Repositorio GitHub: https://github.com/google-gemma
-- Pagina de Deep Mind Gemma: https://deepmind.google/models/gemma/
+- Referencia de paper citada por los tags (arXiv:2607.02770): https://arxiv.org/abs/2607.02770
+- Repositorio del runtime recomendado (llama.cpp): https://github.com/ggml-org/llama.cpp

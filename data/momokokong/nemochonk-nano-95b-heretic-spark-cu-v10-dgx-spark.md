@@ -1,110 +1,97 @@
 # momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v10-DGX-Spark
 
 ## Resumen
+NemoChonk-Nano-95B-Heretic-spark-cu-v10-DGX-Spark es un repositorio de binarios y parches fuente precompilados del proyecto spark.cu, una version personalizada de andginja/spark.cu, orientada a ejecutar modelos de la familia NemoChonk (etiquetada como Mistral5) con capacidades de vision sobre una unica NVIDIA DGX Spark (GB10, 128 GB de memoria unificada LPDDR5X). Lo publica el usuario momokokong y la licencia declarada es MIT. El repositorio pesa 0,1 GB, de modo que no contiene los pesos del modelo de 95B, sino las herramientas de ejecucion: binarios aarch64 con CUDA 13.1.115 para sm_121a y parches de codigo.
 
-NemoChonk-Nano-95B-Heretic-spark-cu-v10-DGX-Spark es un repositorio de binarios precompilados y parches de código fuente para el motor de inferencia `andginja/spark.cu`, distribuido por el usuario momokokong. No contiene pesos de modelo: el repositorio ocupa 0.1 GB y agrupa ejecutables `aarch64` compilados con CUDA 13.1.115 para la arquitectura `sm_121a` de la NVIDIA DGX Spark (GB10, 128 GB de LPDDR5X unificada), junto con las versiones `v10.5.1-zhtw`, `v10.5.1-hybrid`, `v10.3-hybrid`, `v10.1` y `v10.0.2`.
+El foco tecnico es el serving con sesgo a chino tradicional (zh-TW) sobre GB10, con mejoras de prefill, decodificacion especulativa EAGLE-3, un router dual de drafters A+B y un mecanismo de sesgo de decodificacion (--zh-tw-bias) que penaliza tokens solo simplificados. Segun las mediciones del autor, la version recomendada v10.7-main-zhtw logra 9.223,4 tok/s de prefill en cold_32k (~44K) y 102,75 tok/s de media en un test de pureza zh-TW, con 0 caracteres simplificados fugados en las etiquetas de razonamiento model card. Es relevante ahora porque el hardware GB10 (DGX Spark) es reciente y el ecosistema de kernels CUDA para sm_121a y el ajuste por region linguistica son pocos.
 
-El objetivo es servir el modelo NemoChonk-Nano-95B-A7B-Heretic (etiquetado como familia Mistral5, con capacidades de visión y decodificación especulativa EAGLE3) en un único nodo DGX Spark, con optimizaciones específicas para chino tradicional (`zh-TW`) y llamadas a herramientas. Su relevancia actual radica en que aplica parches propios sobre el kernel MXFP8 de `spark.cu` para corregir un fallo de salida basura con prompts de longitud exacta 64 y para reducir el número de filas de escaneo del borrador MTP en un 32.7 %.
-
-La licencia declarada es MIT. El repositorio no publica idiomas soportados, pipeline ni parámetros del modelo subyacente.
+La ficha describe un artefacto de inferencia y optimizacion, no una model card al uso: muchos datos clasicos del modelo (parametros activos, dataset, contexto nativo) no estan confirmados. Observese que el nombre del modelo incluye una etiqueta de "abliterated/heretic" que sugiere finetuning para eliminar rechazos y presenta riesgos de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de inferencia CUDA para transformer MoE con vision y decodificacion especulativa EAGLE3 (familia Mistral5 segun tags) |
-| Parametros totales | 95B (segun el nombre del modelo; no disponible en la ficha del repo) |
-| Parametros activos | 7B (sufijo A7B en la ruta `MODEL_DIR`; no especificado formalmente) |
-| Longitud de contexto | No disponible como limite declarado; el repo reporta prefill medido a 44K y 88K tokens |
-| Tipos de cuantizacion | MXFP8 (ruta principal en CUDA 13 cuBLASLt), FP8 rescore, bitplane inplace opcional para `w1` |
-| Idiomas soportados | No disponibles; optimizaciones y benchmarks centrados en chino tradicional (`zh-TW`), con pruebas de japones |
+| Arquitectura | no disponible (ejecucion sobre spark.cu; modelo de la familia NemoChonk / Mistral5 según etiquetas) |
+| Parametros totales | no disponible (el nombre sugiere 95B, no confirmado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se usan --max-seq 262144 y --kv-tokens 2097152 en la linea de lanzamiento recomendada) |
+| Tipos de cuantizacion | MXFP8 (codigo de prefill), FP8 (sitios de rescore) segun parches; no disponible el listado completo |
+| Idiomas soportados | Multilingue; enfasis en chino tradicional (zh-TW) y CJK |
 | Licencia | MIT |
-| Formato de pesos | No incluidos en el repo; binarios ELF `aarch64` y parches de codigo fuente. Los pesos se cargan desde `MODEL_DIR` externo (formato no especificado; el drafter EAGLE3 se distribuye en safetensors) |
+| Formato de pesos | no disponible (el repo contiene binarios aarch64 CUDA y parches; los pesos no estan en el repo) |
+
+Nota: los tags del repositorio y del model card indican cuda, dgx-spark, gb10, sm_121a, nemochonk, mistral5, spark-cu, vision, eagle3. No hay datos de pipeline ni de idiomas declarados por Hugging Face.
 
 ## Arquitectura y entrenamiento
+Esta ficha documenta un kit de ejecucion (fork de spark.cu) precompilado para aarch64 y CUDA 13.1.115 sobre sm_121a (NVIDIA GB10). Los parches incluidos en la version v10.7-main-zhtw incorporan PRs #15 a #23 del proyecto y aportaciones propias: correccion de condicion de carrera SMEM en wide-residual, aceleracion de decode C=1 (launch_dsa_splitk_mqa), precalentamiento de buckets cuBLASLt por debajo de 4096, padding de stride SMEM en histograma u8, GEMM BF16 en tensor cores y scratch cudaMalloc de doble pool.
 
-El repositorio no documenta el entrenamiento del modelo base. La información disponible describe exclusivamente el stack de inferencia: individuos binarios `aarch64` con CUDA 13.1.115 y `sm_121a`, parches unificados de `andginja/spark.cu` y una línea base de kernels que incluye cuBLASLt MXFP8 nativo de CUDA 13, ReLU2/WHT16-amax fusionados, MoE con `BN=256`, streaming de indexer con `QTILE=128` y 4-MMA ILP, interleaving C4 con ventana de 16K, FlashAttention-2 DSA MQA con Split-Q y un guard para un bug de UR impar en `sm_121a` con CUDA anterior a 13.4.
-
-Las innovaciones destacadas de la versión recomendada `v10.5.1-zhtw` son tres. Primero, la inclusión del PR #16, que corrige los guards de prefill MXFP8 de `>= 64` a `> 64` y elimina las salidas basura en prompts de longitud exacta 64. Segundo, la reordenación de sub-tiers `Tier-1-zhTW`: el rango compartido CJK, puntuación, emoji y UTF-8 parcial se mueve a `Tier-1`, con lo que las filas de escaneo del borrador MTP W2 pasan de 63,488 a 42,752 (-32.7 %). Tercero, el sesgo nativo `--zh-tw-bias -3.0`, una tabla derivada de OpenCC con 5,203 tokens exclusivamente simplificados penalizados con -3.00 y 17 frases de TI continental con -1.50, que ocupa 1.00 MiB de VRAM y actúa en 23 de 23 sitios de rescore FP8. El modo opcional `--w1-bitplane-inplace` reduce la asignación de GPU de 75.41 a 54.41 GiB (-21.00 GiB de UMA), aunque el autor advierte de no activarlo en las versiones `v10.0.2`, `v10.1` y `v10.3`.
+En el plano linguistico se reordena el vocabulario en subtiers: Tier-1 con zh-TW, CJK compartido, puntuacion, emoji y UTF-8 parciales; Tier-2 con latin occidental y CJK solo simplificado. Esto reduce las filas de escaneo del drafter MTP de 63.488 a 42.752 (-32,7 %). Ademas, un sesgo de decodificacion de 1 MiB de VRAM penaliza 5.203 tokens solo simplificados (-3,00) y 17 frases de TI continental (-1,50), lo que elimina las fugas de chino simplificado en etiquetas de razonamiento. Se describe tambien un router dual A+B de drafters con soporte DFlash2 y gating sensible a CJK. No se facilitan datos de entrenamiento del modelo base ni de los drafters.
 
 ## Capacidades
-
-- Generación de texto servida en un nodo DGX Spark con 128 GB de memoria unificada.
-- Capacidades de visión: el repositorio reporta 4/4 aciertos en una prueba de OCR, caracterizada como Vision OCR.
-- Decodificación especulativa EAGLE3 con un drafter específico para `zh-TW` y uso de herramientas.
-- Sesgo de pureza lingüística en chino tradicional que rebaja tokens simplificados y fraseología de TI continental, con escape hatch para citas literales.
-- Desactivación automática del sesgo cuando `allow_shortlist=false`, pensada para japonés, coreano, árabe y cirílico.
-- Atención con ventana operativa de 16K mediante interleaving C4.
-- Servidumbre multichannel: agregado de 4 flujos concurrentes (`conc_4_zh`) con degradación controlada.
-- Llamadas a herramientas y servidor de escritura compatibles con lo que el autor denomina OpenClaw serving, aunque el detalle del protocolo no está disponible.
+- Generacion de texto multilingue con enfasis declarado en chino tradicional zh-TW.
+- Soporte de vision: se mencionan OCR sobre imagenes (4/4 PASS en el test del autor), redimensionado INTER_CUBIC y un limite kMaxVisionImgTokens de 65.536.
+- Razonamiento con etiquetas think: el autor mide "Pureza" de contenido en esas etiquetas, con 0 caracteres simplificados prohibidos.
+- Decodificacion especulativa con EAGLE-3 (archivo drafter v7 heretic zhtw) y router de dos drafters (modo A+B) controlado por variable SPARK_HYBRID_START_DFLASH.
+- Tool calling / function calling: se muestra compatibilidad con tool_choice en modalidades auto, required y named.
+- Serving con batching: soporta batch-mtp, max-batch 8, KV cache de hasta 2.097.152 tokens y contexto hasta 262.144.
+- Inferencia multi-stream concurrente (C4, C8) con metricas de throughput agregado.
+- Sesgo configurable de decodificacion por region/idioma (--zh-tw-bias) que se desactiva automaticamente para japones, coreano, arabe o cirilico con allow_shortlist=false.
+- Compatibilidad con prompts exactos de longitud T==64, tras corregir los guards MXFP8 en PR #16.
 
 ## Casos de uso
-
-- Despliegue de un modelo MoE de aproximadamente 95B totales y 7B activos en un único nodo NVIDIA DGX Spark GB10: los binarios `sm_121a` precompilados eliminan la compilación en destino y permiten servir el modelo con 128 GB de memoria unificada sin enlazar GPUs por NVLink.
-- Servicio de chat en chino tradicional: el sesgo `--zh-tw-bias -3.0` rebaja 5,203 tokens simplificados y 17 frases de TI continental, y los benchmarks propios reportan la eliminación completa de filtraciones simplificadas medidas en 152 caracteres dentro de las etiquetas think.
-- Atención al cliente multilingüe en Taiwán y Asia oriental: combinación de pureza `zh-TW` con pruebas verificadas de japonés sin degradación (0 garble) y desactivación automática del shortlist para otros alfabetos.
-- Procesamiento documental con OCR: la ruta de visión reporta 4/4 aciertos en una prueba propia, con prefill medido a 7,980 tok/s a 44K y 7,858 tok/s a 88K, adecuada para cargar documentos extensos de una sola pasada.
-- Servicio concurrente de alto throughput: 165.90–166.97 token/s agregados con cuatro flujos `conc_4_zh`, útil para gateways que reparten peticiones cortas entre varios usuarios.
-- Uso en entornos con restricciones de memoria: la bandera `BITPLANE_INPLACE=1` libera unos 21 GiB de UMA (de 75.41 a 54.41 GiB) a cambio de una ruta de cálculo alternativa documentada como segura en `v10.5.1-hybrid` y posteriores.
-- Integración en pipelines de agentes con herramientas: el drafter EAGLE3 específico para tool calling acelera la generación de texto estructurado de llamadas a funciones, según el autor sin archivos de cuantización adicionales.
-- Reproducibilidad y auditoría de despliegues: el repositorio publica cinco sumas SHA-256 de binarios y un archivo `SHA256SUMS.txt`, lo que facilita la verificación de artefactos en producción.
+- Atencion al cliente en Taiwan en chino tradicional: el serving configurado con --zh-tw-bias y el reordenamiento Tier-1 garantiza respuestas sin caracteres simplificados, incluso dentro de etiquetas think, lo que reduce el riesgo de resultados culturalmente inadecuados para mercados zh-TW.
+- Procesado documental con OCR y vision: la capacidad de vision y el limite de 65.536 tokens de imagen permiten transcribir facturas, formularios o capturas con OCR de cuatro casos validados por el autor.
+- Asistentes con tool calling e integraciones: la compatibilidad verificada con tool_choice en modos auto/required/named permite invocar APIs y orquestar acciones en flujos de agentes.
+- Despliegue local en DGX Spark: al ser binarios nativos sm_121a, ofrecen prefill de 9.223 tok/s en ~44K y decode mantenido en torno a 100 tok/s en un unico equipo, util en entornos sin infraestructura en nube.
+- Evaluacion de agentes multi-paso con contexto muy largo: el max-seq de 262.144 y KV cache de 2M tokens permiten mantener conversaciones o documentos extensos sin truncar.
+- Servicio multiusuario con inferencia concurrente: las mediciones conc_4_zh (~170 agg tok/s) y C8_zh (~312 agg tok/s) muestran que el kit soporta varias sesiones sobre el mismo dispositivo.
+- Investigacion comparativa de tecnicas de drafters: el router A+B y la comparativa EAGLE-3 frente a DFlash2 sirven para estudiar el impacto de la decodificacion especulativa en throughput y latencia.
 
 ## Benchmarks y rendimiento
+Los datos siguientes son mediciones de inferencia del autor (spark.cu) en DGX Spark, no resultados de benchmarks academicos de calidad (MMLU, HumanEval, GSM8K no estan disponibles).
 
-Los únicos datos disponibles son mediciones de inferencia del autor para la configuración DGX Spark, comparando `v10.5.1-hybrid` (Run 13), `Tier-1-zhTW` puro (Run 15) y `v10.5.1-zhtw` (Run 16).
-
-| Metrica | v10.5.1-hybrid (Run 13) | Tier-1-zhTW (Run 15) | v10.5.1-zhtw (Run 16) | Variacion Run 16 vs Run 13 |
+| Metrica | A17 (v10.7 E3) | A18 (v10.7 hybrid+tlwu) | A19 (81b3420 E3) | A20 (81b3420 A+B+tlwu) |
 |---|---:|---:|---:|---:|
-| Filas de escaneo `Tier-1` | 63,488 | 42,752 (-32.7 %) | 42,752 (-32.7 %) | -32.7 % |
-| Caracteres simplificados en etiquetas think | 152 | 139 | 0 | 100 % eliminado |
-| Simplificados visibles / escape hatch | 0 / PASS | 0 / PASS | 0 / PASS | Sin cambios |
-| Purity media E2E (tok/s) | 97.17 | 96.56 | 101.27 | +4.2 % |
-| `zh_prose_low_t0` mediana (pico) | 104.52 (104.71) | 109.40 (111.37) | 106.33 (147.07) | +1.7 % |
-| `conc_4_zh` (agregado, 4 flujos) | 160.62 | 166.97 | 165.90 | +3.3 % |
-| `Tech2Wild C1` mediana / agregado | 137.10 / 119.64 | 133.96 / 121.45 | 135.31 / 122.38 | Agregado +2.3 % |
-| Prefill en frio 44K / 88K (tok/s) | 7,953 / 7,861 | 7,861 / 7,888 | 7,980 / 7,858 | Paridad |
-| `MemAvailable` tras 88K | 22.36 GiB | 22.32 GiB | 23.07 GiB | +0.71 GiB |
+| Prefill cold_32k (~44K) | 9.173,8 tok/s | 9.117,5 tok/s | 9.223,4 tok/s | 9.202,7 tok/s |
+| Replay warm_32k | 727.664,3 tok/s | 725.577,5 tok/s | 784.614,2 tok/s | 792.936,2 tok/s |
+| Prefill cold_64k (~88K) | 8.110,2 tok/s | 8.091,4 tok/s | 8.136,9 tok/s | 8.093,5 tok/s |
+| Pureza think / visible simplificado | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Pureza media E2E (10 zh-TW) | 99,37 tok/s | 95,45 tok/s | 102,75 tok/s | 101,54 tok/s |
+| Tech2Wild C1 mediana / agg | 127,86 / 119,45 | 124,43 / 117,49 | 133,52 / 121,54 | 127,48 / 118,40 |
+| Tech2Wild C4 agg | 217,18 | 217,85 | 219,45 | 218,45 |
+| conc_4_zh agg | 171,99 | 169,86 | 169,94 | 165,51 |
+| C8_zh agg | 309,22 | 304,58 | 311,95 | 276,87 |
+| Vision OCR 4 casos | 4/4 PASS | 4/4 PASS | 4/4 PASS | 4/4 PASS |
+| tool_choice (auto/req/named) | PASS/PASS/PASS | PASS/PASS/PASS | PASS/PASS/PASS | PASS/PASS/PASS |
+| T==64 cold / tail | PASS / PASS | PASS / PASS | PASS / PASS | PASS / PASS |
 
-Datos adicionales declarados para `v10.5.1-hybrid`: aumento del 28.1 % en prefill a 44K y del 27.5 % a 88K respecto a la versión anterior, `conc_4_zh` de 160.62 tok/s agregados (+13.6 %), `zh_prose_low_t0` de 104.52 (+11.6 %) y `openclaw_zh_emoji_t1` de 94.01 (+14.2 %). No hay resultados de benchmarks académicos (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
+Evolucion previa (v10.5.1): el reordenamiento Tier-1 redujo las filas de escaneo del drafter de 63.488 a 42.752 (-32,7 %); el sesgo --zh-tw-bias llevo las fugas de simplificado de 152 a 0 y aumento la media E2E de pureza de 97,17 a 101,27 tok/s (+4,2 %). Prefill de 44K/88K en torno a 7.980/7.858 tok/s. No se informan benchmarks de calidad del modelo base.
 
 ## Requisitos de hardware
-
-- Hardware objetivo único: NVIDIA DGX Spark con chip GB10 y 128 GB de memoria unificada LPDDR5X, incluyendo el modo `sm_121a`.
-- Asignación de GPU medida: 75.41 GiB en el modo estándar y 54.41 GiB con `BITPLANE_INPLACE=1`, lo que libera 21.00 GiB de UMA.
-- Espacio libre observado tras prefill de 88K: 22.32–23.07 GiB de `MemAvailable` según la versión.
-- Compatibilidad de plataforma: exclusiva de `aarch64` con CUDA 13.1.115; no cabe en GPU de consumo convencional (RTX, A100, H100) porque los binarios están compilados para `sm_121a` y la carga de 95B en FP8/MXFP8 excede la VRAM de esas tarjetas.
-- Opciones de despliegue incluidas: ejecutables `bin/spark-cu-v10.5.1-zhtw-visfix-cjk-aarch64-sm121a-cu131` y variantes, más `scripts/launch_heretic_v10.sh` con la variable de preset `v10-crown`. No se documentan vLLM, llama.cpp, Ollama ni TGI en esta ficha.
-- Rendimiento de referencia (Run 16): 101.27 tok/s E2E medios en Purity, pico de 147.07 tok/s en `zh_prose_low_t0`, 7,980 tok/s de prefill a 44K y 7,858 tok/s a 88K.
+- Hardware objetivo: NVIDIA DGX Spark con GB10 (sm_121a) y 128 GB de memoria unificada LPDDR5X, arquitectura aarch64.
+- VRAM/ memoria: no se dan cifras directas de peso del modelo; el sesgo --zh-tw-bias ocupa 1,00 MiB. Tras prefill de 88K el autor reporta MemAvailable de 23,07 GiB.
+- CUDA: 13.1.115, compilado para sm_121a; no es portable a GPUs x86 o de otras arquitecturas sin recompilar.
+- Despliegue: binarios spark-cu (fork de spark.cu) con servidor compatible con OpenAI; parametros recomendados --preset v10-crown --zh-tw-bias -3.0 --mtp 4 --batch-mtp 8 --max-batch 8 --max-seq 262144 --kv-tokens 2097152 y drafter EAGLE-3 eagle3_v7_heretic_zhtw_oc.safetensors.
+- Otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para estos binarios; el repositorio solo documenta spark.cu.
+- Latencia y throughput: prefill cold_32k ~9.223 tok/s, cold_64k ~8.137 tok/s, decodificacion C1 ~133 tok/s, C4 ~219 agg tok/s, C8 ~312 agg tok/s (segun mediciones del autor).
 
 ## Comparativa con modelos similares
-
-No hay datos suficientes para comparar con modelos base alternativos. Únicamente existen los artefactos previos del mismo autor, comparables como opciones de despliegue.
-
-| Artifacto | Plataforma | Version | Notas | Licencia |
-|---|---|---|---|---|
-| spark.cu v10.5.1-zhtw (este repo) | DGX Spark GB10 `sm_121a`, CUDA 13.1.115 | 8f84f48030 + PR #16 + Tier-1-zhTW + sesgo -3.0 | Recomendado; elimina fugas simplificadas y baja filas Tier-1 un 32.7 % | MIT |
-| spark.cu v10.5.1-hybrid | Misma plataforma | 8f84f48030 + PR #12 + Band-0 trunk W2 | `BITPLANE_INPLACE=1` seguro; 160.62 agg tok/s | MIT |
-| spark.cu v10.3-hybrid | Misma plataforma | v10.3 | `BITPLANE_INPLACE` no seguro | MIT |
-| spark.cu v10.1 / v10.0.2 | Misma plataforma | v10.x | `BITPLANE_INPLACE` no seguro | MIT |
-| repositorio v9.0 del mismo autor | Misma plataforma | v9.0 | Más RAM libre, menor rendimiento | MIT |
+No disponible. El autor no ofrece comparacion con modelos de la misma categoria ni con stacks de inferencia alternativos; las comparativas internas (A17-A20) son variantes del mismo codigo sobre el mismo hardware.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene los pesos del modelo: la licencia MIT cubre los binarios y parches, pero el modelo base y el drafter EAGLE3 se cargan desde rutas externas con licencias no indicadas.
-- No se documentan idiomas oficialmente soportados, sesgos de entrenamiento ni protocolo de evaluación independiente; todas las cifras proceden del autor del repositorio.
-- Riesgo de alucinación no evaluado en la información disponible. Los benchmarks académicos están ausentes.
-- El sesgo de chino tradicional `--zh-tw-bias -3.0` puntúa tokens simplificados y frases de TI continental; aunque el autor indica escape hatch para citas y desactivación automática fuera de listas cortas, el modo puede penalizar contenido legítimamente simplificado si el shortlist no está bien definido.
-- `--w1-bitplane-inplace` no debe activarse en `v10.0.2`, `v10.1` ni `v10.3`: el autor lo declara inseguro y solo corregido a partir de `v10.5.1-hybrid`.
-- El guard de UR impar en `sm_121a` solo se aplica con CUDA anterior a 13.4; con compiladores/controladores fuera de esa combinación el comportamiento no está garantizado.
-- El repositorio no incluye `pipeline` de Hugging Face ni metadatos de idiomas, y no hay menciones de viñetas de seguridad o red teaming.
-- La advertencia de la model card sobre `PR #16` implica que cualquier versión previa a `v10.5.1-zhtw` produce salidas corruptas en prompts de longitud exacta 64.
-- No se reportan latencias de primer token ni consumo energético, relevantes en el formato unificado GB10.
+- No es una model card completa: faltan datos del modelo base (parametros, arquitectura, dataset, contexto nativo, idiomas oficiales). El nombre "95B" no esta verificado.
+- El sufijo "Heretic" sugiere un finetuning orientado a reducir rechazos; puede aumentar el riesgo de contenido no seguro y requiere filtros propios en produccion.
+- Riesgo de alucinacion estandar en LLM; los tests mostrados son de rendimiento y formato, no de exactitud factual.
+- Sesgo linguistico deliberado: el sesgo --zh-tw-bias penaliza chino simplificado y frases de TI continental, lo que puede perjudicar peticiones legitimas en chino simplificado; se desactiva solo si allow_shortlist=false.
+- Dependencia fuerte de hardware: binarios sm_121a aarch64 para GB10; no se menciona soporte para otras GPUs.
+- Regresiones conocidas: ya corregida la salida basura en prompts o colas de cache de longitud exacta 64; otras versiones anteriores presentaban fugas de simplificado.
+- Licencia MIT del repositorio, pero la licencia del modelo base y de los pesos no se indica; verificar antes de uso comercial.
+- El repo no incluye pesos (0,1 GB): es necesario obtener el modelo base y el drafter por separado.
+- Metricas autorreportadas, con pocas repeticiones y sin protocolo publico.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v10-DGX-Spark
-- Código y parches: https://github.com/momokokong/spark.cu
-- Motor base: https://github.com/andginja/spark.cu
-- Drafter EAGLE3 zh-TW: https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-EAGLE3-3Tap-zhTW
-- Versión v9.0: https://huggingface.co/momokokong/NemoChonk-Nano-95B-Heretic-spark-cu-v9-DGX-Spark
-- Pesos del modelo referenciado como `MODEL_DIR`: `NemoChonk-Nano-95B-A7B-Heretic` (ruta local indicada, no se proporciona enlace directo en la información disponible)
+- Proyecto upstream spark.cu: https://github.com/andginja/spark.cu
+- Fork del autor: https://github.com/momokokong/spark.cu (rama v10.7-heretic-visfix-cjk)
+- Binario v10.7 main-zhtw: bin/spark-cu-v10.7-81b3420-zhtw-visfix-cjk-aarch64-sm121a-cu131 (SHA-256 649fc6919b1fe67f0ec64ace5c04d1e1d93f5aa0dc69ee78c44e1d35372522c2)
+- Drafter EAGLE-3: eagle3_v7_heretic_zhtw_oc.safetensors (referenciado en la model card)

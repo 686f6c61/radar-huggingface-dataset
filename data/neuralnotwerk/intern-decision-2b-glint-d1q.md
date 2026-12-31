@@ -1,96 +1,89 @@
 # NeuralNotwerk/Intern-Decision-2B-Glint-d1q
 
 ## Resumen
+NeuralNotwerk/Intern-Decision-2B-Glint-d1q es una conversión cuantizada del modelo base internlm/Intern-Decision-2B, orientada a clasificación de texto y a la generación de respuestas estructuradas tipadas (`noul`, `choice`, `score`) sobre un estado, según la especificación del servidor Glint Decision Server (`gds`). El repositorio incluye pesos re-codificados en formatos enteros y de coma flotante de pequeño tamaño (d1q), calibrados con GPTQ a partir de estadísticas de activación reales, y únicamente soporta peticiones de texto: la torre de visión y el proyector del modelo original quedan excluidos.
 
-Intern-Decision-2B-Glint-d1q es una conversión cuantizada a 8 bits del modelo internlm/Intern-Decision-2B, publicada por NeuralNotwerk para su uso exclusivo en el Glint Decision Server (gds), un servidor ligero de decisión tipada. El modelo original es un transformer híbrido de 2.000 millones de parámetros con arquitectura gated-delta-net más atención, orientado a emitir respuestas tipadas (preguntas de tipo noul, choice y score) sobre un estado dado en lugar de generar texto libre.
+El modelo base procede de InternLM (referencia: internlm/Intern-Decision-2B) y aquí se ha reorganizado para ejecutarse en las rutas nativas de multiplicación de matrices enteras de Intel (SYCL), AMD (HIP), NVIDIA (CUDA hasta Ada) y CPU, además de rutas Vulkan y Metal en estado experimental. El repositorio ocupa 23,9 GB en total y cada fichero de pesos individual pesa entre 1,71 GB y 2,40 GB, lo que permite desplegar el modelo en GPUs de consumo y hardware acelerado de baja potencia.
 
-La ficha publicada pesa 4,8 GB e incluye dos variantes: w8a8 (pesos de 8 bits con activaciones de 8 bits) y w8a8e (la misma, partiendo de un modelo ecualizado). Se han cuantificado 150 matrices del tronco (almacenadas como 156 lineales enteras) de las 24 capas mediante GPTQ contra estadísticas de activación extraídas de 226 peticiones reales de decisión; los embeddings, normas, convolución, puertas y recurrencia del gated-delta-net y los productos de atención permanecen en coma flotante. La torre de visión y el proyector se eliminan: es una build solo de texto.
-
-Su relevancia es limitada y específica: no es un modelo de propósito general, sino un artefacto de despliegue para un servidor concreto (Glint), que ejecuta la decisión sobre matrices enteras en hardware de Intel, AMD y NVIDIA o en CPU. El modelo no corre fuera de Glint.
+Es relevante ahora porque propone un formato de despliegue específico (`d1q`) con tolerancia de error declarada explícitamente sobre un conjunto de 264 peticiones de prueba, lo que facilita evaluar el compromiso entre fidelidad numérica y rendimiento según la plataforma objetivo. El autor advierte, no obstante, que varios de los formatos incluidos quedan "fuera de los límites" de calidad aceptados por ellos mismos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con gated-delta-net y atención (no disponible el número exacto de capas en la ficha; el proceso de cuantización menciona 24 capas) |
-| Parametros totales | 2B (según el nombre del modelo base; no se especifica cifra exacta) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (se han medido peticiones de hasta 7.903 tokens) |
-| Tipos de cuantizacion | int8, w8a8 y w8a8e (pesos y activaciones de 8 bits, formato d1q) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con secciones "gdn" (trunk modificado del Intern-Decision-2B original); no se detalla en la información disponible la estructura exacta de capas ni el tipo de atención |
+| Parametros totales | No disponibles (el nombre indica 2B; el modelo base es Intern-Decision-2B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 x int8 (w8a8 y w8a8e igualado), int4 x int8 (w4a8), int4 x int4 mixto con secciones críticas en int8 (int4), int4 x int4 completo (int4-all), fp8 (d1q), además de otros formatos de número listados en la tabla del autor |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato d1q de Glint) |
+| Formato de pesos | Safetensors (`.d1q.safetensors`), con `tokenizer.json`, `config.json` y `RECIPE.md` |
 
 ## Arquitectura y entrenamiento
+El modelo se presenta como una conversión cuantizada de internlm/Intern-Decision-2B modificada para el servidor Glint Decision Server (`gds`), un servidor ligero cuyo único propósito es responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. En la conversión se re-codifican 150 matrices del trunk (almacenadas como 156 lineales enteras) en códigos de 8 y 4 bits, enteros o de coma flotante. La torre de visión y el proyector del modelo original se eliminan, por lo que el modelo resultante es exclusivamente de texto.
 
-El modelo base Intern-Decision-2B combina capas de gated-delta-net con bloques de atención y feed-forward, según la descripción de las matrices cuantificadas en la ficha. En esta conversión, las proyecciones de gated-delta-net, atención y feed-forward de las 24 capas están en enteros de 8 bits, mientras que embeddings (que también son matriz de salida), normas, convolución del gated-delta-net, puertas, recurrencia y normas de salida, así como los productos de atención, permanecen en coma flotante.
-
-La cuantización se realizó con GPTQ: cada código se resolvió contra estadísticas de activación de 226 peticiones reales de decisión (639 preguntas, 253.769 tokens), sin redondeo directo de pesos. La variante w8a8e añade un paso de ecualización (script eq.py) que escala los canales de entrada de cada matriz entera frente a sus pesos antes de la resolución, de modo que los canales pequeños pierden menos por el escalón de 8 bits sin cambiar la función que computa el modelo. No se dispone de información sobre los datos de entrenamiento del modelo base, ni sobre si hubo RLHF o DPO.
+La cuantización está calibrada: GPTQ resuelve cada código de peso frente a estadísticas de activación procedentes de peticiones reales, y las escalas de peso provienen de una búsqueda sobre esas mismas estadísticas, de modo que ningún peso se redondea sin más. Para las entradas, los ficheros enteros usan un factor de paso calibrado por matriz; los ficheros de coma flotante toman el paso de cada fila a partir de su valor máximo en tiempo de ejecución, y los pesos se resuelven contabilizando el ruido que esto introduce. La variante `w8a8e` parte de un modelo igualado (equalised). No se especifican los datos de entrenamiento originales, el número de tokens, la composición del dataset ni si el modelo base concreto recibió RLHF o DPO.
 
 ## Capacidades
-
-- Clasificación y decisión tipada: responde preguntas de tipo noul, choice y score sobre un estado dado.
-- Salida estructurada: el pipeline es text-classification y las respuestas son opciones tipadas, no texto libre.
-- Procesamiento de peticiones con contexto largo: se han medido peticiones de hasta 7.903 tokens.
-- Ejecución en matrices enteras de 8 bits sobre CPU y GPU (backends CPU, SYCL, HIP, CUDA y Vulkan).
-- Solo texto: la torre de visión y el proyector se han eliminado.
-- No se dispone de información sobre tool calling, agentes, capacidades multilingües ni modo de pensamiento.
+- Generación de respuestas de clasificación y decisión tipadas: `noul`, `choice` y `score` sobre un estado, según el formato de petición del servidor Glint Decision Server (`gds`).
+- Clasificación de texto, conforme a la etiqueta de pipeline `text-classification`.
+- Ejecución nativa de multiplicaciones enteras en CPU, Intel (SYCL), AMD (HIP) y NVIDIA (CUDA hasta Ada); rutas Vulkan (Intel, AMD, NVIDIA) y Metal (Apple) indicadas como disponibles o experimentales según el caso.
+- Posee únicamente capacidades de texto: la torre de visión y el proyector originales no están presentes.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no indicados).
+- La variante NVFP4 está declarada como nativa solo en NVIDIA Blackwell y nunca fue ejecutada en ese hardware por el autor.
 
 ## Casos de uso
-
-- Toma de decisiones determinista en un servidor: el modelo responde preguntas tipadas (noul, choice, score) sobre un estado en el servidor Glint, adecuado porque el formato d1q está diseñado para esa API y para hardware entero.
-- Enrutamiento o clasificación de peticiones: usar preguntas de tipo choice para seleccionar entre opciones con el estado de la conversación como entrada, aprovechando la ventana de contexto verificada de hasta 7.903 tokens.
-- Puntuación de candidatos (score): evaluar alternativas generadas por otro sistema; la ficha advierte que esta capacidad no se ha validado con tráfico real (solo con 40 peticiones inventadas).
-- Despliegue en CPU sin GPU: el backend CPU ejecuta sumas enteras bit a bit idénticas a la simulación Python, útil para entornos donde no hay aceleradores.
-- Despliegue en GPU de escritorio o estación de trabajo: la build w8a8e, con menos cambios de decisión, se ejecutó en una Radeon AI PRO R9700 con backends SYCL/HIP/Vulkan disponibles.
-- Sistemas de decisión con margen grande: las decisiones con un margen de 0,10 o más entre las dos mejores opciones no cambiaron en ninguna de las dos builds (189 de 189 respuestas), por lo que es fiable en escenarios donde las opciones no están empatadas.
-- Flujos de bajo volumen y latencia baja: mediana de 57 ms por petición de menos de 1.500 tokens en la Radeon AI PRO R9700, adecuado para decisiones en línea secuenciales.
+- Clasificación de texto en producción: el modelo responde peticiones `choice` y `score` sobre un estado, por lo que puede usarse como clasificador de una etiqueta contenida en un conjunto cerrado dentro de un servicio de decisión ligero (el Glint Decision Server).
+- Enrutado de consultas en un sistema de atención: dado un texto de entrada, obtener una respuesta `choice` que seleccione el flujo de atención o el departamento correspondiente, con la ventaja de ejecutarse en hardware de bajo consumo mediante los formatos int8 o int4.
+- Evaluación de estados y umbrales: con la pregunta `score` y la variante `w8a8e` (9 respuestas cambiadas de 264 en la peor ejecución), construir un clasificador binario o de puntuación con degradación controlada frente al modelo float32.
+- Despliegue en CPU: la variante `w8a8` ejecuta nativo en CPU a 209 tokens/s (174 tokens/s en `w8a8e`), lo que permite servir el modelo en servidores sin GPU cuando el volumen de peticiones es moderado.
+- Inferencia en GPU de consumo o centros de datos con aceleración entera: las rutas SYCL/HIP/CUDA nativas reportan entre 11.852 y 19.051 tokens/s en `w8a8e`, adecuadas para servicios de clasificación con peticiones cortas y alta concurrencia.
+- Despliegue en dispositivos embebidos con aceleradores: la ruta Metal (Apple) reporta 6.414 tokens/s en `w8a8e`, y existe ruta para la NPU Rockchip RK3588 (sin probar, según el autor) para ejecutar clasificación local.
+- Selección de formato según plataforma: dado que el autor documenta el número de respuestas modificadas por formato y hardware (por ejemplo, 9 de 264 en `w8a8e` frente a 55 en `int4-all`), el modelo permite negociar el tamaño del fichero (1,71 GB a 2,40 GB) frente a la fidelidad de la decisión en cada destino.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de precisión estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica una tabla de fidelidad y rendimiento sobre 264 peticiones de prueba en distintos formatos y plataformas:
 
-| Run | Diferencia media | Percentil 99 | Mayor | Decisiones cambiadas |
-|---|---|---|---|---|
-| HIP (Radeon AI PRO R9700), w8a8 | 0,0098 | 0,040 | 0,052 | 9 (3,4%), fuera de límites |
-| Simulación entera exacta (38 peticiones), w8a8 | 0,0084 | 0,037 | 0,050 | 3 (2,2%), fuera de límites |
-| HIP (Radeon AI PRO R9700), w8a8e | 0,0077 | 0,034 | 0,043 | 4 (1,5%), fuera de límites |
-| Simulación entera exacta (38 peticiones), w8a8e | 0,0071 | 0,036 | 0,036 | 3 (2,2%), fuera de límites |
-
-Evaluado sobre 87 peticiones reales (264 respuestas: 205 noul y 59 choice; 219.943 tokens) reservadas para validación y comparadas contra el modelo original en float32. Los límites por defecto de `gds check` para backend float32 son: media 0,01, percentil 99 0,06, mayor 0,15 y 1,5% de decisiones cambiadas; ambas builds superan el umbral de decisiones cambiadas.
-
-Distribución de cambios por margen del original (run HIP, w8a8): 6 de 22 en margen menor de 0,03; 2 de 20 entre 0,03 y 0,05; 1 de 33 entre 0,05 y 0,10; 0 de 189 con 0,10 o más. En w8a8e: 4 de 22, 0 de 20, 0 de 33 y 0 de 189. Concordancia con el original: w8a8 96,1% en noul y 98,3% en choice; w8a8e 98,0% en noul y 100,0% en choice.
-
-Para score, con 40 peticiones inventadas (120 respuestas): w8a8 media 0,0119, mayor 0,074 y 5 cambios; w8a8e media 0,0092, mayor 0,034 y 2 cambios.
-
-Rendimiento (w8a8, una petición a la vez, Radeon AI PRO R9700): 87 peticiones en 17,1 s, 12.889 tokens/s, mediana de 57 ms por petición de menos de 1.500 tokens y 620 ms para la más larga (7.903 tokens).
+| Formato | Tamano | Peor ejecucion (media / p99 / max; respuestas cambiadas de 264) | CPU | SYCL (Intel) | HIP (AMD) | CUDA (NVIDIA hasta Ada) |
+|---|---|---|---|---|---|---|
+| w8a8 | 2,40 GB | 0,0106 / 0,040 / 0,052; 13 cambiadas (4,9 %); fuera de limites | 209 tokens/s, 9 cambiadas | 11.929 tokens/s, 9 cambiadas | 12.825 tokens/s, 9 cambiadas | 19.025 tokens/s, 9 cambiadas |
+| w8a8e | 2,40 GB | 0,0083 / 0,037 / 0,044; 9 cambiadas (3,4 %); fuera de limites | 174 tokens/s, 9 cambiadas | 11.852 tokens/s, 7 cambiadas | 12.820 tokens/s, 4 cambiadas | 19.051 tokens/s, 6 cambiadas |
+| w4a8 | 1,71 GB | 0,0382 / 0,146 / 0,174; 29 cambiadas (11,0 %); no recomendado | ejecuta, no evaluado | 29 cambiadas | sin probar | sin probar |
+| int4 (mixto) | 2,33 GB | 0,0111 / 0,042 / 0,062; 10 cambiadas (3,8 %); fuera de limites | ejecuta, no evaluado | 10 cambiadas | sin probar | sin probar |
+| int4-all | 1,71 GB | 0,0939 / 0,275 / 0,396; 55 cambiadas (20,8 %); no recomendado | ejecuta, no evaluado | 55 cambiadas | sin probar | sin probar |
+| fp8 | no indicado | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| w8a8 / w8a8e (Vulkan Intel / AMD / NVIDIA y Metal) | 2,40 GB | Las mismas metricas de la fila correspondiente | - | 5.691 / 5.707 tokens/s (Intel) | 5.288 / 5.280 tokens/s (AMD) | 6.370 / 6.414 tokens/s (NVIDIA) |
 
 ## Requisitos de hardware
-
-- Tamaño en disco: 2,4 GB por archivo safetensors w8a8/w8a8e (requiere 4,8 GB para el repo completo).
-- VRAM estimada: no se indica explícitamente; con pesos de 8 bits de 2B parámetros el requisito base ronda los 2,5-3 GB, pero no hay cifra medida.
-- Backends implementados: CPU y SYCL, HIP, CUDA y Vulkan (este último, no medido). Medidos: CPU (simulación bit a bit) y HIP en Radeon AI PRO R9700.
-- GPU investigadas pero no medidas: Arc Pro B70 (SYCL y Vulkan), RTX 4090 (CUDA y Vulkan), R9700 (Vulkan) y Metal.
-- Conversión: compilación con `cargo build --release` y `make -C kernels/cpu`; los backends de dispositivo se compilan desde `kernels/<nombre>/`.
-- Despliegue: exclusivamente en Glint Decision Server (gds). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia medida: 57 ms de mediana, 620 ms máximo (7.903 tokens), 12.889 tokens/s, en una Radeon AI PRO R9700 con tráfico secuencial.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero de pesos, entre 1,71 GB (formatos int4) y 2,40 GB (int8 y fp8), más el overhead de activaciones y del runtime. No se publican cifras de VRAM pico exactas.
+- GPU recomendadas: rutas nativas documentadas para Intel (SYCL), AMD (HIP) y NVIDIA (CUDA hasta Ada, con volúmenes de memoria del orden de 4 GB o más dado el tamano de los ficheros). La ruta NVFP4 requiere NVIDIA Blackwell, no probada por el autor.
+- Cabe en GPU de consumo: sí, los ficheros de 1,71-2,40 GB son compatibles con GPUs de consumo actuales; también ejecuta en CPU (209 tokens/s en w8a8).
+- Opciones de despliegue: exclusivamente en el servidor Glint Decision Server (`gds`) según la model card; no hay referencias a vLLM, llama.cpp, Ollama ni TGI. Plataformas soportadas: CPU, SYCL (Intel), HIP (AMD), CUDA (NVIDIA), Vulkan (Intel, AMD, NVIDIA), Metal (Apple) y Rockchip RK3588 (NPU, no probada).
+- Latencia y throughput estimados: CPU 209 tokens/s (w8a8) y 174 tokens/s (w8a8e); SYCL 11.929-11.852 tokens/s; HIP 12.825-12.820 tokens/s; CUDA hasta Ada 19.025-19.051 tokens/s; Vulkan Intel 5.691-5.707 tokens/s, AMD 5.288-5.280 tokens/s, NVIDIA 6.370-6.414 tokens/s. Las cifras corresponden a los formatos int8 indicados; los formatos int4 están en su mayoría sin probar.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks publicados en la información disponible que permitan comparar con alternativas; la ficha solo compara consigo misma (float32 de referencia). Tampoco se describen modelos comparables de la misma categoría en la documentación disponible. La diferencia principal con el modelo original internlm/Intern-Decision-2B es el formato: el original está en coma flotante y es multimodal (incluye torre de visión), mientras que esta build es de 8 bits y solo texto.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NeuralNotwerk/Intern-Decision-2B-Glint-d1q | No disponibles (base 2B) | No disponible | No hay benchmarks estándar; fidelidad declarada sobre 264 peticiones | Apache 2.0 | Hugging Face (0 descargas, 1 like en la fecha de consulta); solo ejecutable en Glint (`gds`) |
+| internlm/Intern-Decision-2B (modelo base) | No disponibles | No disponible | No disponible | No disponible en la información proporcionada | Hugging Face |
+| Otros modelos de clasificación de tamano 2B cuantizados | No disponibles | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre modelos alternativos comparables en la documentación consultada.
 
 ## Limitaciones y advertencias
-
-- Solo funciona dentro de Glint Decision Server; no es un modelo utilizable en otros frameworks.
-- Ambas builds están "fuera de límites": superan el umbral del 1,5% de decisiones cambiadas (3,4% en w8a8 y 1,5% en w8a8e).
-- Las decisiones con márgenes pequeños entre las dos mejores opciones son inestables: en menos de 0,03 cambiaron 6 de 22 (w8a8) y 4 de 22 (w8a8e). Los autores recomiendan tratar como indecidida cualquier respuesta cercana a un empate.
-- No se ha medido en SYCL, CUDA, Vulkan (B70, R9700, RTX 4090) ni Metal; tampoco con preguntas con respuesta conocida, ni con contextos superiores a 7.903 tokens, ni con tráfico fuera de su propio conjunto.
-- La capacidad score no se ha validado con tráfico real: solo con 40 peticiones inventadas.
-- Dos ejecuciones correctas del mismo archivo (HIP y simulación) difieren entre sí con media de 0,009 (w8a8) y 0,008 (w8a8e), con 3 decisiones distintas en ambas.
-- Sin torre de visión: cualquier entrada multimodal queda descartada.
-- Licencia Apache 2.0, permisiva para uso comercial, pero condicionada por la dependencia técnica del servidor Glint.
-- Sesgos conocidos, riesgo de alucinación y cobertura de idiomas: no disponibles en la información proporcionada.
+- Sesgos conocidos: no se documentan en la información proporcionada; al derivar de internlm/Intern-Decision-2B, el modelo hereda los sesgos del base, que no se detallan.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos generativos abiertos, pero todos los formatos incluidos pueden producir respuestas de decisión incorrectas: incluso el mejor formato (`w8a8e`) cambia 9 de 264 respuestas en la peor ejecución frente a float32; `w4a8` (11,0 %) e `int4-all` (20,8 %) están explícitamente no recomendados, y el propio autor marca todos los formatos como "fuera de sus límites" de calidad.
+- Limitaciones de contexto e idioma: ni la longitud de contexto ni los idiomas soportados están indicados; el modelo funciona solo con texto (sin torre de visión ni proyector).
+- Restricciones de licencia: Apache 2.0, sin restricciones para uso comercial conocidas, aunque deben verificarse los términos del modelo base internlm/Intern-Decision-2B.
+- Dependencia de plataforma: el modelo solo se ejecuta dentro del Glint Decision Server (`gds`); no es utilizable en runtimes convencionales. Las rutas NVFP4 (Blackwell), Rockchip NK3588 y Metal están declaradas sin probar, y la mayoría de las combinaciones int4 en HIP, CUDA o Vulkan no se han validado.
+- El fichero fp8 aparece truncado en la documentación disponible, por lo que sus métricas de fidelidad y rendimiento no pueden confirmarse.
+- El modelo no dispone de descargas ni adopción verificable (0 descargas, 1 like) y fue creado y actualizado en diciembre de 2026, por lo que carece de historial de uso en producción.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/NeuralNotwerk/Intern-Decision-2B-Glint-d1q
 - Modelo base: https://huggingface.co/internlm/Intern-Decision-2B
-- Repositorio del servidor Glint: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Servidor Glint Decision Server (`gds`): https://github.com/NeuralNotwerk/Glint-Decision-Server

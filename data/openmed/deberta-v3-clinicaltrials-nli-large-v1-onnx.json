@@ -33,13 +33,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 6910594261,
-  "storage_human": "6.9 GB",
+  "storage_bytes": 2616590228,
+  "storage_human": "2.6 GB",
   "context_length": null,
   "base_model": "OpenMed/DeBERTa-v3-ClinicalTrials-NLI-Large-v1",
   "formats": [

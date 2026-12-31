@@ -1,81 +1,86 @@
 # Vecburn/VecitAI-Mini-4B
 
 ## Resumen
-VecitAI-Mini-4B es un modelo de lenguaje de 3.836 millones de parámetros desarrollado por Vecburn, orientado a la generación de texto conversacional en inglés. Su propósito declarado es explicar en lenguaje llano los resultados de pruebas de encendido en caliente (hot-fire) de motores cohete y sugerir qué comprobar a continuación, operando de forma offline y sin capacidad de modificar los datos de prueba.
+VecitAI-Mini-4B es un modelo de lenguaje conversacional especializado en la explicación de resultados de pruebas de encendido en caliente (hot-fire) de motores cohete. Lo desarrolla Vecburn, empresa cuyo software ayuda a equipos de propulsión a localizar fallos analizando datos de pruebas mediante comprobaciones físicas, patrones de fallo conocidos y comparación con ensayos nominales, todo ejecutándose localmente sin conexión a internet.
 
-El modelo se distribuye en formato transformers con pesos safetensors y está construido sobre la arquitectura phi3, según las etiquetas del repositorio de Hugging Face. Se publica bajo licencia MIT y su ventana de contexto, tipos de cuantización e idiomas adicionales no están documentados en la información disponible. Es relevante porque muestra la tendencia a modelos de dominio vertical especializados (en este caso, diagnóstico de datos de ensayos de propulsión) que priorizan ejecución local y soberanía del dato sobre capacidades generalistas.
+El modelo se publica en Hugging Face con arquitectura declarada `phi3`, 3.836.021.760 parámetros totales y pesos en safetensors bajo licencia MIT, con capacidad de generación de texto conversacional. Su propuesta diferencial no es el rendimiento generalista, sino la especialización: leer datos de ensayo y traducirlos a explicaciones en lenguaje llano con sugerencias de verificación, manteniendo un flujo de solo lectura para no modificar los datos originales del equipo.
 
-Con 0 descargas y 1 like en el Hub en el momento de la consulta, se trata de un lanzamiento muy reciente (creado el 25 de diciembre de 2026) y con poca tracción pública, por lo que debe evaluarse como modelo experimental en lugar de infraestructura consolidada.
+Es relevante ahora por la combinación de tamaño compacto (~3,8 mil millones de parámetros), ejecución offline y licencia permisiva, lo que facilita su despliegue en entornos de ingeniería con requisitos de confidencialidad. La información pública disponible es escasa (87 descargas, 1 like, sin benchmarks ni detalles de entrenamiento en la model card), por lo que varias especificaciones se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | phi3 (transformer decoder-only, según tags del Hub) |
-| Parámetros totales | 3.836.021.760 (~3,84 B) |
-| Parámetros activos | no disponible (no es un MoE) |
+| Arquitectura | phi3 (transformers) |
+| Parametros totales | 3.836.021.760 |
+| Parametros activos | no aplica (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repo incluye pesos safetensors; puede convertirse a GGUF con herramientas externas, aunque no está documentado por el autor) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (se publican pesos safetensors; no se documentan variantes GGUF o GPTQ) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repositorio de 8,6 GB) |
+| Libreria | transformers (compatible con text-generation-inference y endpoints) |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-12-25 |
+| Ultima actualizacion | 2026-12-31 |
 
 ## Arquitectura y entrenamiento
-VecitAI-Mini-4B sigue la arquitectura phi3 en su variante de ~3,8 B de parámetros (etiqueta `phi3` en el Hub), un transformer decoder-only con ~8,6 GB de tamaño de repositorio en precisiones de pesos estándar. No hay información disponible sobre la composición del dataset de entrenamiento, el número de tokens procesados, técnicas de alineación (RLHF, DPO, SFT) ni sí se aplicó destilación desde otro modelo.
+El modelo se declara bajo la arquitectura `phi3` de la libreria `transformers`, con 3.836.021.760 parametros totales registrados en los metadatos del Hub y pesos en formato safetensors (repositorio de 8,6 GB). No se especifica en la model card el numero de capas, la dimension de los embeddings, el mecanismo de atencion ni el tamanio de ventana de contexto.
 
-La model card no describe innovaciones técnicas propias. El diseño del producto Vecburn combina el modelo con comprobaciones físicas, patrones de fallo conocidos y comparación contra pruebas de referencia para señalizar anomalías; el modelo actúa como capa de explicación en lenguaje natural sobre esas salidas deterministas, no como motor de diagnóstico único.
+No hay informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica indicacion funcional de la model card es su orientacion a explicar resultados de hot-fire y sugerir comprobaciones posteriores, ademas de su capacidad de leer datos de prueba sin modificarlos.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno en inglés (pipeline `text-generation`, `conversational`).
-- Explicación en lenguaje llano de resultados de pruebas hot-fire y sugerencias de próximo paso de comprobación.
-- Operación offline: no requiere conectividad para inferencia.
-- Lectura de datos de prueba sin capacidad de modificarlos (por diseño del producto).
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`) y text-generation-inference (`text-generation-inference`).
-- **No documentado:** tool calling, function calling, capacidades de agente, razonamiento multi-paso, vision, audio, modo de pensamiento (etiquetas think), código, matemáticas o multilingüismo más allá del inglés. La información disponible no confirma ninguna de estas capacidades.
+- Generacion de texto conversacional en ingles, orientada a explicaciones en lenguaje llano.
+- Interpretacion de resultados de pruebas de encendido en caliente de motores cohete y sugerencia de verificaciones siguientes.
+- Lectura (solo lectura) de datos de prueba, sin modificarlos.
+- Ejecucion offline: el flujo descrito por Vecburn no requiere conexion a internet, lo que permite mantener los datos de ensayo en el equipo del usuario.
+- Integracion con el ecosistema transformers: compatible con text-generation-inference y endpoints.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue: solo ingles (`en`).
 
 ## Casos de uso
-- **Diagnóstico de pruebas hot-fire de motores cohete:** el modelo recibe salidas de ensayos y genera explicaciones en inglés llano sobre qué ha podido fallar y qué comprobar a continuación, apoyado en las comprobaciones físicas de Vecburn. Adecuado por su naturaleza offline y porque los datos de prueba no salen del equipo del cliente.
-- **Asistente de chat interno para equipos de propulsión:** mediante la integración en el chat de Vecburn (chat.vecburn.com), el modelo responde consultas sobre pruebas concretas sin exponer datos a servicios en la nube.
-- **Post-procesado de informes técnicos:** el modelo puede transformar salidas tabulares o logs de ensayo en resúmenes en inglés legibles por personal no especialista.
-- **Integración en pipelines de TGI o endpoints de Hugging Face:** al ser `endpoints_compatible`, puede desplegarse detrás de una API compatible con OpenAI/HTTPServer de TGI para consumo desde aplicaciones propias.
-- **Pre-triage de anomalías en laboratorio:** combinado con las comprobaciones deterministas de Vecburn, sirve como primera capa de señalización antes de que un ingeniero revise manualmente los datos.
-- **Evaluación en entornos aislados (air-gapped):** al ser un modelo de ~3,8 B con pesos MIT, puede empaquetarse en imágenes Docker sin acceso a internet para uso en instalaciones industriales cerradas.
+- Analisis post-ensayo de hot-fire: el modelo traduce datos de sensores y telemetria a un resumen en lenguaje llano, señalando anomalias detectadas y que comprobar a continuacion. Es adecuado por su especializacion declarada por Vecburn en motores cohete.
+- Revision de repetibilidad entre ensayos: comparar la ejecucion actual con una nominal para detectar desviaciones, aprovechando la orientacion del modelo a la comparacion con un ensayo normal.
+- Asistente de diagnostico offline en bancos de pruebas: despliegue en el portatil o estacion del equipo sin acceso a red, manteniendo los datos en local y sin exponerlos a servicios externos.
+- Documentacion tecnica de incidentes: generar borradores de informes de fallo en tiempo casi real tras cada disparo, con explicaciones comprensibles para perfiles no especialistas.
+- Formacion de personal: uso conversacional para responder preguntas sobre resultados y patrones de fallo conocidos, con un modelo pequeno (~3,8B) y licencia MIT.
+- Integracion en herramientas de Vecburn: el modelo puede actuar como capa de explicacion dentro del software de Vecburn, que ya aplica comprobaciones fisicas y patrones de fallo.
+- Soporte a pipelines de test en produccion: integracion via text-generation-inference o endpoints para servir respuestas sobre resultados de ensayo bajo demanda.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de dominio (por ejemplo, exactitud al identificar fallos en hot-fire).
 
 ## Requisitos de hardware
-- VRAM estimada en bf16/fp16: aproximadamente 7,7 GB de pesos (3,84 B × 2 bytes), más overhead de KV-cache; en torno a 10–12 GB para contextos moderados.
-- En cuantización 8 bits: ~4,2–4,5 GB de pesos.
-- En cuantización 4 bits (GGUF Q4_K_M, generado fuera del repo): ~2,2–2,5 GB de pesos y ~3–4 GB con KV-cache.
-- GPU recomendadas: cabe en una RTX 4090 (24 GB) o RTX 3090 (24 GB) en bf16 sin problemas; también en GPUs consumer de 16 GB (RTX 4080) en bf16 con contexto moderado, y en GPUs de 8–12 GB si se cuantiza.
-- GPUs de datacenter (A100, H100) sobran para este tamaño y son útiles para servir a varios usuarios con TGI.
-- Opciones de despliegue documentadas soportadas por el repositorio: transformers, text-generation-inference (TGI) y Hugging Face Inference Endpoints. Otras herramientas como vLLM, llama.cpp u Ollama no están declaradas por el autor, aunque el modelo es susceptible de convertirse a GGUF.
-- Latencia y throughput: no documentados. Como referencia orientativa —no dato del autor— un modelo de ~3,8 B en una RTX 4090 suele entregar decenas de tokens por segundo en bf16, pero no se proporcionan mediciones oficiales.
+- VRAM estimada para inferencia: no disponible en la informacion publicada. Como referencia orientativa por tamano (~3,8B parametros), en fp16 se situaria en el orden de 7,7-8 GB y en cuantizaciones de 8 bits o 4 bits por debajo de ~5 GB, aunque el modelo no publica variantes cuantizadas ni estas cifras.
+- GPU recomendadas: no especificadas por el autor. Por tamano, un modelo de 3,8B puede ejecutarse en GPUs de gama consumer y profesional habituales; no hay datos oficiales de latencia ni throughput.
+- Cabe en GPU consumer: previsiblemente si por numero de parametros, pero no hay confirmacion ni lista de modelos concretos en los datos disponibles.
+- Opciones de despliegue: transformers, text-generation-inference y endpoints (segun los tags y la libreria declarada). No se documentan integraciones con Ollama, llama.cpp ni vLLM.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VecitAI-Mini-4B (Vecburn) | ~3,84 B | no disponible | inglés | MIT | Dominio aeroespacial / hot-fire |
-| Phi-3-mini-4k-instruct (Microsoft) | ~3,8 B | 4 096 tokens | inglés y otros | MIT | Propósito general |
-| Phi-3.5-mini-instruct (Microsoft) | ~3,8 B | 128 000 tokens | multilingüe | MIT | Propósito general con contexto largo |
-| Qwen2.5-3B-Instruct (Alibaba) | ~3,1 B | 32 768 tokens | multilingüe | Apache-2.0 | Propósito general |
+| VecitAI-Mini-4B | 3.836.021.760 | no disponible | Explicacion de hot-fire de motores cohete, offline | MIT | Hugging Face (87 descargas) |
+| Phi-3-mini (referencia de arquitectura declarada) | ~3,8B | no disponible en esta ficha | Generalista | MIT | Hugging Face |
+| Alternativas especializadas en dominio aeroespacial | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con Phi-3-mini y Phi-3.5-mini es natural por compartir arquitectura y tamaño. Qwen2.5-3B se incluye como alternativa comparable en peso con licencia permisiva y mejor cobertura multilingüe. Los datos de contexto de VecitAI-Mini-4B no están disponibles, por lo que no es posible comparar directamente en esa dimensión.
+La informacion disponible no permite establecer una comparativa cuantitativa con modelos de las mismas caracteristicas: no hay benchmarks publicados ni detalles de entrenamiento. La referencia a Phi-3-mini se incluye unicamente porque la arquitectura declarada del modelo es `phi3`, no porque se haya verificado un rendimiento equivalente.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados. Al entrenarse presumiblemente en un dominio industrial concreto (pruebas hot-fire), su comportamiento fuera de ese dominio puede ser errático.
-- Riesgo de alucinación: no documentado oficialmente. Cualquier recomendación técnica generada por el modelo debe ser validada por ingenieros; el propio autor indica que el modelo explica resultados pero no los modifica.
-- Solo soporta inglés; no se anuncia multilingüismo.
-- La longitud de contexto no está declarada; asumir ventanas cortas (típicas de phi3-mini, 4k) salvo que se verifique en la configuración del repo.
-- La licencia MIT permite uso comercial sin restricciones más allá de la atribución; los datos de entrenamiento y su procedencia no se documentan.
-- Con 0 descargas y publicación muy reciente (diciembre de 2026), no hay evidencia pública de robustez ni de mantenimiento continuado.
-- No hay benchmarks publicados que permitan verificar calidad frente a Phi-3 o Qwen2.5.
-- La «compatibilidad con text-generation-inference» declarada como tag no garantiza que la configuración de contexto o chat template esté lista para producción; conviene revisar los archivos del repo.
+- Datos publicos muy escasos: 87 descargas, 1 like y una model card breve sin benchmarks, sin detalles de entrenamiento y sin especificaciones de contexto.
+- Especializacion estrecha: esta orientado a explicar resultados de hot-fire; su utilidad fuera de ese dominio no esta documentada.
+- Solo ingles: el idioma declarado es `en`.
+- Riesgo de alucinacion no cuantificado: al no haber evaluaciones publicadas, no se puede valorar su fiabilidad en explicaciones tecnicas criticas.
+- Uso en entornos de seguridad: al tratarse de analisis de motores cohete, las salidas deben revisarse por personal cualificado; el propio autor indica que el modelo sugiere que comprobar, no dictamina causas definitivas.
+- La afirmacion de solo lectura sobre datos de prueba proviene de la model card y no es verificable desde los artefactos publicados.
+- Licencia MIT: permisiva para uso comercial, pero no se documentan condiciones adicionales de uso ni responsabilidad del autor.
+- No hay informacion sobre sesgos, ventana de contexto maxima ni gestion de datos sensibles mas alla del despliegue offline recomendado.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Vecburn/VecitAI-Mini-4B
-- Web oficial: https://vecburn.com
+- Modelo en Hugging Face: https://huggingface.co/Vecburn/VecitAI-Mini-4B
+- Web de Vecburn: https://vecburn.com
 - Demo: https://demo.vecburn.com
 - Chat: https://chat.vecburn.com
+- Banner del modelo: https://i.ibb.co/5hXYkLjv/banner.png
+- Paper, repositorio de codigo y dataset de entrenamiento: no disponible

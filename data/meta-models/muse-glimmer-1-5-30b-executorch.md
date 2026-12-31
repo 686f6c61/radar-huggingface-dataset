@@ -2,47 +2,65 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B ExecuTorch es una distribucion cuantizada en formato ExecuTorch del modelo multimodal Muse Glimmer 1.5 30B, publicado por meta-models bajo licencia Apache 2.0. El checkpoint esta pensado para ejecucion en dispositivo mediante el runtime ExecuTorch y la libreria muse-inference, que selecciona automaticamente la variante adecuada segun el hardware disponible. El modelo base tiene 30.000 millones de parametros y una pipeline de tipo image-text-to-text, es decir, acepta entradas de texto e imagen y genera texto conversacional.
+Muse Glimmer 1.5 30B ExecuTorch es la variante empaquetada en ExecuTorch de Muse Glimmer 1.5 30B, un modelo multimodal de 30.000 millones de parametros desarrollado por meta-models. El repositorio no contiene los pesos originales en precision completa, sino checkpoints cuantizados y compilados especificamente para ejecucion en dispositivo mediante el runtime ExecuTorch y el paquete `muse-inference`.
 
-La relevancia de esta distribucion radica en que ofrece variantes precompiladas y cuantizadas para Apple silicon (Metal), GPU NVIDIA (CUDA), GPU NVIDIA Blackwell con NVFP4 y GPU AMD (ROCm), incluyendo una ruta `native-int4/` que tambien funciona en CPU x86-64 de Linux. El repositorio ocupa 107,7 GB, lo que refleja el conjunto de checkpoints empaquetados para distintas plataformas. No se dispone de informacion publica sobre la arquitectura interna, la longitud de contexto ni los datos de entrenamiento en la informacion proporcionada.
+El modelo resuelve el problema de desplegar un modelo multimodal (entrada de imagen y texto, salida de texto) en hardware local, desde equipos Apple silicon y GPUs NVIDIA o AMD hasta portatiles y CPUs x86-64 Linux. Para ello ofrece variantes separadas por backend (Metal, CUDA, ROCm) y por modalidad de entrada (solo texto o texto mas vision), con cuantizacion INT4 o NVFP4 segun el hardware.
+
+Es relevante ahora porque la cuantizacion a 4 bits de un modelo de 30B lleva el peso a un rango (~15 GB en INT4) que cabe en GPUs de consumo de gama alta y en memorias unificadas de Apple silicon, y porque el repo的一份 197,9 GB se corresponde con la suma de todas las variantes de checkpoint, no con una sola. La versión se publicó el 10 de diciembre de 2026 y se actualizó el 30 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | transformer denso multimodal (no disponible la arquitectura exacta del backbone; pipeline `image-text-to-text`) |
 | Parametros totales | 30B (segun el nombre del modelo) |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no se documenta como MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | INT4, NVFP4 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ExecuTorch (checkpoints cuantizados INT4 y NVFP4) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ExecuTorch (.pte), con variantes por backend: `metal-int4-text-vision`, `metal-int4-text`, `cuda-int4-text-vision`, `cuda-int4-text`, `cuda-nvfp4-text-vision`, `cuda-nvfp4-text`, `native-int4` |
+
+### Checkpoints disponibles
+
+| Hardware | Cuantizacion | Entrada | Directorio |
+|---|---|---|---|
+| Apple silicon | INT4 | Texto + vision | `metal-int4-text-vision/` |
+| Apple silicon | INT4 | Solo texto | `metal-int4-text/` |
+| NVIDIA GPU (x86-64) | INT4 | Texto + vision | `cuda-int4-text-vision/` |
+| NVIDIA GPU (x86-64) | INT4 | Solo texto | `cuda-int4-text/` |
+| NVIDIA Blackwell (RTX 5090, DGX Spark) | NVFP4 | Texto + vision | `cuda-nvfp4-text-vision/` |
+| NVIDIA Blackwell (RTX 5090, DGX Spark) | NVFP4 | Solo texto | `cuda-nvfp4-text/` |
+| AMD GPU | INT4 | Texto + vision o solo texto | `native-int4/` |
+| Linux x86-64 CPU (sin GPU, wheel ROCm de muse-inference) | INT4 | Texto + vision o solo texto | `native-int4/` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Muse Glimmer 1.5 30B en la documentacion disponible. La model card de esta distribucion se limita a describir el empaquetado en ExecuTorch y las variantes por hardware, sin detallar si se trata de un transformer denso, un modelo de mezcla de expertos o una arquitectura hibrida, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del backbone ni el proceso de entrenamiento del modelo base. Lo que se documenta es la cadena de transformacion: Muse Glimmer 1.5 30B se cuantiza a INT4 o NVFP4 y se exporta a checkpoints ExecuTorch optimizados por backend de ejecucion (Metal para Apple silicon, CUDA para NVIDIA, ROCm para AMD y CPU Linux vía `native-int4`).
 
-La innovacion tecnica destacable de esta distribucion es el empaquetado multiplataforma: se ofrecen checkpoints especificos para Apple silicon con cuantizacion INT4 (con y sin soporte de vision), NVIDIA GPU con INT4, NVIDIA Blackwell con NVFP4, AMD GPU con INT4 y una variante `native-int4/` compatible con CPU x86-64 de Linux. La libreria muse-inference se encarga de seleccionar y descargar el checkpoint adecuado segun el hardware detectado.
+El repositorio diferencia dos vinculos de modelo en sus etiquetas, `base_model:meta-models/Muse-Glimmer-1.5-30B` y `base_model:quantized:meta-models/Muse-Glimmer-1.5-30B`, lo que confirma que esta publicacion es una derivacion cuantizada del modelo original y no un entrenamiento nuevo. No se mencionan datos de entrenamiento, si hubo RLHF o DPO, ni innovaciones tecnicas especificas mas alla de la cuantizacion y del empaquetado para inferencia local con ExecuTorch.
 
 ## Capacidades
 
-- Generacion de texto conversacional de tipo image-text-to-text.
-- Procesamiento de imagenes combinadas con texto (soporte de vision en las variantes `-text-vision/`).
-- Modo solo texto disponible en las variantes `-text/`, sin necesidad de cargar el componente de vision.
-- Ejecucion en dispositivo mediante el runtime ExecuTorch.
-- Soporte de cuantizacion INT4 y NVFP4 para reducir el consumo de memoria.
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, audio u otras capacidades especiales.
+- Generacion de texto e inferencia multimodal de imagen a texto (`image-text-to-text`).
+- Soporte de vision opcional: los checkpoints se ofrecen en dos modalidades, texto mas vision o solo texto, para reducir el consumo de memoria cuando la imagen no es necesaria.
+- Conversacion multi-turno (`conversational`).
+- Ejecucion local en dispositivo mediante ExecuTorch, sin dependencia de un framework de servidor pesado.
+- Seleccion automatica de checkpoint por hardware a traves del paquete `muse-inference`.
+- Tool calling: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso o modo de pensamiento: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible (el campo de idiomas figura como no disponible).
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatiles Apple silicon: las variantes `metal-int4-text/` y `metal-int4-text-vision/` permiten ejecutar el modelo en Mac con GPU Metal sin depender de servicios en la nube, usando cuantizacion INT4 para ajustar la memoria.
-- Procesamiento de documentos con imagenes en equipos de escritorio con GPU NVIDIA: la variante `cuda-int4-text-vision/` permite tareas de comprension imagen-texto, como extraccion de informacion de capturas o documentos escaneados, en hardware consumer o profesional.
-- Despliegue en GPU NVIDIA Blackwell (RTX 5090): la variante `cuda-nvfp4-text-vision/` aprovecha el formato NVFP4 para reducir el uso de memoria y aumentar el rendimiento en esa generacion de GPU.
-- Ejecucion en GPU AMD: la variante `native-int4/` con el wheel ROCm de muse-inference permite usar el modelo en entornos AMD sin CUDA.
-- Inferencia en CPU x86-64 de Linux: la misma variante `native-int4/` funciona sin GPU, lo que facilita pruebas, desarrollo y despliegues en servidores sin acelerador.
-- Aplicaciones conversacionales multimodales en dispositivo: el modelo puede integrarse en asistentes locales que reciben texto e imagen y generan respuestas, manteniendo los datos en el propio equipo.
-- Evaluacion y prototipado rapido: gracias a la seleccion automatica de checkpoint por hardware en muse-inference, un desarrollador puede probar el modelo en distintas plataformas sin reconfigurar manualmente el formato de pesos.
+- Inferencia local en portatil con Apple silicon: cargar `metal-int4-text-vision/` con `muse-inference` para disponer de un modelo multimodal de 30B en INT4 sobre Metal, sin depender de la nube ni de una GPU dedicada.
+- Aplicaciones de escritorio con entrada de imagen: el checkpoint `cuda-int4-text-vision/` permite capturar una pantalla o una foto, enviarla al modelo y obtener una descripcion o extraccion de texto dentro de una aplicacion nativa.
+- Despliegue en estaciones de trabajo NVIDIA Blackwell: `cuda-nvfp4-text-vision/` usa NVFP4 para aprovechar las unidades de precision de hardware de RTX 5090 o DGX Spark, reduciendo el peso de memoria frente a INT4.
+- Servicios en equipos AMD o Linux sin GPU: `native-int4/` funciona tanto con GPU AMD mediante ROCm como sobre CPU x86-64 Linux, lo que permite desplegar el modelo en servidores sin acelerador dedicado.
+- Asistentes conversacionales de baja latencia con texto exclusivamente: `cuda-int4-text/` y `metal-int4-text/` omiten la torre de vision y liberan memoria para aumentar el espacio disponible en el backend de ejecucion.
+- Pipelines de procesamiento documental en lote en el borde: ejecutando `native-int4/text-vision` sobre CPU o GPU integrada, se pueden clasificar y transcribir imagenes de documentos antes de enviar los datos a sistemas aguas abajo.
+- Prototipado de agentes multimodales embebidos: el formato ExecuTorch esta pensado para runtimes ligeros, lo que facilita integrar el modelo en aplicaciones moviles o de escritorio sin instalar un servidor de inferencia completo.
 
 ## Benchmarks y rendimiento
 
@@ -50,31 +68,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con cuantizacion INT4 un modelo de 30B requiere aproximadamente 15-18 GB de memoria para los pesos, y con NVFP4 un valor inferior, pero no se confirma en la documentacion.
-- GPU recomendadas: NVIDIA Blackwell (RTX 5090) para NVFP4; GPU NVIDIA con CUDA para INT4; GPU AMD con ROCm para `native-int4/`; Apple silicon con Metal para INT4.
-- Compatibilidad con GPU consumer: si, segun las variantes documentadas (Apple silicon, RTX 5090, GPU NVIDIA y AMD).
-- Opciones de despliegue: runtime ExecuTorch con la libreria muse-inference; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita en la model card. Con 30B parametros en INT4, el peso bruto ronda los 15 GB, a los que hay que sumar el espacio de contexto y activaciones; el aviso es una estimacion derivada del tamano y la cuantizacion, no un dato publicado.
+- GPU recomendadas segun la documentacion del repo: NVIDIA GPU x86-64 (checkpoints CUDA INT4), NVIDIA Blackwell como RTX 5090 o DGX Spark (NVFP4, mayor eficiencia de precision), AMD GPU (checkpoint `native-int4`), Apple silicon (checkpoints Metal INT4).
+- Cabida en GPU de consumo: si, segun el repo hay checkpoints destinados a RTX 5090 y a Apple silicon; no se detalla el requisito minimo exacto.
+- CPU: `native-int4/` puede ejecutarse en CPU Linux x86-64 con la wheel ROCm de `muse-inference`, sin GPU.
+- Opciones de despliegue: ExecuTorch con el paquete `muse-inference`, que descarga y selecciona automaticamente el checkpoint adecuado al hardware. Tambien hay checkpoints alternativos publicados del mismo modelo en INT4, NVFP4, GGUF y formato original, utiles para motores como llama.cpp, vLLM o TGI, aunque esta ficha cubre la variante ExecuTorch.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento ni especificaciones detalladas de modelos comparables en la misma categoria.
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B ExecuTorch (este) | 30B | no disponible | ExecuTorch (.pte), INT4 y NVFP4, por backend Metal/CUDA/ROCm/CPU | apache-2.0 | Orientado a inferencia local en dispositivo |
+| Muse Glimmer 1.5 30B (original) | 30B | no disponible | Pesos sin cuantizar | apache-2.0 | Referencia de calidad maxima; requiere mucho mas memoria |
+| Muse Glimmer 1.5 30B INT4 | 30B | no disponible | INT4 | apache-2.0 | Misma cuantizacion sin empaquetado ExecuTorch |
+| Muse Glimmer 1.5 30B NVFP4 | 30B | no disponible | NVFP4 | apache-2.0 | Pensado para NVIDIA Blackwell en el ecosistema de motores habituales |
+| Muse Glimmer 1.5 30B GGUF | 30B | no disponible | GGUF | apache-2.0 | Despliegue con llama.cpp y similares |
+
+No se dispone de modelos externos comparables con datos verificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que el soporte nativo de Muse Glimmer 1.5 aun no esta integrado en los motores upstream y que existe una guia temporal de inicio (GETTING_STARTED.md) para configurar y ejecutar el modelo.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, limitaciones de contexto o cobertura idiomatica.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base y de las dependencias de ExecuTorch y muse-inference.
-- El tamano del repositorio (107,7 GB) implica requisitos significativos de almacenamiento y ancho de banda para la descarga.
-- Al tratarse de checkpoints cuantizados (INT4, NVFP4), puede haber perdida de precision frente al modelo base; no se documenta la magnitud de esa degradacion.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
+- Sesgos conocidos: no disponibles; la model card no documenta analisis de sesgo.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo generativo y multimodal, la verificacion de salidas es responsabilidad del integrador.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no se indican.
+- Licencia: Apache 2.0, que permite uso comercial con las obligaciones de atribucion y aviso de licencia habituales.
+- Cuantizacion: INT4 y NVFP4 pueden introducir perdida de calidad respecto al modelo base; el repo ofrece variantes de vision y solo texto, por lo que conviene validar metricas propias antes de produccion.
+- Compatibilidad: la model card avisa de que, hasta que el soporte nativo de Muse Glimmer 1.5 llegue a los motores upstream, es necesario seguir la guia temporal de inicio del modelo base.
+- Tamano del repo: 197,9 GB, correspondiente a la suma de todos los checkpoints; descargar el repositorio completo requiere almacenamiento considerable.
+- Formato ExecuTorch: los checkpoints estan vinculados al runtime `muse-inference` y a un backend concreto; no son intercambiables entre Metal, CUDA, ROCm y CPU.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-ExecuTorch
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Repositorio Hugging Face: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-ExecuTorch
+- Modelo original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Variante INT4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
 - Variante NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
 - Variante GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
-- Guia de inicio: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Repositorio muse-inference: https://github.com/meta-models/muse-inference#readme
+- Guia temporal de inicio: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
+- Paquete muse-inference: https://github.com/meta-models/muse-inference#readme

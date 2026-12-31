@@ -1,93 +1,111 @@
 # vllm-sr/mobius-1-flash
 
 ## Resumen
-MOBIUS-1 Flash es un modelo multimodal de decisión y clasificación zero-shot desarrollado por vllm-sr, publicado bajo licencia Apache 2.0. A diferencia de un LLM generativo convencional, está diseñado para responder preguntas estructuradas sobre una entrada —texto, imagen, vídeo o PDF— devolviendo una respuesta con su probabilidad calibrada. Su arquitectura es un loop transformer: los doce bloques intermedios se ejecutan dos veces con los mismos pesos, de modo que un modelo base de 32 capas obtiene una profundidad efectiva de 44 capas.
 
-Su propuesta diferencial es el "one read, many answers": una sola pasada de lectura sobre el contexto compartido puede responder hasta 256 preguntas (con un máximo de 4.096 por petición). El autor reporta 64 preguntas sobre un texto de 2.000 tokens resueltas en 222 ms en FP8 sobre una AMD Instinct MI325X, frente a 4,5 s si se preguntan una a una.
+MOBIUS-1 Flash es un modelo de decisión multimodales desarrollado por vllm-sr, publicado en Hugging Face bajo licencia Apache 2.0. Su propuesta principal es un Loop Transformer: las doce capas centrales de la red se ejecutan dos veces con los mismos pesos sobre la representación ya procesada, de modo que un modelo de 32 capas alcanza una profundidad efectiva de 44 capas antes de emitir su respuesta. El modelo acepta texto, imágenes, vídeo y PDF, y devuelve una respuesta acompañada de una probabilidad calibrada (error de calibración de 0,02 en su propio benchmark Decision Bench).
 
-Es relevante porque cubre nueve tipos de tarea (elección, sí/no, puntuación, extracción, spans, verificación, relación, caja y seguimiento) junto con tareas de token-classification, relación y detección, y porque el autor afirma que la variante de 9B supera en su propia ejecución del Decision Bench a Claude Sonnet 5, GPT-5.6 Luna y GLM-5.3-Flash. El modelo está etiquetado como cero-shot-classification y es compatible con endpoints de Hugging Face.
+El caso de uso central es la clasificación y extracción cero-disparo en nueve modalidades de pregunta: Choice, Yes/No, Score, Extract, Span, Verify, Relation, Box y Track. La model card reporta 93,1 % en Decision Bench (ejecución propia en BF16) y capacidad de responder 64 preguntas sobre un mismo texto de 2.000 tokens en 222 ms con una sola lectura del contexto, hasta 4.096 preguntas en una petición. Según el autor, requiere 6,4 GiB en INT4, lo que lo sitúa dentro de una GPU de 12 GB.
+
+La relevancia inmediata es doble: por un lado, demuestra que el bucle de capas compartidas puede mejorar el razonamiento sin aumentar parámetros; por otro, empaqueta esa arquitectura en un modelo pequeño orientado a tareas de decisión estructurada (detección de PII, verificación de alucinaciones, seguridad de contenido, document AI) con API de transformers y pesos safetensors.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Loop transformer sobre base Qwen3.5 con encoder de visión; 32 capas de base con doble paso en el tramo central (44 capas efectivas) |
-| Parámetros totales | No verificado en la información disponible (la model card menciona una variante "9B" y otra de 30B en la misma familia) |
-| Parámetros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16, FP8 e INT4 (según los resultados de benchmark reportados por el autor) |
+| Arquitectura | Loop Transformer (transformer con bucle de capas compartidas); codificador de visión y vídeo integrado; 32 capas nominales, las 12 centrales (loops A, B y C de 4 capas cada una) se ejecutan dos veces, profundidad efectiva 44 capas |
+| Parametros totales | No disponible en la información proporcionada; la model card menciona "MOBIUS-1 Flash 9B" en las gráficas de benchmarks. El recuento de parámetros del repositorio no está verificado |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible; la model card cita un ejemplo con textos de 2.000 tokens y hasta 4.096 preguntas por petición |
+| Tipos de cuantizacion | BF16, FP8 e INT4 (el autor reporta 6,4 GiB en INT4) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 17,7 GB); requiere `custom_code` |
+| Formato de pesos | safetensors (librería transformers, código personalizado con flag `custom_code`); pipeline declarado: zero-shot-classification |
 
 ## Arquitectura y entrenamiento
-El modelo se organiza en un preludio de cuatro capas, tres bucles (A, B y C) de cuatro capas cada uno que se ejecutan dos veces con los mismos pesos, una coda de dieciséis capas y un módulo de lectura. Cada bucle recorre dos veces las mismas cuatro capas, sumando veinticuatro capas efectivas extra sobre las treinta y dos nominales. El encoder de visión y el embedding alimentan la entrada; tras la lectura, se abre una rama por pregunta. Se documentan seis extensiones sobre el núcleo congelado, orientadas a las tareas específicas de extracción, spans, verificación, relaciones y detección visual.
 
-No se proporcionan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones de decodificación más allá del bucle de recirculación y el procesamiento por lotes de preguntas. El autor destaca la calibración como propiedad medida: un error de calibración de 0,02 en Decision Bench, con una confianza declarada del 92 % correcta el 93 % de las veces.
+La arquitectura MOBIUS-1 es un Loop Transformer. Tras el embedding y el codificador de visión, la red tiene un preludio de 4 capas, tres bloques de bucle (A, B y C, de 4 capas cada uno) que se recorren dos veces reutilizando los mismos pesos, y una coda de 16 capas hasta el readout. En cada bucle, las dos pasadas avanzan cada una "la mitad del camino" sobre la representación, de modo que el modelo reconsidera lo que acaba de entender antes de decidir. Sobre el núcleo congelado se acoplan seis extensiones de tarea, lo que permite derivar cabezales especializados para cada uno de los nueve tipos de pregunta (Choice, Yes/No, Score, Extract, Span, Verify, Relation, Box, Track) sin reentrenar la base.
+
+No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF, DPO u otras técnicas de alineación. Sí se indica que la salida incluye una probabilidad calibrada por pregunta y que, en Decision Bench, el modelo declara un 92 % de confianza cuando acierta el 93 % de las veces (error de calibración 0,02). El modelo se distribuye con `custom_code`, por lo que la ejecución requiere confiar en el código remoto del repositorio.
 
 ## Capacidades
-- Nueve tipos de consulta estructurada: Choice (hasta 255 opciones con probabilidad), Yes/No, Score (hasta 10 niveles), Extract, Span, Verify, Relation (96 relaciones), Box y Track.
-- Clasificación zero-shot de texto y multimodal, incluyendo vídeo y documentos PDF.
-- Extracción de información y token-classification: entidades, campos estructurados, valores limpios con su posición.
-- Detección de PII, detección de alucinación y seguridad de contenido.
-- Detección de objetos (box) y seguimiento en vídeo (track).
-- Procesamiento por lotes: una sola lectura compartida para hasta 256 preguntas por pasada y 4.096 por petición.
-- Calibración explícita: cada respuesta incluye probabilidad, permitiendo fijar un umbral de confianza.
-- No se documenta generación de texto libre, razonamiento abierto, tool calling ni capacidades de agente.
+
+- Clasificación cero-disparo en nueve formatos: elección entre hasta 255 opciones con probabilidad por opción, pregunta sí/no con probabilidad, puntuación en hasta 10 niveles, extracción de valores limpios (texto, número, fecha) con su posición, etiquetado de menciones mediante span, verificación de si una fuente respalda una afirmación, relación entre dos entidades de entre 96 relaciones posibles, detección de objetos con caja y seguimiento de objetos en vídeo.
+- Multimodalidad de entrada: texto, imagen, vídeo y PDF.
+- Salida con probabilidad calibrada por pregunta, que permite fijar un umbral de confianza y enrutar manualmente los casos por debajo.
+- Preguntas en lote sobre una misma entrada: hasta 256 preguntas comparten una lectura del contexto, y una petición admite hasta 4.096 preguntas, cada una con su respuesta.
+- Tareas especializadas declaradas en los tags: detección de objetos, extracción de información, clasificación de tokens, extracción de relaciones, detección de PII, detección de alucinaciones y seguridad de contenido.
+- No se documentan capacidades conversacionales generales, generación libre extensa, tool calling ni uso de agentes en la información disponible; el modelo está orientado a decisión estructurada, no a chat abierto.
 
 ## Casos de uso
-- Enrutado y triaje de tickets: el modelo responde Choice o Yes/No sobre equipo destinatario, presencia de urgencia o nivel de enfado en un mensaje. La calibración permite dejar pasar solo respuestas por encima del umbral y revisar manualmente el resto.
-- Extracción de campos en documentos: sobre PDFs y facturas, la tarea Extract devuelve valores limpios (vendedor, precio, fecha de entrega) con su posición en el texto, ideal para pipelines de document processing.
-- Detección de datos personales: con Span y PII-detection se localizan personas, teléfonos y correos en un texto para anonimización previa a almacenamiento.
-- Verificación de fidelidad en RAG: la tarea Verify señala qué fragmentos de una respuesta generada no están respaldados por la fuente, sirviendo como filtro de alucinación en producción.
-- Extracción de relaciones en análisis de noticias: Relation asigna una de 96 relaciones entre dos entidades (empresa y ciudad, por ejemplo) para construir grafos de conocimiento.
-- Control de calidad y moderación: Score y content-safety para clasificar riesgo o urgencia en hasta 10 niveles, con probabilidad por nivel, en revisión masiva.
-- Retorno de respuestas sobre un mismo contexto: "one read, many answers" permite evaluar 64 a 4.096 preguntas sobre un mismo documento sin repetir la lectura, útil para auditoría y evaluación por lotes.
-- Visión y vídeo: Box localiza objetos descritos en una fotografía y Track sigue a un sujeto a lo largo de un clip, aplicable a vigilancia industrial o análisis de material deportivo.
+
+- Detección de PII en documentos: el modelo puede ejecutar la tarea Span sobre textos y PDFs para marcar personas, teléfonos y direcciones de correo, dada su cabecera dedicada y su capacidad de entrada documental.
+- Verificación de respuestas de otros LLM (anti-alucinación): usando la tarea Verify con umbral de confianza, se puede comprobar si una fuente respalda la afirmación generada y señalar las partes no respaldadas antes de publicar la respuesta.
+- Clasificación de tickets y correos en atención al cliente: con Choice o Score puede asignar el equipo, detectar plazos y medir urgencia en una sola petición sobre varios campos, gracias al formato de preguntas en lote con hasta 255 opciones y 10 niveles.
+- Automatización de formularios y document AI: la tarea Extract recupera valores limpios de campos concretos y la tarea Box localiza elementos en escaneos, integrándose en un pipeline de extracción de PDFs con salida estructurada y confianza por campo.
+- Moderación de contenido y seguridad: con Choice, Yes/No o Score se pueden aplicar políticas de contenido por categorías y umbrales, aprobando automáticamente lo que supera el umbral y revisando el resto.
+- Análisis de vídeo y vigilancia: usando Box y Track, el modelo localiza y sigue objetos a lo largo de un clip, útil para inventario, conteo o detección de eventos en escenas.
+- Extracción de relaciones en bases de conocimiento: la tarea Relation, con 96 relaciones posibles, permite poblar grafos de conocimiento a partir de texto o documentos.
+- Enrutado en tiempo real de entradas de usuario: con 222 ms para 64 preguntas sobre un texto de 2.000 tokens (FP8, MI325X), es adecuado para clasificación de intención en línea sin esperar a un LLM generativo.
 
 ## Benchmarks y rendimiento
-El autor publica resultados en dos tableros (Jev Decision Index y Decision Bench) de ejecución propia con las herramientas oficiales de cada tablero, en BF16. En Decision Bench se reportan 93,1 % en BF16, 92,8 % en FP8 y 92,3 % en INT4. La tabla siguiente recoge las cifras explícitas de la información disponible; el resto de posiciones se mencionan en las figuras sin valores numéricos extraíbles.
 
-| Modelo | Decision Bench (%) | Notas |
+La información proporcionada incluye posiciones relativas en gráficas, pero no valores numéricos para todas las comparaciones. Los datos citados de forma explícita en la model card son los siguientes:
+
+| Metrica | Valor | Notas |
 |---|---|---|
-| MOBIUS-1 Flash | 93,1 (BF16) / 92,8 (FP8) / 92,3 (INT4) | Ejecución propia del autor |
-| Claude Sonnet 5 | No disponible numéricamente | Citado por debajo de MOBIUS-1 Flash según el autor |
-| GPT-5.6 Luna | No disponible numéricamente | Citado por debajo |
-| GLM-5.3 Flash (320B) | No disponible numéricamente | Citado por debajo |
+| Decision Bench | 93,1 % | BF16, ejecución propia del autor con las herramientas del board |
+| Decision Bench | 92,8 % | FP8 |
+| Decision Bench | 92,3 % | INT4 |
+| Error de calibracion | 0,02 | En Decision Bench |
+| Confianza declarada vs acierto | 92 % declarado, 93 % real | En Decision Bench |
+| 64 preguntas sobre 2.000 tokens | 222 ms | FP8, una AMD Instinct MI325X; 4,5 s si se preguntan una a una |
+| 4.096 preguntas en una peticion | 8,3 s | FP8, AMD Instinct MI325X |
 
-El autor enumera 37 benchmarks en `EVALUATION.md`, pero los valores concretos no aparecen en la información proporcionada.
+Posición en los boards (según las gráficas de la model card, orden de mayor a menor puntuación): en el Jev Decision Index aparece MOBIUS-1 30B, Bespoke Nimble 27B, GLiDE 27B, MOBIUS-1 Flash 9B, Strands Decider 31B, H2O Lightning 27B, Nemotron 8B, Meteor 9B, z3-flash 9B, Jina Decision 26B, Perplexity Decider 27B, Piccolo 27B, Jev 1.16 y NTele-Hybrid 27B. En Decision Bench, MOBIUS-1 30B encabeza y MOBIUS-1 Flash 9B queda por delante de DeepSeek V4.1 Flash 552B, Claude Sonnet 5, Clef 2 57B, GPT-5.6 Luna y GLM-5.3-Flash 320B, según el autor. No se desvelan los valores pasteados de esas gráficas en la información disponible. El repositorio remite a EVALUATION.md para los 37 benchmarks completos.
+
+Benchmarks estándar de la categoría (MMLU, HumanEval, GSM8K, MMLU-Pro, etc.): no se han publicado resultados de benchmarks en la informacion disponible; el autor evalúa sobre boards específicos de decisión.
 
 ## Requisitos de hardware
-- VRAM estimada: 6,4 GiB en INT4 según el autor; encaja con todo activado en una tarjeta de 12 GB.
-- El repositorio ocupa 17,7 GB en safetensors, principalemente por los pesos en precisión completa; la variante reportada como "9B" es la asociada a esas cifras de VRAM.
-- GPU recomendadas: el autor mide en AMD Instinct MI325X; no se documentan estimaciones para A100, H100 ni RTX 4090.
-- Latencia: 222 ms para 64 preguntas sobre un texto de 2.000 tokens en FP8 sobre MI325X; 4.096 preguntas en 8,3 s.
-- Opciones de despliegue: transformers con `custom_code` y endpoints de Hugging Face; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Throughput por petición: hasta 256 preguntas comparten una lectura; una petición admite hasta 4.096 preguntas.
+
+- VRAM estimada: aproximadamente 6,4 GiB en INT4 según la model card. En FP8 y BF16 no se publica la cifra, pero el repositorio completo ocupa 17,7 GB, lo que da una cota superior para el conjunto de pesos en alta precisión.
+- GPU recomendadas: el autor reporta ejecuciones de referencia en una AMD Instinct MI325X (FP8). No se listan GPU NVIDIA concretas en la información disponible.
+- Uso en GPU de consumo: el autor afirma que cabe en una tarjeta de 12 GB con todo activado.
+- Opciones de despliegue: librería transformers con `custom_code` de forma nativa; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información proporcionada (el ID de organización es vllm-sr, pero no hay confirmación explícita). El pipeline declarado es zero-shot-classification.
+- Latencia y throughput: 64 preguntas sobre 2.000 tokens en 222 ms (frente a 4,5 s preguntándolas una a una) y 4.096 preguntas en 8,3 s, ambos en FP8 sobre MI325X; hasta 256 preguntas comparten una lectura del contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notebook |
-|---|---|---|---|---|
-| MOBIUS-1 Flash | 9B (reportado) | No disponible | Apache 2.0 | vllm-sr |
-| MOBIUS-1 | 30B (mismo repositorio de autor) | No disponible | Apache 2.0 (familia) | vllm-sr |
-| Claude Sonnet 5 | No disponible | No disponible | Propietaria | Anthropic (comparada en Decision Bench) |
-| GPT-5.6 Luna | No disponible | No disponible | Propietaria | Comparada en Decision Bench |
-| GLM-5.3 Flash | 320B | No disponible | No disponible en la información | Comparada en Decision Bench |
+La model card no ofrece números exactos de los competidores, solo su ordenación en dos boards. La comparación cualitativa disponible es:
 
-El autor coloca a MOBIUS-1 Flash por encima de los tres modelos propietarios citados en su propia ejecución de Decision Bench; los valores numéricos de esos competidores no están disponibles. En el Jev Decision Index aparecen también Bespoke Nimble 27B, GLiDE 27B, Strands Decider 31B, H2O Lightning 27B, Nemotron 8B, Meteor 9B, z3-flash 9B, Jina Decision 26B, Perplexity Decider 27B, Piccolo 27B, Jev 1.16 y NTele-Hybrid 27B, sin cifras numéricas en la información disponible.
+| Modelo | Parametros | Contexto | Decision Bench (posicion segun el autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MOBIUS-1 Flash | 9B (segun la model card) | No disponible | 4a posicion de 14 en el grafico; 93,1 % en su ejecucion | Apache 2.0 | Hugging Face y Space oficial |
+| DeepSeek V4.1 Flash | 552B | No disponible | Por detras de MOBIUS-1 Flash | No disponible | No disponible |
+| Claude Sonnet 5 | No disponible | No disponible | Por detras de MOBIUS-1 Flash | Propietaria | Servicio comercial |
+| GPT-5.6 Luna | No disponible | No disponible | Por detras de MOBIUS-1 Flash | Propietaria | Servicio comercial |
+| GLM-5.3-Flash | 320B | No disponible | Por detras de MOBIUS-1 Flash | No disponible | No disponible |
+
+La ventaja declarada es de eficiencia: un modelo de 9B que compite con modelos de 320B a 552B en tareas de decisión. La comparación con modelos de tamaño similar (Nemotron 8B, Meteor 9B, z3-flash 9B, GLiDE 9B) solo se da como ordenación en gráfica, sin valores numéricos publicados en la información disponible. Conviene señalar que todos los datos comparativos proceden del propio autor y de sus ejecuciones, sin validación independiente.
 
 ## Limitaciones y advertencias
-- Modelo especializado en clasificación y extracción: no es un generador de texto libre ni un asistente conversacional. Usarlo fuera de esos patrones de consulta no está respaldado por documentación.
-- Benchmarks y cifras de VRAM y latencia son ejecuciones propias del autor, no verificadas de forma independiente; el recuento de parámetros figura como no verificado en la propia ficha.
-- Licencia Apache 2.0: permisiva para uso comercial, con la obligación estándar de conservar el aviso de licencia y atribución. Requiere `custom_code`, por lo que conviene auditar el código remoto antes de ejecutarlo en producción.
-- Idiomas soportados no documentados: no hay garantía de cobertura multilingüe fuera del inglés, idioma usado en toda la documentación.
-- El número exacto de parámetros (mencionado como "9B" en el texto y sin confirmar en metadatos) y la longitud de contexto no están publicados, lo que dificulta dimensionar despliegues.
-- Sesgos, riesgos de alucinación y calidad de la calibración fuera de Decision Bench no están documentados; los UMBRALES de confianza deben validarse con datos propios.
-- El repositorio tiene pocas métricas de adopción (0 descargas, 1 like en el momento de la consulta) y fue publicado el mismo día de la ficha, por lo que el soporte comunitario y la estabilidad de la API son inciertos.
+
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada; al no declarar idiomas soportados, el comportamiento fuera del inglés (o del idioma de entrenamiento) no está garantizado.
+- Alucinación: el modelo es principalmente un decisor con salida acotada (opciones, etiquetas, spans, cajas), lo que reduce el riesgo de texto libre inventado, pero las tareas Extract y Verify requieren un umbral de confianza para filtrar casos dudosos; el propio autor recomienda revisar manualmente lo que caiga por debajo.
+- Evaluación sesgada al propio autor: todos los benchmarks son boards propios (Decision Bench, Jev Decision Index) con ejecuciones del autor; no hay resultados independientes ni benchmarks estándar de la categoría en la información disponible.
+- Código personalizado: el modelo requiere `custom_code`, lo que implica ejecutar código remoto del repositorio y revisar la confianza en el editor antes de desplegar.
+- Licencia: Apache 2.0 permite uso comercial con las obligaciones habituales de atribución y aviso de cambios; no obstante, al no publicarse idiomas ni detalles del dataset, el cumplimiento de restricciones de datos de origen no puede verificarse.
+- Tamaño no verificado: la cifra de 9B proviene de las gráficas de la model card y no de un recuento verificado de parámetros; la VRAM de 6,4 GiB en INT4 es también una afirmación del autor.
+- Rendimiento en producción: los tiempos citados (222 ms, 8,3 s) se midieron en una AMD Instinct MI325X en FP8; en GPU de consumo deberes esperar latencias mayores y no hay cifras publicadas al respecto.
+- Longitud de contexto: no se declara; no usar el modelo con documentos mucho mayores que los 2.000 tokens del ejemplo sin validar.
+- Uso fuera de alcance: no está documentado como modelo de chat, generación libre ni agentes; emplearlo como LLM generalista no es su diseño.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/vllm-sr/mobius-1-flash
-- Demo en Spaces: https://huggingface.co/spaces/vllm-sr/mobius-1-flash
-- Colección MOBIUS: https://huggingface.co/collections/vllm-sr/mobius-10-6b29e646abb22c91a84a0556
-- Evaluación (37 benchmarks): https://huggingface.co/vllm-sr/mobius-1-flash/blob/main/EVALUATION.md
+
+- Modelo en Hugging Face: https://huggingface.co/vllm-sr/mobius-1-flash
+- Space de demostración: https://huggingface.co/spaces/vllm-sr/mobius-1-flash
+- Colección MOBIUS (∞ MOBIUS): https://huggingface.co/collections/vllm-sr/mobius-10-6b29e646abb22c91a84a0556
+- Evaluación detallada (EVALUATION.md, 37 benchmarks): https://huggingface.co/vllm-sr/mobius-1-flash/blob/main/EVALUATION.md
+- Imagen de portada: https://huggingface.co/vllm-sr/mobius-1-flash/resolve/main/assets/social.jpg
+- Diagrama de arquitectura: https://huggingface.co/vllm-sr/mobius-1-flash/resolve/main/assets/architecture.webp
+- Gráficas de benchmarks: https://huggingface.co/vllm-sr/mobius-1-flash/resolve/main/assets/benchmarks.webp
+- Calibración: https://huggingface.co/vllm-sr/mobius-1-flash/resolve/main/assets/calibration.webp

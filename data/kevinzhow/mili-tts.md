@@ -2,102 +2,105 @@
 
 ## Resumen
 
-mili-tts es un sistema de síntesis de voz (text-to-speech) en mandarín desarrollado por kevinzhow, distribuido como pesos GGUF preentrenados que se ejecutan sobre `chibi-core`, un runtime en Rust puro con soporte para nativo, Flutter y WebAssembly en navegador. El repositorio incluye dos componentes: `mili-tts-zh`, un sintetizador acústico con vocoder a 24 kHz de 4,54 millones de parámetros, y `mili-yomi-zh`, un desambiguador neuronal de polifonía y predictor de pausas prosódicas de 2,69 millones de parámetros.
+mili-tts es un sistema de síntesis de voz (text-to-speech) de código abierto desarrollado por kevinzhow, publicado bajo licencia Apache 2.0 y diseñado para inferencia en dispositivo (on-device). Su propuesta diferencial es un tronco congelado extremadamente pequeño (unos 5,07 MB en Q8_0, 4,83 MiB) acompañado de adaptadores FiLM de voz de 126 KiB que pueden intercambiarse en memoria en 0,043 ms sin recargar el modelo. La versión v0.3.0 introduce por primera vez soporte bilingüe chino-inglés (`zh-en-l1-1`) además del modelo dedicado de mandarín (`zh-l1-1`).
 
-Su relevancia radica en la eficiencia: el modelo acústico completo ocupa entre 2,96 MiB (cuantización Q4_1) y 8,81 MiB (FP16), lo que permite inferencia en CPU de un solo núcleo a aproximadamente 29 veces el tiempo real, o dentro del navegador mediante WASM con `relaxed-simd`. Los resultados publicados en Seed-TTS-eval `test-zh` alcanzan un 1,22-1,24 % de tasa de error de caracteres (CER), con un 0,31-0,32 % de PER sin tonos, lo que sitúa a un modelo de menos de 5 millones de parámetros en cifras competitivas para síntesis en mandarín.
+El proyecto se distribuye como pesos GGUF compatibles con el runtime en Rust `simulacra-inc/chibi-runtime`, con decodificación a 24 kHz y tres voces bilingües (suqing y linxi femeninas, luchuan masculina) alineadas a −18,80 LUFS para evitar saltos de sonoridad al cambiar de voz. Incluye además un frontend neuronal de polifonía y prosodia para chino (`mili-yomi-zh` v3) que gestiona homógrafos y pausas de enumeración.
 
-El proyecto está orientado a despliegues ligeros: aplicaciones móviles, extensiones de navegador, lectura en voz alta integrada y sistemas embebidos donde no es viable cargar un modelo de TTS de cientos de millones de parámetros.
+Es relevante porque ofrece un TTS bilingüe con calidad de producción en menos de 6 MB de pesos totales, ejecutable en navegador vía WebAssembly y en dispositivos sin GPU dedicada, compitiendo en el nicho de modelos de voz para entornos restringidos donde los TTS de cientos de millones de parámetros no son viables.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal acústica + vocoder (detalles internos no disponibles); runtime `chibi-core` en Rust puro |
-| Parametros totales | 4.536.715 (modelo acústico `mili-tts-zh`); 2,69 M adicionales para `mili-yomi-zh` |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de TTS, no de lenguaje) |
-| Tipos de cuantizacion | Q8_0, Q4_1, F16 (formato GGUF) |
-| Idiomas soportados | Chino mandarín (zh) |
-| Licencia | Código y `mili-yomi-zh`: Apache-2.0; pesos de voz `tsukuyomi-*.gguf`: Tsukuyomi-chan Corpus Terms (sección ③) |
-| Formato de pesos | GGUF |
+| Arquitectura | Tronco congelado con adaptadores FiLM intercambiables (familia chibi-tts), frontend neuronal de polifonía/prosodia |
+| Parámetros totales | No disponible (el autor no publica recuento; pliegue Q8_0 del tronco bilingüe: 5,07 MB / 4,83 MiB) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q8_0, Q4_1, F16 (tronco bilingüe solo Q8_0 y F16) |
+| Idiomas soportados | Chino (mandarín) e inglés (modelo `zh-en-l1-1`); solo chino (modelo `zh-l1-1`) |
+| Licencia | Apache 2.0 (uso comercial y no comercial) |
+| Formato de pesos | GGUF (safetensors también presentes en el repositorio según metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se divide en dos etapas. La primera, `mili-yomi-zh`, es un modelo de 6 capas y 2,69 millones de parámetros que realiza desambiguación de polifonía (selección de la pronunciación correcta de caracteres chinos con múltiples lecturas) y predicción de pausas prosódicas etiquetadas como `#1` y `#2`. La segunda, `mili-tts-zh`, es un modelo acústico con vocoder integrado que genera audio a 24 kHz a partir de la representación textual y prosódica.
+mili-tts emplea una arquitectura de tronco congelado común a todas las voces y adaptadores de voz específicos implementados como capas FiLM (`.film.gguf`). En la versión bilingüe v0.3.x, un único tronco `zh-en-l1-1` Q8_0 de 4,83 MiB produce el audio y tres adaptadores de 126 KiB (suqing, linxi y luchuan) modulan la identidad vocal; el intercambio en memoria es bit-exacto y cuesta 0,043 ms, lo que permite cambiar de voz sin recargar modelo ni asignar memoria nueva. El modelo `zh-l1-1` mantiene versiones dedicadas por voz (Q8_0, Q4_1 y F16) y una variante `duo` heredada de v1 que agrupa suqing y luchuan.
 
-Los pesos se ejecutan sobre `chibi-core` (proyecto `simulacra-inc/chibi-tts`, Apache-2.0) sin modificaciones, lo que permite el mismo binario en CPU nativa, móvil, Flutter y WebAssembly. El repositorio ofrece tres cuantizaciones del modelo acústico (Q8_0, Q4_1, F16) y dos del desambiguador (Q8_0, Q4_1); en `mili-yomi-zh` Q4_1 se combina un encoder en Q4_1 con una cabeza dispersa en Q8_0.
-
-Los datos de entrenamiento no se detallan en la información disponible. La model card cita como fuentes de referencia para el benchmark de polifonía y los léxicos: `kakaobrain/g2pM` CPP (Apache-2.0), `google-bert/bert-base-chinese` (Apache-2.0), `mozillazg/pinyin-data` (MIT) y `AISHELL-3` (Apache-2.0). Los pesos de voz `tsukuyomi-*.gguf` emplean datos de voz del Tsukuyomi-chan Corpus (CV. Rei Yumesaki). No se indica si hubo entrenamiento con RLHF, DPO u otras técnicas de alineación.
+El frontend `mili-yomi-zh` v3 aporta el procesamiento de polifonía y prosodia: resuelve homógrafos (por ejemplo `"live"` como `/laɪv/` en el frontend inglés), pausas tras puntos y enumeraciones (`：`/`:` reinterpretados como `…`) y la segmentación de frases. El autor describe datos de entrenamiento sobre AISHELL-3 (equipo base de 165 hablantes) y ajustes de pérdida como `unvoiced-harmonic loss`, penalización de ruido de fase (`phase_noise=1.0`) y un conjunto `erhua180` para la variante erhua del mandarín. No se detalla el número total de tokens de audio ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en chino mandarín a 24 kHz con el modelo acústico `mili-tts-zh`.
-- Desambiguación de polifonía (polyphone disambiguation) para caracteres chinos con múltiples lecturas, mediante `mili-yomi-zh`.
-- Predicción de pausas prosódicas con dos niveles (`#1` y `#2`).
-- Ejecución en CPU nativa de un solo núcleo, en móvil, en Flutter y en navegador mediante WebAssembly con `relaxed-simd`.
-- Tres niveles de cuantización que permiten intercambiar tamaño y calidad (Q4_1 para WASM, Q8_0 para CPU nativa, F16 como referencia sin pérdida).
-- Verificación de integridad de los pesos mediante `checksums.sha256`.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio de entrada ni otras modalidades.
+- Síntesis de voz en mandarín e inglés con salida a 24 kHz.
+- Bilingüismo en el mismo modelo (`zh-en-l1-1`) con velocidades por defecto calibradas: `zh=0.98`, `en=0.92`, `cs=0.95`.
+- Tres voces con identidad diferenciada: suqing (femenina), linxi (femenina) y luchuan (masculina).
+- Intercambio en caliente de voz mediante adaptador FiLM sin recarga del tronco.
+- Frontend neuronal de polifonía, homógrafos y prosodia (`mili-yomi-zh` v3).
+- Normalización de sonoridad entre voces a −18,80 LUFS y limitación de picos.
+- Control de ruido de fase configurable (`pn1p0`) para suprimir artefactos metálicos y zumbidos.
+- Ejecución on-device y en navegador vía WebAssembly.
+- Compatibilidad de pesos con `simulacra-inc/chibi-runtime`.
+- No incluye visión, audio de entrada (ASR), tool calling, capacidades de agente ni razonamiento textual; es un modelo exclusivamente de TTS.
 
 ## Casos de uso
 
-- Lectura en voz alta en navegador: el archivo Q4_1 del modelo acústico ocupa 2,96 MiB y está pensado para WASM con `relaxed-simd`, de modo que puede integrarse en una web para leer artículos o avisos sin enviar texto a un servidor externo.
-- Aplicaciones móviles de accesibilidad: el Q8_0 (4,82 MiB) se ejecuta en CPU de un solo núcleo a unas 29 veces el tiempo real, lo que permite lectura de pantalla o descripción de contenidos en dispositivos sin GPU dedicada.
-- Sistemas de navegación o avisos en vehículo: la latencia baja del desambiguador `mili-yomi-zh` (3,85 ms por frase en un núcleo) y su tamaño de 2,87 MiB lo hacen apto para generar indicaciones habladas en tiempo real con vocabulario limitado.
-- Aprendizaje de chino mandarín: la desambiguación de polifonía explícita permite generar pronunciaciones correctas para textos con caracteres de lectura ambigua, útil en ejercicios de vocabulario o lectura guiada.
-- Integración en pipelines de CI/CD para generación de audio de documentación técnica: el reducido tamaño de los GGUF permite versionar los pesos en el repositorio y reproducir audios de forma determinista en entornos de integración continua sin aceleradores.
-- Prototipado de asistentes de voz en local: al ejecutarse en Rust puro sin dependencias de Python, el runtime `chibi-core` puede enlazarse en un binario de escritorio o en un servicio ligero para pruebas de concepto de asistentes conversacionales en mandarín.
-- Edición de audio y doblaje asistido: los modelos acústicos pueden usarse para borradores de locución en mandarín antes de recurrir a un estudio profesional, gracias a su tamaño reducido y velocidad de generación en CPU.
+- Asistentes de voz en dispositivos embebidos: el tronco Q8_0 de 4,83 MiB permite cargar el TTS en microcontroladores con varios MB de RAM o en Raspberry Pi sin aceleración, generando locuciones bilingües zh/en en tiempo real.
+- Lectura en voz alta en aplicaciones móviles o de escritorio: la inclusión de pesos en formatos Q4_1 (2,96 MiB por voz) y Q8_0 (4,82 MiB) permite empaquetar varias voces dentro del binario de una app sin engordar el instalador.
+- Locución de contenidos educativos en mandarín e inglés: el frontend `mili-yomi-zh` maneja homógrafos y pausas de enumeración, útil para materiales de aprendizaje de idiomas o resúmenes de noticias que mezclan términos en inglés.
+- Sistemas de accesibilidad basados en navegador: la demo WebAssembly permite TTS sin backend, reduciendo latencia y protegiendo la privacidad del texto del usuario.
+- Interfaces por voz para vehículos o electrodomésticos: el intercambio de voz en 0,043 ms y la alineación a −18,80 LUFS permiten cambiar la personalidad vocal (informe, alerta, confirmación) sin transiciones audibles.
+- Doblaje y prototipado de contenidos cortos: las tres voces permiten construir diálogos zh-en con coherencia de sonoridad, adecuados para bocetos de podcast o anuncios antes de contratar locución real.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Q8_0 | Q4_1 |
-|---|---|---|
-| Seed-TTS-eval `test-zh` CER | 1,24 % | 1,22 % |
-| Seed-TTS-eval `test-zh` PER sin tonos | 0,31 % | 0,32 % |
-| Seed-TTS-eval `hardcase` | 5,95 % | 5,76 % |
-| Similitud ECAPA frente a Q8_0 | referencia | 0,9996 |
-| Velocidad de inferencia (modelo acústico) | ~29× tiempo real, 1 núcleo | no disponible |
-| `mili-yomi-zh` precisión CPP `test.sent` (10.254 frases) | 98,53 % | 98,53 % |
-| `mili-yomi-zh` coincidencia Py-vs-Rust | 99,99 % | no disponible |
-| `mili-yomi-zh` latencia | 3,85 ms, 1 núcleo | no disponible |
-| `mili-yomi-zh` F1 para pausa `#1` | 0,9307 | no disponible |
+No se han publicado resultados de benchmarks en la información disponible (no hay tablas de MOS, MCD, WER ni comparativas numéricas con otros TTS). El autor sí reporta métricas propias de calidad:
 
-No se publican resultados en MMLU, HumanEval, GSM8K ni benchmarks de modelo de lenguaje, ya que no es un modelo de texto.
+| Métrica reportada | Valor |
+|---|---|
+| Pops de pulso aislado en inicio de vocal, `luchuan` v0.3.1 sobre 119 ZH no vistas | 11,63/min → 0,81/min |
+| Pops sobre 120 casos ZH/EN/CS | 14,13/min → 0,69/min |
+| Pops en `eval30` | 0/30 |
+| Golpes de limitador | 0 |
+| Sonoridad objetivo | −18,80 LUFS |
+| Error de frontend chino moderno (`merge_neural`, 2.992 casos a ciegas) | 58 → 33 errores |
+| Incremento de interrogación en inglés `s02` | +2,7 → +11,4 Hz |
+| Tiempo de intercambio de adaptador FiLM | 0,043 ms (bit-exacto) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ejecutarse en CPU, no requiere VRAM; el tamaño en memoria de los pesos va de 1,88 MiB (`mili-yomi-zh` Q4_1) a 8,81 MiB (`mili-tts-zh` F16).
-- GPU recomendadas: no se especifican; el diseño está orientado a CPU nativa y WebAssembly. Cualquier GPU moderna puede alojar los pesos por su reducido tamaño, pero no se documenta soporte o aceleración GPU.
-- Cabe en GPU de consumo e incluso en entornos sin GPU; la advertencia relevante es la memoria de trabajo durante la síntesis, no el modelo en sí.
-- Opciones de despliegue: runtime `chibi-core` en Rust puro (nativo), Flutter y navegador vía WebAssembly con `relaxed-simd`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 29 veces el tiempo real por núcleo para el modelo acústico Q8_0; 3,85 ms por frase en un núcleo para `mili-yomi-zh` Q8_0.
+- VRAM estimada: inferior a 100 MB en todas las configuraciones; el tronco bilingüe Q8_0 ocupa 4,83 MiB y cada adaptador 126 KiB, con picos de memoria acotados por el runtime.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Puede ejecutarse en cualquier A100, H100, RTX 4090 o RTX 3060 sin aprovechamiento de tensor cores.
+- Cabe en consumer GPU: sí, en cualquier GPU consumer, y también en CPU, Raspberry Pi, navegador con WebAssembly y dispositivos móviles.
+- Opciones de despliegue: `simulacra-inc/chibi-runtime` (Rust), demo WebAssembly en el repositorio de GitHub y descarga directa de GGUF con `hf download` fijando una revisión (`v0.3.1`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; el único dato temporal publicado es el tiempo de intercambio de voz (0,043 ms).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mili-tts | 4,54 M + 2,69 M | GGUF | zh | Apache-2.0 / Tsukuyomi-chan Terms | Hugging Face y GitHub |
-| Alternativas de TTS en mandarín de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Enfoque | Tamaño de pesos | Idiomas | Licencia |
+|---|---|---|---|---|
+| mili-tts v0.3.1 | TTS on-device, tronco congelado + adaptadores FiLM | 5,07 MB (Q8_0 tronco) + 126 KiB por voz | zh, en | Apache 2.0 |
+| Piper (rhasspy/piper) | TTS on-device con voces VITS | Decenas de MB por voz (aprox. 60 MB) | Multilingüe | MIT |
+| Kokoro-82M | TTS neuronal ligero | 82 M parámetros | Varios | Apache 2.0 |
+| XTTS v2 (Coqui) | TTS multilingüe con clonación | Cientos de MB | Multilingüe | Licencia restrictiva (CPML) |
 
-No se dispone en la información proporcionada de modelos comparables con parámetros verificables en la misma categoría (TTS ligero en mandarín con cuantización GGUF y despliegue WASM). La comparación cuantitativa con sistemas como CosyVoice, ChatTTS u otros TTS neuronales no puede realizarse sin datos publicados en esta ficha.
+La principal ventaja de mili-tts frente a Piper y Kokoro-82M es el tamaño (5 MB frente a decenas o cientos de MB) y el cambio de voz sin recarga. La contrapartida es un soporte de idiomas y voces más limitado (tres voces fijas, sin clonación) y menos documentación pública de evaluación. Las cifras de los modelos comparados se incluyen a título orientativo; no hay benchmarks comparativos publicados que permitan equipararlos directamente.
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre chino mandarín; no hay soporte declarado para otros idiomas.
-- La voz de los pesos `tsukuyomi-*.gguf` está vinculada a términos específicos del Tsukuyomi-chan Corpus (sección ③): se prohíbe usar el audio sintetizado para criticar o atacar a personas, para posicionarse a favor o en contra de ideologías, religiones o posturas políticas, para publicar contenido fuertemente estimulante sin zonificación, o para redistribuir el audio sintetizado como material reutilizable por terceros (incluye empaquetado y venta como packs de voz o entrenamiento de nuevos sistemas TTS).
-- Cualquier derivado redistribuido de los pesos de voz debe heredar las mismas condiciones.
-- El uso comercial está permitido sin contacto previo; el crédito en el audio sintetizado es opcional (por ejemplo `mili-tts:つくよみちゃん`), aunque se recomienda mantenerlo.
-- El modelo es un TTS, no un modelo de lenguaje: no dispone de contexto conversacional, razonamiento ni capacidad de seguir instrucciones complejas.
-- Riesgo de alucinación o pronunciación incorrecta en textos con caracteres raros, extranjerismos o neologismos fuera del vocabulario cubierto; el propio benchmark `hardcase` muestra un CER del 5,76-5,95 %, notablemente superior al del conjunto `test-zh`.
-- El autor no documenta sesgos específicos, composición detallada del dataset de entrenamiento ni curvas de evaluación subjetiva (MOS).
-- No se documenta soporte de GPU ni optimizaciones específicas más allá de WASM con `relaxed-simd` y ejecución en CPU.
-- Los repositorios de código y pesos son recientes (creado el 2026-12-28) y no muestran descargas ni likes en el momento de la consulta, por lo que la madurez del ecosistema y la comunidad de usuarios aún no está demostrada.
+- Soporte de idiomas restringido a chino (mandarín) e inglés; no hay evidencia de otros idiomas ni de acentos regionales fuera del mandarín estándar.
+- Todas las voces son fijas (suqing, linxi, luchuan); no hay clonación de voz ni adaptación a hablante.
+- El autor reconoce artefactos residuales: zumbido de baja frecuencia en algunas locuciones de `luchuan` y artefactos metálicos que se han reducido pero no eliminado en suqing y linxi.
+- Riesgo de error en el frontend de polifonía: incluso tras la mejora, se reportan 33 errores sobre 2.992 casos a ciegas, por lo que textos con homógrafos o nombres propios raros pueden pronunciarse mal.
+- Los datos de entrenamiento se apoyan en AISHELL-3 (165 hablantes de mandarín); posibles sesgos de género y acento no han sido evaluados en la documentación.
+- No hay evaluación objetiva publicada (MOS, WER, MCD) que permita estimar la fiabilidad en producción más allá de métricas caseras del autor.
+- Licencia Apache 2.0 permite uso comercial sin restricciones, pero obliga a mantener avisos de licencia y atribución.
+- Depende del runtime `simulacra-inc/chibi-runtime`; sin él, los GGUF no son directamente utilizables en los motores TTS convencionales.
+- Las versiones se actualizan con frecuencia (v0.1.0 del 29 de diciembre a v0.3.1 del 31 de diciembre); conviene fijar revisión (`--revision v0.3.1`) para reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kevinzhow/mili-tts
-- Repositorio del proyecto: https://github.com/kevinzhow/mili-tts
-- Runtime `chibi-core`: https://github.com/simulacra-inc/chibi-tts
-- Términos del Tsukuyomi-chan Corpus: https://tyc.rei-yumesaki.net/material/corpus/
-- Licencia de personaje Tsukuyomi-chan (condiciones de uso): https://tyc.rei-yumesaki.net/about/terms/#condition3
+- Repositorio GitHub: https://github.com/kevinzhow/mili-tts
+- Demo en navegador (WebAssembly): https://kevinzhow.github.io/mili-tts/
+- Releases: https://github.com/kevinzhow/mili-tts/releases
+- Runtime compatible: https://github.com/simulacra-inc/chibi-runtime
+- Versión v0.3.1 en Hugging Face: https://huggingface.co/kevinzhow/mili-tts/tree/v0.3.1
+- Descarga directa del adaptador `luchuan` v0.3.0 (corregida en v0.3.1): https://huggingface.co/kevinzhow/mili-tts/resolve/v0.3.1/mili-tts-zh-en/mili-tts-zh-en-v0.3.0-luchuan-pn1p0-q8_0.film.gguf

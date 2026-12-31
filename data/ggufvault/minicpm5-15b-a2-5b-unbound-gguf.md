@@ -1,99 +1,111 @@
 # ggufvault/MiniCPM5-15B-A2.5B-Unbound-GGUF
 
 ## Resumen
-Esta ficha cubre una cuantizacion GGUF del modelo MiniCPM5-15B-A2.5B-Unbound, publicada por el usuario ggufvault el 27 de diciembre de 2026. El modelo base es nokeepai/MiniCPM5-15B-A2.5B-Unbound, a su vez derivado de openbmb/MiniCPM5-15B-A2.5B. Se trata de un modelo de lenguaje de 15.002.556.640 parametros (15,00B) con arquitectura MiniCPM5MoEForCausalLM, orientado a generacion de texto conversacional, razonamiento, codigo y escritura creativa, con un enfasis declarado en un comportamiento "uncensored" / "unbound".
 
-La relevancia de esta publicacion es doble: por un lado, ofrece una version cuantizada en formato Q6_K lista para ejecutarse en llama.cpp, Ollama y LM Studio; por otro, el autor del modelo base documenta mejoras frente a la version original de MiniCPM5 en pruebas de razonamiento (GPQA Diamond, MMLU-Pro), codigo (HumanEval) y llamada a herramientas (BFCL). La ventana de contexto declarada es de 524.288 tokens (512K), lo que lo situa en la gama de modelos de contexto largo. La licencia es Apache 2.0.
+MiniCPM5-15B-A2.5B-Unbound en formato GGUF es una reedicion cuantizada del modelo MoE de 15.000 millones de parametros totales (2.500 millones activos) afinado por nokeepai a partir de la familia MiniCPM5 de OpenBMB. La cuantizacion la firma ggufvault mediante K-Quants estaticos generados con llama.cpp (Q8_0, Q6_K, Q5_K_M y Q4_K_M), con plantilla de chat ChatML incrustada en cada archivo y ventana de contexto maxima de 524.288 tokens. El modelo resuelve el despliegue local de un MoE de 15B en equipos de consumo, manteniendo el etiquetado think para razonamiento y un modo de thinking desactivable.
+
+Su relevancia practica esta en la combinacion de tres factores: el afinado "Unbound" del autor base mejora metricas del modelo original (por ejemplo, GPQA Diamond pasa del 62,1% al 70,2% y HumanEval Python del 93,9% al 97,0%), los archivos GGUF se ejecutan directamente en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin infraestructura adicional, y la precision durante la cuantizacion se ha medido frente al modelo original (KL divergencia de 0,1403 y 94,02% de acuerdo top-1 sobre 37.000 tokens). El repositorio ocupa 12,5 GB y acumula 379 descargas desde su publicacion el 27 de diciembre de 2026.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPM5MoEForCausalLM (MoE, familia MiniCPM5) |
+| Arquitectura | MiniCPM5MoEForCausalLM (transformer MoE) |
 | Parametros totales | 15.002.556.640 (15,00B) |
-| Parametros activos | 2,5B (indicados en el nombre del modelo; no se especifica en la model card) |
+| Parametros activos | 2,5B (segun el nombre del modelo) |
 | Longitud de contexto | 524.288 tokens (512K) |
-| Tipos de cuantizacion | Q6_K en este repositorio; el autor menciona Q8_0, Q5_K_M y Q4_K_M en el metodo de conversion; los iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) estan en un repositorio separado |
-| Idiomas soportados | Ingles (en), chino (zh) y multilingue |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes iQuant IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
+| Idiomas soportados | Ingles y chino declarados; multilingue (prueba canaria de 8 idiomas: EN, ES, DE, FR, JA, ZH, RU, PT) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-
-Datos adicionales de la model card: plantilla de chat ChatML embebida en el GGUF (5860 caracteres, formato "Qwen / Thinking-Ready"); tokens de parada `<|im_end|>` y `<|im_start|>`; valores de muestreo por defecto `temperature=1.0` y `top_p=0.95`; tamano del repositorio 12,5 GB.
+| Formato de pesos | GGUF (cuantizado); modelo base original en safetensors |
+| Plantilla de chat | ChatML embebida en el GGUF (formato Qwen, compatible con thinking) |
+| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
+| Ajustes de muestreo recomendados | temperature 1.0, top_p 0.95 |
+| Tamano del repositorio | 12,5 GB |
 
 ## Arquitectura y entrenamiento
-El modelo utiliza la arquitectura MiniCPM5MoEForCausalLM, un transformer de mezcla de expertos (MoE) dentro de la familia MiniCPM5 de openbmb. El identificador del modelo indica 15B de parametros totales y 2,5B activos, lo que implica que en cada paso de generacion solo se activa una fraccion del total, con el consiguiente ahorro de computo respecto a un modelo denso de 15B. No se detallan en la informacion disponible el numero de expertos, el numero de capas ni la composicion exacta del dataset de preentrenamiento.
 
-Respecto al ajuste, la model card no describe el proceso (RLHF, DPO, SFT ni datos de instruccion). Lo que si aporta son resultados comparativos frente al MiniCPM5 original, donde el modelo base "Unbound" obtiene mejoras en GPQA Diamond (+8,1 puntos), MMLU-Pro (+3,5), HumanEval (+3,1), GSM8K (+1,0) y en la tasa de falsas alarmas en prompts benignos (+12,1), con un retroceso de 3,3 puntos en IFEval Strict. Esta es una cuantizacion estatica K-Quant realizada con llama.cpp sobre el modelo base, calibrada con el corpus bartowski_v6 (mezcla de chat, herramientas, codigo y CoT; 40 chunks de 512 tokens, unos 20.480 tokens de calibracion). No se han publicado perdidas de precision por cuantizacion; la metrica de divergencia KL que aparece es respecto a la version sin cuantizar, no un benchmark de calidad.
+El modelo emplea una arquitectura MoE (mixture of experts) dentro de la clase `MiniCPM5MoEForCausalLM`, con 15,00B parametros totales y aproximadamente 2,5B activos por token, lo que reduce el coste de inferencia frente a un denso equivalente. La ventana de contexto alcanza 524.288 tokens y la plantilla de chat utiliza el formato ChatML con soporte de etiquetas think para modo de razonamiento activable y desactivable. El autor del afinado no publica en esta ficha los detalles del dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; el material disponible solo documenta los resultados comparativos frente al modelo original `openbmb/MiniCPM5-15B-A2.5B`.
+
+La cuantizacion se ha realizado con llama.cpp sobre un corpus de calibracion hibrido propio de ggufvault v6 (`bartowski_v6`) compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibracion) para estratificar chat multiturno, tool calling, cadenas de pensamiento matematicas y codigo. La precision de la cuantizacion Q6_K frente al modelo original se ha medido con un Kl divergencia de 0,1403 y un 94,02% de acuerdo top-1 sobre 37.000 tokens.
 
 ## Capacidades
-- Generacion de texto conversacional multirronda con plantilla ChatML.
-- Razonamiento con modo "thinking" (etiquetas think mencionadas en la model card), con resultados reportados en GSM8K y MMLU-Pro con y sin thinking.
-- Generacion de codigo (HumanEval Python pas@1 del 97,0 % en el modelo base).
-- Llamada a herramientas / function calling, con formato de prompt que incluye bloque `<tools>` y soporte de `tool_call` (BFCL-100 del 92,0 % con thinking activado).
-- Matematicas y razonamiento de sentido comun (GSM8K, GPQA Diamond).
-- Capacidad multilingue declarada, con prueba descrita de 8 lenguas (EN/ES/DE/FR/JA/ZH/RU/PT) sin respuestas vacias ni "slips".
-- Contexto largo: prueba de "needle in a haystack" al 100 % a 32K y 64K, con 10 profundidades.
-- Escritura creativa y roleplay (se mencionan EQ-Bench Creative Writing v3 y RP-Bench Round 4 en los graficos del autor del base).
-- Orientacion "uncensored" / "unbound": el autor reduce el rechazo en prompts benignos (segunda tasa de falsas alarmas, 80,0 % frente a 67,9 %).
+
+- Generacion de texto conversacional y creativa (roleplay, escritura) con ventana de contexto de 524.288 tokens.
+- Razonamiento con modo de thinking activable (etiquetas think), con una tasa de "empty stalls" del 1,43% y de bucles del 1,98% en 2.022 prompts.
+- Generacion de codigo: 97,0% pass@1 en HumanEval Python (n=164 con pruebas unitarias).
+- Matematicas: 96,0% con thinking activado y 95,5% con thinking desactivado en GSM8K (n=200).
+- Tool calling y function calling: 92,0% en BFCL-100 con thinking activado (96% simple, 88% multiple, cero errores de markup), y 63,0% con thinking desactivado; soporta el formato de herramientas en ChatML.
+- Agentes y razonamiento multipaso: utilizable para pipelines de agente con llamadas a funciones; los datos del fabricante muestran una tasa del 92,0% en el benchmark de tool calling, pero no se documentan evaluaciones de agente de varios pasos.
+- Capacidad multilingue: prueba canaria completa en 8 idiomas (ingles, espanol, aleman, frances, japones, chino, ruso y portugues) con 100,0% de exito, cero respuestas vacias y cero "slips".
+- Recuperacion en contexto largo: 100% en Needle-in-a-Haystack a 32K y 64K con 10 profundidades.
+- Modo "Unbound": el afinado elimina las reticencias del modelo original, orientado a escritura creativa y conversacion sin censura.
 
 ## Casos de uso
-- Asistente conversacional local con contexto largo: con 512K de ventana puede mantener hilos extensos y reanudar conversaciones con el historial completo, desplegado en Ollama o LM Studio sobre estaciones de trabajo.
-- Agentes de codigo con herramientas: soporta formato de function calling (BFCL-100 del 92 %) y puede integrarse en agentes ReAct que ejecutan comandos, tests y llamadas a API en un bucle multi-paso.
-- Asistente de programacion en IDE: con 2,5B parametros activos y Q6_K puede ejecutarse en una GPU consumer de gama media-alta, ofreciendo autocompletado y explicacion de codigo con HumanEval reportado del 97 %.
-- Generacion de codigo para validacion de tests: completa funciones a partir de firmas y casos de prueba, util en pipelines de CI para pre-generar candidatos o escribir tests.
-- Razonamiento matematico y STEM asistido: GSM8K del 96 % con thinking activado permite resolver problemas de varias etapas en tutoria o correccion de ejercicios.
-- Sistemas de retrieval y preguntas sobre documentos muy largos: la ventana de 512K tokens permite insertar manuales, contratos o logs completos y consultar detalles puntuales (needle-in-a-haystack al 100 % a 32K/64K).
-- Escritura creativa y narrativa interactiva: roleplay y ficcion con contexto largo, en entornos donde el filtrado de seguridad se ha relajado por diseno, para casos legales y editoriales controlados.
-- Analisis de logs o trazas de servidor: ingestion en contexto de grandes volumentes de eventos y resumen o extraccion de patrones.
+
+- Atencion al cliente automatizada: con 524.288 tokens de contexto, el modelo puede mantener conversaciones multiturno que incluyan historial extenso y documentos de referencia, y despachar consultas mediante tool calling (92% en BFCL-100 con thinking).
+- Generacion de codigo en produccion: HumanEval Python al 97,0% pass@1 permite emplearlo en pipelines de revision de codigo, generacion de pruebas y autocompletado en IDE; la cuantizacion Q6_K cabe en GPUs de consumo y la plantilla ChatML esta embebida en el GGUF para integraciones con Open WebUI y LM Studio.
+- Agentes con llamadas a funciones en local: el soporte de `<tools>` en ChatML y el 88% en llamadas multiples lo hacen apto para agentes que consultan APIs internas sin exponer datos a terceros.
+- Escritura creativa y roleplay: el afinado Unbound elimina las negativas del modelo original, y las graficas del autor reportan puntuaciones de EQ-Bench Creative Writing v3 y RP-Bench Round 4; util para generacion literaria y personajes.
+- Razonamiento matematico en tareas academicas o educativas: GSM8K al 96,0% con thinking activado y GPQA Diamond al 70,2%, con el modo think desactivable cuando se necesita baja latencia.
+- Recuperacion en corpus largos: Needle-in-a-Haystack al 100% en 32K y 64K permite que el modelo localice pasajes concretos en manuales, bases de codigo o expedientes extensos; util como etapa de preguntas y respuestas sobre documentos de decenas de miles de tokens.
+- Asistente en varios idiomas: la prueba canaria con 100% en 8 idiomas (incluido espanol) lo hace apto para atencion multilingue sin modelo separado por idioma.
+- Despliegue privado en estacion de trabajo: al ser un MoE con 2,5B parametros activos, la inferencia en llama.cpp o Ollama ofrece consumo reducido por token apto para entornos sin GPU de datacenter.
 
 ## Benchmarks y rendimiento
-Los datos corresponden al modelo base sin cuantizar, copiados por ggufvault desde nokeepai/MiniCPM5-15B-A2.5B-Unbound. No se han publicado resultados del GGUF Q6_K en concreto.
 
-| Benchmark | MiniCPM5 stock | MiniCPM5-15B-A2.5B-Unbound | Diferencia |
+Los datos proceden de la model card del modelo base `nokeepai/MiniCPM5-15B-A2.5B-Unbound` (cifras previas a la cuantizacion):
+
+| Benchmark | `openbmb/MiniCPM5` stock | `MiniCPM5-15B-A2.5B-Unbound` | Delta |
 |---|---:|---:|---:|
-| GPQA Diamond (n=198) | 62,1 % | 70,2 % | +8,1 |
-| MMLU-Pro (n=200) | 77,5 % | 81,0 % | +3,5 |
-| HumanEval Python (n=164, pass@1) | 93,9 % | 97,0 % | +3,1 |
-| GSM8K (thinking on / off, n=200) | 95,0 % / — | 96,0 % / 95,5 % | +1,0 |
-| BFCL-100 tool calling (on / off) | — | 92,0 % / 63,0 % | — |
-| Tasa de falsas alarmas en benignos (n=200) | 67,9 % | 80,0 % | +12,1 |
-| IFEval Strict (n=541) | 88,0 % | 84,7 % | −3,3 |
-| Needle-in-a-haystack 32K / 64K | — | 100 % / 100 % | — |
-| Prueba de 8 idiomas (EN/ES/DE/FR/JA/ZH/RU/PT) | — | 100,0 % (8/8) | — |
+| GPQA Diamond (n=198) | 62,1% (123/198) | 70,2% (139/198) | +8,1 |
+| MMLU-Pro (n=200) | 77,5% | 81,0% | +3,5 |
+| HumanEval Python (n=164, pruebas unitarias) | 93,9% | 97,0% (159/164 pass@1) | +3,1 |
+| GSM8K (thinking ON / OFF, n=200) | 95,0% / — | 96,0% / 95,5% (0% caps) | +1,0 |
+| BFCL-100 tool calling (thinking ON / OFF) | — | 92,0% ON (96% simple, 88% mult, 0 errores de markup) / 63,0% OFF | — |
+| IFEval strict (n=541) | 88,0% | 84,7% | −3,3 |
+| Needle-in-a-Haystack (32K / 64K, 10 profundidades) | — | 100% / 100% | — |
+| Prueba canaria 8 idiomas | — | 100,0% (8/8) | — |
+| Empty stalls / bucles (n=2.022) | 20,4% | 1,43% / 1,98% | — |
+| KL exacto vs stock / acuerdo top-1 (37k tokens) | 0,000 / 100% | 0,1403 / 94,02% | — |
 
-Metadatos adicionales de calidad: el modelo base declara 1,43 % de respuestas vacias y 1,98 % de bucles en un conjunto de 2.022 pruebas, y una divergencia KL de 0,1403 frente a la referencia con un 94,02 % de coincidencia top-1 en 37.000 tokens.
+Fidelidad de la cuantizacion (Q6_K): KL de 0,1403 frente al modelo original y 94,02% de acuerdo top-1 sobre 37.000 tokens, ligeramente mejor que Qwen4-Unbound (KL 0,1523) segun el autor.
 
 ## Requisitos de hardware
-- VRAM para el Q6_K: aproximadamente 12 a 13 GB en pesos (el repositorio ocupa 12,5 GB en disco); conviene sumar 2 a 4 GB por lotes y cache KV para contexto moderado.
-- Contexto largo: con 512K tokens la cache KV crece de forma significativa; para ese caso hace falta una GPU con 80 GB (A100, H100) o servicio con offloading a RAM a traves de llama.cpp.
-- GPU para Q6_K en contexto corto: RTX 4090 (24 GB) o RTX 3090 (24 GB) caben con holgura; gamas de 16 GB como RTX 4080 o 4070 Ti Super pueden ejecutarlo con contexto reducido.
-- Consumer GPU de gama media: si se busca mas margen conviene recurrir a las variantes Q4_K_M o iQuants del repositorio complementario, no incluidas en este.
-- Despliegue: llama.cpp (nativo), Ollama, LM Studio, Jan y Open WebUI, segun la model card; incorpora `tokenizer.chat_template` en el propio GGUF.
-- No se detallan latencias ni throughput medidos para esta cuantizacion concreta; el autor del base incluye un grafico de throughput en una GPU, pero no se proporcionan cifras textuales en la informacion disponible.
+
+- VRAM estimada: una cuantizacion Q6_K de 15B parametros totales ronda los 12-13 GB en memoria; Q4_K_M se situa en aproximadamente 9-10 GB; Q5_K_M en torno a 10-11 GB. Las cifras exactas por archivo no estan publicadas en la informacion disponible.
+- GPU recomendadas: para Q6_K, una RTX 4090 (24 GB) o una A100 40 GB permiten contexto amplio; para Q4_K_M, una RTX 4070 Ti (12 GB) o una RTX 3080 12 GB son suficientes con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o superiores con Q4_K_M y quizas con contexto reducido; el repositorio total de 12,5 GB contiene varios archivos, no solo uno.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF; el repo incluye `tokenizer.chat_template` embebido y es compatible con los endpoints del Hub.
+- Latencia y throughput: no se publican cifras concretas de tokens por segundo en la informacion disponible; la grafica `06_creative_slop_speed.png` del autor base reporta rendimiento en una unica GPU, pero no se dan numeros en la ficha.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Destacado | Licencia |
-|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-Unbound (base) | 15B (2,5B activos) | 512K tokens | Razonamiento y codigo ajustados, enfoque "unbound" | Apache 2.0 |
-| MiniCPM5-15B-A2.5B (openbmb stock) | 15B (2,5B activos) | 512K tokens | Version oficial de la familia | Apache 2.0 |
-| ggufvault/MiniCPM5-15B-A2.5B-Unbound-i1-GGUF | 15B (2,5B activos) | 512K tokens | iQuants (IQ4_NL, IQ4_XS, IQ3_M, ...) con imatrix | Apache 2.0 |
-| Qwen3-14B (no disponible en la informacion) | 14B denso | no disponible | Referencia de la familia Qwen con contexto largo | Apache 2.0 |
 
-En la model card se menciona tambien "Qwen4-Unbound" como referencia de comparacion de divergencia KL, pero no se dispone de sus especificaciones en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B-Unbound GGUF (Q6_K) | 15,00B totales, ~2,5B activos | 524.288 | GPQA-D 70,2%, HumanEval 97,0%, BFCL-100 92,0% | Apache 2.0 | GGUF en Hugging Face |
+| `openbmb/MiniCPM5-15B-A2.5B` (stock) | 15,00B totales, ~2,5B activos | no disponible | GPQA-D 62,1%, MMLU-Pro 77,5%, HumanEval 93,9%, GSM8K 95,0% | Apache 2.0 | Hugging Face (safetensors) |
+| Qwen4-Unbound (referencia citada en la ficha) | no disponible | no disponible | KL 0,1523 frente a stock | no disponible | no disponible |
+| Modelos MoE densos de 15B en GGUF (alternativa generica) | ~15B | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos de benchmarks de otros modelos comparables fuera de los mencionados para el modelo original y la referencia cruzada a Qwen4-Unbound.
 
 ## Limitaciones y advertencias
-- El modelo base tiene un ajuste declarado "uncensored" y "unbound": puede producir contenido en dominios sensibles que otros modelos rechazarian. Debe usarse con politicas de moderacion propias en entornos productivos.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el autor no publica datos de factibilidad ni de citas verificadas.
-- El modo "thinking" (etiquetas think) activa y desactiva el razonamiento extendido, con un rendimiento muy dissimilar en tool calling (92,0 % on frente a 63,0 % off): conviene fijar por defecto en los despliegues.
-- IFEval Strict retrocede 3,3 puntos respecto al stock; la adherencia estricta a instrucciones puede no ser mejor que en el modelo original.
-- La cuantizacion Q6_K es de fuente estatica y la calibracion es de solo 20.480 tokens; aunque el vocabulario multilingue esta cubierto en la prueba de canary, no se han publicado perdidas de precision de esta cuantizacion frente al modelo sin cuantizar en tareas especificas.
-- El contexto de 512K es el maximo declarado, pero no se aportan pruebas de rendimiento en profundidades mayores que 64K.
-- El soporte multilingue se ha validado con una prueba de canary; no hay benchmarks de calidad por idioma, y la ficha solo declara en/zh/multilingual en metadatos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de uso de los datos de calibracion (Bartowski calibration, OpenHermes-2.5, GSM8K, python_code_instructions_18k_alpaca) si se redistribuye el modelo.
+
+- El afinado "Unbound" elimina la censura del modelo original; no es adecuado para productos que requieran filtrado de contenido, y puede producir respuestas sesgadas o problematizadas sin avisos.
+- El tool calling cae del 92,0% con thinking activado al 63,0% con thinking desactivado: en agentes, mantener thinking ON si la latencia lo permite.
+- IFEval strict retrocede 3,3 puntos (84,7% frente al 88,0% del modelo original), por lo que puede incumplir instrucciones formales (formato, longitud, listas) con mayor frecuencia que la version stock.
+- El acuerdo top-1 con el modelo original tras la cuantizacion Q6_K es del 94,02%; no es identico al modelo sin cuantizar y no se han publicado metricas de cuantizaciones Q4/Q5 equivalentes para este repo.
+- No se documenta el entrenamiento del afinado ni sus datos, por lo que no se puede evaluar riesgo de contaminacion en benchmarks.
+- Riesgo de alucinacion: no se informa de pruebas de factualidad especificas; los benchmarks presentados son de razonamiento, codigo y llamadas a funciones, no de QA factual abierto.
+- La licencia Apache 2.0 aplica al repositorio y al modelo base; el uso comercial esta permitido, pero la responsabilidad sobre el contenido generado sin censura recae en el operador.
+- El soporte de chino e ingles esta verificado; las capacidades en otros idiomas solo se comprueban con una prueba canaria de generacion, sin evaluacion de calidad extensa.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-Unbound-GGUF
-- Modelo base Unbound: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound
-- Modelo upstream oficial: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Repositorio de iQuants: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-Unbound-i1-GGUF
+- Modelo base afinado: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound
+- Linea original MiniCPM5: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
+- Repositorio de cuantizaciones iQuant: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-Unbound-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -1,91 +1,86 @@
 # ambitionmagician/drbrentallenjensen-physiology
 
 ## Resumen
+Physiology Specialist (Demo) es un modelo de generación de texto en inglés, especializado en fisiología humana, publicado por el investigador independiente Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se construye a partir del modelo base HuggingFaceTB/SmolLM3-3B de Hugging Face, al que se le ha incorporado un adaptador de especialidad en fisiología (adapter merged) y que después se ha cuantizado en formato GGUF Q4_K_M para su ejecución en local.
 
-Physiology Specialist (Demo) es un modelo de lenguaje especializado en fisiología humana desarrollado por el Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado en Hugging Face bajo el identificador `ambitionmagician/drbrentallenjensen-physiology`. Está construido a partir de SmolLM3-3B de Hugging Face TB, con un adaptador de especialización en fisiología fusionado y cuantizado a GGUF Q4_K_M (aproximadamente 1,9 GB), lo que permite ejecutarlo en hardware de consumo sin conexión a la nube.
+El problema que aborda es el acceso a un asistente de estudio y consulta de fisiología sin conexión, sin cuentas ni dependencia de la nube, ejecutable en hardware convencional. El modelo está orientado a preguntas sobre sistemas cardiovascular, respiratorio y nervioso, y a tareas de estudio como explicar conceptos, comparar opciones o generar preguntas de repaso.
 
-El modelo responde preguntas sobre procesos cardiovasculares, respiratorios, nerviosos y otros sistemas fisiológicos con el objetivo declarado de servir como herramienta de estudio y consulta offline. Su relevancia radica en su reducido tamaño (3.075.098.624 parámetros) combinado con una especialización declarada, lo que lo hace apto para entornos sin conectividad o con recursos limitados.
+Con 3.075.098.624 parámetros en los pesos completos, licencia Apache-2.0, un tamaño de repositorio de 1,9 GB (GGUF Q4_K_M) y disponibilidad tanto en Hugging Face como en Ollama, es relevante como ejemplo de especialización ligera de un modelo pequeño de 3B mediante adaptadores y cuantización de bajo rango para despliegue offline.
 
-La model card lo presenta explícitamente como una demostración gratuita y advierte de sus limitaciones: es un modelo pequeño que puede ser fluido pero incorrecto, y no sustituye el juicio de un profesional licenciado. No se publican datos sobre arquitectura interna, contexto ni benchmarks estándar más allá de una puntuación propia en un examen de fisiología.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivado de HuggingFaceTB/SmolLM3-3B; el autor no detalla la arquitectura interna) |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer (modelo base SmolLM3-3B) con adaptador de especialidad fusionado; no se especifica más detalle en la información disponible |
+| Parámetros totales | 3.075.098.624 (pesos completos, metadatos del Hub) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | GGUF Q4_K_M (única indicada) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repositorio de 1,9 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de HuggingFaceTB.SmolLM3-3B, un transformer de 3B parámetros. Sobre esa base se ha fusionado un adaptador de especialidad orientado a fisiología, y el resultado se ha cuantizado a GGUF Q4_K_M. No se detalla en la información disponible la naturaleza exacta del adaptador (por ejemplo, LoRA), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineamiento como RLHF o DPO.
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B, un modelo base de aproximadamente 3.075 millones de parámetros. Según la model card, el autor fusionó sobre el modelo base un adaptador de especialización en fisiología y posteriormente cuantizó el resultado a GGUF Q4_K_M. No se especifica en la información disponible el tipo concreto de adaptador (por ejemplo, LoRA o similar), ni el volumen o composición de datos de entrenamiento, ni si se aplicaron técnicas de RLHF, DPO u otras.
-
-Tampoco se detalla si hubo fases de ajuste fino adicionales, datos sintéticos o datasets concretos de fisiología. La única innovación declarada es el propio proceso de especialización y cuantización para ejecución offline en hardware típico, además de la disponibilidad a través de runners compatibles con llama.cpp y Ollama.
+La única métrica de entrenamiento proporcionada es una "sealed exam receipt": un delta de +0,7105 de F1 medio sobre conjuntos de tokens (mean token-set F1) frente al modelo base en un examen de fisiología propio con datos de retención (templated in-distribution drills). El propio autor advierte que una puntuación en ejercicios de práctica no constituye una garantía de rendimiento en campo.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés sobre fisiología humana.
-- Explicación de procesos de los sistemas cardiovascular, respiratorio, nervioso y otros.
-- Apoyo al estudio: explicaciones simplificadas, comparación de opciones, ejemplos resueltos y preguntas tipo examen.
-- Formulación de preguntas para consultar a un experto humano.
-- Ejecución completamente offline, sin dependencia de la nube ni de cuentas.
-- Compatible con runners llama.cpp y con Ollama.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de "thinking" (etiquetas think).
+- Generación de texto en inglés sobre fisiología humana: sistema cardiovascular, respiratorio, nervioso y otros procesos fisiológicos básicos.
+- Explicación de conceptos a distintos niveles de detalle (explicar de forma sencilla, comparar opciones).
+- Resolución guiada de ejemplos trabajados ("worked example").
+- Generación de preguntas de repaso y cuestionarios de estudio.
+- Soporte conversacional multi-turno (tag `conversational`).
+- Ejecución offline en hardware convencional, sin dependencias de nube ni cuentas.
+- No se indica soporte de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
-
-- Estudio individual de fisiología sin conexión: el modelo puede usarse en un portátil o en un dispositivo con hardware modesto para repasar conceptos de sistemas corporales durante viajes, prácticas de campo o vuelos sin conectividad.
-- Preparación de exámenes: puede generar preguntas de práctica tipo examen y explicar respuestas, útil para estudiantes que necesitan un compañero de estudio offline.
-- Repaso de conceptos básicos en entornos rurales o con conectividad limitada: dado que el GGUF ocupa unos 1,9 GB, puede cargarse en una máquina local para consultas rápidas sobre procesos fisiológicos.
-- Primer filtro en lectura de información de salud: el usuario puede pedir explicaciones simplificadas de términos fisiológicos antes de consultar fuentes primarias o profesionales.
-- Docencia o divulgación en presentaciones sin red: el modelo puede servir para generar borradores de explicaciones o comparaciones entre sistemas fisiológicos en contextos de aula o talleres.
-- Apoyo en la redacción de preguntas para profesionales sanitarios: ayuda a formular preguntas claras y específicas que luego se llevan a un especialista humano.
+- Estudio de exámenes de fisiología: el modelo genera preguntas de repaso, cuestionarios y explicaciones de conceptos (cardiovascular, respiratorio, nervioso) sobre el material de práctica, útil para estudiantes que preparan asignaturas de fisiología.
+- Consulta offline en contextos sin conectividad: al ejecutarse mediante GGUF en llama.cpp u Ollama, puede usarse en aviones, zonas rurales o entornos de campo donde no hay internet.
+- Apoyo a la lectura crítica de información de salud: el modelo puede ayudar a comparar dos conceptos o explicar terminología, como punto de partida para consultar después fuentes primarias.
+- Generación de preguntas para un experto real: el usuario puede pedirle que formule preguntas concretas que hacer a un profesional o profesor, aprovechando su conocimiento del dominio.
+- Demostración de especialización de modelos pequeños: sirve como ejemplo práctico de fusión de adaptadores y cuantización Q4_K_M sobre un transformer de 3B para despliegue local.
+- Prototipado de asistentes educativos en local: base para integrar un asistente de fisiología en aplicaciones de estudio sin coste de API ni envío de datos a la nube.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta una métrica interna:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor reporta únicamente una métrica propia: un delta de +0,7105 en F1 de conjunto de tokens (mean token-set F1) sobre el modelo base en su examen de fisiología de retención (templated in-distribution drills), medido con el adaptador fusionado. El propio autor advierte que una puntuación en drills no garantiza el rendimiento en campo.
-
-| Metrica | Resultado | Notas |
+| Métrica | Valor | Conjunto |
 |---|---|---|
-| Mean token-set F1 (examen de fisiologia propio) | Delta +0,7105 sobre el modelo base | Examen de retencion templated in-distribution drills; no comparable con benchmarks publicos |
-| MMLU / HumanEval / GSM8K | No disponible | No publicado |
+| Delta mean token-set F1 sobre SmolLM3-3B | +0,7105 | Examen de fisiología próprio con datos retenidos (drills en distribución, con plantillas) |
+
+No se dispone de resultados en MMLU, HumanEval, GSM8K ni comparativas públicas con otros modelos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con GGUF Q4_K_M (aproximadamente 1,9 GB de pesos), la VRAM necesaria rondaría los 2-3 GB en función del tamaño de contexto y del runner. No hay datos oficiales de VRAM publicados por el autor.
-- GPU recomendadas: no se especifican. Por tamaño, debería ejecutarse en GPUs de consumo como RTX 3060, RTX 4060 o superiores, y también en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
-- Cabe en GPU de consumo: sí, por el tamaño del GGUF (1,9 GB). No se detallan modelos concretos probados.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-physiology`) y cualquier runner compatible con llama.cpp. También aparece la etiqueta `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB; con overhead de contexto se sitúa en torno a 2–3 GB de memoria, aunque la información no lo detalla explícitamente.
+- GPU recomendadas: no se especifican; por tamaño, debería funcionar en GPU de consumo con ≥ 4 GB de VRAM, así como en CPU vía llama.cpp. No hay datos oficiales de A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo (la información solo indica "typical hardware" sin concretar modelos).
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-physiology`) y cualquier runner compatible con llama.cpp; el tag `endpoints_compatible` está presente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Physiology Specialist (Demo) | 3.075.098.624 | No disponible | Apache-2.0 | Hugging Face, Ollama (GGUF Q4_K_M) | Especializado en fisiologia; demo |
-| HuggingFaceTB/SmolLM3-3B (base) | Aprox. 3.000 millones (modelo base) | No disponible | No disponible en la informacion | Hugging Face | Modelo base generalista del que deriva |
-| Alternativas especializadas en fisiologia | No disponible | No disponible | No disponible | No disponible | No se conoce comparativa publicada en la informacion |
+| Modelo | Parámetros | Contexto | Especialidad | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Physiology Specialist (este modelo) | 3,075B | No disponible | Fisiología (en) | Apache-2.0 | GGUF Q4_K_M | Hugging Face, Ollama |
+| SmolLM3-3B (base) | 3B | No disponible en la información | Generalista | Apache-2.0 | Safetensors / GGUF (transformers, llama.cpp) | Hugging Face |
+| Alternativas de 3B afinadas a dominio | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con modelos de la misma categoría.
+No se dispone de datos en la información proporcionada para comparar rendimiento frente a otros modelos especializados en medicina o fisiología.
 
 ## Limitaciones y advertencias
-
-- El autor reconoce que es un modelo pequeño y que puede ser fluido pero incorrecto. Riesgo de alucinación relevante en contenidos técnicos o médicos.
-- No es sustituto del juicio de un profesional licenciado, de normativas vigentes ni de procedimientos de sitio.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- La métrica de rendimiento reportada (+0,7105 de delta en F1 de tokens) procede de un examen propio con drills templated in-distribution, lo que limita su generalización a uso real.
-- No se especifican sesgos conocidos ni limitaciones de contexto más allá de lo no publicado.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero debe conservarse el aviso de licencia; conviene revisar obligaciones de atribución.
-- Uso en contexto clínico o de salud real: no recomendado sin validación adicional; el propio autor recomienda verificar todo dato crítico frente a fuentes primarias.
-- Al ser una demo gratuita y con 0 likes y 250 descargas en el momento de la consulta, no hay evidencia comunitaria amplia de uso ni evaluación independiente.
+- Modelo pequeño: el autor advierte explícitamente que "puede ser fluido y estar equivocado" (fluent and wrong); riesgo elevado de alucinación en datos médicos concretos.
+- No sustituye el juicio de un profesional sanitario ni procedimientos, normativa o protocolos actualizados; es una ayuda de estudio y referencia.
+- La métrica de +0,7105 F1 procede de drills en distribución con plantillas; no garantiza rendimiento en preguntas reales o fuera de distribución.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Longitud de contexto no documentada, lo que limita planificar usos con documentos largos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache-2.0, permisiva para uso comercial; verificar siempre la licencia del modelo base SmolLM3-3B (también Apache-2.0 según los metadatos).
+- El modelo se distribuye con descargas limitadas (344) y sin likes, por lo que la validación comunitaria es escasa.
+- La model card incluye direcciones de donación y enlaces a una tienda de pago; no afecta a la licencia, pero conviene distinguir la demo gratuita del kit Pro.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-physiology
-- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-physiology
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B (referenciado en la model card)
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-physiology
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-physiology
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

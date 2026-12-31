@@ -2,139 +2,116 @@
 
 ## Resumen
 
-Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF es una cuantizacion de 4 bits en formato GGUF del modelo inclusionAI/Ling-3.0-flash, publicada por el usuario kingjones777. El modelo se ha convertido a un tipo de tensor propio de AMD denominado ROCmFP4 (ftype 106, Q4_0_ROCMFP4_STRIX_LEAN), disenado para ejecutarse en GPUs AMD con arquitectura RDNA 3.5 (gfx1151, Ryzen AI Max+ 395 "Strix Halo") con 128 GB de memoria unificada. La arquitectura declarada en los metadatos es bailingmoe3, con 43 bloques, 938 tensores, contexto maximo de 262.144 tokens y un total de 127.486.405.600 parametros.
+Ling-3.0-flash es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por inclusionAI, con 127.486.405.600 parámetros totales y una ventana de contexto de 262.144 tokens segun los metadatos del archivo GGUF. Esta ficha cubre la cuantizacion comunitaria publicada por kingjones777 bajo el identificador `kingjones777/Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF`, un empaquetado en formato GGUF de 4 bits optimizado especificamente para GPUs AMD con arquitectura gfx1151 (Ryzen AI Max+ 395, Strix Halo, 128 GB de memoria unificada).
 
-La relevancia de esta publicacion radica en que ofrece un paquete autocontenido (dos ficheros, 68,13 GB y 69,69 GB) para ejecutar un modelo MoE de ~127.000 millones de parametros en un equipo de sobremesa con GPU integrada AMD de gran capacidad de memoria unificada. El autor documenta medidas reales en Super Roc 0.20.0: 459,1 tok/s de prompt processing a 1k de contexto, 202,6 tok/s a 8k, y entre 39,79 y 45,19 tok/s de generacion segun la longitud de contexto. La licencia es MIT, tanto del modelo base como de esta cuantizacion.
+La aportacion tecnica principal de esta cuantizacion es el uso del formato ROCmFP4 (4,25-4,5 bits por peso), desarrollado para GPUs AMD, junto con una receta de cuantizacion que protege la cabeza de salida LM head en Q6_K y los embeddings en Q5_K, manteniendo los routers en FP32. El resultado son dos archivos de aproximadamente 68-70 GB que permiten ejecutar un modelo MoE de mas de 127.000 millones de parametros en un unico equipo Strix Halo con memoria unificada.
+
+Es relevante ahora porque demuestra que un modelo de 127.000 millones de parametros puede servirse localmente con velocidades practicas (459,1 tok/s de procesamiento de prompt y 45,19 tok/s de generacion a 1k de contexto) en hardware AMD de consumo/prosumer, aunque requiere un fork especifico de llama.cpp (Super Roc) que no es compatible con llama.cpp, Ollama o LM Studio de serie.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (bailingmoe3), transformer, con cabecera MTP (nextn_predict_layers = 1, bloque 42) |
-| Parametros totales | 127.486.405.600 (~127,5 mil millones) |
+| Arquitectura | MoE; arquitectura `bailingmoe3` (43 bloques, `nextn_predict_layers = 1`, cabeza MTP en `blk.42`) |
+| Parametros totales | 127.486.405.600 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (metadatos GGUF); 131.072 cargados en las pruebas medidas |
-| Tipos de cuantizacion | ROCmFP4 (4,25-4,5 bits por peso), Q8_0, Q5_K, Q6_K, FP32 en routers |
+| Longitud de contexto | 262.144 (configuracion del modelo); 131.072 cargados en la medicion de referencia |
+| Tipos de cuantizacion | ROCmFP4 (4,25-4,5 bits por peso) en expertos, atencion, capas recurrentes, expertos compartidos y capas feed-forward; Q6_K en `output.weight`; Q5_K en `token_embd.weight`; routers en FP32 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp / ggml), ftype 106 |
-
-Desglose por fichero:
-
-| Fichero | Cuantizacion | Bits por peso (media) | Tamano |
-|---|---|---:|---:|
-| `Ling-3.0-flash-I-ROCmFP4-STRIX_LEAN.gguf` | 4-bit ROCmFP4 | 4,28 | 68,13 GB |
-| `Ling-3.0-flash-ROCmFP4-STRIX-MTP-Q4_0.gguf` | 4-bit ROCmFP4 + Q8_0 en expertos | 4,37 | 69,69 GB |
-
-Tensores destacados verificados por el autor:
-
-| Tensor (nombre exacto) | Tipo |
-|---|---|
-| `output.weight` | Q6_K (14), protegido |
-| `token_embd.weight` | Q5_K (13) |
-| Routers | FP32 |
+| Formato de pesos | GGUF (ftype 106, `Q4_0_ROCMFP4_STRIX_LEAN`) |
+| Bits por peso medios | 4,28 (archivo I) / 4,37 (archivo MTP) |
+| Tamano del repositorio | 137,8 GB |
+| Tamano del archivo principal | 68.136.565.408 bytes (68,13 GB) |
+| Revision SHA-256 | `cbf2521b08a6dca0bddf386ae418436b87a0569fc23b380ee2abc83cf093abd4` |
+| Tensores | 938 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es inclusionAI/Ling-3.0-flash, de arquitectura bailingmoe3 segun los metadatos del GGUF. El fichero contiene 43 bloques (blk.0 a blk.42), con `nextn_predict_layers = 1`, lo que implica una cabecera de prediccion multi-token (MTP) en el ultimo bloque que puede actuar como drafter para decodificacion especulativa. El numero total de tensores es 938 y el contexto nativo declarado en metadatos es de 262.144 tokens. Los metadatos indican `tie_word_embeddings = false`, es decir, `output.weight` es un tensor independiente de `token_embd.weight`, lo que permite cuantizar la cabeza de salida de forma diferenciada.
+El modelo base es un MoE de la familia `bailingmoe3` con 43 bloques y una cabeza de prediccion multi-token (MTP) en el bloque 42 (`nextn_predict_layers = 1`). El campo `tie_word_embeddings = false` implica que la matriz de salida (`output.weight`) es un tensor independiente de los embeddings de entrada, lo que permite cuantizarlos de forma diferenciada. El modelo incluye capas recurrentes ademas de capas de atencion, segun la descripcion de los tensores cuantizados de la model card.
 
-Esta publicacion no modifica los pesos del modelo base: es una recuantizacion a un formato de 4 bits especifico de AMD. ROCmFP4 usa 4,25 bits por peso con una escala por cada 32 pesos, o 4,5 bits por peso con dos escalas por cada 32 pesos. Los routers se mantienen en FP32 y la cabeza LM (`output.weight`) se fuerza a Q6_K mediante la opcion `--output-tensor-type`, verificada por nombre exacto de tensor; los embeddings de tokens (`token_embd.weight`) se fijan en Q5_K. El autor advierte que el ftype 106 por si solo no protege la cabeza LM: si se omite el flag al reconstruir el fichero se obtiene una cabeza en 4 bits y peor calidad con apariencia identica. No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada.
+No hay informacion disponible en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones internas del modelo base mas alla de la presencia de la cabeza MTP y de capas recurrentes.
+
+La innovacion relevante de esta publicacion reside en la cuantizacion: el formato ROCmFP4 usa una escala por cada 32 pesos (4,25 bits por peso) o dos escalas por cada 32 pesos (4,5 bits por peso) y esta disenado para GPUs AMD. La receta `STRIX_LEAN` mantiene los routers en FP32, fuerza el LM head a Q6_K y los embeddings a Q5_K, y verifica ambos tensores por nombre exacto (`output.weight`, que no debe confundirse con `attn_output.weight`).
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct.
-- Razonamiento con modo "thinking" conmutable por peticion mediante `chat_template_kwargs.enable_thinking` (etiquetas think). En las pruebas medidas se lanzo con `--think off`.
-- Generacion de codigo: el autor reporta 41,6 tok/s en generacion de codigo (media de dos prompts).
-- Tool calling / function calling: el autor reporta 7/8 en tool calls requeridos y 7/8 en modo auto.
-- Soporte de agentes y razonamiento multi-paso: encaje por la ventana de contexto de 131k-262k y el soporte de tool calling; el repo incluye ademas un build de investigacion Q6 AGENT (114) para mayor fidelidad.
-- Decodificacion especulativa potencial mediante la cabecera MTP (bloque 42), aunque en las medidas publicadas el drafter estaba desactivado.
-- Aprovechamiento de cache de prompt: el autor reporta 6.972 de 6.996 tokens de prompt en cache en el segundo turno.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento con modo thinking: desactivado por defecto en el comando de referencia, activable por peticion mediante `chat_template_kwargs.enable_thinking`.
+- Tool calling / function calling: en las mediciones de referencia se obtuvo 7/8 en modo requerido y 7/8 en modo automatico.
+- Capacidad de prediccion multi-token mediante la cabeza MTP incluida en el archivo `Ling-3.0-flash-ROCmFP4-STRIX-MTP-Q4_0.gguf`.
+- Procesamiento de contexto largo: se cargaron 131.072 tokens en las pruebas y la configuracion del modelo admite hasta 262.144.
+- Cache de prompt entre turnos: en el turno 2 se reutilizaron 6.972 de 6.996 tokens.
+- Generacion de codigo: 41,6 tok/s de media en dos prompts de codigo.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta informado en el repositorio).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo local en equipos Strix Halo: con 68,13 GB de fichero y 131k de contexto cargado, el modelo cabe completo en los 128 GB de memoria unificada de un Ryzen AI Max+ 395. El autor mide 41,6 tok/s generando codigo, suficiente para autocompletado y refactorizacion interactiva sin salida a la nube.
-- Agentes con tool calling en local: el modelo obtiene 7/8 en tool calls requeridos y en modo automatico, y soporta ventanas de contexto largas que permiten mantener historiales de herramientas y resultados extensos en sesiones multi-paso.
-- Procesamiento de documentos largos: con 131.072 tokens cargados y 262.144 de contexto nativo, permite resumir, consultar o extraer informacion de contratos, codigos completos o transcripciones extensas en una sola pasada.
-- Backend de chat conversacional privado: servido mediante Super Roc (`superroc serve`), con endpoint compatible con OpenAI (`endpoints_compatible` en los tags) y 45,19 tok/s a 1k de contexto; adecuado para uso individual o en equipo pequeno sin datos fuera del puesto.
-- Cache de prompt para conversaciones multi-turno: el autor reporta 6.972 de 6.996 tokens reutilizados en la cache al segundo turno, lo que reduce el coste de reenvio de historial en sesiones largas.
-- Modo thinking conmutable para tareas de razonamiento: activando `enable_thinking` por peticion se puede usar el modo de razonamiento solo en consultas complejas y desactivarlo en las simples para ahorrar latencia.
-- Evaluacion o pruebas experimentales de precision de cuantizacion: el repositorio ofrece tres builds (106 STRIX_LEAN, Research 106 y Research Q6 AGENT 114) a partir del mismo checkpoint alineado, lo que permite comparar fidelidad y velocidad.
+- Asistente conversacional local en un unico equipo: con 131.072 tokens de contexto cargados y 45,19 tok/s de generacion, el modelo puede mantener conversaciones extensas con historial largo enteramente en memoria unificada, sin depender de la nube.
+- Generacion de codigo asistida en escritorio: los 41,6 tok/s medidos en prompts de codigo permiten autocompletado y generacion de funciones en un flujo interactivo tipo IDE, con la ventaja de disponer de 262.144 tokens de ventana para incluir varios archivos de contexto.
+- Agentes con tool calling: el resultado de 7/8 en llamadas a herramientas en modo requerido y en modo automatico lo hace apto para flujos de agente que invocan APIs o funciones locales, siempre que el consumidor sea compatible con el chat template del modelo.
+- Analisis de documentos largos: informes, contratos o codebases que superen los 100.000 tokens caben en la ventana de contexto, y la cache de prompt (6.972/6.996 tokens reutilizados en el segundo turno) reduce el coste de las preguntas sucesivas sobre el mismo documento.
+- Servidor local compatible con la API estilo OpenAI: el tag `endpoints_compatible` y el comando `superroc serve --host 127.0.0.1 --port 8080` permiten exponer el modelo como endpoint HTTP local para integrarlo en herramientas existentes.
+- Prototipado e investigacion en hardware AMD: para equipos con RDNA 3, RDNA 3.5 o RDNA 4 existe un build de vista previa (AMD Preview 1); el modelo sirve para evaluar el rendimiento del formato ROCmFP4 fuera de gfx1151, aunque no hay velocidades publicadas para esas GPU.
+- Despliegue con Lemonade: la model card incluye instrucciones para configurar `lemonade config set llamacpp.rocm_bin` y usar `lemonade pull` y `lemonade chat` con el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de inferencia medidas en Ryzen AI Max+ 395 con 128 GB, Super Roc 0.20.0 (release candidate), una peticion simultanea, fecha 2026-11-23:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos publicados son mediciones de rendimiento de inferencia en Ryzen AI Max+ 395 (128 GB) con Super Roc 0.20.0, una peticion a la vez, medidas el 2026-11-23:
 
 | Metrica | Valor |
-|---|---|
-| Tiempo de carga | 203 s |
-| Prompt tok/s (p1k) | 459,1 |
-| Prompt tok/s (p8k) | 202,6 |
-| Generacion tok/s (p1k) | 45,19 |
-| Generacion tok/s (p8k) | 39,79 |
-| Generacion de codigo tok/s | 41,6 (media de 2 prompts) |
-| Tool calls (requerido / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (en cache / tokens de prompt) | 6.972 / 6.996 |
-| Contexto cargado | 131.072 tokens |
-| Drafter | desactivado |
-
-Metadatos de integridad del fichero principal:
-
-| Campo | Valor |
-|---|---|
-| Bytes | 68.136.565.408 |
-| SHA-256 | `cbf2521b08a6dca0bddf386ae418436b87a0569fc23b380ee2abc83cf093abd4` |
-| `general.file_type` | 106 |
-| Arquitectura / tensores / ctx | bailingmoe3 / 938 / 262.144 |
-| Bloques | 43, `nextn_predict_layers = 1` (MTP en blk.42) |
+|---|---:|
+| Tiempo de carga (s) | 203 |
+| Procesamiento de prompt, p1k (tok/s) | 459,1 |
+| Procesamiento de prompt, p8k (tok/s) | 202,6 |
+| Generacion, p1k (tok/s) | 45,19 |
+| Generacion, p8k (tok/s) | 39,79 |
+| Generacion de codigo (tok/s) | 41,6 (media de 2 prompts) |
+| Tool calls (requerido / automatico) | 7/8 / 7/8 |
+| Cache de prompt turno 2 (cacheados / prompt) | 6.972 / 6.996 |
+| Contexto cargado (tokens) | 131.072 |
+| Drafter (decodificacion especulativa) | desactivado |
 
 ## Requisitos de hardware
 
-- VRAM: no cabe en GPU consumer de 24 GB. El fichero principal ocupa 68,13 GB y el de MTP 69,69 GB; se necesita un dispositivo con al menos ~70 GB de memoria utilizable para carga completa en GPU.
-- GPU objetivo: Ryzen AI Max+ 395 (gfx1151, Strix Halo) con 128 GB de memoria unificada. El autor indica que un build de previsualizacion funciona en RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas todavia para esas chips.
-- Si la GPU tiene menos memoria que el modelo, algunos capas pueden quedarse en memoria del sistema a menor velocidad (offload parcial documentado por el autor).
-- No se puede ejecutar en GPU NVIDIA ni en CPU en stock llama.cpp: los tipos de tensor `Q4_0_ROCMFP4_*` y `Q*_0_ROCMFPX*` no estan en el repositorio principal y requieren un build de llama.cpp compatible con ROCmFPX.
-- Opciones de despliegue: motor Super Roc (servidor propio compatible con endpoints) e integracion con Lemonade mediante `lemonade config set llamacpp.rocm_bin=/opt/superroc/lemonade`, `lemonade pull` y `lemonade chat`. No funciona en Ollama ni en LM Studio en version stock.
-- Ejemplo de lanzamiento: `superroc serve --host 127.0.0.1 --port 8080 llm --model Ling-3.0-flash-ROCmFP4-STRIX-MTP-Q4_0-00001-of-00002.gguf --served-model-name ling-3.0-flash --context 131072 -t 0 --presence-penalty 0 --think off`.
-- Latencia y rendimiento: carga 203 s, 459,1 tok/s de prompt a 1k, 202,6 tok/s a 8k; 45,19 tok/s de generacion a 1k y 39,79 tok/s a 8k (valores medidos en un solo hilo y una peticion a la vez).
+- Memoria necesaria: los archivos pesan 68,13 GB (variante I) y 69,69 GB (variante MTP), por lo que se necesita un equipo con al menos esa cantidad de memoria disponible; la medicion de referencia se hizo en un Ryzen AI Max+ 395 con 128 GB de memoria unificada y 131.072 tokens de contexto cargados.
+- GPUs recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo) es el objetivo principal y el unico con velocidades medidas. Hay un build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas. Si la GPU tiene menos memoria que el modelo, se pueden dejar capas en memoria del sistema a costa de menor velocidad.
+- GPU de consumo: las GPU consumer NVIDIA no son compatibles con este paquete, ya que los tipos de tensor `Q4_0_ROCMFP4_*` y `Q*_0_ROCMFPX*` requieren un fork de llama.cpp con soporte ROCmFPX.
+- Motores de despliegue: Super Roc 0.20.0 (motor de inferencia local para Strix Halo, con subcomando `serve` y `llm`), Lemonade (como cliente que usa el binario ROCm de llama.cpp de Super Roc) y builds de llama.cpp con soporte ROCmFPX. No carga en llama.cpp mainline, Ollama ni LM Studio.
+- Latencia y rendimiento: 203 s de carga; 459,1 tok/s (p1k) y 202,6 tok/s (p8k) de procesamiento; 45,19 tok/s (p1k) y 39,79 tok/s (p8k) de generacion; 41,6 tok/s generando codigo; decodificacion especulativa desactivada en las mediciones.
 
 ## Comparativa con modelos similares
 
-El modelo base pertenece a la familia inclusionAI/Ling-3.0-flash; no hay datos de otros modelos comparables en la informacion proporcionada. Se compara contra los otros builds del mismo autor y su modelo base no cuantizado:
+No hay datos suficientes en la informacion disponible para comparar el rendimiento con modelos equivalentes de inclusionAI o de otros fabricantes. La model card menciona otras dos cuantizaciones del mismo checkpoint publicadas por el mismo autor, que se comparan a continuacion solo en terminos del empaquetado:
 
-| Modelo | Parametros | Contexto | Formato / bits | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ling-3.0-flash-ROCmFP4-STRIX_LEAN (106) | ~127,5 B | 262.144 | GGUF ROCmFP4, 4,28 bpw | MIT | Publico en Hugging Face (1.133 descargas, 2 likes) |
-| Ling-3.0-flash-ROCmFP4-STRIX-MTP-Q4_0 | ~127,5 B | 262.144 | GGUF ROCmFP4 Q8_0 en expertos, 4,37 bpw | MIT | En el mismo repo |
-| Research 106 (receta experimental del autor) | ~127,5 B | 262.144 | GGUF ROCmFP4, sin cabeza protegida | MIT | Mencionado por el autor; ficha no confirma enlace |
-| Research Q6 AGENT (114) | ~127,5 B | 262.144 | GGUF ~8-bit, mayor tamano y menor velocidad | MIT | Mencionado por el autor; ficha no confirma enlace |
-| inclusionAI/Ling-3.0-flash (base) | ~127,5 B | no disponible | pesos originales | MIT | Publico en Hugging Face |
+| Build | Bits | Uso previsto | Destino |
+|---|---:|---|---|
+| 106 STRIX_LEAN (este) | ~4,28-4,37 | Servido por defecto; mejor calidad por GB | Strix Halo, gfx1151 |
+| Research 106 | 4 bits, cabeza sin proteger | Trabajo de comparacion, no para servir | gfx1151 |
+| Research Q6 AGENT (114) | 8 bits | Mayor fidelidad, mayor tamano y menor velocidad | gfx1151 |
 
-Otros modelos comparables de la misma categoria (MoE ~100 B activables en local): no disponible en la informacion proporcionada.
+Comparativa con otros modelos de parametros y contexto comparables: no disponible.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad muy restringida: los tipos de tensor ROCmFP4/ROCmFPX no existen en llama.cpp principal, por lo que este GGUF no carga en llama.cpp stock, Ollama ni LM Studio. Requiere un build con ROCmFPX o Super Roc.
-- Dependencia de Super Roc (repo de kingjones30) y de un kernel y driver ROCm concretos para gfx1151; no hay soporte oficial de AMD ni de inclusionAI.
-- Riesgo de perdida de calidad por cuantizacion agresiva a 4,25-4,5 bits por peso; el autor recomienda Q6 AGENT (114) para maxima fidelidad, a costa de mayor tamano y menor velocidad.
-- La cabeza LM en Q6_K y los embeddings en Q5_K son protecciones puestas por el autor. Reconstruir el fichero sin `--output-tensor-type` deja la cabeza en 4 bits y degrada la calidad de forma silenciosa; el sha256 y `general.file_type = 106` no detectan ese fallo.
-- Sesgos conocidos: no disponible. No se documenta alineacion ni filtrado de seguridad adicional en esta cuantizacion; hereda los del modelo base inclusionAI/Ling-3.0-flash.
-- Riesgo de alucinacion: no documentado por el autor. Al ser un modelo instruct con tool calling, conviene validar llamadas a herramientas y salidas de codigo en produccion.
-- Idiomas soportados: no disponible. La model card no declara cobertura multilingue.
-- Tool calling imperfecto: 7/8 en llamadas requeridas y en modo automatico; conviene implementar reintentos y validacion de esquema.
-- Rendimiento solo validado en Ryzen AI Max+ 395 con 128 GB; en otros chips AMD las cifras no estan publicadas y el autor pide reportes en el issue #4.
-- Licencia MIT, permisiva para uso comercial, pero la cuantizacion no tiene verificacion independiente ni auditoria de seguridad.
-- Tamanos de commit de 68,13 GB y 69,69 GB: el repositorio ocupa 137,8 GB, con problemas de descarga y disco en clientes con menos de ~150 GB libres.
-- Fecha de creacion 2026-08-23 y actualizacion 2026-12-27; el modelo base puede evolucionar y este cuantizado queda fijado a un checkpoint anterior.
+- Compatibilidad restringida: los tipos de tensor ROCmFP4 no existen en llama.cpp mainline, por lo que el modelo no carga en Ollama, LM Studio ni llama.cpp estandar; se requiere Super Roc o un build con ROCmFPX.
+- Riesgo de cuantizacion incorrecta en compilaciones propias: el ftype 106 no protege la cabeza de salida por si solo; sin `--output-tensor-type` explicito, `output.weight` queda en 4 bits y se degrada la calidad sin que se note externamente.
+- La cabeza de salida y los embeddings son tensores independientes (`tie_word_embeddings = false`); verificarlos por nombre exacto y no por subcadena, ya que `attn_output.weight` contiene el texto de `output.weight`.
+- Etiquetado de Hugging Face: los tipos de tensor ROCmFP4 no estan soportados por el Hub, por lo que su etiqueta de cuantizacion puede mostrar un valor distinto al real.
+- Memoria: el modelo necesita aproximadamente 68-70 GB, lo que lo hace inviable en GPU de consumo sin memoria unificada o sin descarga parcial a memoria del sistema, que reduce el rendimiento.
+- Idiomas y sesgos: no se detalla la cobertura linguistica ni los sesgos conocidos; al ser una cuantizacion a ~4,3 bits, puede introducir degradaciones en tareas sensibles a la precision numerica.
+- Alucinacion: no hay datos publicados sobre tasas de alucinacion del modelo base ni de la version cuantizada.
+- Licencia MIT: permite uso comercial, pero el modelo base y los componentes de terceros (ROCmFPX, llama.cpp/ggml, Super Roc) mantienen sus propias condiciones, no detalladas en la informacion disponible.
+- Uso en produccion: las mediciones se hicieron con una sola peticion concurrente; no hay datos de rendimiento con batching ni de comportamiento bajo carga.
 
 ## Enlaces
 
-- Hugging Face (repositorio de esta cuantizacion): https://huggingface.co/kingjones777/Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/inclusionAI/Ling-3.0-flash
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-flash
 - Super Roc (motor de inferencia): https://github.com/kingjones30/superroc
-- Build de previsualizacion para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Documentacion de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Issue para reportes de GPU: https://github.com/kingjones30/superroc/issues/4
-- ROCmFPX (formatos ROCm-FP4 y trabajo previo sobre llama.cpp): https://github.com/charlie12345/ROCmFPX
-- Perfil del contribuidor Carlo Pasquale: https://github.com/charlie12345
-- Perfil del contribuidor Donato Capitella: https://github.com/kyuz0
+- Build de vista previa para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Issue de reportes para GPU AMD: https://github.com/kingjones30/superroc/issues/4
+- ROCmFPX (formatos y trabajos de llama.cpp): https://github.com/charlie12345/ROCmFPX
+- Toolboxes de Strix Halo de kyuz0: https://github.com/kyuz0

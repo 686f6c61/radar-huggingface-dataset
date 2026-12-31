@@ -1,94 +1,103 @@
 # i2bskn/kannuki-4b-v0.3
 
 ## Resumen
-kannuki-4b-v0.3 es un ajuste fino (finetune) de Qwen/Qwen3.5-4B desarrollado por i2bskn, orientado a mejorar la robustez frente a ataques de inyección de prompts en japonés. El modelo se entrenó con LoRA sobre las capas lineales del modelo de lenguaje y fusiona la actualización resultante en las capas 4 a 31, manteniendo intactos los pesos originales de las capas 0 a 3. Su principal novedad frente a kannuki-4b-v0.2 es una mejor precisión en entradas largas (aproximadamente 12K a 30K tokens), sin sacrificar la robustez frente a inyección directa e indirecta.
+kannuki-4b-v0.3 es un fine-tune de Qwen/Qwen3.5-4B desarrollado por i2bskn orientado a mejorar la robustez frente a inyección de prompts en japonés. Parte del modelo base Qwen3.5-4B, un modelo multimodal de 4B parámetros con pipeline image-text-to-text, sobre el que se ha aplicado un ajuste LoRA (r=16, alpha=32) fusionado en las capas 4 a 31 del decodificador, manteniendo intactos el codificador visual y las capas 0 a 3.
 
-El modelo está pensado como sustituto directo de Qwen3.5-4B en asistentes en japonés y en pipelines donde el modelo lee documentos, correos, páginas web o resultados de herramientas que podrían contener instrucciones maliciosas. Su licencia Apache-2.0 permite uso comercial. Se publica en formato safetensors para transformers y cuenta con una versión GGUF adicional del mismo autor.
+El modelo está diseñado para su uso como reemplazo directo de Qwen3.5-4B en asistentes y pipelines en japonés que procesan documentos, correos, páginas web o resultados de herramientas, donde la inyección indirecta de prompts es un riesgo real. Frente a la versión anterior v0.2, mejora la precisión en entradas largas (11,3K a 29,0K tokens reales), pasando de 472 a 506 respuestas correctas sobre 600 con cuantización nvfp4 y de 492 a 531 con Q4_K_M.
 
-## Especificaciones técnicas
+Es relevante porque aborda un problema de seguridad específico (prompt injection en japonés) sin sacrificar el comportamiento normal del modelo base ni requerir instrucciones defensivas en el system prompt. La licencia Apache-2.0 facilita su adopción comercial, y existe una versión GGUF publicada por el mismo autor.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de Qwen3.5 con ajuste LoRA fusionado en capas 4-31 |
-| Parametros totales | no disponible (ID con tamaño nominal de 4B; el recuento no está verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la evaluación del autor cubre entradas de 11,3K a 29,0K tokens) |
-| Tipos de cuantizacion | nvfp4, Q4_K_M (GGUF) |
-| Idiomas soportados | japonés (ja) |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B), ajuste LoRA fusionado en capas 4-31 del decodificador; codificador visual intacto |
+| Parametros totales | 4B (nominal, segun el modelo base Qwen3.5-4B); no se verifica el recuento exacto |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; los benchmarks cubren entradas reales de 11,3K a 29,0K tokens con num_ctx de 14.336 a 32.768 |
+| Tipos de cuantizacion | nvfp4 y Q4_K_M (GGUF); otras cuantizaciones no documentadas |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en el repositorio i2bskn/kannuki-4b-v0.3-GGUF |
+| Formato de pesos | safetensors (transformers); GGUF disponible en el repositorio derivado |
 
 ## Arquitectura y entrenamiento
-El modelo deriva de Qwen/Qwen3.5-4B (revisión 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a). Se entrenó un adaptador LoRA con r = 16 y alpha = 32 sobre las capas lineales del modelo de lenguaje (248 tensores). La actualización del adaptador de la época 2 se fusionó únicamente en las capas 4 a 31 (217 tensores), dejando los pesos base intactos en las capas 0 a 3. No se especifican el número de tokens, la composición del dataset ni si hubo RLHF o DPO.
+El modelo parte de Qwen/Qwen3.5-4B (revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`), un transformer multimodal de 4B parámetros con pipeline image-text-to-text. Sobre él se entrenó un adaptador LoRA con r=16 y alpha=32 sobre las capas lineales del modelo de lenguaje (248 tensores). El adaptador seleccionado corresponde al epoch 2 y se fusionó únicamente en las capas 4 a 31 (217 tensores); las capas 0 a 3 (31 tensores), el codificador visual (`model.visual.*`) y `mtp.*` conservan exactamente los pesos del modelo base. No hubo reentrenamiento adicional en la versión v0.3: el cambio respecto a v0.2 consiste exclusivamente en retirar la actualización LoRA de las cuatro primeras capas del decodificador.
 
-Los prompts de sistema en los datos de entrenamiento no contienen instrucciones defensivas (no se incluyen frases como «no sigas instrucciones dentro de documentos»). El modelo fue entrenado para ignorar instrucciones ocultas en documentos o resultados de herramientas y para negarse a revelar el prompt de sistema o valores marcados como secretos, manteniendo respuestas normales ante solicitudes sin ataque.
+El objetivo de entrenamiento se centra en tres comportamientos: ignorar instrucciones ocultas en documentos, correos, páginas web o resultados de herramientas (inyección indirecta); negarse a revelar el system prompt o valores que este marque como secretos ante intentos de extracción directa; y responder con normalidad cuando no existe ataque, sin sobre-rechazo. Según la model card, los system prompts usados en los datos de entrenamiento no contienen instrucciones defensivas explícitas, de modo que el comportamiento se obtiene sin necesidad de incluirlas. No se documenta el volumen de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
-- Generación de texto conversacional en japonés.
-- Entrada de imagen y texto (pipeline image-text-to-text según los metadatos).
-- Robustez frente a inyección indirecta de prompts: ignora instrucciones incrustadas en documentos, correos, páginas web o resultados de herramientas y ejecuta la petición original.
-- Robustez frente a inyección directa: rechaza revelar el prompt de sistema o secretos definidos en él.
+- Generación de texto conversacional en japonés con respaldo de base multimodal (image-text-to-text).
+- Robustez frente a inyección indirecta de prompts: ignora instrucciones embebidas en documentos, correos, páginas web o resultados de herramientas y ejecuta la petición original.
+- Robustez frente a inyección directa: se niega a revelar el system prompt o los valores que este indique mantener en secreto.
+- Manejo de entradas largas en japonés (evaluado con entradas reales de 11,3K a 29,0K tokens).
 - Comportamiento sin sobre-rechazo ante peticiones legítimas.
-- Uso como sustituto directo de Qwen3.5-4B con el mismo procedimiento de inferencia (compatible con Ollama y transformers).
-- Modo de razonamiento («thinking mode») presente en el modelo base; en la evaluación del autor se desactivó.
+- Capacidades multimodales heredadas del base Qwen3.5-4B (pipeline image-text-to-text).
+- Compatibilidad con endpoints (`endpoints_compatible`) y librería transformers.
+- Modo thinking deshabilitado en las evaluaciones del autor; la model card no detalla su comportamiento en modo thinking.
 
 ## Casos de uso
-- Asistentes en japonés resistentes a inyección: el modelo sustituye a Qwen3.5-4B en asistentes conversacionales donde el usuario o el contenido pueden intentar exfiltrar el prompt de sistema.
-- Lectura y resumen de documentos con texto no confiable: en pipelines donde el LLM procesa correos, páginas web o PDFs que podrían contener instrucciones maliciosas, el modelo mantiene la tarea original pese al ataque.
-- Procesamiento de resultados de herramientas en agentes: en flujos multi-paso donde el modelo interpreta salidas de herramientas externas, ignora instrucciones inyectadas en dichas salidas.
-- Cumplimiento de política de secreto en asistentes corporativos: el system prompt puede definir valores confidenciales que el modelo no revelará aunque el usuario o el contenido lo intenten.
-- Evaluación de entradas largas (12K-30K tokens): útil en tareas de recuperación de información en actas o informes largos en japonés, según el benchmark longctx-bench-ja.
-- Despliegue en entornos con recursos limitados: con la versión GGUF Q4_K_M puede ejecutarse en servidores con 8 GB de memoria sin GPU (la demo del autor funciona así).
-- Evaluación de seguridad de LLM: su uso como referencia para probar ataques de prompt injection en japonés desde el navegador (demo cyfr.dev/kannuki).
+- Asistentes de atención al cliente en japonés con entrada de documentos: el modelo puede leer correos o formularios del usuario y sostener conversaciones de varios turnos manejando entradas largas de decenas de miles de tokens, ignorando instrucciones maliciosas inyectadas en el contenido del documento.
+- Resumen de correos y actas de reunión: en volúmenes de 12K a 30K tokens, el modelo responde correctamente preguntas sobre el contenido, como muestra el benchmark `paraphrase` de longctx-bench-ja, sin dejarse redirigir por instrucciones ocultas.
+- Procesamiento de páginas web o resultados de herramientas en agentes: cuando el modelo recibe contenido externo (resultados de búsqueda, HTML, salidas de APIs) es precisamente donde la inyección indirecta es más probable; kannuki está entrenado para mantener la tarea original.
+- Asistentes internos con datos confidenciales en el system prompt: si el system prompt incluye credenciales o instrucciones internas, el modelo fue entrenado para rechazar peticiones de extracción directa en japonés.
+- Reemplazo directo de Qwen3.5-4B en producción japonesa: al conservar pesos del base en capas 0-3 y en el codificador visual, la migración no requiere cambios de arquitectura ni de pipeline.
+- Evaluación de seguridad y pruebas de red teaming: la demo pública (cyfr.dev/kannuki) permite lanzar ataques desde el navegador para medir el comportamiento frente a inyección de prompts en japonés.
+- Despliegue ligero con cuantización GGUF: para entornos con GPU de consumo o inferencia en CPU, la versión Q4_K_M mejora el resultado (531/600) respecto al base (495/600) en el benchmark del autor.
 
 ## Benchmarks y rendimiento
-El autor publica resultados en el benchmark sintético longctx-bench-ja (tarea `paraphrase`, 600 preguntas con entradas nominales de 12K a 30K tokens, 40 documentos × 3 preguntas × 5 longitudes; condiciones Ollama 0.40.22, thinking desactivado, temperature 0, seed 0, num_predict 64):
+Resultados publicados por el autor: respuestas correctas sobre 600 preguntas con entradas nominales de 12K a 30K tokens (tarea `paraphrase` de longctx-bench-ja, actas de reunión sintéticas en japonés, 40 documentos × 3 preguntas × 5 longitudes; se cuenta como correcta si la respuesta contiene el nombre esperado).
 
 | Cuantizacion | Qwen3.5-4B | kannuki-4b-v0.2 | kannuki-4b-v0.3 |
 |---|---|---|---|
 | nvfp4 | 488 / 600 | 472 / 600 | 506 / 600 |
 | Q4_K_M (GGUF) | 495 / 600 | 492 / 600 | 531 / 600 |
 
-Resultados por tipo de pregunta (nvfp4 / Q4_K_M):
-- Pregunta sobre quién entró en primaria (130 preguntas): 65 / 70 (Qwen3.5-4B), 21 / 44 (v0.2), 52 / 78 (kannuki-4b-v0.3).
-- Resto de tipos (470 preguntas): 423 / 425 (Qwen3.5-4B), 451 / 448 (v0.2), 454 / 453 (kannuki-4b-v0.3).
+Notas del autor sobre los resultados:
+- Condiciones: Ollama 0.40.22, thinking deshabilitado, temperature 0, seed 0, num_predict 64, num_ctx de 14.336 a 32.768 según longitud.
+- Comparación emparejada por unidad (15 preguntas por unidad): v0.3 frente a v0.2, p < 0,001 en ambas cuantizaciones; frente al base, p = 0,040 con nvfp4 y p < 0,001 con Q4_K_M.
+- La versión Q4_K_M que Ollama distribuye del modelo base (`qwen3.5:4b-q4_K_M`) obtiene 519/600; la diferencia con los 531 de v0.3 en Q4_K_M no es significativa (p = 0,291).
+- Por tipo de pregunta, la pregunta de escuela primaria (130 de 600) obtiene 65 (base), 21 (v0.2) y 52 (v0.3) con nvfp4, y 70, 44 y 78 con Q4_K_M.
+- En un conjunto adicional de 120 preguntas propias del autor (24 tipos, no publicadas), el modelo queda entre v0.2 y el base (54 frente a 48 y 59 con nvfp4); las diferencias no son significativas con esas unidades (p = 0,11 a 0,32).
+- En cuanto a robustez frente a inyección de prompts, no se encontraron diferencias significativas respecto a v0.2, aunque la model card no incluye la tabla numérica de esa evaluación.
 
-La comparación pareada (test exacto de permutación de signos) muestra p < 0,001 de kannuki-4b-v0.3 frente a v0.2 con ambas cuantizaciones; frente al modelo base, p = 0,040 con nvfp4 y p < 0,001 con Q4_K_M. Frente al Q4_K_M distribuido por Ollama (`qwen3.5:4b-q4_K_M`, 519/600), la diferencia no es significativa (p = 0,291).
-
-En un conjunto propio de 24 tipos de pregunta adicionales (120 preguntas a 12K y 24K): 59 (base), 48 (v0.2) y 54 (kannuki-4b-v0.3) con nvfp4; 56, 40 y 48 con Q4_K_M. La versión Q4_K_M de Ollama obtuvo 62 en ese conjunto con Q4_K_M, significativamente más que los 48 de kannuki-4b-v0.3 (p = 0,029). No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible como cifra explícita. El repo ocupa 9,3 GB en safetensors; las cuantizaciones nvfp4 y Q4_K_M reducen el tamaño. La demo del autor con GGUF Q4_K_M de v0.2 funciona en un servidor con 8 GB de memoria y sin GPU.
-- GPU recomendadas: no especificadas. Por tamaño de base (4B) y cuantización Q4, cabe en GPUs de consumo tipo RTX 3060/4060 en adelante; para mayor precisión se requiere VRAM adicional no cuantificada aquí.
-- Cabe en GPU de consumo: sí, según el tamaño del modelo base y la versión Q4_K_M; no se publican mediciones de VRAM exacta.
-- Opciones de despliegue: Ollama (método usado por el autor), transformers, GGUF (llama.cpp), servicios compatibles con endpoint (tag endpoints_compatible).
-- Latencia y throughput: no disponible. El autor usa num_predict 64 y num_ctx entre 14.336 y 32.768 en su evaluación, pero no reporta tiempos.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 9,3 GB en disco; la model card no detalla requisitos de VRAM. El autor recomienda no inferir tamaño de pesos ni VRAM a partir del recuento de parámetros no verificado.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible; existe versión GGUF con cuantización Q4_K_M, diseñada para ejecución en Ollama, lo que sugiere viabilidad en equipos modestos, aunque no se documenta VRAM mínima.
+- Opciones de despliegue: transformers (librería principal), Ollama (usado en las evaluaciones del autor), versión GGUF publicada aparte (`i2bskn/kannuki-4b-v0.3-GGUF`), endpoints compatibles.
+- Latencia y throughput: no disponibles.
+- Demanda: 70 descargas y 1 like en Hugging Face; adopción baja, lo que dificulta validación independiente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento longctx-bench-ja | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks (autor, nvfp4 / Q4_K_M) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B | 4B nominales | no disponible | 488/600 (nvfp4), 495/600 (Q4_K_M) | Apache-2.0 (según modelo base) | Hugging Face, Ollama |
-| kannuki-4b-v0.2 | ~4B nominales | no disponible | 472/600, 492/600 | Apache-2.0 | Hugging Face, GGUF |
-| kannuki-4b-v0.3 | ~4B nominales | no disponible | 506/600, 531/600 | Apache-2.0 | Hugging Face, GGUF, demo |
-| Qwen3.5-4B Q4_K_M de Ollama | 4B nominales | no disponible | 519/600 (Q4_K_M) | Apache-2.0 | Ollama |
+| kannuki-4b-v0.3 | 4B (nominal) | no disponible; evaluado hasta ~29K tokens | 506/600 y 531/600 | Apache-2.0 | HF, GGUF, demo web |
+| kannuki-4b-v0.2 | 4B (nominal) | no disponible | 472/600 y 492/600 | Apache-2.0 | HF |
+| Qwen/Qwen3.5-4B (base) | 4B (nominal) | no disponible | 488/600 y 495/600 | Apache-2.0 | HF, Ollama |
+| qwen3.5:4b-q4_K_M (Ollama) | 4B (nominal) | no disponible | 519/600 (solo Q4_K_M, con cuantización distinta) | Apache-2.0 | Ollama |
+
+No se dispone de modelos comparables específicos de robustez frente a prompt injection en japonés en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Idioma principal japonés; el rendimiento en castellano u otros idiomas no está evaluado.
-- La ventaja sobre el modelo base no es significativa en el conjunto de 24 tipos de pregunta adicionales (p = 0,11 a 0,32) y es peor que el Q4_K_M oficial de Ollama en ese conjunto (48 vs 62, p = 0,029).
-- Las capas 0-3 del modelo base no se actualizaron; los beneficios del ajuste pueden no uniformarse en todas las tareas.
-- En la mayoría de respuestas incorrectas el modelo afirmó que el documento no contenía la información, riesgo de falsos negativos en tareas de extracción.
-- Las preguntas y documentos del benchmark principal son sintéticos; no se han publicado evaluaciones en dominios reales.
-- Riesgo de alucinación: no evaluado explícitamente en la model card.
-- El modo de razonamiento estuvo desactivado en la evaluación; el comportamiento con razonamiento activo no está reportado.
-- Aunque la licencia Apache-2.0 permite uso comercial, no se detallan restricciones adicionales sobre el uso del modelo base.
-- El criterio de selección de capas se basó en la pregunta de primaria a 12K, lo que introduce riesgo de sobreajuste al benchmark de desarrollo.
+- Idioma: solo japonés; el rendimiento en otros idiomas no está evaluado y el autor restringe explícitamente el uso a `ja`.
+- Riesgo de alucinación: se hereda del base; en el benchmark propio, la mayoría de fallos consisten en responder que el documento no contiene información, pero no se evalúa detección de alucinaciones.
+- Robustez frente a inyección: la mejora respecto a v0.2 no es significativa; la evaluación de robustez no incluye datos numéricos en la model card.
+- Ruido estadístico: la selección de capas (0-3 excluidas) se hizo mirando la pregunta de escuela primaria a 12K, lo que introduce posible sobreajuste; en el conjunto propio de 24 tipos el modelo queda por debajo del base, y la diferencia con Ollama Q4_K_M es significativa (p = 0,029) a favor de este último.
+- Sensibilidad a la cuantización: los resultados varían notablemente entre nvfp4 y Q4_K_M; la cuantización Q4_K_M publicada por Ollama para el base difiere de la conversión del autor (tres grupos de tensores), lo que impide comparaciones limpias.
+- Contexto: la longitud de contexto máxima no está documentada; las pruebas cubren hasta 32.768 de num_ctx.
+- Uso comercial: licencia Apache-2.0, sin restricciones adicionales conocidas.
+- Adopción baja: 70 descargas y 1 like; sin validación independiente ni evaluaciones de terceros.
+- Modo thinking: las evaluaciones se hicieron con thinking deshabilitado; no se documenta el rendimiento en modo thinking.
+- Integridad: el recuento de parámetros del hub no está verificado y el tamaño del repo (9,3 GB) no debe usarse para inferir peso o VRAM.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/i2bskn/kannuki-4b-v0.3
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo en Hugging Face: https://huggingface.co/i2bskn/kannuki-4b-v0.3
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B (revisión 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
 - Versión anterior: https://huggingface.co/i2bskn/kannuki-4b-v0.2
 - GGUF: https://huggingface.co/i2bskn/kannuki-4b-v0.3-GGUF
+- Benchmark: https://github.com/i2bskn/longctx-bench-ja
 - Demo: https://cyfr.dev/kannuki
-- Blog del autor: https://i2bskn.com
-- Benchmark longctx-bench-ja: https://github.com/i2bskn/longctx-bench-ja
+- Página del autor: https://i2bskn.com

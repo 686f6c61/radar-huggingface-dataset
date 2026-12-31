@@ -2,86 +2,86 @@
 
 ## Resumen
 
-`translate-tc-big-itc-bat` es un modelo de traduccion automatica neuronal publicado por Windstorm Labs (bajo el identificador WindyTranslate en Hugging Face), derivado mediante un ajuste fino completo del modelo multilingue `Helsinki-NLP/opus-mt-tc-big-itc-bat`. Se trata de un modelo encoder-decoder de arquitectura Marian, con 238 millones de parametros, especializado en traducir desde el grupo de lenguas indicado como `itc` hacia el grupo indicado como `bat`, en una unica direccion.
+WindyTranslate/translate-tc-big-itc-bat es un modelo de traduccion automatica neural basado en la arquitectura Marian, publicado por WindyTranslate (Windstorm Labs) como parte de su catalogo abierto de modelos. Se trata de un fine-tune completo del modelo Helsinki-NLP/opus-mt-tc-big-itc-bat, entrenado sobre datos del corpus paralelo OPUS-100, para la direccion de traduccion `itc` a `bat`.
 
-Su relevancia es acotada: no aporta una arquitectura nueva, sino una adaptacion de pesos sobre la variante `tc-big` de OPUS-MT, entrenada con la familia de corpus paralelos OPUS-100. El autor documenta de forma transparente que 37 de los 254 tensores fueron modificados respecto al original, con un delta absoluto maximo de 3,048e-01, verificado tensor a tensor el 26 de julio de 2026.
+El modelo cuenta con 238.010.101 parametros y un tamano de repositorio de 1,9 GB, con pesos en formato safetensors y compatibles con la libreria transformers a traves de AutoModelForSeq2SeqLM. Su relevancia actual reside en que ofrece una variante ajustada de un modelo de traduccion establecido bajo licencia CC-BY-4.0, con trazabilidad documentada de los cambios respecto al original.
 
-La ficha debe leerse con cautela: el propio autor advierte de que el modelo no ha sido evaluado con ninguna metrica de calidad y de que la verificacion realizada es de procedencia, no de rendimiento. El repositorio ocupa 1,9 GB en formato safetensors y se distribuye bajo licencia CC-BY-4.0.
+Es importante senalar que el modelo no ha sido evaluado con benchmarks de calidad y que su utilidad practica depende de verificar el rendimiento en la direccion concreta `itc` a `bat`, ya que el ajuste solo modifico 36 de 254 tensores con un delta maximo de 5,169e-05.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian (transformer encoder-decoder, seq2seq) |
-| Parametros totales | 238.010.101 (~238 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer encoder-decoder (Marian) |
+| Parametros totales | 238.010.101 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repositorio; el autor indica que las builds CTranslate2 INT8 existen fuera de este repo |
-| Idiomas soportados | una unica direccion de traduccion: `itc` a `bat` (los codigos de idioma no se detallan en la informacion disponible) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (unica build de transformers incluida) |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors; el autor indica que no incluye builds CTranslate2 INT8) |
+| Idiomas soportados | no disponible (direccion `itc` a `bat`) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Marian de tipo transformer encoder-decoder con 238 M de parametros, heredado de `Helsinki-NLP/opus-mt-tc-big-itc-bat`. El pipeline declarado en el Hub es `translation` y se carga con `AutoModelForSeq2SeqLM`. No hay atencion lineal, decodificacion especulativa ni mecanismos hibricos documentados: es un transformer seq2seq clasico orientado a traduccion.
+El modelo emplea la arquitectura Marian, un transformer encoder-decoder disenado especificamente para traduccion automatica neural, con 238 millones de parametros totales. Hereda la estructura del modelo base Helsinki-NLP/opus-mt-tc-big-itc-bat, que forma parte de la familia OPUS-MT de Helsinki-NLP.
 
-El ajuste realizado por Windstorm Labs se describe como `deep-finetune` sobre datos del corpus paralelo OPUS-100. Se modificaron 37 de los 254 tensores, con un delta de peso absoluto maximo de 3,048e-01, y la comparacion se hizo a nivel de tensor y no de fichero, ya que safetensors y `.bin` de PyTorch producen hashes distintos aunque los tensores sean identicos. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros, ni si hubo etapas de RLHF o DPO; en el caso de una traduccion seq2seq estos ultimos no son habituales, pero el dato no aparece en la model card.
+El entrenamiento consistio en un fine-tune completo (`deep-finetune`) sobre datos del corpus paralelo OPUS-100. El autor documenta que se modificaron 36 de los 254 tensores del modelo original, con un delta absoluto maximo de pesos de 5,169e-05, verificado tensor a tensor el 25 de diciembre de 2026. El 25 de diciembre de 2026 se reparo un problema en la tabla de palabras compartida que habia quedado danada al guardar el archivo, lo que provocaba salidas inutilizables; actualmente esa tabla es identica a la del original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni el uso de tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Traduccion automatica en una unica direccion: de `itc` a `bat`.
-- Generacion seq2seq con API estandar de transformers (`AutoTokenizer` + `AutoModelForSeq2SeqLM`).
-- Soporte de inferencia por lotes (`padding=True` en el tokenizador, `batch_decode` en la salida).
-- Compatibilidad declarada con endpoints de inferencia del Hub (`endpoints_compatible`).
-- No dispone de tool calling, function calling, modo agente, razonamiento multi-paso ni modo de pensamiento.
-- No dispone de capacidades de vision ni de audio.
-- El multilingueismo esta limitado a los idiomas cubiertos por la direccion `itc` a `bat`; no se enumeran los codigos concretos.
+- Traduccion automatica de texto en una unica direccion: `itc` a `bat`.
+- Generacion de texto secuencia a secuencia mediante el pipeline `translation` de transformers.
+- Carga directa con AutoTokenizer y AutoModelForSeq2SeqLM.
+- Compatible con endpoints de inferencia (tag `endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking, vision ni audio.
+- Capacidades multilingues limitadas a la direccion indicada; no se especifican los idiomas concretos cubiertos.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica en pipelines por lotes: el modelo se puede integrar en un script con `transformers` para traducir ficheros completos troceados en segmentos, aprovechando el batching del tokenizador y del `generate`.
-- Localizacion de contenido web en una direccion fija: al ser un modelo de 238 M de parametros, cabe en infraestructura modesta y permite servir traducciones de `itc` a `bat` en un microservicio propio sin depender de APIs externas.
-- Preprocesado de corpus para investigacion: util como paso intermedio en la construccion de datasets paralelos o para normalizar contenido antes de entrenar otros modelos.
-- Traduccion dentro de un flujo de atencion al cliente con idioma de origen fijo: si el trafico entrante siempre llega en `itc`, el modelo puede actuar como capa de traduccion previa a un sistema de clasificacion o de respuesta.
-- Prototipado rapido con la API de transformers: el ejemplo de la model card permite tener una inferencia funcional en pocas lineas, adecuado para validar una hipotesis antes de comprometer recursos.
-- Evaluacion comparativa de ajustes finos: al estar documentado el delta de pesos y el numero de tensores modificados, sirve como referencia reproducible para estudiar el efecto de un `deep-finetune` sobre un modelo OPUS-MT sin ajustar.
+- Traduccion de documentacion tecnica: el modelo puede procesar lotes de texto mediante `tok([...], return_tensors="pt", padding=True)` y `model.generate`, integrándose en pipelines de localizacion para traducir manuales o guias entre los idiomas cubiertos por la direccion `itc` a `bat`.
+- Localizacion de interfaces de usuario: dado su formato safetensors y compatibilidad con transformers, puede desplegarse en servicios de traduccion por lotes para cadenas cortas de interfaz.
+- Procesamiento de contenido editorial: util para traducir articulos, notas de prensa o entradas de blog en un flujo batch donde se priorice el coste frente a la latencia.
+- Traduccion de soporte al cliente: puede emplearse para traducir tickets o mensajes de usuarios en la direccion soportada, siempre que se valide la calidad con una muestra representativa antes de produccion.
+- Generacion de subtitulos o transcripciones: el modelo puede traducir segmentos de texto derivados de transcripciones en la direccion `itc` a `bat`.
+- Investigacion en traduccion automatica: sirve como punto de partida para experimentos de fine-tuning adicional o para comparar el efecto de ajustes minimos (36 de 254 tensores modificados) sobre un modelo base de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el modelo no ha sido puntuado con ninguna metrica de calidad y que la verificacion de pesos es una declaracion de procedencia, no de rendimiento. Tampoco se han publicado resultados del modelo base `Helsinki-NLP/opus-mt-tc-big-itc-bat` en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el modelo no ha sido puntuado y que la verificacion de pesos es una afirmacion sobre la procedencia, no sobre la calidad de traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): del orden de 1 GB para los pesos de 238 M de parametros, mas el overhead de activaciones y del tokenizador.
-- En fp16/bf16: aproximadamente 0,5 GB de pesos, por lo que cabe comodamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para cargas por lotes de tamano moderado y en cualquier RTX consumer (por ejemplo, RTX 3060 o superiores) para mayor throughput.
-- Despliegue: `transformers` es la via documentada en el repositorio. El autor indica que otras builds, incluida CTranslate2 INT8, existen fuera de este repositorio. Opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este modelo en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 238 millones de parametros en precision completa (fp32) se situaria en torno a 1 GB de pesos, y en fp16 alrededor de 0,5 GB, aunque estos calculos son estimaciones y no datos publicados.
+- GPU recomendadas: no disponible. Por tamano, el modelo es ligero y podria ejecutarse en GPUs de consumo, pero el autor no publica requisitos.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 1,9 GB del repositorio, aunque no hay confirmacion oficial.
+- Opciones de despliegue: transformers con AutoModelForSeq2SeqLM; el autor indica que no incluye builds de CTranslate2 INT8 en el repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WindyTranslate/translate-tc-big-itc-bat | 238 M | no disponible | no disponible | CC-BY-4.0 | Hugging Face, safetensors |
-| Helsinki-NLP/opus-mt-tc-big-itc-bat | no disponible en esta ficha | no disponible | no disponible | CC-BY-4.0 | Hugging Face (modelo base) |
-| Otros modelos OPUS-MT de la familia `tc-big` | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WindyTranslate/translate-tc-big-itc-bat | 238.010.101 | no disponible | sin benchmarks publicados | cc-by-4.0 | Hugging Face |
+| Helsinki-NLP/opus-mt-tc-big-itc-bat | no disponible | no disponible | no disponible | cc-by-4.0 | Hugging Face |
+| Otros modelos OPUS-MT de Helsinki-NLP | variable | no disponible | no disponible | variable | Hugging Face |
 
-La comparacion mas directa es con su propio modelo base: misma arquitectura Marian y misma licencia, con la diferencia de que el ajuste fino de Windstorm Labs modifica 37 de 254 tensores y no aporta, por ahora, evidencia de mejora en calidad. Para el resto de alternativas de la categoria no hay datos suficientes en la informacion disponible.
+El modelo base Helsinki-NLP/opus-mt-tc-big-itc-bat es la referencia directa, del que este modelo deriva mediante fine-tune. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- Una sola direccion de traduccion: `itc` a `bat`; no se puede usar en sentido inverso ni entre otros pares.
-- Ausencia total de evaluacion de calidad: no existen metricas BLEU, chrF ni evaluaciones humanas publicadas sobre este ajuste.
-- La verificacion realizada es de procedencia (los pesos difieren del original), no de rendimiento; el autor advierte de que la calidad no es monotona con el tamano del modelo ni con la cantidad de ajuste fino aplicada.
-- No se enumeran los idiomas concretos cubiertos por los codigos `itc` y `bat`, lo que complica validar su adecuacion a un par linguistico especifico.
-- Sesgos: no documentados en la informacion disponible, pero cualquier modelo entrenado sobre OPUS-100 hereda los sesgos de los corpus paralelos que lo componen.
-- Riesgo de alucinacion: propio de los modelos seq2seq de traduccion, que pueden omitir, duplicar o inventar segmentos en entradas largas o ruidosas.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribucion al modelo base Helsinki-NLP y al ajuste de Windstorm Labs; conviene revisar los terminos de atribucion indicados en la model card antes de distribuirlo en produccion.
-- El repositorio solo contiene la build de `transformers` en safetensors; no incluye las variantes cuantizadas mencionadas, que habria que obtener por otra via.
+- Direccion unica: solo traduce `itc` a `bat`; no cubre la direccion inversa ni otros pares.
+- Sin evaluacion de calidad: no se ha ejecutado ningun benchmark, por lo que no hay garantia de rendimiento en produccion.
+- Calidad no monotona: el autor advierte que la calidad no es monotona con el tamano del modelo ni con la cantidad de fine-tuning aplicado.
+- Historial de reparacion: hasta el 25 de diciembre de 2026 la tabla de palabras compartida estaba danada y el modelo producia salidas inutilizables; quien tenga copias anteriores debe volver a descargarlo.
+- Idiomas no especificados: la informacion disponible no detalla que idiomas concretos cubre `itc` y `bat`.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion obligatoria; el autor incluye la nota de atribucion exigida por la licencia.
+- Riesgo de alucinacion: no se documenta, pero al ser un modelo de traduccion sin evaluacion no puede descartarse en segmentos fuera de dominio.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WindyTranslate/translate-tc-big-itc-bat
 - Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-itc-bat
-- Ficha del catalogo del autor: https://windytranslate.com/models/translate-tc-big-itc-bat
+- Pagina del catalogo del autor: https://windytranslate.com/models/translate-tc-big-itc-bat
 - Aplicacion web del autor: https://windytraveler.com
+- Paper o repositorio adicional: no disponible

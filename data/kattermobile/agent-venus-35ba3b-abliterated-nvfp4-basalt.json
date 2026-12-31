@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "KatterMobile/Agent-Venus-35BA3B-abliterated-NVFP4-Basalt",
+  "slug": "kattermobile-agent-venus-35ba3b-abliterated-nvfp4-basalt",
+  "author": "KatterMobile",
+  "url": "https://huggingface.co/KatterMobile/Agent-Venus-35BA3B-abliterated-NVFP4-Basalt",
+  "created_at": "2026-12-31T05:31:49.000Z",
+  "updated_at": "2026-12-31T06:00:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "basalt",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "basalt",
+    "qwen4_moe",
+    "qwen4",
+    "nvfp4",
+    "moe",
+    "abliterated",
+    "uncensored",
+    "weight-editing",
+    "agent",
+    "tool-use",
+    "multimodal",
+    "reasoning",
+    "image-text-to-text",
+    "en",
+    "zh",
+    "base_model:inclusionAI/Agent-Venus-35BA3B",
+    "base_model:quantized:inclusionAI/Agent-Venus-35BA3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34256247459,
+  "storage_human": "34.3 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Agent-Venus-35BA3B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Muse — Your Personal AI Agent from Meta",
+      "url": "https://muse.ai/",
+      "snippet": "Try Muse, your personal AI agent that gets things done. Give Muse a goal or an everyday task and it handles the rest, from finances …"
+    },
+    {
+      "title": "Muse: Meta's personal AI agent, features & capabilities",
+      "url": "https://ai.meta.com/muse/",
+      "snippet": "Meet Muse, Meta's personal AI agent. Learn what it can do across everyday tasks, how it works, and how it helps you get more done."
+    },
+    {
+      "title": "Download Muse: Free AI Agent for Mac, Windows & Mobile | AI at Meta",
+      "url": "https://ai.meta.com/muse/download/",
+      "snippet": "Download Muse and get your free personal AI agent on your device. Organize files, handle tasks and connect Messages, Calendar …"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "author": "eloquenceml",
   "url": "https://huggingface.co/eloquenceml/tinycyber",
   "created_at": "2026-12-26T16:27:57.000Z",
-  "updated_at": "2026-12-26T17:01:54.000Z",
+  "updated_at": "2026-12-30T13:18:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 144,
+  "downloads_30d": 151,
   "trending_score": 0,
   "parameters": 120674176,
   "parameters_human": "120.7M",

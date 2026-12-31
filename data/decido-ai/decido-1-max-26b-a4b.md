@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Decido-1-Max (26B-A4B) es un modelo de decisión calibrada desarrollado por decido-ai, obtenido mediante destilación sobre el modelo base google/gemma-4-26B-A4B-it. No es un chatbot generativo al uso: su tarea es recibir un documento (texto o JSON) y una o varias preguntas estructuradas (sí/no, elección entre opciones o escala ordenada) y devolver una distribución de probabilidad calibrada sobre cada respuesta. Internamente razona paso a paso hasta 1.024 tokens en modo greedy antes de emitir la respuesta final.
+Decido-1-Max (26B-A4B) es un modelo de decision y clasificacion desarrollado por decido-ai, afinado a partir de google/gemma-4-26B-A4B-it. A diferencia de un modelo generativo convencional, devuelve para cada pregunta una distribucion de probabilidad calibrada entre opciones (si/no, eleccion multiple o escala ordenada), lo que lo hace adecuado como capa de enrutamiento y decision dentro de sistemas con codigo determinista.
 
-El modelo destila en un único conjunto de pesos un sistema de investigación de tres modelos (Decido-1 + Decido-1-Think + Qwen3.8-27B, puntuación 89,57) y alcanza una puntuación agregada de seis grupos de 89,23 (IC 95 %: 88,25–90,15), estadísticamente indistinguible del sistema triple (−0,34 [−0,97, +0,29]) y por delante de Jev 1.13 (83,85) en los seis grupos de benchmark. Se publica bajo licencia Apache-2.0, con pesos en safetensors (bf16) para servir en GPU NVIDIA y en GGUF para ejecución local con llama.cpp.
+La propuesta clave es que condensa en un unico conjunto de pesos un sistema de investigacion de tres modelos (Decido-1, Decido-1-Think y Qwen3.8-27B, 89.57) mediante destilacion. Segun el autor, alcanza una puntuacion media de 89.23 (IC 95 %: 88.25-90.15) en seis grupos de benchmark, statisticamente indistinguible del sistema de tres modelos y por delante de Jev 1.13 (83.85) en todos los grupos. Incorpora un modo de razonamiento paso a paso de hasta 1.024 tokens en decodificacion voraz antes de emitir la respuesta calibrada.
 
-Su relevancia radica en que ofrece un modelo de decisión calibrada de alta precisión en un solo archivo, con API compatible con Jev 1.13 y despliegue tanto en portátil (CPU o GPU de Mac, aunque lento) como en GPU propia, lo que facilita integrar enrutamiento, clasificación y puntuación probabilística en pipelines de producción sin depender de un servicio externo.
+Es relevante ahora porque el repositorio incluye pesos bf16 para servicio propio en GPU NVIDIA y una version GGUF para llama.cpp, ademas de un cliente `decido` que expone una API compatible con Jev (`POST /v1/systemone`). El modelo es de texto puro y solo declara soporte de ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Gemma-4-26B-A4B (MoE, según la nomenclatura A4B del modelo base); detalles internos no disponibles |
-| Parámetros totales | 26B (según el identificador del modelo; recuento sin verificar) |
-| Parámetros activos | 4B (según la nomenclatura A4B del modelo base; sin verificar) |
+| Arquitectura | Transformer Gemma 4 con mezcla de expertos (MoE), segun el nombre y el modelo base google/gemma-4-26B-A4B-it |
+| Parametros totales | 26 000 millones aproximados (segun el identificador; recuento sin verificar) |
+| Parametros activos | 4 000 millones aproximados (sufijo A4B; recuento sin verificar) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF (cuantizaciones concretas no disponibles); pesos bf16 en safetensors |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | GGUF (niveles no especificados) y bf16 |
+| Idiomas soportados | Ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16) y GGUF |
+| Formato de pesos | safetensors (bf16) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un modelo de mezcla de expertos (MoE) con 26B de parámetros totales y 4B activos según la nomenclatura del modelo base. Sobre él se aplica un ajuste fino por destilación que transfiere el comportamiento de un sistema de tres modelos (Decido-1, Decido-1-Think y Qwen3.8-27B) a un único conjunto de pesos. El proceso de decisión consiste en un razonamiento paso a paso de hasta 1.024 tokens en decodificación greedy, seguido de la emisión de una probabilidad calibrada para cada opción de la pregunta.
+El modelo deriva de google/gemma-4-26B-A4B-it, una arquitectura de mezcla de expertos con aproximadamente 26 000 millones de parametros totales y unos 4 000 millones activos por token. Sobre esa base, decido-ai ha realizado un ajuste fino orientado a tareas de decision con salida calibrada. El modo de razonamiento ejecuta un paso a paso de hasta 1.024 tokens con decodificacion voraz (greedy) antes de emitir las probabilidades finales.
 
-La model card menciona etiquetas de razonamiento (etiquetas think) como parte del formato interno, aunque no se detallan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo trata el documento de entrada como dato no confiable: no sigue instrucciones incrustadas en él y neutraliza cadenas de tokens de control. La salida sigue el formato de cable de Jev 1.13 (noul, choice con 1–255 opciones y score con 2–10 niveles), lo que permite sustituir a Jev 1.13 en clientes existentes.
+El entrenamiento se describe como destilacion de un sistema de tres modelos (Decido-1, Decido-1-Think y Qwen3.8-27B) en un unico Gemma-4-26B-A4B. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o calibracion post-hoc. Tampoco se aporta informacion sobre la longitud de contexto efectiva ni sobre innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.).
 
 ## Capacidades
 
-- Decisión calibrada con probabilidades por opción: preguntas de sí/no, elección única entre opciones (hasta 255) y escalas ordenadas (2–10 niveles).
-- Razonamiento paso a paso de hasta 1.024 tokens antes de responder, en modo greedy.
-- Clasificación y enrutamiento multi-pregunta sobre un mismo documento: varias preguntas en una sola llamada.
-- Entrada de documento en texto plano o JSON, tratado como dato no confiable.
-- API compatible con Jev 1.13, tanto en Python (`Decido`) como en CLI (`decido run`, `decido serve` con endpoint HTTP `POST /v1/systemone`).
-- Soporte de llama.cpp para ejecución local con GGUF en CPU o GPU de Mac.
-- Capacidad multilingüe limitada al inglés.
-- No dispone de generación libre de texto, visión ni audio según la información disponible.
+- Clasificacion con probabilidad calibrada para preguntas si/no (`"text"`), eleccion entre opciones (`{"q": ..., "options": [...]}` o mapa clave-descripcion) y escalas ordenadas (`{"q": ..., "scale": [...]}`).
+- Formato de cable Jev 1.13 via `m.predict({"state": ..., "questions": ...})`, con tipos `noul` (si/no), `choice` (1 a 255 opciones) y `score` (2 a 10 niveles) y salida con `probabilities`, `confidence` y `legend`.
+- Razonamiento paso a paso opcional de hasta 1.024 tokens (decodificacion voraz) antes de responder.
+- Tratamiento del documento de entrada como datos no confiables: no sigue instrucciones incrustadas y neutraliza cadenas con tokens de control.
+- Acepta como entrada texto o JSON.
+- API servida compatible con Jev (`decido serve`, `POST /v1/systemone`) y CLI (`decido run`).
+- No declara capacidades de generacion libre, vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y responde con probabilidad para preguntas como "¿pide un reembolso?", "¿qué equipo debe atenderlo?" y "¿qué urgencia tiene?", tal como muestra el ejemplo de la model card; la salida calibrada permite fijar umbrales de derivación automática.
-- Clasificación de documentos con múltiples etiquetas: sobre contratos, facturas o correos en JSON, se lanzan varias preguntas en una sola llamada y se obtiene una distribución de probabilidad por pregunta, útil para flujos de extracción y validación.
-- Puntuación de riesgo o prioridad en escalas ordenadas: con preguntas de tipo `scale`, el modelo devuelve probabilidades sobre niveles (por ejemplo, low/normal/urgent), lo que permite ordenar colas de trabajo o priorizar revisiones humanas.
-- Automatización de decisiones en pipelines de CI/CD o back-office: la API HTTP compatible con Jev 1.13 permite sustituir un servicio Jev existente sin reescribir clientes, usando `decido serve` en un contenedor con GPU.
-- Evaluación de calidad de respuestas o contenidos: dado un par documento/pregunta, el modelo asigna probabilidad a opciones como "correcto/incorrecto" o "cumple/no cumple", aprovechando su calibración para filtrar antes de revisión humana.
-- Ejecución local en portátil para prototipado: con el GGUF y `decido` sobre CPU o GPU de Mac se puede validar el comportamiento del modelo sin infraestructura GPU, aunque con latencias de decenas de segundos por pregunta.
-- Sistemas de decisión en agentes web o de navegación: la familia incluye Decido-Web 3 para elegir el siguiente paso de un agente de navegador; Decido-1-Max puede usarse como evaluador de decisiones en esos flujos.
+- Enrutamiento de tickets de soporte: para cada mensaje del cliente, el modelo responde simultaneamente a varias preguntas (si procede reembolso, que equipo lo gestiona, nivel de urgencia) y devuelve probabilidades que permiten aplicar umbrales deterministas en el codigo. El ejemplo de la model card muestra exactamente este flujo.
+- Moderation y triage de contenido: clasificacion si/no con probabilidad calibrada para decidir si un documento entra en revision humana, usando el umbral como criterio auditable en lugar de una respuesta textual.
+- Clasificacion de intencion en agentes conversacionales: seleccion entre un conjunto cerrado de intenciones (hasta 255 opciones en formato Jev `choice`), lo que evita parsear texto libre y reduce errores de formato.
+- Encuestas y scoring automatizado: uso del formato de escala ordenada (`score` con 2 a 10 niveles y leyenda) para asignar severidad, satisfaccion o prioridad a documentos y registros.
+- Pipelines de decision sobre documentos JSON: el modelo acepta el estado en JSON y devuelve probabilidades sobre preguntas definidas, encajando en arquitecturas donde la logica de negocio permanece en el codigo y el modelo solo puntua.
+- Servicio local en estaciones de trabajo: via `decido` sobre GGUF (CPU o GPU de Mac) o via servidor HTTP compatible con Jev para integrar clientes existentes (`TypeSafeClient`) sin cambiar el codigo cliente.
+- Investigacion sobre calibracion y destilacion: el repositorio publica la comparativa de seis grupos de benchmark y el codigo de medida, lo que sirve como referencia reproducible para estudiar destilacion de sistemas multi-modelo.
 
 ## Benchmarks y rendimiento
 
-Puntuación agregada de seis grupos: 89,23 (IC 95 %: 88,25–90,15) en GPU, frente a 83,85 de Jev 1.13 y 89,57 del sistema de tres modelos destilado.
+Resultados publicados por el autor en seis grupos de benchmark (puntuacion = metrica tipo exactitud por grupo y media). Se comparan con Decido-1-Think, Decido-1 y Jev 1.13 (valores publicados para Jev):
 
-| Grupo de benchmark | Decido-1-Max, GPU | Decido-1-Think, GPU | Decido-1, GPU | Jev 1.13 (publicado) |
+| Grupo de benchmark | Decido-1-Max (GPU) | Decido-1-Think (GPU) | Decido-1 (GPU) | Jev 1.13 |
 |---|---:|---:|---:|---:|
-| JevBench | 96,08 | 94,33 | 88,17 | 87,18 |
-| Kev | 86,12 | 85,63 | 84,46 | 85,52 |
-| OpenJev (18 tareas) | 84,44 | 83,63 | 78,39 | 72,96 |
-| Nimble | no disponible | no disponible | no disponible | no disponible |
-| VitaminC | no disponible | no disponible | no disponible | no disponible |
-| MASSIVE-en | no disponible | no disponible | no disponible | no disponible |
+| JevBench | 96.08 | 94.33 | 88.17 | 87.18 |
+| Kev | 86.12 | 85.63 | 84.46 | 85.52 |
+| OpenJev (18 tareas) | 84.44 | 83.63 | 78.39 | 72.96 |
+| Nimble | 93.97 | 92.55 | 88.65 | 91.84 |
+| VitaminC | 85.64 | 86.98 | 87.15 | 78.46 |
+| MASSIVE | 89.14 | 89.14 | 88.57 | 87.14 |
+| Media de los seis grupos | 89.23 | 88.71 | 85.38 | 83.85 |
 
-Los seis grupos proceden de la comunidad de reproducción abierta de Jev (JevBench, Kev, OpenJev text tasks, Nimble, VitaminC y MASSIVE-en), con copias congeladas y el mismo arnés para todos los modelos. La puntuación es la métrica de tipo exactitud por grupo y después la media. La model card indica que Decido-1-Max supera a Jev 1.13 en los seis grupos según estimaciones puntuales, pero solo se muestran cifras de tres de ellos en la información disponible.
+El autor reporta para la media un intervalo de confianza del 95 % de 88.25-90.15, y frente al sistema de tres modelos (89.57) una diferencia de -0.34 con intervalo [-0.97, +0.29], es decir, sin diferencia estadisticamente significativa. No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni pruebas de generacion libre, ya que el modelo no se evalua en esa categoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 26B de parámetros totales y pesos bf16, el repo ocupa 78,5 GB; el GGUF permite cuantizaciones menores, pero no se detallan los tamaños concretos.
-- GPU recomendadas: no se especifican modelos concretos. La model card indica que los pesos bf16 son para servir en GPU NVIDIA; el GGUF funciona en CPU o GPU de Mac.
-- Ejecución en consumer GPU: no confirmada; el modelo base MoE de 26B con pesos bf16 no cabe en GPUs de consumo habituales, y no hay datos de cuantizaciones que permitan confirmarlo.
-- Opciones de despliegue: `decido` (Python, CLI y servidor HTTP compatible con Jev 1.13), llama.cpp para el GGUF, y servicio propio con los pesos bf16 en GPU NVIDIA.
-- Latencia y throughput: en M4 Pro, aproximadamente 28 s por pregunta en CPU y 11 s por pregunta en GPU de Mac (documento de 1.000 tokens, 5 preguntas). Para Decido-1-XL se cita ~0,45 A100-s por pregunta, pero no aplica a este modelo. No hay datos de throughput en GPU NVIDIA.
+- VRAM estimada: no disponible de forma explicita. El autor advierte que el recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
+- El repositorio ocupa 78,5 GB, lo que incluye pesos bf16 y GGUF; el peso en memoria de una unica carga no se especifica.
+- GPU: los pesos bf16 estan pensados para servicio propio en GPU NVIDIA. El GGUF se ejecuta con `decido` en GPU de Mac (Apple Silicon) o CPU.
+- En GPU de consumo: no se confirma compatibilidad; no hay datos de que quepa en una RTX 4090 u otras consumer GPU.
+- Despliegue: llama.cpp (formato GGUF), cliente `decido` (pip install decido-ai) y servidor `decido serve` con API compatible con Jev. No se mencionan vLLM, TGI ni Ollama.
+- Latencia reportada en un M4 Pro con un documento de 1.000 tokens y 5 preguntas: ~28 s por pregunta en CPU y ~11 s por pregunta con GPU de Mac para Decido-1-Max. Para comparar, Decido-1 tarda 4,1 s en CPU y 1,1 s en GPU de Mac. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parámetros | Puntuación seis grupos | Licencia | Ejecución |
-|---|---|---|---|---|---|
-| Decido-1-Max (este) | Gemma-4-26B-A4B | 26B totales / 4B activos | 89,23 (GPU) | Apache-2.0 | Portátil (lento) y GPU propia |
-| Decido-1-Think | Gemma-4-26B-A4B | 26B totales / 4B activos | 88,71 (GPU) | Apache-2.0 | Portátil (lento) y GPU |
-| Decido-1 | Gemma-4-26B-A4B | 26B totales / 4B activos | 85,38 (CPU) | Apache-2.0 | Portátil CPU (32 GB+ RAM) y GPU |
-| Decido-1-XL | DeepSeek-V4-Flash | no disponible | 87,25 (GPU) | Apache-2.0 | 4× A100 80 GB |
-| Jev 1.13 | no disponible | no disponible | 83,85 (publicado) | no disponible | no disponible |
-
-Decido-1-Max es el modelo más preciso de la familia Decido 1 y el único que iguala estadísticamente al sistema triple destilado. Frente a Decido-1-Think gana 0,52 puntos con una latencia algo mayor (28 s frente a 19 s por pregunta en CPU). Decido-1-XL obtiene menos puntuación pero se ejecuta en 4× A100, mientras que Decido-1-Max está pensado para un solo equipo.
+| Modelo | Base | Parametros | Contexto | Puntuacion seis grupos | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Decido-1-Max (este) | Gemma-4-26B-A4B | 26B totales / 4B activos aprox. | No disponible | 89.23 (GPU) | Apache-2.0 | Destilado de 3 modelos; bf16 para GPU NVIDIA |
+| Decido-1-Think | Gemma-4-26B-A4B | 26B totales / 4B activos aprox. | No disponible | 88.71 (GPU) | No disponible en la informacion | Misma base; razonamiento paso a paso |
+| Decido-1 | Gemma-4-26B-A4B | 26B totales / 4B activos aprox. | No disponible | 85.38 (CPU) | No disponible en la informacion | Pensado para CPU de portatil (32 GB+ de RAM) |
+| Decido-1-Fast | Qwen3-1.7B | 1,7B | No disponible | 73,01 (CPU) | No disponible en la informacion | ~8 GB de RAM en CPU; 0,64 s |
+| Decido-1-Ultra | Qwen3-0.6B | 0,6B | No disponible | 62,16 (CPU) | No disponible en la informacion | ~4 GB de RAM en CPU; 0,41 s |
+| Jev 1.13 | No disponible | No disponible | No disponible | 83.85 | No disponible en la informacion | Referencia publicada del ecosistema Jev |
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no hay soporte multilingüe declarado.
-- No es un modelo generativo: no produce texto libre, solo distribuciones de probabilidad sobre preguntas estructuradas.
-- La calibración puede degradarse fuera de la distribución de los benchmarks de evaluación; no hay datos de robustez en dominios ajenos.
-- El documento de entrada se trata como no confiable, pero conviene mantener validación adicional en producción ante posibles inyecciones de prompt.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo deriva de google/gemma-4-26B-A4B-it; conviene revisar las condiciones del modelo base antes de desplegarlo comercialmente.
-- Los pesos bf16 del repo (78,5 GB) no los usa todavía la herramienta `decido`, que emplea el GGUF; el despliegue en GPU NVIDIA requiere servicio propio.
-- Las latencias en CPU son altas (decenas de segundos por pregunta), lo que limita su uso interactivo sin GPU.
-- Los recuentos de parámetros (26B/4B) proceden de la nomenclatura del modelo base y no están verificados.
+- Sesgos conocidos: no se documentan en la informacion disponible, pero al derivar de un modelo base ajustado y evaluado solo en ingles, se esperan sesgos propios del corpus de ese idioma.
+- Riesgo de alucinacion: el modelo no genera texto libre ni afirmaciones, pero las probabilidades pueden estar mal calibradas fuera de la distribucion de las tareas de benchmark; conviene validar los umbrales por caso de uso.
+- Idioma: solo se declara ingles. El rendimiento en espanol u otros idiomas no esta evaluado ni soportado oficialmente.
+- Contexto: la longitud de contexto no esta publicada; el dato de 1.024 tokens corresponde al presupuesto de razonamiento (greedy), no al de entrada.
+- Parametros: el recuento de parametros figura como no verificado en la propia ficha de Hugging Face; no usar el tamano del repo (78,5 GB) como estimacion de VRAM.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo base es de Google; conviene revisar la licencia del modelo base google/gemma-4-26B-A4B-it antes de desplegar.
+- Servicio bf16: el autor indica que el cliente `decido` todavia no utiliza los pesos bf16; estos solo estan disponibles para servirlos uno mismo.
+- Rendimiento: 28 s por pregunta en CPU (documento de 1.000 tokens, 5 preguntas) limita su uso en tiempo real sin GPU.
+- Seguridad: el modelo trata el documento como datos no confiables y neutraliza tokens de control, pero no hay garantia formal frente a todas las formas de inyeccion de prompt.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/decido-ai/decido-1-max-26b-a4b
+- Documentacion y playground: https://getdecido.ai
+- Paquete PyPI: https://pypi.org/project/decido-ai/
+- Coleccion Decido 1: https://huggingface.co/collections/decido-ai/decido-1-6aed66fd09af05c057795ca8
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Colección Decido 1: https://huggingface.co/collections/decido-ai/decido-1-6aed66fd09af05c057795ca8
-- Documentación y playground: https://getdecido.ai
-- Paquete Python: https://pypi.org/project/decido-ai/
 - Decido-1: https://huggingface.co/decido-ai/decido-1-26b-a4b
+- Decido-1-Think: https://huggingface.co/decido-ai/decido-1-think-26b-a4b
 - Decido-1-Fast: https://huggingface.co/decido-ai/decido-1-fast-1.7b
 - Decido-1-Ultra: https://huggingface.co/decido-ai/decido-1-ultra-0.6b
-- Decido-1-Think: https://huggingface.co/decido-ai/decido-1-think-26b-a4b
-- Decido-1-XL: https://huggingface.co/decido-ai/decido-1-xl
 - Decido-Web 3: https://huggingface.co/decido-ai/decido-web-3
 - Decido-Web 3 Fast: https://huggingface.co/decido-ai/decido-web-3-fast
 - Decido-Vision v2: https://huggingface.co/decido-ai/decido-vision-v2

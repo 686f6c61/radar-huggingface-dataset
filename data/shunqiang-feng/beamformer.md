@@ -2,79 +2,96 @@
 
 ## Resumen
 
-BeamFormer es un conjunto de modelos ligeros en formato ONNX desarrollados por Shunqiang-Feng para la predicción del espectro de haz (beam spectrum) en comunicaciones inalámbricas milimétricas (mmWave). El modelo estima la potencia de señal en cada dirección a partir de un reducido número de medidas de haz, lo que permite reducir el coste de barrido y entrenamiento de haz en sistemas con arrays de antenas. Se trata de los modelos pequeños destinados a la demo que se ejecuta en el navegador, no de los modelos evaluados en el artículo asociado.
+BeamFormer es un conjunto de modelos ligeros en formato ONNX orientados a la gestion de haces en comunicaciones inalambricas de onda milimetrica (mmWave). En concreto, predicen el espectro de haz completo (la intensidad de senal en cada direccion) a partir de un pequeno numero de mediciones de haz, lo que permite reducir el coste de barrido y acelerar la seleccion de haz en sistemas MIMO masivos.
 
-El repositorio contiene cuatro variantes configuradas para distintos arrays de antenas (16×16 con 64 o 32 haces medidos, 8×8 con 64 haces, y un array circular de cuatro anillos con 64 antenas) y se publica bajo licencia MIT. El tamaño del repositorio es de aproximadamente 0,1 GB, con pesos almacenados en semiprecisión (fp16). La relevancia principal radica en que ofrece una implementación práctica y ejecutable en navegador para gestión de haz en mmWave, un problema crítico en 5G/6G.
+El modelo lo desarrolla Shunqiang-Feng y se publica bajo licencia MIT. Los ficheros disponibles en el repositorio son las variantes pequenas que ejecutan en el navegador dentro de la pagina de demostracion del proyecto, entrenadas con canales sinteticos generados durante el entrenamiento; el autor advierte de que no son los modelos evaluados en el articulo cientifico asociado (DOI 10.1145/3745756.3809229).
 
-## Especificaciones técnicas
+Su relevancia actual reside en que empaqueta una tarea de estimacion de canal/beamforming en artefactos ONNX de precision mixta (pesos en media precision) con metadatos JSON que describen geometria de antena, fases y ganancias de los haces, y direcciones de salida. El repositorio ocupa 1,8 GB e incluye cuatro configuraciones segun el array de antenas y el numero de haces medidos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para predicción de espectro de haz (tipo y capas no disponibles) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de regresión, no de lenguaje) |
-| Tipos de cuantización | pesos en semiprecisión (fp16); cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | no disponible (red neuronal en formato ONNX; no se detalla la topologia en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | pesos almacenados en media precision (FP16) en los ONNX; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (modelo de senal, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`NAME.onnx`) con metadatos en JSON (`NAME.json`) |
+
+Variantes incluidas en el repositorio:
+
+| Variante | Array de antenas | Haces medidos |
+|---|---|---|
+| `16x16-64` | 16×16, separacion de media longitud de onda | 64 |
+| `16x16-32` | 16×16, separacion de media longitud de onda | 32 |
+| `8x8-64` | 8×8 | 64 |
+| `rings-64` | 64 antenas dispuestas en cuatro anillos | 64 |
+
+Interfaz de entrada y salida: la entrada es `rss` con forma `[1, beams]` (potencia lineal dividida por su maximo) y la salida es `spectrum`, un valor relativo por direccion. El JSON auxiliar contiene las posiciones de las antenas en longitudes de onda (`array`), fase y ganancia de los haces a medir (`phase`, `gain`), y las direcciones de salida (`thetas`, `phis`, en grados, con `theta` variando mas rapido).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no está detallada en la información disponible. Los modelos reciben como entrada un vector `rss` de dimensión `[1, beams]` (potencia lineal normalizada por su máximo) y producen como salida un vector `spectrum` con un valor relativo por dirección. Cada variante se ha entrenado con canales sintéticos generados durante el entrenamiento para una geometría de array específica (16×16 con espaciado de media longitud de onda, 8×8, o 64 antenas en cuatro anillos).
+La model card no describe la arquitectura interna de la red (capas, tipo de bloque ni numero de parametros); solo indica que los modelos se distribuyen como grafos ONNX con pesos en media precision. Tampoco se detallan hiperparametros de entrenamiento, funcion de perdida, ni si se emplearon tecnicas de regularizacion o aumento de datos.
 
-No se dispone de datos sobre número de tokens, composición de datasets, ni sobre si hubo técnicas de ajuste como RLHF o DPO, ya que el modelo no es de lenguaje y el repositorio no detalla el proceso de entrenamiento más allá de la mención a canales sintéticos. Los ficheros JSON asociados proporcionan las posiciones de antena en longitudes de onda, fase y ganancia de los haces a medir, y las direcciones de salida (`thetas` y `phis`, en grados, con `theta` variando más rápido).
+En cuanto a datos, el autor senala que estos modelos pequenos se entrenaron con canales sinteticos generados durante el propio entrenamiento, y que no son los modelos evaluados en el articulo asociado. El conjunto de datos de ray-tracing en bruto, los datos de la demo y los ficheros de evaluacion de artefactos con los modelos del articulo se publican por separado en el dataset `Shunqiang-Feng/BeamFormer-Dataset`.
 
 ## Capacidades
 
-- Predicción del espectro de haz: estima la potencia relativa de señal en cada dirección a partir de un subconjunto de medidas de haz.
-- Gestión de haz en arrays concretos: 16×16 (con 64 o 32 haces medidos), 8×8 (64 haces) y array de 64 antenas en cuatro anillos (64 haces).
-- Ejecución en navegador mediante ONNX (por el formato y la finalidad descrita en la model card).
-- Integración con aplicaciones web mediante los ficheros ONNX y JSON asociados.
-- No es un modelo multimodal ni de lenguaje; no admite tool calling, agentes ni generación de texto.
+- Prediccion del espectro de haz: estima la potencia relativa de senal en un conjunto de direcciones (definidas por `thetas` y `phis` en el JSON) a partir de un numero reducido de mediciones de haz (`rss`).
+- Gestion de haces para mmWave: soporta configuraciones con arrays 16×16, arrays 8×8 y arrays circulares de 64 antenas en cuatro anillos.
+- Operacion con pocos haces medidos: variantes con 32 y 64 mediciones de entrada, lo que reduce el barrido respecto a medir todo el codigo de haz.
+- Inferencia ligera en navegador: los artefactos estan pensados para ejecutarse en la pagina de demostracion del proyecto (runtime ONNX en el cliente).
+- Metadatos embebidos en JSON: geometria de antenas en longitudes de onda, fases y ganancias de los haces y rejilla direccional de salida.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni multilingues: es un modelo numerico especifico de dominio.
 
 ## Casos de uso
 
-- Barrido de haz reducido en mmWave: permite infraestructura con menor coste de entrenamiento de haz al estimar todo el espectro a partir de pocas medidas.
-- Evaluación rápida en navegador: la demo web permite probar la reconstrucción del espectro con los modelos ONNX sin instalar dependencias.
-- Análisis académico y prototipado: útil para comparar esquemas de gestión de haz y reproducir resultados de gestión de haz en array 16×16, 8×8 o circular.
-- Diseño de sistemas 5G/6G: estimación de calidad de enlace y ajuste de dirección de haz con pocas medidas reales.
-- Integración en pipelines de simulación inalámbrica: el formato ONNX y los metadatos en JSON facilitan el uso con datos sintéticos de canal.
-- Formación e investigación: al ser código abierto y de tamaño reducido, sirve como base para experimentar con predicción de espectro en comunicaciones.
+- Demostracion interactiva en navegador: cargar el `.onnx` y el `.json` en la pagina del proyecto y mostrar en tiempo real el espectro de haz estimado tras introducir vectores `rss` de 32 o 64 mediciones, sin backend.
+- Seleccion rapida de haz en enlaces mmWave: medir un subconjunto de haces (32 o 64) y usar la salida `spectrum` para elegir la direccion de mayor potencia relativa, reduciendo el tiempo de barrido frente a explorar todo el codigo.
+- Alineacion inicial de haz en estaciones base con arrays 16×16: la variante `16x16-32` permite estimar el perfil angular completo con la mitad de mediciones que la `16x16-64`.
+- Escenarios con arrays compactos 8×8: la variante `8x8-64` cubre equipos de usuario o pequenas celdas con 64 antenas y 64 haces medidos.
+- Topologias circulares: `rings-64` modela 64 antenas repartidas en cuatro anillos, util para prototipos con geometrias no rectangulares.
+- Integracion en pipelines de investigacion: los ONNX se pueden cargar con ONNX Runtime (CPU o GPU) dentro de simuladores para evaluar politicas de beam management junto al dataset de ray-tracing.
+- Prototipado de clientes web de gestion de haz: el formato JSON con `array`, `phase`, `gain`, `thetas` y `phis` permite validar geometria y rejilla direccional antes de desplegar el modelo en un receptor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que estos modelos de navegador son pequenos, entrenados con canales sinteticos y no son los modelos evaluados en el articulo (DOI 10.1145/3745756.3809229); tampoco se aportan cifras de latencia, throughput ni precision.
 
 ## Requisitos de hardware
 
-- Repositorio de aproximadamente 0,1 GB, por lo que la inferencia es ligera y apta para CPU y para ejecución en navegador.
-- Ejecución en navegador mediante ONNX y los ficheros JSON asociados.
-- GPU recomendadas: no se requieren GPU para las variantes de navegador; datos de throughput y latencia no disponibles.
-- Cabe en GPUs de consumo (y en CPU) gracias al tamaño reducido del repositorio y a los pesos en fp16.
-- Opciones de despliegue: ONNX Runtime (también en navegador); no disponible información sobre vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- VRAM estimada: no disponible; no se publica el numero de parametros. El repositorio completo ocupa 1,8 GB e incluye cuatro variantes y sus JSON, por lo que cada variante individual es sustancialmente menor que ese tamano.
+- GPUs recomendadas: no disponibles. El formato ONNX permite ejecucion en CPU y en GPU mediante ONNX Runtime, pero no se documenta hardware de referencia.
+- GPU de consumo: no disponible; no hay datos para confirmar que quepa o no en GPUs de gama de consumo concretas.
+- Opciones de despliegue: ONNX Runtime (Python, C++ o Web) y navegador mediante el runtime ONNX de la pagina de demostracion. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BeamFormer (Shunqiang-Feng) | ONNX, 0,1 GB | Predicción de espectro de haz | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (prediccion de espectro de haz en mmWave en ONNX), por lo que la comparativa no esta disponible.
 
-No se identifican en la información disponible modelos comparables de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BeamFormer (16x16-64, 16x16-32, 8x8-64, rings-64) | no disponible | no aplica (modelo numerico) | no disponible | MIT | Hugging Face (`Shunqiang-Feng/BeamFormer`) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los modelos del repositorio son los modelos pequeños de la demo del navegador, no los modelos evaluados en el artículo; no representan los resultados publicados.
-- Están entrenados con canales sintéticos, por lo que su generalización a mediciones reales no está garantizada.
-- Cada variante está vinculada a una geometría de array específica (16×16 con 64 o 32 haces, 8×8, o cuatro anillos con 64 antenas) y no se supone extrapolación a otras configuraciones.
-- La entrada debe normalizarse: la potencia lineal se divide por su máximo antes de introducirse en el modelo.
-- Licencia MIT: permite uso comercial, con la obligación habitual de mantener el aviso de copyright y permisos.
-- Riesgo de alucinación: en este contexto, riesgo de estimaciones de espectro poco fiables cuando las medidas de entrada son escasas o el canal se aleja de las condiciones de entrenamiento.
-- No hay información sobre sesgos ni sobre idiomas, por no tratarse de un modelo de lenguaje.
+- Los modelos publicados no son los evaluados en el articulo: el autor indica que son las variantes pequenas de la demo y que se entrenaron con canales sinteticos generados durante el entrenamiento, por lo que su rendimiento en canales reales no esta acreditado.
+- No se publica la arquitectura ni el numero de parametros, lo que dificulta estimar coste, precision y requisitos de memoria.
+- Sin idiomas, contexto ni capacidades de texto: no es un modelo de lenguaje y no debe usarse para tareas de generacion o razonamiento.
+- Posible sensibilidad a la normalizacion de entrada: la entrada `rss` requiere estar expresada como potencia lineal dividida por su maximo; cualquier desviacion en el preprocesado altera la salida relativa `spectrum`.
+- Dependencia estricta de los metadatos JSON: fases, ganancias, posiciones de antena y rejilla direccional deben corresponder a la variante usada; un desajuste entre `.onnx` y `.json` invalida la prediccion.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones relevantes, pero no se ofrecen garantias sobre exactitud ni idoneidad en produccion.
+- Precision limitada por pesos en media precision: no se documenta el impacto en la exactitud de `spectrum` ni si existe una variante FP32 de referencia.
+- Uso en produccion: el autor no describe pruebas de robustez, calibracion ni evaluacion en entornos con interferencia o mobiliario, por lo que se recomienda validar con el dataset de ray-tracing antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Shunqiang-Feng/BeamFormer
-- Repositorio de código: https://github.com/Shunqiang-Feng/BeamFormer
-- Artículo: https://doi.org/10.1145/3745756.3809229
+- Dataset asociado: https://huggingface.co/datasets/Shunqiang-Feng/BeamFormer-Dataset
+- Codigo: https://github.com/Shunqiang-Feng/BeamFormer
+- Articulo (DOI): https://doi.org/10.1145/3745756.3809229

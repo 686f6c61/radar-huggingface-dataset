@@ -2,107 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-NoPE-Indexer es un conjunto de pesos de atención dispersa (sparse attention) publicado por LUOXIAO92 para el modelo multimodal Muse-Glimmer-1.5-30B, de Meta. No es un modelo completo, sino un indexador de 13 capas denominado NoPE-Indexer que se acopla sobre un backbone congelado de 30,5B de parámetros (39 capas locales SWA-2048) y un codificador visual ViT-G/14 de 1,8B, ambos sin modificar (ni LoRA ni ajuste fino).
+Muse-Glimmer-1.5-30B-NoPE-Indexer es un conjunto de pesos complementarios de atención dispersa (*sparse attention*) publicados por el usuario LUOXIAO92 para el modelo base Muse-Glimmer-1.5-30B de Meta. No se trata de un modelo independiente, sino de un *indexer* NoPE de 13 capas que se acopla al modelo base para habilitar inferencia con ventana de contexto de hasta 256k tokens en una única GPU de 32 GB, sin necesidad de reentrenar el modelo ni de cargar LoRA.
 
-El objetivo del proyecto es habilitar decodificación con presupuesto de contexto controlado (top-k de tokens) sobre contextos muy largos (hasta 256k) sin degradar el comportamiento en secuencias cortas: cuando `seq_len <= budget`, el mecanismo disperso no introduce deriva. Los pesos se transfieren en cero pasos de reentrenamiento (zero-shot) a modelos cuantizados en NVFP4 (vLLM) y GGUF v3 de la comunidad, pensados para ejecutarse en una única GPU de 32 GB.
+El problema que resuelve es el coste cuadrático de la atención completa en contextos largos: el indexer selecciona qué tokens atender mediante atención dispersa, reduciendo el tiempo hasta el primer token (TTFT) a 256k de 67,9 s a 26,6 s en vLLM con NVFP4 (2,55× más rápido) y de 88,7 s a 67,0 s en llama.cpp con CUDA nativo.
 
-Es relevante porque propone una alternativa práctica a la atención completa en contextos extensos: reduce el TTFT a 256k hasta 2,2× con NVFP4 en vLLM y mantiene una paridad estadística del 98,5–99,0% frente a atención completa BF16 en RULER (16k–128k), operando sobre un backbone 100% congelado.
+Es relevante ahora porque permite ejecutar un modelo multimodal de 30B con contexto extremo en hardware de consumo (RTX 5090 de 32 GB) mediante pesos que apenas añaden entre el 0,4 % y el 0,7 % al tamaño de un modelo cuantizado a 4 bits, y que se pueden fusionar en cualquier GGUF de la comunidad con un único comando. El repositorio ocupa 0,7 GB y los metadatos del Hub indican 69.043.520 parámetros en los pesos almacenados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Indexador de atencion dispersa NoPE de 13 capas sobre backbone congelado (39 capas SWA-2048 + ViT-G/14) |
-| Parametros totales | 13 capas NoPE-Indexer; backbone base de 30,5B y encoder visual ViT-G/14 de 1,8B congelados |
-| Parametros activos | No disponible (no se declara MoE) |
-| Longitud de contexto | Hasta 256k en las pruebas publicadas; SWA local de 2048 tokens por capa |
-| Tipos de cuantizacion | FP8 (safetensors), F16 (GGUF), Q8_0 (GGUF); se aplica sobre backbones NVFP4, IQ3_S, UD-Q4_K_XL, IQ4_XS, Q4_K_M, MXFP4 |
+| Arquitectura | Indexer NoPE de 13 capas para atención dispersa, acoplado a un transformer multimodal (image-text-to-text) de 30B |
+| Parámetros totales | 69.043.520 parámetros en los pesos del indexer (metadatos del Hub); el modelo base Muse-Glimmer-1.5-30B tiene 30B según su denominación |
+| Parámetros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | Hasta 256k tokens (262.144) con atención dispersa activada |
+| Tipos de cuantización | BF16 (maestro sin pérdida, RMSNorms en FP32), FP8 empaquetado, F16 GGUF (normas F32), Q8_0 GGUF (normas F32); el modelo base admite NVFP4, Q4_K_M, IQ3_S, UD-Q4_K_XL, IQ4_XS, MXFP4 |
 | Idiomas soportados | No disponible |
-| Licencia | MITNC-1.0 (MIT + NO CLAUDE License) |
-| Formato de pesos | safetensors (FP8) y GGUF v3 (F16 y Q8_0) |
+| Licencia | mitnc-1.0 (licencia personalizada, etiquetada como `other` en el Hub) |
+| Formato de pesos | safetensors (BF16 y FP8) y GGUF (F16 y Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El componente publicado es un indexador de 13 capas NoPE que se inserta en las capas globales NoPE del backbone (índices `[3, 7, ..., 51]`). Selecciona un subconjunto de tokens (top-k, con presupuesto por defecto de 4.096) para la atención de esas capas globales, mientras las 39 capas locales SWA-2048 permanecen sin cambios. El backbone de 30,5B y el encoder ViT-G/14 de 1,8B se mantienen estrictamente congelados: no se emplea LoRA ni se modifica ninguna otra capa.
+El componente principal es un indexer NoPE (*No Positional Encoding*) de 13 capas que implementa atención dispersa sobre el modelo base. Los pesos se distribuyen en cuatro ficheros: `nope_indexer_bf16.safetensors` (131,72 MiB, maestro sin compresión con RMSNorms en FP32), `nope_indexer_fp8.safetensors` (68,38 MiB, FP8 empaquetado), `nope_indexer_f16.gguf` (131,71 MiB) y `nope_indexer_q8_0.gguf` (69,99 MiB), además de un manifiesto JSON con metadatos de arquitectura y sumas SHA-256.
 
-La transferencia es zero-shot, con 0 pasos de reentrenamiento, y funciona tanto sobre modelos NVFP4 en vLLM como sobre GGUF v3 cuantizados por la comunidad. El mecanismo incluye un Background Summary con Online-LSE conmutable, que resume los tokens descartados por el indexador y puede activarse o desactivarse mediante configuración. La caché de índices es de 4 bits por vector (72 B/vec), con 58,5 MiB a 128k y 117,0 MiB a 256k en las 13 capas, mientras la caché KV principal permanece en BF16 sin modificar. Se ofrecen utilidades para combinar los pesos con backbones pre-cuantizados preservando los tensores base bit a bit.
+El mecanismo presupuesta un número fijo de tokens a atender por consulta (por defecto 4.096, configurable entre 1.024 y 4.096 y superior) y mantiene una caché de índices en INT4 de solo 58,5 MiB a 128k y 117,0 MiB a 256k, frente a los 1,70 y 3,33 GiB de la KV principal en BF16 (aproximadamente un 3,4 % adicional; cerca de un 6,8 % si la KV principal está en FP8/Q8_0). Existe además un modo experimental de resumen de fondo (*Background Summary*) que reserva un 12,5 % adicional de slots.
 
-No se detallan en la información disponible los datos de entrenamiento (número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO).
+No se dispone de información sobre el proceso de entrenamiento del indexer (número de tokens, composición del dataset, RLHF/DPO). El único dato relacionado con el entrenamiento es la afirmación de que el indexer se acopla sin *fine-tuning* del modelo base, lo que implica que sus pesos fueron entrenados por separado y no alteran los tensores originales del modelo base.
 
 ## Capacidades
 
-- Atención dispersa sobre contextos largos (hasta 256k) con presupuesto top-k configurable.
-- Compatibilidad multimodales: pipeline image-text-to-text heredado del backbone Muse-Glimmer-1.5-30B.
-- Paridad estadística frente a atención completa BF16 en tareas de aguja (RULER 16k–128k) y evaluaciones multimodal (MMMU Pro, ScreenSpot-Pro, MLCR 94.4k).
-- Background Summary conmutable para resumir tokens descartados mediante Online-LSE.
-- Zero-shot sobre backbones cuantizados (NVFP4 en vLLM y GGUF v3 de la comunidad), sin reentrenamiento.
-- Compatibilidad con vLLM V1 con CUDAGraph completo y con despliegue Docker con API compatible con OpenAI (`/v1/chat/completions`).
-- Utilidades de fusión e inyección en GGUF (stream-fuse con RAM de host inferior a 128 MiB) y exportación BF16/GGUF.
-- Modo sin deriva en secuencias cortas: si `seq_len <= budget`, no hay divergencia respecto a laatención completa.
-- Capacidad de tool calling no documentada explícitamente en la información disponible.
-- No se documentan capacidades de audio, voz ni thinking mode.
+- Inferencia con contexto largo de hasta 256k tokens mediante atención dispersa.
+- Modalidad imagen-texto a texto: el pipeline del Hub es `image-text-to-text` y el despliegue en vLLM habilita visión y texto.
+- Fusión en GGUF pre-cuantizados sin recuantización: copia bit a bit de los tensores base con menos de 128 MiB de RAM.
+- Compatibilidad con los cuantizados GSQ-RCO-IQ3_S, UD-Q4_K_XL, IQ4_XS, Q4_K_M y MXFP4 de la comunidad, incluidos ficheros multi-shard.
+- Despliegue en vLLM con API compatible con OpenAI y checkpoint NVFP4 de Meta mediante Docker.
+- Despliegue en llama.cpp con parche CUDA propio y carga de contexto de 262.144 tokens.
+- Presupuesto de atención configurable (por defecto 4k, extremo de 1k) y modo experimental de resumen de fondo.
+- Soporte de tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente con documentos largos: con hasta 256k tokens de contexto y un presupuesto disperso de 4k, el modelo puede mantener el historial completo de conversaciones multi-turno e incorporar manuales extensos sin reducir el contexto activo.
-- Análisis de repositorios de código e incidencias: el indexador selecciona pasajes relevantes de ficheros grandes mientras las 39 capas SWA-2048 mantienen el detalle local, útil en búsqueda de fallos en codebases de decenas de miles de tokens.
-- Evaluación de documentación legal o científica: la paridad estadística del 98,5–99,0% frente a atención completa BF16 permite procesar contratos o papers extensos en una sola pasada sin perder precisión.
-- Búsqueda multimodal de aguja en imágenes y texto: el pipeline image-text-to-text junto a las evaluaciones en MMMU Pro y ScreenSpot-Pro lo hace adecuado para aplicaciones sobre capturas y documentos escaneados.
-- Verificación de cumplimiento de normas extensas: el Background Summary conmutable permite equilibrar memoria y cobertura de contexto según la tolerancia a olvidos en cada caso.
-- Despliegue en una única GPU de 32 GB: la combinación de backbone NVFP4 o GGUF Q4_K_M con el indexador permite servir contextos de 256k con 21,66 GiB de VRAM pico en GGUF Q4_K_M, lo que encaja en estaciones de trabajo con RTX 5090 o A6000-class.
-- Prototipado rápido de agentes de contexto largo: el repositorio ofrece contenedor Docker con API compatible con OpenAI y scripts de verificación (needle test y multimodal test) para validar despliegue en minutos.
+- Análisis de documentos extensos: informes, expedientes o código fuente de más de 200k tokens procesados en una sola pasada; el presupuesto de 4.096 tokens atendidos por consulta evita el coste cuadrático de la atención completa y mantiene el TTFT en torno a 26,6 s a 256k en una RTX 5090.
+- Asistentes sobre bases de código grandes: el indexer se fusiona en un GGUF Q4_K_M o IQ3_S ya cuantizado y se sirve con `llama-server` en una GPU de 32 GB (22,07 GiB de VRAM máxima con presupuesto de 4.096), lo que permite consultas sobre repositorios completos sin servidor de clase centro de datos.
+- Procesamiento multimodal de imágenes con texto largo: al tratarse de un pipeline image-text-to-text, los documentos escaneados o capturas acompañados de transcripciones extensas pueden evaluarse en una única ventana de 256k con visión habilitada en el contenedor Docker de vLLM.
+- Servicio de chat multi-turno de larga duración: el aumento del 15,8 % en throughput con 4 peticiones concurrentes a 64k (de 225,0 a 260,6 tok/s en vLLM) lo hace adecuado para sesiones concurrentes sobre historiales extensos.
+- Despliegue en frontend con protocolo OpenAI: el contenedor de vLLM expone la API compatible con OpenAI y el script `verify_openai_api.py` comprueba la aguja (*needle test*) a contexto largo y la multimodalidad, lo que permite integrarlo como backend de aplicaciones existentes.
+- Evaluación comparativa de cuantizados: la posibilidad de inyectar el indexer en diferentes cuantizados y verificar el histograma con `verify-gguf` permite medir la degradación de calidad de cada cuantización bajo el mismo mecanismo de atención dispersa.
+- Inferencia de bajo presupuesto con el modo extremo de 1k: reduce el TTFT a 256k hasta 25,7 s (2,64×) en vLLM y 63,1 s (1,41×) en llama.cpp, útil cuando prima la latencia sobre la cobertura completa del contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible. Sí se aportan métricas comparativas de latencia y paridad en contextos largos:
+Los datos publicados por el autor miden velocidad, no calidad. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible; el autor afirma que con el presupuesto por defecto de 4.096 se mantiene la calidad sin truncar del modelo base con atención completa en BF16, pero no se aportan cifras que lo respalden.
 
-| Escenario | Metrica | Resultado |
-|---|---|---|
-| vLLM V1 + FULL CUDAGraph (NVFP4, 1×32 GB), TTFT a 256k | Presupuesto 4k (default) | 33,8 ± 0,08 s frente a 65,9 ± 0,10 s de base (1,95×) |
-| Idem | Presupuesto 4k, BG OFF | 30,9 ± 0,06 s (2,13×) |
-| Idem | Presupuesto 1k, BG OFF | 29,9 ± 0,13 s (2,20×) |
-| Idem | Decode TPS a 256k | 58,3 → 63,8–64,8 tok/s (+9,4% a +11,1%) |
-| GGUF Q4_K_M + INT4 Index Cache (pico 21,66 GiB VRAM a 256k) | TTFT a 256k | 77,8–79,5 s frente a 107,2 ± 0,06 s de base (1,35×–1,38×) |
-| Idem | Decode TPS a 256k | 49,1 → 51,8–52,2 tok/s (+5,5% a +6,3%) |
-| RULER 16k–128k (presupuesto 4.096, compresión 32× a 128k) | Paridad con BF16 full attention | 99,0 ± 0,8% (NVFP4); 98,5 ± 1,1% (GGUF Q4_K_M); 99,4 ± 0,6% (BG OFF) |
-| Caché de índices 4 bits (72 B/vec) | Memoria | 58,5 MiB a 128k; 117,0 MiB a 256k |
-| MLCR 94.4k, MMMU Pro, ScreenSpot-Pro | Paridad con BF16 full attention | Dentro de ±1–1,5σ (no se detallan cifras por tarea) |
+| Métrica (1× RTX 5090 de 32 GB, ±1σ) | Sin indexer | Con NoPE-Indexer | Mejora |
+|---|---|---|---|
+| TTFT a 256k, vLLM NVFP4, presupuesto 4k | 67,9 s | 26,6 s | 2,55× |
+| TTFT a 256k, vLLM NVFP4, presupuesto 1k | 67,9 s | 25,7 s | 2,64× |
+| TTFT a 256k, llama.cpp GGUF Q4_K_M, presupuesto 4k | 88,7 s | 67,0 s | 1,32× |
+| TTFT a 256k, llama.cpp GGUF Q4_K_M, presupuesto 1k | 88,7 s | 63,1 s | 1,41× |
+| Decode a 256k, 1 flujo, vLLM | 56,6 tok/s | 64,5 tok/s | +13,9 % |
+| Decode a 256k, 1 flujo, vLLM, presupuesto 1k | 56,6 tok/s | 64,5-65,3 tok/s | +15,3 % |
+| Throughput a 64k, 4 concurrentes, vLLM | 225,0 tok/s | 260,6 tok/s | +15,8 % |
+| Decode a 256k, llama.cpp | 61,9 tok/s | 64,5-65,3 tok/s | +4,3 % a +5,6 % |
+| VRAM máxima, llama.cpp Q4_K_M a 256k | No disponible | 22,07 GiB | No disponible |
+
+| Sobrecarga de recursos | Valor |
+|---|---|
+| Caché de índices INT4 a 128k | 58,5 MiB (frente a 1,70 GiB de KV principal BF16) |
+| Caché de índices INT4 a 256k | 117,0 MiB (frente a 3,33 GiB de KV principal BF16) |
+| Sobrecarga relativa sobre KV BF16 | 3,4 % (aproximadamente 6,8 % frente a KV FP8/Q8_0) |
+| Peso añadido al modelo de 30B en 4 bits | 0,4 %-0,7 % |
 
 ## Requisitos de hardware
 
-- VRAM: 21,66 GiB en el pico a 256k con GGUF Q4_K_M + INT4 Index Cache. El despliegue de referencia en vLLM usa NVFP4 sobre una sola GPU de 32 GB.
-- GPUs recomendadas: una GPU de 32 GB para NVFP4 en vLLM; arquitecturas Blackwell habilitadas para NVFP4. Con GGUF Q4_K_M cabe en GPUs de 24 GB respetando el pico declarado de 21,66 GiB, aunque el margen es ajustado.
-- Cabe en GPU de consumo: sí, en modelos de 24–32 GB con contexto largo; no se especifican modelos concretos como RTX 4090 o RTX 5090 en la información disponible.
-- Opciones de despliegue: vLLM V1 con CUDAGraph completo mediante Docker Compose; llama.cpp/GGUF v3 mediante fusion con `inject-gguf`; exportación BF16 (`merge-bf16`) y GGUF (`export-gguf`) para otros runtimes.
-- Memoria de host para la fusión GGUF: menos de 128 MiB con preservación tensorial bit a bit.
-- Latencia y throughput: TTFT de 29,9–33,8 s y decode de 63,8–64,8 tok/s a 256k en NVFP4; TTFT de 77,8–79,5 s y decode de 51,8–52,2 tok/s a 256k en GGUF Q4_K_M.
-- Parámetros de configuración relevantes: `MUSE_SPARSE_BUDGET` (p. ej., 1024 o 4096) y `MUSE_SPARSE_BACKGROUND_SUMMARY` (0/1).
+- VRAM: el caso de referencia es una única GPU de 32 GB (RTX 5090). Con GGUF Q4_K_M y contexto de 256k en llama.cpp, el pico medido es de 22,07 GiB, lo que deja margen pero encaja con dificultad en GPUs de 24 GB.
+- Pesos del indexer en aislamiento: entre 68,38 MiB (FP8) y 131,72 MiB (BF16), con independencia del modelo base.
+- Caché KV: 1,70 GiB a 128k y 3,33 GiB a 256k en BF16 para la KV principal, más 58,5 y 117,0 MiB respectivamente de caché de índices INT4.
+- GPU recomendadas: RTX 5090 de 32 GB para el caso de referencia; H100, A100 o GPUs profesionales de 40-80 GB para contextos de 256k con cuantizaciones menos agresivas o mayor concurrencia. El soporte NVFP4 requiere GPUs con ese formato disponible. No se indica compatibilidad con GPUs de consumo de 16-24 GB.
+- Opciones de despliegue: vLLM con checkpoint NVFP4 del modelo base mediante Docker Compose (visión y texto habilitados, variables `MUSE_SPARSE_BUDGET`, `MUSE_SPARSE_BACKGROUND_SUMMARY`, `MUSE_SPARSE_BG_BUDGET_RATIO`); llama.cpp con parche CUDA propio (`llama_cpp/apply_and_build_cuda.sh`, variable `LLAMA_NOPE_INDEXER_TOPK`); scripts propios `inject-gguf`, `merge-bf16`, `export-gguf` y `verify-gguf` del repositorio de GitHub.
+- Latencia y throughput: ver la tabla de benchmarks. A 256k, TTFT de 26,6 s en vLLM y 67,0 s en llama.cpp con presupuesto de 4.096; decode de 64,5 tok/s en vLLM a 256k y 260,6 tok/s con 4 concurrentes a 64k.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Mecanismo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NoPE-Indexer (este) | Indexador de 13 capas; backbone 30,5B + ViT-G/14 1,8B congelados | Hasta 256k probados | Atención dispersa con top-k sobre capas NoPE | MITNC-1.0 | Hugging Face + repo GitHub |
-| Muse-Glimmer-1.5-30B (base) | 30,5B + ViT-G/14 1,8B | Hasta 256k por la configuración SWA + capas NoPE | Atención completa/SWA-2048 | No disponible | Según el autor original (Meta) |
-| Backbone equivalente en NVFP4 | 30,5B | Hasta 256k | Atención estándar | No disponible | Cuantizaciones comunitarias |
-| Backbones GGUF Q4_K_M / IQ3_S / UD-Q4_K_XL de la comunidad | 30,5B | Hasta 256k | Atención estándar | No disponible | Repositorios comunitarios |
-
-No hay datos de benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan comparar el indexador con otros modelos de la misma categoría; la única comparación disponible es la paridad frente a atención completa BF16 en la familia RULER y en tareas multimodales.
+No hay información disponible sobre modelos comparables en la documentación proporcionada. Los datos permitidos para comparar serían, en todo caso, el coste de la atención completa en BF16 del mismo modelo base: 67,9 s de TTFT a 256k (vLLM NVFP4) y 88,7 s (llama.cpp Q4_K_M), frente a 26,6 s y 67,0 s con el indexer. La licencia del modelo base Muse-Glimmer-1.5-30B no está indicada en la información disponible, mientras que el indexer se publica bajo mitnc-1.0.
 
 ## Limitaciones y advertencias
 
-- Es un complemento, no un modelo autónomo: requiere el backbone Muse-Glimmer-1.5-30B y herramientas del repositorio GitHub para su uso.
-- Sin datos de idiomas: no se especifican los idiomas soportados ni la calidad multilingüe.
-- Licencia MITNC-1.0: la cláusula NO CLAUDE añade una restricción adicional al uso con herramientas de Anthropic; conviene revisar `LICENSE` antes de integrarlo en productos comerciales o en pipelines automatizados.
-- No se documentan datos de entrenamiento (tokens, composición, alineamiento), lo que impide evaluar sesgos, calidad del dataset y comportamiento en dominios específicos.
-- El presupuesto top-k introduce un compromiso: presupuestos muy bajos (1k) reducen el TTFT, pero pueden descartar información relevante en contextos con múltiples agujas simultáneas; el Background Summary y su modo OFF modifican la cobertura.
-- Las cifras de VRAM pico (21,66 GiB a 256k) dejan poco margen en GPUs de 24 GB: la calidad de la fusión GGUF y la versión del runtime influyen en el rendimiento real.
-- Riesgo de alucinación: no se publican evaluaciones de alucinación ni de calibración; el modelo hereda el comportamiento de su backbone.
-- La paridad frente a atención completa BF16 se expresa con intervalos ±1–1,5σ; en cargas muy largas o búsquedas de múltiples agujas puede no ser exacta.
-- No se detallan requisitos de compatibilidad de versiones de vLLM, CUDA o llama.cpp, lo que puede afectar a la reproducibilidad.
+- No es un modelo completo: requiere el modelo base Muse-Glimmer-1.5-30B y los scripts de fusión o parcheo del repositorio de GitHub; no hay pesos autónomos.
+- La licencia mitnc-1.0 es personalizada y el Hub la etiqueta como `other`. No se han detallado sus condiciones en la información disponible, por lo que hay que revisar el fichero LICENSE antes de cualquier uso comercial.
+- El modelo base es de Meta y su licencia tampoco aparece en la información disponible; el uso comercial del conjunto fusionado depende de ambas licencias.
+- El indexer reduce la atención a un presupuesto fijo de tokens (por defecto 4.096, 1.024 en modo extremo). No se aportan mediciones de calidad que cuantifiquen la pérdida por truncar la atención a esos presupuestos.
+- El modo de resumen de fondo (*Background Summary*) está marcado como experimental.
+- El soporte en llama.cpp requiere aplicar un parche CUDA y compilar; no funciona con un paquete estándar sin modificar.
+- NVFP4 solo está disponible para el despliegue en vLLM con el checkpoint del modelo base; el GGUF fusionado usa las cuantizaciones indicadas (Q8_0, F16, etc.).
+- Riesgo de alucinación, sesgos y cobertura de idiomas: no disponible en la información proporcionada.
+- Repositorio poco validado: 346 descargas y 1 like en el momento de la consulta, creado el 28 de diciembre de 2026 y actualizado el 30 de diciembre de 2026; conviene verificar la integridad con el manifiesto SHA-256 antes de usarlo en producción.
+- El tamaño del repo (0,7 GB) no corresponde a un modelo de 30B completo: solo contiene los pesos del indexer y las herramientas auxiliares.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LUOXIAO92/Muse-Glimmer-1.5-30B-NoPE-Indexer
-- Repositorio GitHub (runtime, Docker serving, herramientas GGUF): https://github.com/LUOXIAO92/Muse-Glimmer-1.5-30B-sparse-attention
-- Licencia: `LICENSE` en el repositorio y en el modelo (MITNC-1.0)
+- Repositorio de GitHub (runtime, Docker, parche de llama.cpp y herramientas GGUF): https://github.com/LUOXIAO92/Muse-Glimmer-1.5-30B-sparse-attention
+- Ficheros de pesos: `nope_indexer_bf16.safetensors`, `nope_indexer_fp8.safetensors`, `nope_indexer_f16.gguf`, `nope_indexer_q8_0.gguf`, `nope_indexer_manifest.json`
+- Licencia: fichero LICENSE del repositorio de Hugging Face (licencia mitnc-1.0)
+- Artículos, papers y demos adicionales: no disponibles

@@ -2,101 +2,106 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-DX-M1 es un paquete de pesos cuantizados en INT8 del modelo Nanbeige4.3-3B, preparado por Xylolabs para ejecutarse sobre aceleradores NPU DEEPX DX-M1 mediante el formato DXNN v9 y la librería dxrt. El modelo base, de 3.000 millones de parámetros, emplea una arquitectura de transformer con capas recurrentes: 22 capas únicas que se ejecutan dos veces (44 capas efectivas) y una cabeza LM no atada (untied) dividida en 21 fragmentos.
+Nanbeige4.3-3B-DX-M1 (denominado `Nanbeige4.3-3B-DEEPX` en su model card) es un empaquetado en INT8 de tipo DXNN v9 del modelo base Nanbeige/Nanbeige4.3-3B, publicado por Xylolabs. Su objetivo es ejecutar el modelo íntegramente en NPUs DEEPX DX-M1 mediante el runtime dx-open-runtime. El empaquetado incluye tanto las capas del Transformer como la LM-head repartida en 21 shards sin atar, de forma que toda la inferencia se realiza en el acelerador.
 
-El paquete resuelve un problema de despliegue en el borde: habilitar un LLM conversacional de 3B en una tarjeta NPU M.2 de bajo consumo con 3,421 GiB de memoria residente, completamente fuera de la CPU y sin depender de GPUs. Es relevante porque incluye mediciones reproducibles de fidelidad frente a FP32 (KL de 0,01291 y top-1 del 95,30 % en WikiText-2) y de velocidad (4,28 tokens por segundo con 233,49 ms por token).
+El modelo base emplea una arquitectura de tipo looped transformer: 22 capas únicas que se ejecutan dos veces, lo que da lugar a 44 capas efectivas. El repositorio ocupa 4,7 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo original. No se dispone de información sobre longitud de contexto nativa del modelo base en la documentación consultada; el ejemplo de ejecución del runtime utiliza `--ctx 1024`.
 
-La ficha del repositorio no documenta la longitud de contexto nativa del modelo base ni los idiomas soportados; la ventana citada en el ejemplo de ejecución es de 1.024 tokens.
+Su relevancia radica en ser una cuantización INT8 orientada específicamente a NPUs de borde (edge NPU), con métricas de fidelidad frente a FP32 publicadas por el autor y soporte de un runtime en C++20 con OpenMP. Es un proyecto comunitario independiente, no afiliado a DEEPX Co., Ltd.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas recurrentes (looped transformer): 22 capas únicas ejecutadas 2 veces, 44 capas efectivas; cabeza LM untied en 21 fragmentos |
-| Parámetros totales | 3B (según el modelo base Nanbeige4.3-3B) |
-| Parámetros activos | No disponible (no es MoE, según la información disponible) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de ejecución usa --ctx 1024 |
-| Tipos de cuantización | INT8 (formato DXNN v9) |
+| Arquitectura | Looped transformer: 22 capas únicas ejecutadas 2 veces (44 capas efectivas) |
+| Parametros totales | No disponible (modelo base de 3B, sin desglose publicado) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de ejecución usa `--ctx 1024` |
+| Tipos de cuantizacion | INT8 (formato DXNN v9) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | Paquete propietario DXNN v9: directorios pack/ (tokenizer.json) y graphs/ (grafos compilados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | DXNN v9 (pack y grafos para dx-open-runtime); no safetensors ni GGUF |
+| Libreria | dxrt |
+| Tamano del repositorio | 4,7 GB |
+| Modelo base | Nanbeige/Nanbeige4.3-3B (revision `2840e39d4ab7`) |
+| Hardware objetivo | DEEPX DX-M1 (NPU de borde) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B es un transformer de 3B parámetros con dos rasgos estructurales destacados: capas recurrentes (las mismas 22 capas se aplican dos veces, dando 44 pasos efectivos) y una cabeza LM sin atar (untied) repartida en 21 fragmentos para caber en la NPU. La cuantización a INT8 se realizó por Xylolabs y se compila a grafos DXNN v9 que incluyen tanto las capas del transformer como la cabeza de salida, de modo que todo el cálculo ocurre dentro de la NPU sin reenviar activaciones al host excepto el muestreo y la gestión de tokens.
+El modelo hereda la arquitectura de tipo looped transformer del Nanbeige4.3-3B: 22 capas de Transformer únicas que se aplican dos veces en secuencia, lo que produce 44 capas efectivas y, según la model card, 21 shards de LM-head no atados que se ejecutan también en la NPU. Xylolabs no ha publicado información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos no están disponibles en la documentación consultada.
 
-No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación consultada. El repositorio incluye enlaces a BENCHMARKS.md con ablaciones y referencias a GGUF como línea base, que no se han podido consultar directamente en esta ficha.
+La innovación técnica del pack es la cuantización INT8 en formato DXNN v9, diseñada para ejecutar todos los componentes (capas y LM-head) en el DX-M1. El autor publica métricas de fidelidad frente a FP32: KL de 0,01291 y top-1 del 95,30 % en WikiText-2 (4.088 filas), y KL de 0,00674 y top-1 del 94,94 % en una evaluación de chat de 8 prompts (494 filas). En una prueba de 33 elementos con respuestas greedy y modo thinking activado, el modelo acierta 31/33 frente a 32/33 del BF16. No se mencionan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo greedy sobre el NPU DX-M1.
-- Modo de razonamiento ("thinking on") a través del chat template del modelo base: la prueba de 33 preguntas con razonamiento activado acierta 31/33 respuestas, frente a 32/33 en BF16.
-- Chat multi-turno si se aplica la plantilla de chat del modelo base antes de la tokenización.
-- Codificación con tokenizer.json incluido en el paquete (compatible con la librería `tokenizers<1`).
-- No se documentan capacidades de tool calling, agentes, visión o audio en la información disponible.
-- Multilingüismo: no disponible en la model card.
+- Generación de texto autoregresiva sobre el runtime dx-open-runtime.
+- Modo thinking: la model card menciona una comprobación con "thinking on", lo que indica soporte de etiquetas think.
+- Conversación con plantilla de chat: la model card indica que, para respuestas de chat, debe aplicarse la plantilla de chat del modelo antes de codificar los tokens.
+- Ejecución íntegra en NPU DX-M1, incluidas las 44 capas efectivas y la LM-head repartida en 21 shards.
+- Tokenización mediante `pack/tokenizer.json`.
+- No se documentan capacidades de tool calling, uso de agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Despliegue en dispositivos de borde con NPU DEEPX DX-M1: el paquete y el runtime dx_open_rt permiten ejecutar un LLM de 3B en una tarjeta M.2 PCIe Gen3 x4 con 3,421 GiB de memoria residente, sin GPU ni CPU dedicada al cómputo.
-- Asistentes integrados en hardware industrial o embebido: aplicaciones de control de planta donde el modelo responde a consultas de operador con la ventana de 1.024 tokens del ejemplo, evitando servicios en la nube.
-- Evaluación de cuantización INT8 sobre NPU: el repositorio aporta métricas de KL y top-1 frente a FP32 (WikiText-2 y chateo) que permiten medir la degradación introducida por la cuantización en el dispositivo destino.
-- Prototipos de preguntas y respuestas en local: el modo de razonamiento obtiene 31/33 aciertos en la prueba de respuestas greedy, adecuado para tareas cortas de razonamiento con verificación posterior.
-- Integración en pipelines CI/CD de compilación de grafos DXNN: el ejemplo de build g++ con dx_open_rt y el cargador de packs sirven de plantilla para validar conversiones de otros modelos del zoo.
-- Investigación en transformers recurrentes: el paquete ejecuta de forma observable el bucle de 2x22 capas, útil para comparar latencia y calidad del patrón recurrente frente a modelos densos equivalentes.
-- Despliegue en entornos con restricciones de temperatura o consumo: al residir toda la inferencia en la NPU, la CPU host (Ryzen 5 9600X en el benchmark) solo gestiona la orquestación.
+- Despliegue en dispositivos de borde con NPU DX-M1: el pack está pensado para ejecutar el modelo localmente en hardware DEEPX sin GPU, lo que permite prototipos de inferencia en dispositivos embebidos o appliances con una tarjeta M.2 DX-M1.
+- Evaluación de cuantización INT8 frente a FP32: las métricas de KL y top-1 publicadas permiten comparar la fidelidad del pack con el modelo original en tareas de lenguaje y chat, útil para decidir si la pérdida de precisión es aceptable.
+- Integración en pipelines C++ propios: el runtime se compila con g++ (C++20, `-march=native`, `-fopenmp`) y se controla por línea de comandos con `--pack`, `--graphs`, `--ctx`, `--max-new` y `--output`, lo que facilita su inclusión en sistemas existentes.
+- Generación de texto en modo batch offline: la interfaz basada en ficheros de IDs (`prompt.ids`) y directorio de salida permite procesar prompts por lotes sin servidor HTTP.
+- Prototipado de asistentes conversacionales locales: con la plantilla de chat aplicada y modo thinking, el modelo puede sostener conversaciones de una sola pasada en contextos de hasta 1024 tokens (valor del ejemplo de ejecución).
+- Investigación en arquitecturas looped transformer: al exponer 44 capas efectivas a partir de 22 capas únicas, el pack sirve como banco de pruebas para estudiar el comportamiento de las capas reutilizadas en hardware de borde.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en una tarjeta DEEPX DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6, host Ryzen 5 9600X) con `dxm1_new_rt` sobre `dxm1-open 3.0.0`, prompt de 128 tokens y 128 tokens greedy, mediana de 10 ejecuciones.
+Mediciones publicadas por el autor en una tarjeta DEEPX DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6, host Ryzen 5 9600X) con `dxm1_new_rt` sobre `dxm1-open 3.0.0`, prompt de 128 tokens y 128 tokens de salida greedy (mediana de 10 ejecuciones):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---:|
 | Memoria residente en DX-M1 | 3,421 GiB |
-| Velocidad de decodificación (44 capas efectivas) | 4,28 tokens/s (233,49 ms TPOT) |
-| KL / top-1 en WikiText-2 frente a FP32 (4.088 filas) | 0,01291 / 95,30 % |
-| KL / top-1 en chateo de 8 prompts frente a FP32 (494 filas) | 0,00674 / 94,94 % |
-| Verificación greedy de 33 preguntas (think activado) | 31/33 (BF16: 32/33) |
+| Velocidad de decodificacion (44 capas efectivas) | 4,28 tokens/s (233,49 ms TPOT) |
+| WikiText-2 KL / top-1 vs FP32 (4.088 filas) | 0,01291 / 95,30 % |
+| Chat de 8 prompts KL / top-1 vs FP32 (494 filas) | 0,00674 / 94,94 % |
+| Comprobacion de respuestas greedy (33 items, thinking on) | 31/33 (BF16: 32/33) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: tarjeta NPU DEEPX DX-M1 en formato M.2 con enlace PCIe Gen3 x4; memoria residente del modelo 3,421 GiB.
-- No requiere GPU; el cómputo del transformer y de la cabeza LM se ejecuta íntegramente en la NPU.
-- Host de referencia en las mediciones: Ryzen 5 9600X con firmware 2.7.6 y runtime `dxm1-open 3.0.0`.
-- Despliegue: runtime C++ personalizado (`src/dxm1_new_rt.cpp` compilado contra `dx-open-runtime`, checkout `cpp-runtime-3.2.2`) con g++ -O3, C++20 y OpenMP; carga de grafos y pack mediante los flags `--pack`, `--graphs`, `--ctx`, `--max-new`, `--output` e `--ids`.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este paquete; los GGUF se mencionan únicamente como línea base de comparación en BENCHMARKS.md.
-- Latencia y rendimiento observados: 4,28 tokens/s y 233,49 ms por token con 128 tokens de entrada y salida.
+- Memoria residente en DX-M1: 3,421 GiB según la medición del autor.
+- Hardware objetivo: NPU DEEPX DX-M1 en tarjeta M.2 (PCIe Gen3 x4), con firmware 2.7.6 probado.
+- Host de prueba: Ryzen 5 9600X.
+- GPU: no aplica; el pack está orientado a NPU DX-M1, no a GPU NVIDIA o AMD.
+- Compatibilidad con GPU de consumo: no disponible (el formato DXNN v9 y el runtime dx-open-runtime no soportan, según la documentación, ejecución en GPU).
+- Opciones de despliegue: runtime propio `dx-open-runtime` (rama `cpp-runtime-3.2.2`) con el ejecutable `dxm1_new_rt` compilado contra `src/dxm1_new_rt.cpp`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 233,49 ms por token (TPOT) y 4,28 tokens/s en decodificación con 44 capas efectivas, medidos con prompt y salida de 128 tokens.
+- Dependencias de software: `uv` (0.14.0 en el ejemplo), `huggingface-hub`, `tokenizers<1` y un compilador g++ con OpenMP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / destino | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-DX-M1 | 3B | No disponible (ejemplo: 1.024) | DXNN v9 INT8 para NPU DX-M1 | Apache 2.0 | Hugging Face (Xylolabs) |
-| Nanbeige4.3-3B (base) | 3B | No disponible | Safetensors en BF16/FP32 (inferido del benchmark) | Apache 2.0 | Hugging Face (Nanbeige) |
-| GGUF de referencia | 3B | No disponible | GGUF cuantizado para CPU/GPU | Apache 2.0 (heredada) | Citado en BENCHMARKS.md, no verificado |
+| Modelo | Parametros | Arquitectura | Contexto | Formato | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|---|
+| Nanbeige4.3-3B-DX-M1 (este) | 3B base, 44 capas efectivas | Looped transformer, INT8 DXNN v9 | No disponible (ejemplo con 1024) | DXNN v9 | Apache 2.0 | NPU DEEPX DX-M1 |
+| Nanbeige/Nanbeige4.3-3B | 3B | Looped transformer (22 capas únicas) | No disponible | Pesos originales del modelo base | Apache 2.0 | GPU/CPU genéricos |
+| Cuantizaciones GGUF del modelo base | 3B | Looped transformer | No disponible | GGUF | Apache 2.0 | CPU/GPU con llama.cpp |
 
-No se dispone de datos suficientes para comparar rendimiento frente a alternativas de 3B de otros autores (no disponible).
+Nota: la model card menciona "Full timings, ablations, and GGUF baselines" en BENCHMARKS.md, pero no se han incluido los datos de esas comparaciones en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El paquete solo se ejecuta en NPU DEEPX DX-M1 con firmware y runtime específicos (dx-open-runtime cpp-runtime-3.2.2); no es portable a GPU, CPU o Apple Silicon sin reconvertir los pesos.
-- La cuantización INT8 introduce una degradación medida pero real: 31/33 frente a 32/33 en la verificación greedy con razonamiento activado, y un top-1 del 95,30 % en WikiText-2 frente a FP32.
-- La model card no informa sobre idiomas soportados, sesgos ni tasas de alucinación del modelo base; se recomienda evaluar el modelo base antes de adoptar el paquete en producción.
-- La ventana de contexto del ejemplo es de 1.024 tokens; si el modelo base admite más, no se documenta en este repositorio.
-- El uso comercial está permitido por Apache 2.0, incluida la redistribución, siempre que se respete el aviso de licencia y las marcas de terceros (DEEPX y DX-M1 son marcas de DEEPX Co., Ltd.).
-- El proyecto es independiente y no está afiliado ni patrocinado por DEEPX; el rendimiento depende del firmware de la NPU y de la versión del runtime.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y se actualizó por última vez el 22 de diciembre de 2026; el soporte de la comunidad es mínimo.
-- Requiere `pip install 'tokenizers<1'` para la tokenización descrita y aplicar manualmente la plantilla de chat del modelo base para conversaciones.
+- Dependencia de hardware propietario: el pack solo se ejecuta en NPU DEEPX DX-M1 mediante dx-open-runtime; no se documenta soporte para GPU, CPU ni otras NPUs.
+- Fidelidad inferior al BF16 en tareas de razonamiento: 31/33 frente a 32/33 en la comprobación greedy con thinking on, lo que indica una pérdida medible aunque pequeña.
+- Contexto de ejemplo limitado a 1024 tokens en el comando de arranque; no se especifica la longitud de contexto máxima soportada por el pack.
+- Sin información sobre idiomas soportados ni sobre sesgos del modelo base.
+- Riesgo de alucinación no evaluado en la documentación consultada; los benchmarks publicados miden fidelidad de cuantización, no calidad intrínseca del modelo.
+- Licencia Apache 2.0 heredada del modelo base, con NOTICE adicional; verificar el NOTICE antes de uso comercial.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; "DEEPX" y "DX-M1" son marcas de DEEPX.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica poca validación externa.
+- Requiere aplicar la plantilla de chat del modelo para respuestas conversacionales; no hacerlo degrada la calidad de la salida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-DX-M1
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-deepx/
-- Runtime abierto: https://github.com/XylolabsInc/dx-open-runtime
-- Suite de herramientas: https://github.com/XylolabsInc/dx-open-suite
-- Benchmarks entre NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md y NOTICE: referenciados en la model card, no verificados en esta consulta
+- Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-DX-M1
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Benchmarks cruzados de NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio tensix-bfp-gptq (imágenes de marca): https://github.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

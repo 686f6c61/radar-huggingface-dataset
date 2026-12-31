@@ -1,103 +1,92 @@
 # ampixa/sanoTTS
 
 ## Resumen
+sanoTTS es una familia de modelos de síntesis de voz neuronal (text-to-speech) de tamano reducido desarrollada por ampixa, orientada a la ejecucion local sin GPU ni NPU. El modelo cubre 401 idiomas ISO-639-3 (449 voces registradas) y abarca desde voces de 8.979 parametros hasta voces de estudio de en torno a 100.000 parametros, con un decoder de harmonic-plus-noise para generar audio a 24 kHz.
 
-sanoTTS es una familia de voces neuronales de síntesis de voz (text-to-speech) orientadas a la eficiencia extrema, desarrolladas por ampixa. Su propuesta diferencial es encajar un sintetizador neuronal completo —frontal de fonemas más decodificador DSP— en entre 8.979 parámetros (una única voz en inglés comprimida dentro de un código QR de 2.795 bytes) y aproximadamente 102.000-110.000 parámetros por voz en los modelos «studio», cubriendo hasta 124 idiomas.
+La propuesta diferencial es el despliegue en entornos con recursos extremadamente limitados: NumPy puro en CPU, WebAssembly/JavaScript en navegador y C99 sobre microcontroladores como ESP32-S3, RP2040 y Arduino. La version 0.12.0 incluye 72 voces de estudio destiladas y 329 voces de cola larga basadas en MMS sin espeak-ng, lo que permite cobertura global de idiomas con un peso por voz de entre 169 KB y 213 KB.
 
-El modelo resuelve el problema de ejecutar TTS de calidad en dispositivos sin GPU, NPU ni conexión a la nube: el núcleo funciona en NumPy puro sobre CPU, en WebAssembly/JavaScript en el navegador y en C99 sobre microcontroladores como ESP32-S3, RP2040 o Arduino. La arquitectura se basa en un frontal neuronal que mapea fonemas a controles de síntesis harmonic-plus-noise, seguido de un decodificador DSP específico por voz.
-
-Es relevante ahora porque la versión `sanotts 0.11.0` (voces `voices-v7`) agrupa 124 idiomas en Python, Home Assistant y Hugging Face (69 voces «clean studio» y 55 de cola larga MMS), con 158 voces registradas en total, y 107 idiomas funcionando en cliente en el navegador. La licencia del repositorio es GPL-3.0, aunque el núcleo Python se distribuye como MIT y algunas voces tienen licencias propias (CC-BY-4.0, CC-BY-NC-4.0).
+Su relevancia actual reside en que combina cobertura idiomatica amplia, latencias muy bajas (2,1 ms de time-to-first-audio p50 en la voz heart-nano) y una huella de memoria compatible con microcontroladores, lo que lo situa en una categoria distinta a los TTS de gran tamano basados en transformers condicionados por texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Frontal neuronal fonema a controles harmonic-plus-noise + decodificador DSP (vocoder HPN); cuantización int8/f16 según tier |
-| Parametros totales | 294.279 (metadatos del Hub, repo completo); por voz desde 8.979 (`9k` en 1 QR) hasta 888.097 (`heart`); `heart-nano`: 104.215 de voz + 96.511 de G2P OOV = 200.726; tiers studio 102k-110k por voz |
-| Parametros activos | No es MoE |
-| Longitud de contexto | No disponible (modelo de TTS, no de texto) |
-| Tipos de cuantizacion | int8 (frontal), f16 (decodificador DSP), q8; pesos en GGUF y empaquetado propio `sanotts` |
-| Idiomas soportados | 124 en total (69 studio + 55 MMS long-tail); 107 en navegador; etiquetas del Hub: en, ne, hi, vi, id, zh |
-| Licencia | GPL-3.0 (repo); núcleo Python MIT; voces Piper GPL-3.0; Rasa AI4Bharat CC-BY-4.0; vocoder MMS CC-BY-NC-4.0 |
-| Formato de pesos | GGUF (tag del repo), tier `en-hfc-26k` en f16, `heart-nano` en q8/f16, más releases JSON/binarios propios de `sanotts` |
+| Arquitectura | Red neuronal ligera con decoder harmonic-plus-noise y frontend de fonemas/caracteres; pesos representados en el Hub con 294.279 parametros |
+| Parametros totales | 294.279 (metadatos del Hub); por voz: desde 8.979 (9k) hasta 888.097 (heart) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de texto generativo) |
+| Tipos de cuantizacion | int8 en el frontend, f16 en el decoder DSP, GGUF, formatos compactos de 2.795 B a 3,44 MB segun voz |
+| Idiomas soportados | 401 idiomas ISO-639-3 (449 voces, incluidas 343 variedades de escritura/dialecto); 72 voces de estudio y 329 de cola larga MMS |
+| Licencia | GPL-3.0 para el repositorio del modelo; runtime MIT; pesos de cada voz heredan la licencia upstream (CC0, CC-BY, CC-BY-SA, MIT, Apache-2.0, GPL-2.0 y algunas NC) |
+| Formato de pesos | GGUF, safetensors y formatos binarios compactos segun la tier |
 
 ## Arquitectura y entrenamiento
+sanoTTS no sigue la arquitectura transformer habitual de los TTS modernos. Cada voz es una red neuronal pequena con un frontend que convierte texto en fonemas o caracteres y un decoder de harmonic-plus-noise que sintetiza la forma de onda. En la voz heart-nano, el frontend es int8 en streaming y el decoder DSP es f16 a 24 kHz, con un G2P para palabras fuera de vocabulario de 96k entradas.
 
-Cada voz combina un frontal neuronal de tamaño muy reducido que convierte fonemas en parámetros de control y un decodificador DSP de tipo harmonic-plus-noise (HPN) que sintetiza la forma de onda a 24 kHz (48 kHz en las voces Rasa AI4Bharat). El tier `heart-nano` usa un frontal int8 en streaming y un decodificador f16, con un módulo G2P de 96.511 parámetros para palabras fuera de vocabulario (OOV). Los tiers de cola larga MMS emplean un frontal basado en caracteres puro (54 de 55 lenguas en NumPy sin WASM) y comparten un vocoder `universal-mms-s128`.
-
-La model card indica que el entrenamiento usa **distilación** (tag `distillation`) desde modelos de referencia tipo ACE/Piper para producir voces de ~100k parámetros; no se documentan el número de tokens ni la composición exacta del corpus, ni si hubo RLHF o DPO. El formato de salida es streaming por tramos, con 2,1 ms de tiempo hasta el primer audio (p50) y RTFx 173 en `heart-nano` sobre CPU.
+El entrenamiento combina destilacion desde modelos de estudio (Piper y Kokoro para las voces limpias, AI4Bharat Rasa para las 12 voces de las lenguas indias del Eighth Schedule, y MMS para las 329 voces de cola larga). Las voces limpias se destilan desde audio de estudio a 48 kHz y se renderizan a 24 kHz; las voces de cola larga usan un frontend puramente de caracteres y un vocoder universal compartido `universal-mms-s128` de 761 KB. No se documenta en la informacion disponible el numero de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Síntesis de voz en streaming por fragmentos (chunk-by-chunk), con un tiempo hasta el primer audio de 2,1 ms (p50) y RTFx 173 en `heart-nano`.
-- 124 idiomas en Python/Home Assistant/Hub y 107 en navegador (cliente puro, sin llamadas al servidor).
-- Modos de calidad diferenciados: `9k` en un QR, `en-hfc-26k` (53 KB), `heart-nano` (187 KB), Clean Studio Nano (169-204 KB por voz) y `heart` (3,44 MB).
-- G2P para palabras fuera de vocabulario en inglés (96.511 parámetros en `heart-nano`).
-- Despliegue en microcontroladores (ESP32-S3, RP2040, Arduino) en C99, en navegador vía WebAssembly/JavaScript y en CPU sin GPU.
-- Integración con Home Assistant (versión 0.11.0).
-- No se documentan capacidades de visión, audio de entrada (ASR) ni tool calling: es exclusivamente texto a voz.
+- Sintesis de voz neuronal en streaming con time-to-first-audio muy bajo (2,1 ms p50 en heart-nano, RTFx 173).
+- Cobertura de 401 idiomas ISO-639-3 con 449 voces registradas, incluidas 343 variedades de escritura y dialecto.
+- Ejecucion en CPU con NumPy puro, en navegador con WebAssembly/JavaScript y en microcontroladores ESP32-S3, RP2040 y Arduino mediante C99.
+- Voces de estudio de 24 kHz para 60 idiomas y las 22 lenguas oficiales indias.
+- G2P para palabras fuera de vocabulario (96k entradas) en la voz heart-nano.
+- Modo de despliegue sin dependencias de espeak-ng en las voces de cola larga MMS.
+- Generacion de audio sin cloud, sin GPU y sin NPU.
+- No dispone de vision, audio de entrada ni capacidades de razonamiento o tool calling; es un modelo especifico de TTS.
 
 ## Casos de uso
-
-- **Asistentes de voz en domótica (Home Assistant)**: el modelo se integra en la versión 0.11.0 del componente, sintetizando respuestas locales en CPU sin enviar texto a la nube; su ventana de streaming permite bajar el tiempo de reacción percibido.
-- **IoT y dispositivos embebidos con ESP32-S3 o RP2040**: con 2.795 bytes para el tier `9k` o ~200 KB para `heart-nano`, cabe en la flash del microcontrolador y sintetiza avisos y menús sin conexión.
-- **Aplicaciones web offline en el navegador**: `sanotts-web 0.8.0` carga 107 idiomas en el cliente vía WebAssembly con cero llamadas al servidor, adecuado para PWA, kioscos o herramientas accesibles sin red.
-- **Lectura de contenido en lenguas de baja representación**: la cobertura de 124 idiomas (incluidas lenguas de la India, africanas y asiáticas) permite vocalizar texto en idiomas sin TTS comercial, usando los tiers MMS de cola larga.
-- **Avisos y locuciones en tiempo real**: la latencia de 2,1 ms hasta el primer audio y el streaming por tramos lo hacen apto para notificaciones habladas, paneles de control o sistemas de alarma que requieren inicio inmediato.
-- **Prototipado lingüístico e investigación**: para evaluar calidad y WER por idioma con una dependencia Python mínima (`pip install sanotts`, solo NumPy), sin necesidad de PyTorch ni ONNX Runtime.
-- **Pruebas de accesibilidad en aplicaciones móviles/embebidas**: al ser desplegable en C99 y WASM, permite incluir síntesis de voz en apps ligeras sin sumar dependencias pesadas.
+- Asistentes de voz en microcontroladores: con 8.979 a 26.435 parametros y un peso de 2,8 KB a 53 KB, el modelo cabe en la memoria de un ESP32-S3 o RP2040 y genera avisos hablados en tiempo real sin conexion.
+- Lectura accesible en navegador: la version WebAssembly de 380 idiomas permite ofrecer lectura de texto a voz en la propia pagina, sin llamadas al servidor, util para aplicaciones de accesibilidad.
+- Atencion al cliente en dispositivos IoT: las voces de estudio de 24 kHz permiten emitir respuestas habladas locales en routers, altavoces inteligentes o terminales de point-of-sale con una latencia de milisegundos.
+- Domotica con Home Assistant: la integracion de la version 0.12.0 permite anuncios de estado y alertas en 401 idiomas sin depender de servicios en la nube.
+- Educacion y alfabetizacion en lenguas minoritarias: las 329 voces de cola larga MMS cubren idiomas sin recursos, por lo que el modelo sirve para materiales de lectura en lenguas con poca representacion en otros TTS.
+- Kioscos interactivos multilingues: las 401 voces y el G2P de 96k entradas permiten atender usuarios en su idioma sin instalar motores externos.
+- Generacion sintetica en pipelines de CI/CD: el runtime MIT y el formato GGUF facilitan empaquetar audios de prueba o notificaciones en builds automatizados sin GPU.
 
 ## Benchmarks y rendimiento
 
-| Modelo / tier | Params | WER | UTMOS | Latencia / Throughput |
-|---|---|---|---|---|
-| `9k` (1 QR, EN) | 8.979 | 11,04 % | 2,46 | No disponible |
-| `en-hfc-26k` (EN) | 26.435 | 4,23 % | 3,69 | No disponible |
-| `heart-nano` (EN) | 104.215 (+96.511 G2P) | 0,92 % | 3,88 | 2,1 ms TTFA p50, RTFx 173 |
-| `heart` (EN) | 888.097 | 2,83 % | 4,05 | No disponible |
+| Tier / voz | Parametros | WER | UTMOS | TTFA p50 | RTFx |
+|---|---:|---:|---:|---:|---:|
+| 9k en 1 QR | 8.979 | 11,04 % | 2,46 | no disponible | no disponible |
+| en-hfc-26k | 26.435 | 4,23 % | 3,69 | no disponible | no disponible |
+| heart-nano | 104.215 | 0,92 % | 3,88 | 2,1 ms | 173 |
+| heart | 888.097 | 2,83 % | 4,05 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks de comparación con otros modelos (MMLU, HumanEval, etc.) en la información disponible; los únicos datos son WER y UTMOS por tier. No se ha verificado el tamaño del conjunto de evaluación WER.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K, al no ser un modelo de texto generativo. Tampoco se dispone de comparaciones cuantitativas frente a Piper, Kokoro o MMS en este mismo conjunto de metricas.
 
 ## Requisitos de hardware
-
-- **VRAM**: 0 GB; inferencia en CPU. El tamaño de descarga oscila entre 2.795 bytes (`9k`) y 3,44 MB (`heart`); las voces studio ocupan 169-204 KB y las MMS ~180 KB más 761 KB de vocoder compartido.
-- **GPU**: no se requiere; el modelo no emplea GPU ni NPU.
-- **Microcontroladores**: ESP32-S3, RP2040 y Arduino con C99; encaja en flash de MCUs con el tier `9k` o voces de ~200 KB.
-- **Navegador**: WebAssembly/JavaScript (`sanotts-web`), 107 idiomas en el cliente.
-- **Despliegue**: Python puro con `pip install sanotts` (solo NumPy), extras `[piper]`, `[uroman]`, `[ja]`, `[th]`; npm `sanotts-web`; Home Assistant 0.11.0. No se documentan vLLM, llama.cpp, Ollama ni TGI (no son aplicables: es un TTS, no un LLM).
-- **Latencia/throughput**: 2,1 ms hasta el primer audio (p50) y RTFx 173 para `heart-nano` en CPU; el resto de tiers no documenta cifras.
+- VRAM estimada para inferencia: 0 GB; el modelo se ejecuta en CPU, WebAssembly o microcontrolador.
+- GPU recomendadas: no requiere GPU; funciona sin aceleracion grafica.
+- Compatibilidad con GPU de consumo: no aplica, se ejecuta en cualquier CPU moderna y en navegador.
+- Integracion en hardware embebido: ESP32-S3, RP2040 y Arduino con el runtime C99.
+- Opciones de despliegue: `pip install sanotts` (Python), `sanotts-web` (npm), Home Assistant 0.12.0, GitHub Pages y playground en ampixa.com.
+- Latencia y throughput: 2,1 ms de time-to-first-audio p50 y RTFx 173 en heart-nano; el resto de tiers no tiene metricas de latencia publicadas.
 
 ## Comparativa con modelos similares
 
-No se facilitan tablas comparativas en la información disponible. A partir de los datos de la model card, las alternativas citadas como origen de las voces son las voces Piper (~110k parámetros, GPL-3.0) y Rasa AI4Bharat (CC-BY-4.0). Comparativa parcial:
-
-| Modelo | Params | Idiomas | Licencia | Estado en la información |
-|---|---|---|---|---|
-| sanoTTS `heart-nano` | 104.215 (+96.511 G2P) | 124 (familia) / 1 (voz EN) | GPL-3.0 repo; MIT núcleo | Disponible en Hub, 594.564 descargas |
-| sanoTTS `heart` | 888.097 | 1 (EN) | GPL-3.0 repo; MIT núcleo | Disponible en Hub |
-| Voces Piper | ~110.000 | 59 voces studio integradas | GPL-3.0 | Integradas vía extra `[piper]` |
-| Rasa AI4Bharat | ~102k-110k | 9 lenguas indias + am | CC-BY-4.0 | Integradas vía extra `[uroman]` |
-| MMS (vocoder compartido) | ~150k frontal | 55 lenguas long-tail | CC-BY-NC-4.0 | Integrado |
-
-No se dispone de datos de contexto ni de benchmarks comparativos de terceros para equiparar en una tabla más amplia.
+| Modelo | Parametros por voz | Idiomas | Licencia | Despliegue | Datos de rendimiento |
+|---|---:|---:|---|---|---|
+| sanoTTS | 8.979 a 888.097 | 401 | GPL-3.0 (runtime MIT; pesos heredados) | CPU, WASM, microcontrolador, Home Assistant | WER 0,92 % a 11,04 %, UTMOS 2,46 a 4,05 |
+| Piper | ~100k a varios millones | decenas | GPL-3.0 / pesos heredados | CPU, Raspberry Pi | no disponible en esta informacion |
+| Kokoro | 82M | decenas | Apache-2.0 | CPU con PyTorch, GPU opcional | no disponible en esta informacion |
+| MMS TTS (Meta) | no disponible | ~300 | CC-BY-NC-4.0 | Python, GPU recomendada | no disponible en esta informacion |
 
 ## Limitaciones y advertencias
-
-- **Licencia**: el repositorio es GPL-3.0, lo que impone obligaciones de copyleft si se distribuye o modifica; el núcleo Python se publica como MIT, pero las voces Piper son GPL-3.0 y el vocoder MMS es **CC-BY-NC-4.0**, que restringe el uso comercial.
-- **Calidad variable por tier**: el tier `9k` tiene WER 11,04 % y UTMOS 2,46, apto solo para avisos muy controlados; los modelos de mayor tamaño (`heart`, `heart-nano`) son sensiblemente mejores (WER 0,92-2,83 %).
-- **Riesgo de pronunciación errónea**: la dependencia de G2P para palabras fuera de vocabulario implica errores con nombres propios, siglas y dominios técnicos; conviene validar vocabulario específico.
-- **Idiomas**: aunque se anuncian 124 idiomas, solo 69 son «studio» y 55 dependen de MMS (con licencia no comercial); la calidad por idioma no está cuantificada en la información disponible.
-- **No es un LLM**: no hay razonamiento, tool calling ni generación de texto; la ventana de contexto como concepto no aplica.
-- **Evaluación**: no se especifican los conjuntos de test usados para los WER/UTMOS ni si son independientes del entrenamiento.
-- **Metadatos del Hub**: la licencia declarada es GPL-3.0 y los idiomas del Hub solo listan 6 (en, ne, hi, vi, id, zh), en contradicción con los 124 anunciados en la model card; conviene verificar antes de producción.
+- Licencia GPL-3.0 en el repositorio del modelo: el uso comercial exige revisar la compatibilidad de esta licencia con el producto final.
+- Los pesos de cada voz heredan la licencia upstream; algunas voces de cola larga son CC-BY-NC-4.0, por lo que no se pueden usar en produccion comercial.
+- El modelo no tiene capacidad de razonamiento ni tool calling; es solo un sistema de sintesis de voz.
+- Riesgo de alucinacion fonetica elevado en la voz 9k (WER 11,04 %) y moderado en en-hfc-26k (WER 4,23 %), no recomendables para locucion en produccion.
+- Las voces de cola larga MMS tienen calidad inferior a las voces de estudio y no se recomiendan para narracion profesional.
+- La cobertura de idiomas de las voces de estudio es de 72; el resto son de cola larga con calidad heterogenea.
+- Las metricas de calidad (WER, UTMOS) no estan publicadas para la mayoria de voces de los tiers superiores.
+- El runtime se distribuye bajo MIT, pero las dependencias de frontend de algunas voces (espeak-ng, pinyin, pyopenjtalk, tltk) pueden tener licencias propias.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ampixa/sanoTTS
-- Playground en vivo (107 idiomas): https://ampixa.com/playground/#/sanotts
-- Demo TTS de 1 QR (8.979 parámetros): https://ampixa.com/Q
-- Repositorio GitHub: https://github.com/Ampixa/sanoTTS
-- Releases de voces (voices-v1 a voices-v7): https://github.com/Ampixa/sanoTTS/releases
+- Modelo en Hugging Face: https://huggingface.co/ampixa/sanoTTS
+- Playground: https://ampixa.com/playground/#/sanotts
+- Web demo: https://ampixa.com/sanotts/
+- QR con voz 9k: https://ampixa.com/Q
+- GitHub: https://github.com/Ampixa/sanoTTS
 - PyPI: https://pypi.org/project/sanotts/
 - npm: https://www.npmjs.com/package/sanotts-web
-- Muestras de audio: https://huggingface.co/ampixa/sanoTTS/resolve/main/samples/english-heart-nano-201k-1.mp3 (y `-2.mp3`)

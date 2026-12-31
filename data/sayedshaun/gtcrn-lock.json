@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 76,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -56,5 +56,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cross Chain Farming: Cross Chain Farming: Harvesting Yields Across ...",
+      "url": "https://fastercapital.com/content/Cross-Chain-Farming--Cross-Chain-Farming--Harvesting-Yields-Across-Blockchain-Borders.html",
+      "snippet": "Aug 25, 2026 · Additionally, she uses a cross-chain yield aggregator to automatically reallocate her assets to the most profitable …"
+    },
+    {
+      "title": "Cross-Chain Yield Farming & Liquidity Pools Explained 2025",
+      "url": "https://thebitjournal.com/cross-chain-yield-farming-and-liquidity-pools/",
+      "snippet": "Oct 10, 2025 · Learn how cross-chain yield farming and liquidity pools connect blockchains for higher DeFi rewards, flexibility, and …"
+    }
+  ]
 }

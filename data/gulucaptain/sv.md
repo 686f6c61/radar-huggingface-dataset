@@ -2,85 +2,79 @@
 
 ## Resumen
 
-`gulucaptain/sv` es un repositorio de artefactos de investigación publicado por el usuario `gulucaptain` bajo licencia Apache 2.0. No es un modelo único, sino un conjunto de pesos, checkpoints y datos experimentales centrados en un pipeline de SVG a fotografía: un decodificador que convierte un "draft" semántico en imagen, un codificador basado en `baidu/Unlimited-SVG` y varios experimentos de LoRA para agrupación semántica y control de vídeo con SVG.
+`gulucaptain/sv` es un repositorio de pesos publicado en Hugging Face por el usuario gulucaptain bajo licencia Apache 2.0. El identificador, la ausencia de model card descriptiva y el tamaño del repositorio (521,6 GB) sugieren un conjunto de pesos de gran volumen, probablemente un modelo de lenguaje de escala grande o una colección de checkpoints, pero no se ha publicado documentación técnica que permita confirmar arquitectura, número de parámetros ni tarea objetivo.
 
-El decodificador se construye sobre `black-forest-labs/FLUX.2-klein-base-4B` (un modelo de difusión de 4.000 millones de parámetros) y almacena únicamente pesos LoRA y módulos añadidos, no un checkpoint completo. El codificador parte de `baidu/Unlimited-SVG` y su variante `merged_c5` incluye el LoRA fusionado y carga como modelo completo. El repositorio ocupa 122,9 GB e incluye archivos en formato `.pt` (PyTorch) y archivos de datos comprimidos con `tar.zst`.
+El repositorio se publicó el 24 de diciembre de 2026 y se actualizó el 30 de diciembre de 2026. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los archivos. No consta que se haya publicado información sobre entrenamiento, idiomas soportados o benchmarks.
 
-El interés del material es acotado: se trata de artefactos de investigación con descargas y valoraciones nulas en el momento de la consulta, sin model card descriptiva de capacidades de inferencia ni resultados de evaluación. Resulta útil como referencia para quien reproduzca experimentos de decodificación SVG a foto, pero no como modelo listo para producción.
+Su relevancia actual es limitada como referencia técnica: al no existir model card ni resultados de evaluación, solo es adecuado para investigación exploratoria de los pesos o para reproducir el formato de distribución de modelos de gran escala. Cualquier evaluación de calidad, seguridad o idoneidad para producción requiere inspección directa de los archivos y del tokenizador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (decodificador de difusion basado en FLUX.2-klein-base-4B con LoRA; codificador basado en Unlimited-SVG) |
-| Parametros totales | 4B en el modelo base del decodificador (FLUX.2-klein-base-4B); parametros propios de los LoRA no disponibles |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (archivos/carpetas de checkpoints PyTorch, con `safetensors` en las etiquetas del repo); datos en `tar.zst` |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo generativo de lenguaje, sino componentes de un pipeline de generación de imagen condicionada por SVG. El decodificador principal, `decoder/sem_aug/ckpt_001000.pt`, convierte un "semantic draft" en fotografía y se entrenó con aumento de forma ("shape augmentation"); el autor conserva los pasos 2000 y 3000 para comparación. Existen también un decodificador previo (`decoder/sem_ft/ckpt_000750.pt`), un decodificador entrenado con prefijos y un decodificador de manchas de color ("colour-blob"), ambos descartados según la model card, además de variantes SVG a foto a resolución 512 y mixta 512/1024 (`decoder/B512`, `decoder/HR1024`).
+No se ha publicado información sobre la arquitectura en el repositorio de Hugging Face. La única señal estructural es el formato de pesos (`safetensors`) y el tamaño del repositorio, de 521,6 GB, que es coherente con un modelo de cientos de miles de millones de parámetros en precisión completa o con varios checkpoints de distintos tamaños. No es posible determinar si se trata de un transformer denso, un modelo Mixture-of-Experts, una arquitectura híbrida o un ensemble sin inspeccionar los archivos de configuración.
 
-Los checkpoints del decodificador almacenan pesos LoRA y módulos añadidos sobre `black-forest-labs/FLUX.2-klein-base-4B`. El codificador se apoya en `baidu/Unlimited-SVG`; la variante `encoder/merged_c5` lleva el LoRA c5 fusionado y carga como modelo completo, mientras que en `encoder/lora/*` se conservan los últimos LoRA de las ejecuciones del codificador (c1 a c5, d2a y d2b). Completan el conjunto dos pilotos de LoRA de agrupación semántica (`semgroup_lora/v0`, `v1`) y un LoRA de un experimento de vídeo controlado por SVG (`vace_svg_lora`). No se aportan cifras de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+Tampoco existe información sobre el número de tokens de entrenamiento, la composición del conjunto de datos, el uso de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. No debe asumirse ninguna de estas características a partir del nombre del repositorio.
 
 ## Capacidades
 
-- Generación y reconstrucción de imágenes a partir de borradores semánticos o SVG (decodificadores entrenados sobre FLUX.2-klein-base-4B).
-- Codificación de SVG ilimitado en representaciones latentes (encoder basado en `baidu/Unlimited-SVG`).
-- Decodificación SVG a fotografía a resoluciones de 512 y mixta 512/1024.
-- Agrupación semántica de elementos de SVG (experimentos `semgroup_lora`).
-- Generación de vídeo controlada por SVG (experimento `vace_svg_lora`).
-- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
+- No se ha publicado información sobre capacidades específicas.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No se ha documentado cobertura multilingüe.
+- No se ha documentado soporte de visión, audio ni modos de pensamiento.
+- No se ha documentado la existencia de etiquetas think ni de ningún modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Reproducción de experimentos de SVG a fotografía: cargar `decoder/sem_aug/ckpt_001000.pt` junto con el modelo base FLUX.2-klein-base-4B y comparar los pasos 1000, 2000 y 3000 para analizar la evolución del entrenamiento.
-- Investigación en aumento de forma: reentrenar o evaluar el decodificador `sem_aug` frente a `sem_ft` para medir el efecto del "shape augmentation" en la fidelidad de la reconstrucción.
-- Codificación de SVG complejos: usar `encoder/merged_c5` como modelo completo para obtener latentes de SVG ilimitados en pipelines de investigación propios.
-- Estudio de agrupación semántica: comparar `semgroup_lora/v0` y `v1` con los resultados intermedios de `data/semgroup` para evaluar técnicas de agrupación por segmentos.
-- Experimentos de vídeo condicionado por SVG: aplicar `vace_svg_lora` sobre un modelo de vídeo base (no especificado en la model card) para analizar control estructural temporal.
-- Análisis de segmentaciones mediante `data/tokprobe`: usar los SVG de evaluación, las segmentaciones predichas y los archivos de "reading probe" para tareas de validación de tokenización y segmentación.
-- Auditoría de artefactos: verificar la integridad de pesos y archivos con `SHA256SUMS` y `data/SHA256SUMS` antes de reproducir cualquier resultado.
+No es posible recomendar casos de uso concretos sin documentación técnica. A modo de orientación genérica, un repositorio de este tamaño y formato podría emplearse en los siguientes escenarios, siempre tras una evaluación propia:
+
+- Investigación de ingeniería de modelos a gran escala: analizar la estructura de los tensores y el tokenizador para estudiar prácticas de publicación de pesos de gran volumen.
+- Reproducción de pipelines de carga con `safetensors`: validar procesos de carga, fragmentación y perfilado de memoria en entornos de investigación.
+- Estudios de memoria y almacenamiento: usar el repositorio como caso de prueba para estrategias de caché en disco y distribución de checkpoints de 521,6 GB.
+- Comparación de formatos de distribución: contrastar `safetensors` con alternativas como GGUF en procesos de conversión y cuantización.
+- Auditoría de licencias y acceso restringido: servir como ejemplo práctico de modelos con acceso gated y términos de uso que el consumidor debe aceptar.
+- Evaluación interna de seguridad: si finalmente se documenta el modelo, someterlo a pruebas de alucinación y sesgos antes de considerar cualquier despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los checkpoints del decodificador son LoRA sobre un modelo base de 4B, por lo que su huella real depende del modelo base y de la precisión usada, que no se documentan.
-- GPU recomendadas: no disponible. No se indican requisitos ni configuraciones de GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan. Los pesos en `.pt` de PyTorch y la estructura de LoRA sobre FLUX.2-klein-base-4B sugieren usar la librería de difusión correspondiente, pero la model card no lo especifica. No hay menciones a vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio completo ocupa 122,9 GB; hay que prever espacio adicional para descomprimir los archivos `data/*.tar.zst`.
+- VRAM estimada para inferencia: no disponible. Con un repositorio de 521,6 GB, la inferencia en precisión completa exigiría varios nodos con GPU de memoria alta, pero no se puede concretar sin conocer el número de parámetros y la arquitectura.
+- GPU recomendadas: no disponible. Por el volumen de pesos, es plausible que requiera GPU de centro de datos (A100 de 80 GB, H100 de 80 GB) en configuración multi-GPU o multi-nodo, aunque no está confirmado.
+- ¿Cabe en GPU de consumo? No es posible determinarlo a partir de la información disponible; un repositorio de 521,6 GB supera con claridad la memoria de cualquier GPU de consumo (RTX 4090 con 24 GB) en precisión completa, y solo sería viable con cuantizaciones agresivas si la arquitectura lo permite.
+- Opciones de despliegue: no disponibles. No consta que el modelo sea compatible con vLLM, llama.cpp, Ollama o TGI. La publicación en formato `safetensors` es la única indicación, y no implica compatibilidad con esas herramientas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `gulucaptain/sv` | 4B (modelo base del decodificador) + LoRA | No disponible | Sin benchmarks | Apache 2.0 | Hugging Face, 0 descargas |
-| `black-forest-labs/FLUX.2-klein-base-4B` | 4B | No disponible | No disponible | No disponible en la informacion proporcionada | Modelo base de difusion |
-| `baidu/Unlimited-SVG` | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Modelo base del codificador |
-
-La comparativa con alternativas directas de "SVG a fotografía" no está disponible porque el repositorio no referencia comparaciones ni benchmarks propios.
+No disponible. No se ha identificado un modelo comparable a partir de la información proporcionada, ya que no constan arquitectura, parámetros ni tarea objetivo.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: es un conjunto de artefactos de investigación con pesos `.pt`, LoRA intermedios y experimentos descartados mezclados en el mismo repositorio.
-- Riesgo de alucinación visual: los decodificadores generan imágenes a partir de borradores semánticos; no hay evaluación publicada de fidelidad estructural.
-- Licencia: los pesos están bajo Apache 2.0, pero los datos derivados de COCO, ADE20K, Pexels, Unsplash y SA-1B mantienen sus propias condiciones. El autor indica que los datos son "for research" y que las fotos originales de Unsplash y SA-1B quedan excluidas de los archivos actuales.
-- Sin información sobre sesgos, idiomas o dominio de aplicación.
-- La model card no documenta pasos de inferencia, prompts ni configuración de muestreo; reproducir los resultados requiere inspeccionar los propios checkpoints.
-- El tamaño del repositorio (122,9 GB) y los archivos `tar.zst` pueden hacer impractical su uso en entornos con almacenamiento limitado.
-- No hay garantía de mantenimiento: 0 descargas y 0 "likes" en el momento de la consulta.
+- Ausencia de model card: no hay documentación sobre arquitectura, entrenamiento, capacidades ni restricciones de uso.
+- No se han documentado sesgos, pero la ausencia de documentación impide descartarlos.
+- El riesgo de alucinación no ha sido evaluado ni documentado.
+- No consta la longitud de contexto soportada ni los idiomas entrenados.
+- La licencia Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones adicionales en Hugging Face; conviene revisar su contenido antes de cualquier uso en producción.
+- El tamaño del repositorio (521,6 GB) implica infraestructura de almacenamiento y ancho de banda considerables incluso para la simple descarga.
+- La fecha de creación (24 de diciembre de 2026) y la ausencia de descargas o likes indican que el modelo no ha sido validado por la comunidad.
+- No se debe asumir que el nombre `sv` indique un idioma concreto (por ejemplo, sueco o eslavo); no hay evidencia que lo respalde.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gulucaptain/sv
-- Modelo base del decodificador: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Modelo base del codificador: https://huggingface.co/baidu/Unlimited-SVG
+- Repositorio en Hugging Face: https://huggingface.co/gulucaptain/sv
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

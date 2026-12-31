@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Ling-3.0-flash-base-midtrain-ROCmFP4-COHERENT-GGUF",
   "created_at": "2026-08-22T03:30:16.000Z",
-  "updated_at": "2026-12-27T05:30:37.000Z",
+  "updated_at": "2026-12-30T14:13:27.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 620,
+  "downloads_30d": 626,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",
@@ -60,11 +60,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "iBet789 - Sports Betting, Asian Handicap, Online Gambling, Live …",
-      "url": "https://www.eight789.com/",
-      "snippet": "Ibet789 offers online sport betting and football betting"
-    }
-  ]
+  "sources": []
 }

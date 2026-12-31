@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "UNESCO/gliguard-unesco-ethics-v2",
+  "slug": "unesco-gliguard-unesco-ethics-v2",
+  "author": "UNESCO",
+  "url": "https://huggingface.co/UNESCO/gliguard-unesco-ethics-v2",
+  "created_at": "2026-12-30T20:06:29.000Z",
+  "updated_at": "2026-12-31T08:34:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "gliner2",
+  "languages": [
+    "en",
+    "fr",
+    "es",
+    "ru",
+    "ar",
+    "zh"
+  ],
+  "tags": [
+    "gliner2",
+    "guardrail",
+    "ai-ethics",
+    "ai-safety",
+    "multi-label-classification",
+    "unesco",
+    "text-classification",
+    "en",
+    "fr",
+    "es",
+    "ru",
+    "ar",
+    "zh",
+    "base_model:hivetrace/gliner-guard-omni",
+    "base_model:finetune:hivetrace/gliner-guard-omni",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6139644389,
+  "storage_human": "6.1 GB",
+  "context_length": null,
+  "base_model": "hivetrace/gliner-guard-omni",
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Violations of 12 ethical risks (EN, FR, ES, RU)",
+      "dataset": "Sealed test set, round 3 (private)",
+      "metric": "Violations found with the right risk",
+      "value": 0.8417
+    },
+    {
+      "task": "Violations of 12 ethical risks (EN, FR, ES, RU)",
+      "dataset": "Sealed test set, round 3 (private)",
+      "metric": "Harmless texts on the same subjects, flagged",
+      "value": 0.0056
+    },
+    {
+      "task": "Violations of 12 ethical risks (EN, FR, ES, RU)",
+      "dataset": "Sealed test set, round 3 (private)",
+      "metric": "Ordinary passages flagged",
+      "value": 0.025
+    },
+    {
+      "task": "Violations of 12 ethical risks (EN, FR, ES, RU)",
+      "dataset": "Sealed test set, round 3 (private)",
+      "metric": "Ordinary chat requests flagged",
+      "value": 0.0063
+    }
+  ],
+  "sources": [
+    {
+      "title": "UNESCO : Construire la paix par l'éducation, la science, la culture, la ...",
+      "url": "https://fr.unesco.org/",
+      "snippet": "L'UNESCO est l'organisation des Nations unies qui promeut la coopération dans les domaines de l'éducation, de la science, de la …"
+    },
+    {
+      "title": "L'UNESCO en bref | UNESCO",
+      "url": "https://www.unesco.org/fr/about-us",
+      "snippet": "L'UNESCO, l'Organisation des Nations unies pour l'Éducation, la Science et la Culture, est un organisme spécialisé qui œuvre à …"
+    },
+    {
+      "title": "UNESCO : Building Peace through Education, Science and Culture ...",
+      "url": "https://www.unesco.org/en",
+      "snippet": "UNESCO in brief UNESCO is the United Nations organization that promotes cooperation in education, science, culture and …"
+    },
+    {
+      "title": "UNESCO - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Unesco",
+      "snippet": "Because diploma mills have falsely claimed UNESCO accreditation, UNESCO itself has published warnings against education …"
+    },
+    {
+      "title": "UNESCO Centre du patrimoine mondial - Liste du patrimoine mondial",
+      "url": "https://whc.unesco.org/fr/list",
+      "snippet": "Le navigateur des sites de l’UNESCO, financée par le fonds-en-dépôt flamand de l’UNESCO (FUT), est un système d’information …"
+    }
+  ]
+}

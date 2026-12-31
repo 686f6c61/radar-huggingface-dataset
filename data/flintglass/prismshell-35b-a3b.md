@@ -2,102 +2,106 @@
 
 ## Resumen
 
-PrismShell-35B-A3B es un ajuste fino (SFT con LoRA de rango 32 mediante Tinker) del modelo MoE Qwen/Qwen3.6-35B-A3B, desarrollado por Flintglass Labs y publicado bajo licencia Apache-2.0. Su especialidad es la generacion de comandos y pipelines de shell (Bash, AWK, sed) para entornos CLI y DevOps, entrenado exclusivamente sobre el corpus sintetico PrismShell-Hard-Corpus, con ejecucion verificada en `LC_ALL=C` en 14 dominios distintos.
+PrismShell-35B-A3B (Wave 53) es un adaptador LoRA PEFT de código abierto, publicado con licencia Apache-2.0, que convierte el modelo base Qwen/Qwen3.6-35B-A3B (una mezcla de expertos de 35B de parámetros totales y aproximadamente 3B activos) en un especialista en scripts de Bash para entornos de Linux, DevOps y SRE. Lo desarrolla el usuario flintglass y se entrenó sobre el corpus sintético flintglass/PrismShell-Hard-Corpus (3.200 ejemplos de entrenamiento, 300 de validación y 500 de prueba reservada).
 
-El modelo resuelve un problema concreto: los LLM generalistas fallan con frecuencia al producir comandos de shell que funcionan realmente en entornos POSIX estrictos. PrismShell eleva la tasa de exito de ejecucion "All-3 Pass@1" del 32,00% del modelo base al 58,80% en el conjunto de evaluacion hard_test (500 tareas, 1.500 ejecuciones en sandbox), manteniendo una tasa de comandos validos del 99,00% y reduciendo la longitud media de respuesta a 77 tokens.
+El problema que resuelve es concreto: los modelos generalistas generan scripts de shell frágiles que fallan con nombres de fichero que empiezan por guion, espacios, comillas, globs, ausencia de salto de línea final o limpieza defectuosa con trap. PrismShell somete cada script generado a verificación real con shellcheck v0.10.0 (-S warning -s bash), bash -n y ejecución en sandbox con bash -euo pipefail, incluyendo pruebas ocultas adversariales, y selecciona el checkpoint únicamente por validación (best_epoch=2).
 
-Al estar construido sobre un modelo MoE de 35B parametros totales con aproximadamente 3B activos (segun la nomenclatura A3B del modelo base), ofrece un equilibrio entre calidad y coste de inferencia que lo hace desplegable en GPU de consumo con cuantizacion. El repositorio en BF16 ocupa 74,1 GB y existe una version GGUF publicada por el mismo autor.
+Es relevante ahora porque demuestra que un ajuste LoRA pequeño sobre un MoE ya capaz puede elevar la tasa de scripts de shell sin avisos de shellcheck del 47,0 % al 91,2 % y reducir a la mitad la verbosidad de salida (de 1162,2 a 620,2 tokens de media) en el conjunto de prueba reservado de 500 casos. El repositorio es pequeño (2,2 GB) porque contiene solo el adaptador, no los pesos completos; existe una versión GGUF Q4_K_M independiente de 20,25 GB para llama.cpp y Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de Qwen3.6-35B-A3B) |
-| Parametros totales | 35B (aproximado, segun nomenclatura del modelo base) |
-| Parametros activos | ~3B (aproximado, segun nomenclatura A3B) |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer; ajuste mediante adaptador LoRA PEFT sobre Qwen/Qwen3.6-35B-A3B |
+| Parametros totales | 35B (heredados del modelo base; el adaptador LoRA añade un conjunto reducido de pesos) |
+| Parametros activos | ~3B (heredados del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (repo principal); GGUF disponible en repo separado |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | Adaptador en safetensors en precisión de entrenamiento; versión GGUF Q4_K_M (20,25 GB) publicada en flintglass/PrismShell-35B-A3B-GGUF |
+| Idiomas soportados | en (ingles; según la metadatos del repositorio; el dominio técnico es Bash y utilidades de línea de comandos) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF en repo secundario |
+| Formato de pesos | adapter_model.safetensors (PEFT LoRA); GGUF en el repositorio hermano |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Mixture-of-Experts de Qwen3.6-35B-A3B: un transformer con capas MoE donde solo una fraccion de los parametros se activa por token, lo que reduce el coste computacional frente a un modelo denso de tamano equivalente. Sobre esa base se aplico un ajuste fino supervisado (SFT) mediante LoRA de rango 32 usando la infraestructura Tinker.
+El adaptador se aplica sobre Qwen/Qwen3.6-35B-A3B, un modelo de mezcla de expertos con 35B de parámetros totales y unos 3B activos por token, lo que permite inferencia con coste de cómputo cercano al de un modelo de 3B. El ajuste es un LoRA PEFT estándar que se carga con PeftModel.from_pretrained sobre el modelo base en transformers; el repositorio principal no contiene los pesos del modelo base, solo el adaptador.
 
-El entrenamiento se realizo exclusivamente sobre el dataset flintglass/PrismShell-Hard-Corpus, un corpus 100% sintetico generado con un pipeline dual-model con oraculo de ejecucion Bash (google/gemma-4-26b-a4b-it y openai/gpt-oss-120b), que verifica cada pipeline en un entorno `LC_ALL=C`. El corpus cubre 14 dominios SRE/DevOps y divide los splits de forma estrictamente disjunta. El checkpoint seleccionado (Epoca 2) se eligio unicamente por su rendimiento en validation.jsonl (300 tareas, mejor All-3 Pass@1 de 58,67%). No se menciona uso de RLHF ni DPO.
+El entrenamiento utilizó exclusivamente el corpus sintético flintglass/PrismShell-Hard-Corpus, generado con profesores bajo licencia Apache-2.0 y verificado en vivo con shellcheck v0.10.0, bash -n y ejecución en sandbox con bash -euo pipefail. Cada ejemplo se filtra contra pruebas unitarias visibles y ocultas adversariales: espacios, comillas, globs, ficheros que empiezan por guion, ausencia de salto de línea final, códigos de salida y limpieza con trap. El conjunto se divide en 3.200 ejemplos de entrenamiento, 300 de validación y 500 de prueba reservada hard_test. La selección de checkpoint fue estricta y solo por validación (best_epoch=2). No se indica en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de comandos Bash, pipelines de shell, expresiones AWK y scripts sed orientados a entornos POSIX (`LC_ALL=C`).
-- Generacion de texto conversacional y respuesta a instrucciones generales (pipeline text-generation, uso conversacional).
-- Produccion de comandos de longitud contenida (media de 77 tokens) con alta tasa de validez sintactica (99,00%).
-- Razonamiento orientado a tareas CLI y DevOps: manipulacion de ficheros, filtrado de texto, procesamiento de streams y automatizacion de terminal.
-- Capacidad multilingue limitada al ingles (unico idioma declarado).
-- No se documenta soporte explicito de tool calling, function calling, modo thinking, vision ni audio en la informacion disponible.
+- Generación de scripts de Bash puros orientados a Linux, con énfasis en robustez (comillas, globs, nombres con guion inicial, códigos de salida, trap).
+- Cumplimiento de shellcheck v0.10.0 (-S warning -s bash) como criterio de calidad de salida.
+- Verificación de sintaxis con bash -n y ejecución segura bajo bash -euo pipefail.
+- Salida más concisa que el modelo base: 620,2 tokens de media frente a 1162,2 en hard_test.
+- Soporte de tool calling / function calling y modo de razonamiento tipo etiquetas think: no disponible en la información proporcionada (se hereda lo que ofrezca el modelo base, pero el autor no lo declara).
+- Capacidades de agente multi-paso: no disponibles de forma explícita; las tareas evaluadas son de un solo script o comando.
+- Capacidades multilingües: no disponibles; el idioma declarado es únicamente inglés.
+- Capacidades especiales: especialización en DevOps y SRE, ShellCheck y Bash para Linux; no se declaran visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Automatizacion de tareas DevOps: el modelo puede generar pipelines de shell para procesar logs, filtrar salidas de comandos y encadenar utilidades POSIX, con una tasa de comandos validos del 99% que reduce la necesidad de correccion manual antes de ejecutar en produccion.
-- Asistentes de terminal integrados en IDE o CLI: al producir respuestas cortas (77 tokens de media) y comandos ejecutables, es adecuado para autocompletar o sugerir comandos en herramientas de terminal sin introducir latencia excesiva en la interfaz.
-- Generacion de scripts de migracion y limpieza de datos: el entrenamiento en AWK y sed sobre 14 dominios SRE lo hace util para transformar ficheros de texto, normalizar formatos y procesar grandes volumenes en entornos donde no hay acceso a lenguajes de alto nivel.
-- Agentes de automatizacion de infraestructura: puede integrarse como generador de comandos en pipelines de aprovisionamiento o mantenimiento donde se requiera compatibilidad estricta con shells POSIX y locales `LC_ALL=C`.
-- Formacion y evaluacion de pipelines de shell: el corpus sintetico y los benchmarks publicados permiten usar el modelo como referencia para comparar herramientas de generacion de codigo shell en tareas de ejecucion verificada.
-- Soporte a ingenieros SRE en guardias: como asistente para construir comandos de diagnostico (grep, awk, sed, find, xargs) rapidamente durante incidentes, donde la exactitud sintactica y la compatibilidad POSIX son criticas.
-- Generacion de pruebas de shell en CI/CD: el modelo puede producir comandos de verificacion y scripts de smoke test para pipelines de integracion continua que se ejecutan en contenedores con shell estandar.
+- Generación de scripts de mantenimiento en producción: el modelo produce scripts verificados con shellcheck sin avisos en el 91,2 % de los casos del conjunto hard_test, lo que reduce el tiempo de revisión manual en pipelines de gestión de ficheros, backups y limpieza.
+- Automatización de tareas de SRE en cron y systemd: scripts robustos frente a nombres de fichero con espacios, comillas o guion inicial, y con limpieza correcta mediante trap, lo que evita fallos silenciosos en ejecuciones desatendidas.
+- Integración en pipelines de CI/CD: el adaptador puede servir como paso de generación o corrección de scripts en revisión de código, generando parches que cumplen bash -n y shellcheck antes de aplicar.
+- Herramientas internas de plataforma para desarrolladores: generación de utilidades de un solo uso para recopilar inventario, comprobar permisos o auditar configuraciones del sistema, con salida concisa (unos 620 tokens) que cabe en revisiones rápidas.
+- Agentes de infraestructura en bucle cerrado: como modelo especializado con tool calling, si se requiere, puede proponer comandos que el orquestador ejecuta en sandbox y valida con bash -n y shellcheck, usando el feedback para corregir.
+- Formación y documentación técnica: generación de ejemplos didácticos de Bash que cumplen el linter, útiles en guías internas de onboarding para equipos de operaciones.
+- Migración de scripts heredados: reescritura de scripts antiguos que fallan con nombres problemáticos o sin manejo de errores, aprovechando la especialización del adaptador en los casos adversariales del corpus.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre PrismShell-Hard (hard_test, n = 500 tareas, 1.500 ejecuciones en sandbox, 4 dominios no vistos), con temperatura 0,0 y max_tokens 384, ejecucion real de bash `LC_ALL=C` contra ficheros de muestra visibles y 2 ficheros ocultos de casos limite:
+Resultados publicados por el autor en hard_test (n=500), evaluando idéntico modelo base frente al ajustado y varios modelos de referencia:
 
-| Modelo | All-3 Exec Pass@1 | Sample Exact | Valid Cmd Rate | Avg Tokens |
-|---|---:|---:|---:|---:|
-| PrismShell-35B-A3B (Ep 2) | 58,80% | 66,40% | 99,00% | 77,0 |
-| Qwen3.6-35B-A3B (base sin ajustar) | 32,00% | 41,20% | 83,40% | 80,2 |
-| Gemma-4-31B-IT | 41,20% | 49,20% | 85,40% | 94,3 |
-| DeepSeek-V3.2 | 40,40% | 51,60% | 93,60% | 73,2 |
-| GPT-OSS-120B | 39,80% | 48,40% | 66,20% | 293,2 |
-| Qwen3.8-27B | 36,20% | 42,80% | 74,60% | 88,4 |
-| Qwen3.6-35B-A3B | 33,00% | 40,00% | 81,40% | 78,9 |
+| Modelo | All-Shell Pass@1 | ShellCheck Zero-Warn | Visible Pass | Hidden Pass | Tokens medios |
+|---|---:|---:|---:|---:|---:|
+| flintglass/PrismShell-35B-A3B (35B MoE / 3B activos) | 62,00 % | 91,2 % | 73,6 % | 62,0 % | 620,2 |
+| Qwen3.6-35B-A3B (base) | 35,20 % | 68,0 % | 42,2 % | 35,2 % | 1405,5 |
+| Gemma-4-31B-IT | 34,40 % | 84,2 % | 42,4 % | 34,4 % | 945,6 |
+| GPT-OSS-120B | 33,00 % | 80,0 % | 39,0 % | 33,0 % | 2115,3 |
+| Qwen3.8-27B | 29,60 % | 65,4 % | 34,6 % | 29,6 % | 1404,5 |
+| Qwen/Qwen3.6-35B-A3B (base idéntico) | 29,40 % | 47,0 % | 33,2 % | 29,4 % | 1162,2 |
+| DeepSeek-V3.2 | 21,40 % | 64,6 % | 27,4 % | 21,4 % | 1362,9 |
 
-El ajuste fino supone una mejora de +26,80 puntos en All-3 Exec Pass@1 respecto al modelo base y supera a los modelos frontera evaluados zero-shot en este benchmark especifico. Los resultados corresponden a un benchmark propio del autor; no se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Mejoras declaradas frente a la base idéntica: All-Shell Pass@1 de 29,40 % a 62,00 % (+32,60 puntos), tasa de cero avisos de shellcheck de 47,0 % a 91,2 % y reducción de la media de tokens de salida del 46,6 %. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 70 GB para pesos (repo de 74,1 GB), mas overhead de contexto y KV cache; requiere GPU de 80 GB (A100, H100) o configuracion multi-GPU.
-- VRAM estimada con cuantizacion GGUF: no disponible en la informacion proporcionada; depende del nivel de cuantizacion elegido en el repo PrismShell-35B-A3B-GGUF.
-- GPU recomendadas: A100 80GB, H100 80GB o similares para BF16; con cuantizacion (Q4/Q5) es plausible su ejecucion en GPU de consumo de 24 GB (RTX 4090) o 32 GB, aunque no hay datos confirmados en la informacion disponible.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF para la version cuantizada; vLLM o TGI para la version BF16 en hardware de datacenter (no confirmado explicitamente por el autor).
-- Latencia y throughput estimados: no disponibles.
+- No hay estimación oficial de VRAM para el adaptador en la información proporcionada. El repositorio ocupa 2,2 GB, pero ese dato no permite inferir la memoria de inferencia del modelo base.
+- La inferencia requiere cargar el modelo base Qwen/Qwen3.6-35B-A3B (35B MoE, ~3B activos) y aplicar encima el adaptador. Con 3B activos, el cómputo por token es asimilable a un modelo denso de 3B, pero la memoria debe acomodar los 35B totales en algún formato de cuantización o particionado.
+- Existe una versión GGUF Q4_K_M de 20,25 GB en flintglass/PrismShell-35B-A3B-GGUF, que es la opción práctica para llama.cpp y Ollama; 20,25 GB de pesos implica más memoria total al añadir contexto y caché KV.
+- En GPU de consumo: el adaptador no aporta una estimación propia; con cuantizaciones agresivas y offload podría caber en una RTX 4090 (24 GB) o varias consumer GPUs, pero no hay datos oficiales que lo confirmen. No se dispone de recomendaciones específicas para A100, H100 ni RTX 4090.
+- Opciones de despliegue: llama.cpp y Ollama con el GGUF Q4_K_M; transformers con peft (PeftModel + AutoModelForCausalLM) para el adaptador; vLLM y TGI no están declarados como soportados en la información disponible, aunque podrían usarse con el modelo base si el adaptador se fusiona.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | All-3 Exec Pass@1 (PrismShell-Hard) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PrismShell-35B-A3B | 35B (MoE, ~3B activos) | no disponible | 58,80% | Apache-2.0 | Hugging Face (BF16 y GGUF) |
-| Qwen3.6-35B-A3B | 35B (MoE, ~3B activos) | no disponible | 32,00% | Apache-2.0 | Hugging Face |
-| Gemma-4-31B-IT | 31B | no disponible | 41,20% | no disponible | Hugging Face |
-| DeepSeek-V3.2 | no disponible | no disponible | 40,40% | no disponible | API/OpenRouter |
-| GPT-OSS-120B | 120B | no disponible | 39,80% | no disponible | OpenRouter |
+| Aspecto | PrismShell-35B-A3B | Qwen/Qwen3.6-35B-A3B (base) | Gemma-4-31B-IT | GPT-OSS-120B |
+|---|---|---|---|---|
+| Tamaño | 35B MoE / ~3B activos (adaptador LoRA) | 35B MoE / ~3B activos | 31B denso | 120B |
+| Contexto | no disponible | no disponible | no disponible | no disponible |
+| Pass@1 All-Shell (hard_test) | 62,00 % | 29,40 % | 34,40 % | 33,00 % |
+| ShellCheck sin avisos | 91,2 % | 47,0 % | 84,2 % | 80,0 % |
+| Licencia | Apache-2.0 | Apache-2.0 | según autor, no disponible en la información | según autor, no disponible en la información |
+| Disponibilidad | Hugging Face (adaptador) + GGUF Q4_K_M | Hugging Face | según autor | según autor |
 
-La comparativa se limita al benchmark propio del autor. Frente al modelo base, PrismShell gana 26,8 puntos en ejecucion correcta y 15,6 puntos en tasa de comandos validos. Frente a modelos de mayor tamano como GPT-OSS-120B o DeepSeek-V3.2, el ajuste especializado compensa la diferencia de escala en esta tarea concreta, aunque la comparacion no es representativa de capacidades generales.
+Frente a los modelos generalistas de tamaño comparable o mayor, PrismShell no compite en tareas generales (no hay benchmarks de MMLU ni HumanEval publicados), sino en la tarea específica de escribir scripts Bash que pasan shellcheck y pruebas ocultas de ejecución, donde la ventaja medida es de 27,6 a 40,6 puntos sobre los comparables.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en ingles: el rendimiento en otros idiomas no esta evaluado y probablemente sea deficiente.
-- Especializacion estrecha: el ajuste se centra en Bash, AWK y sed; el rendimiento en tareas generales de razonamiento o codigo en otros lenguajes puede degradarse respecto al modelo base.
-- Distribucion de entrenamiento 100% sintetica: los datos fueron generados por dos modelos (gemma-4-26b-a4b-it y gpt-oss-120b), lo que introduce sesgos y posibles artefactos propios de esos generadores.
-- Riesgo de alucinacion en comandos: aunque la tasa de comandos validos es del 99%, el 41,2% de las tareas no supera la ejecucion All-3; los comandos pueden ser sintacticamente correctos pero semanticamente erroneos.
-- Benchmark propio del autor: los resultados de PrismShell-Hard no son comparables con benchmarks estandar y los modelos frontera se evaluaron zero-shot sin ajuste, lo que favorece al modelo especializado.
-- Contexto no documentado: se desconoce la longitud maxima de contexto, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- Requisitos de hardware elevados en BF16 (74,1 GB): el despliegue en produccion exige cuantizacion o hardware de datacenter; no hay datos de rendimiento de la version GGUF.
-- Licencia Apache-2.0: permite uso comercial sin restricciones significativas, pero el usuario debe verificar las obligaciones de atribucion y las condiciones del modelo base Qwen3.6-35B-A3B.
+- Sesgo de dominio: el adaptador está entrenado exclusivamente para Bash puro con coreutils; puede degradar el rendimiento en tareas generales respecto al modelo base, y no se documenta esa degradación.
+- Distribución evaluada limitada: los benchmarks cubren tareas sintéticas de Bash y coreutils; la orquestación SSH multi-host y las herramientas interactivas de TTY quedan fuera de la distribución evaluada.
+- Corpus sintético: el entrenamiento se basa en un corpus generado por profesores y verificado automáticamente, lo que puede dejar huecos frente a scripts reales de gran tamaño o con dependencias externas.
+- Riesgo de alucinación: como cualquier LLM, puede inventar opciones de comandos o banderas inexistentes; las pruebas unitarias reducen pero no eliminan ese riesgo en entornos no cubiertos por el corpus.
+- Idioma: solo inglés declarado; el soporte de comentarios o documentación en español no está garantizado.
+- Licencia: Apache-2.0 permite uso comercial y modificación, pero el adaptador depende del modelo base y de los pesos del GGUF hermano, cuyas licencias y condiciones deben verificarse antes de redistribuir.
+- El adaptador no es autónomo: para inferencia local hay que usar el base Qwen/Qwen3.6-35B-A3B con peft o el GGUF Q4_K_M; cargar solo el repositorio principal no es suficiente.
+- Datos no disponibles: contexto máximo, soporte de tool calling y modo de razonamiento no están declarados; no deben asumirse.
+- Repositorio con pocas descargas (14) y 1 like en el momento de la consulta: no hay validación independiente de terceros ni informes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/flintglass/PrismShell-35B-A3B
-- Version GGUF: https://huggingface.co/flintglass/PrismShell-35B-A3B-GGUF
+- Repositorio del adaptador: https://huggingface.co/flintglass/PrismShell-35B-A3B
+- Versión GGUF Q4_K_M: https://huggingface.co/flintglass/PrismShell-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismShell-Hard-Corpus
-- Dataset relacionado (PrismJQ): https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus
-- Dataset relacionado (PrismRegex): https://huggingface.co/datasets/flintglass/PrismRegex-Hard-Corpus
+- Paper, blog, demo o repositorio adicional: no disponible en la información proporcionada.

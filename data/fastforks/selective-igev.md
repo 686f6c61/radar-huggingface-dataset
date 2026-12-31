@@ -2,123 +2,97 @@
 
 ## Resumen
 
-Selective-IGEV es un modelo de estimación de disparidad estéreo (stereo matching) basado en IGEV-Stereo, presentado por Wang et al. en el trabajo Selective-Stereo (2024). Su innovación principal reside en sustituir las unidades recurrentes ConvGRU estándar por unidades selectivas que combinan convoluciones 1x1 y 3x3 mediante atención, aplicadas sobre un contexto re-ponderado por canal y espacialmente. El modelo ejecuta 32 iteraciones de refinamiento recurrente para producir un mapa de disparidad de la vista izquierda a partir de un par de imágenes rectificadas.
+Selective-IGEV es una variante del modelo IGEV-Stereo (Wang et al. 2024, proyecto Selective-Stereo) que incorpora unidades recurrentes selectivas: ConvGRU de kernel pequeño (1x1) y grande (3x3) combinados mediante atención sobre un contexto re-ponderado por canal y por posición espacial, con 32 iteraciones de refinamiento. Resuelve el problema de estimación de disparidad a partir de un par de imágenes estéreo rectificadas, devolviendo un mapa de disparidad (en píxeles, vista izquierda) y, por tanto, profundidad.
 
-El repositorio `fastforks/selective-igev` no aloja pesos propios: es una model card que documenta cómo el framework fastforks descarga los pesos originales de los autores y los verifica mediante SHA-256. Ofrece siete variantes de pesos entrenadas o afinadas sobre distintos conjuntos de datos (SceneFlow, KITTI 2012/2015, ETH3D, Middlebury) y dos backends de ejecución (`portable` y `kernels`), además de soporte para torch.compile y TensorRT.
+El repositorio `fastforks/selective-igev` no aloja pesos: es únicamente una model card operativa. La librería `fastforks` descarga los pesos originales de los autores desde enlaces de Google Drive y los valida contra hashes SHA-256. Se distribuyen siete variantes según el conjunto de datos (ETH3D, KITTI 2012, KITTI 2015, Middlebury y SceneFlow), lo que permite elegir el checkpoint ajustado al dominio de captura.
 
-Es relevante para pipelines de visión por computador que necesiten reconstrucción de profundidad densa a partir de pares estéreo, con la particularidad de que el backend `kernels` acelera la inferencia hasta 4,2x respecto a la implementación original en fp32, manteniendo un consumo de memoria contenido.
+Su relevancia radica en la eficiencia: con los kernels optimizados del backend `kernels` se obtienen aceleraciones de hasta 4,9x frente a la implementación original en fp32 y de 3,3x frente al backend `portable`, con un pico de memoria de 830 MiB frente a 2013 MiB en Middlebury 2014 half (994x1482). Esto lo hace viable para visión estéreo en tiempo real sobre GPUs de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | IGEV-Stereo con unidades recurrentes selectivas (ConvGRU 1x1 + 3x3 con atención) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 32, múltiplo de 32) |
-| Tipos de cuantización | fp32, fp16 (soportados en los benchmarks; no se documentan otras) |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | Código MIT; pesos sin licencia explícita de los autores (marcados como "MIT asumido del código"); uso comercial indicado como "sí" en la card |
-| Formato de pesos | `.pth` (PyTorch) descargados desde enlaces de Google Drive de los autores |
-| Pipeline | depth-estimation / stereo-matching |
-| Salida | mapa de disparidad (píxeles, vista izquierda) |
-| Iteraciones recurrentes | 32 |
-| Backends | `portable`, `kernels` |
-| Variantes | 7 (sceneflow, kitti12, kitti15, eth3d-train, eth3d-finetune, middlebury-train, middlebury-finetune) |
+| Arquitectura | Red estéreo basada en IGEV-Stereo con unidades recurrentes selectivas (ConvGRU 1x1 y 3x3 con atención) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de visión; entrada H x W >= 32, redimensionada a múltiplo de 32) |
+| Tipos de cuantizacion | fp16 (probado); no se documentan otras |
+| Idiomas soportados | no aplica (modelo de visión estéreo) |
+| Licencia | Código MIT; licencia de pesos no declarada explícitamente por los autores (la ficha asume MIT) |
+| Formato de pesos | `.pth` (PyTorch), descargados desde los enlaces originales de los autores |
 
 ## Arquitectura y entrenamiento
 
-Selective-IGEV parte de la arquitectura IGEV-Stereo, que combina extracción de características, construcción de un volumen de coste y refinamiento iterativo mediante unidades recurrentes ConvGRU. La contribución de Selective-Stereo consiste en reemplazar esas unidades por unidades selectivas: se calcula un contexto re-ponderado por canal y espacialmente mediante atención, y se mezclan convoluciones 1x1 (receptividad pequeña) con 3x3 (receptividad grande) de forma ponderada. El proceso se repite durante 32 iteraciones para refinar progresivamente el mapa de disparidad.
+Selective-IGEV extiende IGEV-Stereo sustituyendo el refinamiento iterativo por unidades recurrentes selectivas: dos ConvGRU en paralelo, uno con kernel 1x1 y otro con kernel 3x3, cuyas salidas se mezclan mediante atención calculada sobre un contexto re-ponderado por canal y espacialmente. El refinamiento se ejecuta durante 32 iteraciones sobre el volumen de coste inicial. La entrada es un par de imágenes izquierda/derecha rectificadas de cualquier tamaño H x W con ambos lados >= 32 y rellenadas a múltiplos de 32; la salida es un mapa de disparidad en píxeles referido a la vista izquierda.
 
-Los datos de entrenamiento indicados corresponden a Freiburg SceneFlow (FlyingThings3D, Driving, Monkaa). Las variantes adicionales son afinamientos sobre KITTI 2012, KITTI 2015, ETH3D y Middlebury. No se documenta en la información disponible el número de tokens ni detalles de RLHF/DPO (no aplica a este tipo de modelo). La innovación técnica destacable es la aceleración mediante kernels CUDA propios del framework fastforks, que reducen el tiempo de inferencia de ~996 ms (portable) a ~351 ms (kernels) en resolución 994x1482.
+Los pesos se entrenaron sobre el dataset Freiburg SceneFlow (FlyingThings3D, Driving y Monkaa) y posteriormente se ajustaron o entrenaron sobre ETH3D, KITTI 2012, KITTI 2015 y Middlebury, lo que da lugar a los siete checkpoints disponibles. No se documentan el número de tokens, la composición exacta de los datasets ni técnicas de RLHF/DPO (no aplican a un modelo de visión). El backend `kernels` implementa kernels CUDA optimizados frente al backend `portable`, y ambos son alternativos a la implementación original en fp32.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas izquierda/derecha.
-- Generación de mapas de profundidad derivados de la disparidad (pipeline depth-estimation).
-- Siete variantes especializadas por dominio: escenas sintéticas (SceneFlow), conducción (KITTI 12/15), interiores/escenas controladas (ETH3D) y benchmarks de alta resolución (Middlebury).
-- Entrada de tamaño arbitrario H x W >= 32, con padding a múltiplo de 32.
-- Soporte de fp16 y fp32.
-- Backend `kernels` con kernels CUDA optimizados y backend `portable` para mayor compatibilidad.
-- Compatibilidad con torch.compile y exportación a TensorRT (con tiempos de compilación documentados).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no aplica).
+- Estimación de disparidad estéreo a partir de un par de imágenes rectificadas, con salida en píxeles de la vista izquierda.
+- Estimación de profundidad derivada de la disparidad (pipeline `depth-estimation`).
+- Soporte de resoluciones muy altas: se ha probado hasta 3000x4000 (10,3 GiB de memoria asignada en pico, 14,0 GiB reservada, fp16, RTX 5060 Ti 16 GB).
+- Tres backends intercambiables: `original` (fp32, implementación de los autores), `portable` y `kernels` (CUDA optimizado).
+- Inferencia con fp16.
+- No dispone de generación de texto, razonamiento lingüístico, tool calling, agentes ni capacidades multilingües: es un modelo puramente de visión.
 
 ## Casos de uso
 
-- Reconstrucción 3D y nubes de puntos: a partir del mapa de disparidad y los parámetros de calibración de la cámara estéreo se obtiene profundidad densa, útil en fotogrametría y modelado de escenas.
-- Vehículos autónomos y ADAS: la variante `kitti15` está afinada sobre el benchmark de conducción KITTI, adecuada para estimación de profundidad en carretera con cámaras estéreo.
-- Robótica móvil: percepción de obstáculos y navegación en interiores con la variante `eth3d-finetune`, que cubre escenas controladas de alta resolución.
-- Inspección industrial y metrología: la resolución de entrada probada hasta 3000x4000 permite medir objetos con detalle fino en pares estéreo de alta resolución.
-- Realidad aumentada y captura volumétrica: generación de mapas de profundidad por fotograma para composición de objetos virtuales con oclusión correcta.
-- Procesamiento por lotes en servidores: el backend `kernels` reduce el tiempo por par a ~350 ms a 994x1482, lo que permite throughput de varios pares por segundo en una GPU consumer.
-- Investigación en stereo matching: las siete variantes y los hashes SHA-256 permiten reproducir experimentos y comparar contra la implementación original.
+- Robótica móvil y navegación autónoma: a partir de un par estéreo calibrado y rectificado se obtiene un mapa de disparidad a 298 ms en 994x1482 con el backend `kernels`, suficiente para planificación de trayectorias local y evitación de obstáculos.
+- Vehículos y ADAS (KITTI 12/KITTI 15): los checkpoints específicos ajustados a KITTI están entrenados con el formato de escena viaria y la geometría de las cámaras del banco, lo que permite reconstruir distancia a peatones, vehículos y señales en carretera.
+- Escaneado 3D de objetos y escenas de interior (Middlebury): el checkpoint `middlebury-finetune` ofrece el mejor ajuste para reconstrucción densa de alta resolución en fotogrametría de corto alcance.
+- Inspección industrial y metrología óptica: con entrada hasta 3000x4000 y el backend `portable` o `kernels`, el modelo puede medir desplazamientos y verificar geometrías en líneas de producción con cámaras estéreo de alta resolución.
+- Visión estéreo en drones y sistemas embebidos con GPU de consumo: el pico de 830 MiB asignados y la latencia de 298 ms en Middlebury half permiten ejecutar el modelo junto a otros procesos en GPUs de 8-16 GB.
+- Reconstrucción de mapas de profundidad para simulación y robótica de investigación (SceneFlow): el checkpoint `sceneflow` es el punto de partida para fine-tuning en dominios sintéticos o con datos propios.
+- Realidad aumentada y captura volumétrica: el mapa de disparidad denso por píxel permite generar mallas o nubes de puntos de una escena estática con dos cámaras sincronizadas.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (Middlebury 2014 half, 994x1482, fp16 en RTX 5060 Ti 16 GB):
+No se han publicado resultados de benchmarks de precisión (EPE, D1, etc.) en la información disponible. Los datos publicados son de latencia y memoria:
 
-| Modelo / backend | Tiempo (ms) | Aceleración vs original | Memoria pico (MiB, alloc/reserved) |
-|---|---|---|---|
-| `eth3d-finetune` original fp32 | 2201 | – | 2013 / 2152 |
-| `eth3d-finetune` original | 1455 | – | 2013 / 2152 |
-| `eth3d-train` original | 1455 | – | 2013 / 2152 |
-| `eth3d-train` portable | 998 | – | 1238 / 1488 |
-| `eth3d-train` kernels | 349 | 4,2x vs original / 2,9x vs portable | 1109 / 1390 |
+| Escenario | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Pico memoria kernels (MiB) |
+|---|---|---|---|---|
+| Middlebury 2014 half, 994x1482 | 2201 | 998 | 298 | 830 / 1072 |
+| Sintético, 994x1482 | no disponible | 996 | 297 | 822 / 1072 |
 
-Escena sintética 994x1482:
+Aceleración con `kernels`: 4,9x respecto a la implementación original en `selective-igev-eth3d-train` y `selective-igev-middlebury-finetune` (2201 ms -> 298 ms), y 3,3-3,4x respecto al backend `portable`. En el escenario sintético, 3,3x respecto a `portable`.
 
-| Modelo / backend | Tiempo (ms) | Aceleración vs portable | Memoria pico (MiB) |
-|---|---|---|---|
-| `eth3d-finetune` portable | 996 | – | 1227 / 1448 |
-| `eth3d-finetune` kernels | 351 | 2,8x | 1051 / 1190 |
-
-torch.compile y TensorRT (994x1482):
-
-| Modelo | portable | compile | TensorRT fp16 | kernels | Compilación (s) | Build ONNX+engine (s) |
-|---|---|---|---|---|---|---|
-| `eth3d-finetune` | 996 ms | 691 ms | 461 ms | 351 ms | 126 | 256 |
-| `eth3d-train` | 998 ms | 691 ms | 462 ms | 349 ms | 127 | 260 |
-
-No se han publicado resultados de benchmarks de precisión (EPE, D1, etc.) en la información disponible.
+Carga y primera llamada (375x1242, `selective-igev-eth3d-finetune`): carga de 0,36 s (original), 0,34 s (portable) y 0,61 s (kernels); primera llamada de 2,25 s (original), 0,83 s (portable) y 0,19 s (kernels).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,1-1,4 GiB en 994x1482 con backend `kernels`; hasta ~10,3 GiB de memoria pico asignada en 3000x4000 (fp16, RTX 5060 Ti 16 GB).
-- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor), RTX 4090, A100, H100 para resoluciones muy altas o lotes grandes.
-- Cabe en GPU consumer: sí, incluso en 8-12 GB para resoluciones medias; para 3000x4000 se recomienda 16 GB o más.
-- Opciones de despliegue: framework fastforks (backends `portable` y `kernels`), torch.compile, TensorRT (exportación ONNX + engine).
-- Latencia: ~350 ms por par a 994x1482 con `kernels`; ~1 s con `portable`; ~0,46 s con TensorRT fp16.
-- Throughput estimado: ~2,8 pares/s a 994x1482 con `kernels` en RTX 5060 Ti; escalable con lotes y GPUs de mayor capacidad.
-- Tiempo de carga: 0,14-0,68 s según backend; primera llamada 0,35-2,25 s.
+- VRAM para 994x1482 en fp16: pico asignado de 830 MiB (reservado 1072 MiB) con `kernels`; 1235 MiB (1448 reservado) con `portable`; 2013 MiB (2152 reservado) con la implementación original en fp32.
+- VRAM para 3000x4000 en fp16 (`portable`): 10,3 GiB asignados en pico, 14,0 GiB reservados. Con `kernels` no se ha publicado medida a esa resolución.
+- GPU recomendada para resolución completa 3000x4000: al menos 16 GB de VRAM; se ha validado en RTX 5060 Ti 16 GB.
+- Cabe en GPUs de consumo de gama media para resoluciones tipo KITTI/Middlebury (375x1242 a 994x1482): pico inferior a 2,1 GiB incluso con la implementación original. Una RTX 3060, RTX 4060 Ti o RTX 4090 ejecutarían holgadamente esa carga.
+- Despliegue: librería `fastforks` con backends `portable` y `kernels`; los kernels CUDA del backend `kernels` se distribuyen en `fastforks/kernel-libs`. No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de visión estéreo).
+- Latencia y throughput: 298 ms por par 994x1482 con `kernels` (aproximadamente 3,4 pares/segundo) y 996 ms con `portable` (aproximadamente 1 par/segundo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Iteraciones | Backend acelerado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Selective-IGEV (este) | IGEV + ConvGRU selectivo | 32 | kernels CUDA propios, TensorRT | MIT (código), pesos sin licencia explícita | Hugging Face (card) + enlaces autores |
-| IGEV-Stereo (original) | IGEV + ConvGRU estándar | 32 | no documentado en esta card | MIT | GitHub autores |
-| RAFT-Stereo | Recurrente con correlación | variable | no documentado | BSD-3 (habitual) | GitHub |
-| CREStereo | Cascada con attention | variable | no documentado | Apache-2.0 (habitual) | GitHub |
+| Modelo | Arquitectura | Resolución probada | Latencia (994x1482) | Memoria pico | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Selective-IGEV (este, `kernels`) | IGEV + ConvGRU selectivo | Hasta 3000x4000 | 298 ms | 830 MiB | Código MIT, pesos no declarados | Pesos en Google Drive, vía fastforks |
+| Selective-IGEV (original fp32) | IGEV + ConvGRU selectivo | Hasta 3000x4000 | 2201 ms | 2013 MiB | Igual que arriba | Código de autores en GitHub |
+| Otros modelos estéreo (IGEV-Stereo, RAFT-Stereo, CREStereo) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de precisión en la información proporcionada; la comparación se limita a características arquitectónicas y de licencia.
+No hay datos comparativos de precisión ni de rendimiento frente a IGEV-Stereo, RAFT-Stereo o CREStereo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere pares de imágenes estéreo rectificadas; no funciona con imágenes monoscópicas ni con pares sin calibrar.
-- El repositorio no aloja pesos: depende de enlaces de Google Drive de los autores, lo que puede afectar a la reproducibilidad a largo plazo.
-- La licencia de los pesos no está declarada explícitamente por los autores; la card indica "MIT asumido del código" y uso comercial "sí", pero conviene verificar antes de producción.
-- La licencia global figura como "other" / "see-model-card", lo que exige revisión manual.
-- No se documentan sesgos específicos (no aplica a un modelo de visión), pero el rendimiento puede degradarse en dominios no cubiertos por los conjuntos de entrenamiento (SceneFlow, KITTI, ETH3D, Middlebury).
-- Riesgo de artefactos en regiones ocluidas, texturas repetitivas o superficies sin textura, inherente al stereo matching.
-- La resolución de entrada debe ser múltiplo de 32 tras el padding; resoluciones extremas incrementan el consumo de VRAM hasta ~10 GiB.
-- La compilación con TensorRT requiere ~256 s y torch.compile ~126 s, lo que afecta al arranque en frío.
-- No dispone de benchmarks de precisión publicados en la información disponible; la evaluación cualitativa queda a cargo del usuario.
+- Requiere pares estéreo rectificados y calibrados: no hace rectificación ni calibración por sí mismo. Una mala rectificación degrada directamente la disparidad.
+- Tamaño de entrada mínimo 32x32 por lado y relleno a múltiplo de 32; los píxeles de relleno deben recortarse de la salida.
+- Solo salida de disparidad de la vista izquierda; no se documenta salida de ocultación, confianza ni visión derecha.
+- Licencia de pesos ambigua: los autores solo indican MIT para el código y no declaran una licencia separada de los pesos. La ficha asume MIT por herencia del código, pero conviene verificar antes de uso comercial.
+- El repositorio no contiene pesos: depende de la disponibilidad de los enlaces de Google Drive de los autores; si desaparecen, los checkpoints no son descargables.
+- Riesgo de alucinación y sesgos de los datos de entrenamiento: al entrenarse sobre datos sintéticos de SceneFlow y bancos de conducción, puede generalizar peor en escenas de interior no representativas o con texturas repetitivas.
+- Los datos de velocidad publicados corresponden a pruebas puntuales (RTX 5060 Ti 16 GB); no hay mediciones de throughput en lotes ni en otras GPUs.
+- No apto para tareas de lenguaje: es un modelo específico de visión estéreo sin capacidades textuales, de tool calling ni de agentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fastforks/selective-igev
-- Framework fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original Selective-Stereo: https://github.com/Windsrain/Selective-Stereo
-- Evidencia de licencia (README autores): https://github.com/Windsrain/Selective-Stereo/blob/c39acbfef9fbe36fbc01efa4abeafc62bbe2da36/README.md#L25
-- Card TOML con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/selective_igev/card.toml
+- Código fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernel-libs
+- Código original de Selective-Stereo: https://github.com/Windsrain/Selective-Stereo
+- Licencia de referencia (README de los autores, línea 25): https://github.com/Windsrain/Selective-Stereo/blob/c39acbfef9fbe36fbc01efa4abeafc62bbe2da36/README.md#L25

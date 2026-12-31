@@ -5,7 +5,7 @@
   "author": "mgds-org",
   "url": "https://huggingface.co/mgds-org/minecraft-screenshot-classifier",
   "created_at": "2026-12-26T05:36:58.000Z",
-  "updated_at": "2026-12-30T06:35:09.000Z",
+  "updated_at": "2026-12-31T06:06:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "onnx",
     "minecraft",
     "binary-classification",
     "image-classification",
@@ -29,11 +30,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 45701576,
-  "storage_human": "46 MB",
+  "storage_bytes": 90402236,
+  "storage_human": "90 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

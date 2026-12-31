@@ -2,97 +2,96 @@
 
 ## Resumen
 
-nnunet-liver-mlx es un repositorio de MedMLX que redistribuye los pesos del modelo nnU-Net para segmentación de hígado y tumores hepáticos en TC 3D, empaquetados en formato nativo para MLX y ejecutables sobre Apple Silicon. El modelo original y los pesos pertenecen a Abbu J y a Fabian Isensee y coautores; MedMLX solo adapta el paquete para su ejecución local con Metal en macOS.
+nnunet-liver-mlx es un repositorio de MedMLX que empaqueta los pesos del modelo nnU-Net para segmentación de hígado y tumores en TC (tomografía computarizada) 3D, convertidos al framework MLX de Apple para ejecución nativa en Apple Silicon (Metal). El modelo original procede de la suite nnU-Net de Fabian Isensee y coautores (MIC-DKFZ/nnUNet), y los pesos del checkpoint de hígado fueron entrenados por Abbu J. Este repositorio únicamente redistribuye los pesos publicados en Zenodo (registro 18807203) en formato compatible con MLX, acompañados de código Python para inferencia local.
 
-El modelo resuelve un problema concreto de imagen médica: separar la silueta del hígado y las lesiones tumorales en volúmenes de tomografía computarizada en formato NIfTI. Su relevancia radica en que permite inferencia local en hardware Apple sin depender de GPU de servidor, con un tamaño de repositorio de aproximadamente 0,1 GB, lo que facilita prototipos de investigación y docencia sobre equipos de escritorio con chip Apple.
+El problema que resuelve es la segmentación automática de dos etiquetas (hígado y tumor hepático) a partir de volúmenes NIfTI de TC 3D, ejecutándose íntegramente en el dispositivo sin requerir GPU dedicada ni servicios en la nube. Es relevante porque permite a investigadores en imagen médica procesar estudios en un Mac con chip Apple Silicon, facilitando prototipado, educación e investigación con datos sensibles que pueden permanecer locales.
 
-La entrada es un volumen TC 3D en NIfTI y la salida es una máscara de segmentación con etiquetas de hígado y tumor. El repositorio está marcado con `inference: false` en la model card, y la librería declarada es `mlx`, con Python 3.13 como entorno recomendado.
+El paquete se distribuye como modelo MLX con pipeline `image-segmentation`, licencia CC-BY-4.0, idioma inglés y un tamaño de repositorio de aproximadamente 0,1 GB. Está etiquetado explícitamente como modelo de investigación, no validado para uso clínico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net (U-Net 3D convolucional auto-configurada), adaptada a MLX; los detalles exactos de bloques y kernels no estan disponibles en la informacion proporcionada |
+| Arquitectura | nnU-Net (CNN de segmentación 3D, configuración auto-adaptada) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de segmentacion de imagenes); no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: modelo de segmentación) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Idiomas soportados | inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | pesos de nnU-Net empaquetados para MLX (repositorio de ~0,1 GB); formatos exactos de fichero no disponibles |
+| Formato de pesos | MLX (compatible con el paquete `nnunet-mlx`); pesos originales nnU-Net redistribuidos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es nnU-Net, un metodo auto-configurable de segmentacion biomedica basado en redes U-Net (en este caso sobre volúmenes 3D de TC). La model card indica que el checkpoint de hígado fue entrenado por Abbu J con nnU-Net, framework desarrollado por Fabian Isensee y coautores y publicado en Nature Methods (2021). MedMLX no reentrena el modelo: repaqueta los pesos originalmente publicados en Zenodo (registro 18807203) para ejecutarlos en MLX sobre Apple Silicon con Metal.
+El modelo subyacente es nnU-Net, una arquitectura de red convolucional (typically una U-Net 3D adaptada automáticamente a las características del dataset, incluyendo resolución, parches y número de canales). nnU-Net se caracteriza por su estrategia de auto-configuración que ajusta el pipeline de entrenamiento a las propiedades de los datos sin intervención manual significativa. El checkpoint concreto corresponde a la tarea de segmentación de hígado y tumor hepático, con dos clases de salida sobre volúmenes de TC.
 
-No se dispone de informacion sobre el numero de tokens o volumenes de entrenamiento, la composicion exacta del dataset, el uso de RLHF/DPO (no aplica en segmentacion) ni innovaciones tecnicas adicionales de la adaptacion MLX, salvo el propio empaquetado nativo y la ejecucion local en Apple Silicon. La libreria declarada es `mlx` y la model card describe la inferencia con el CLI de MedMLX y el paquete `nnunet-mlx`.
+Los pesos originales fueron publicados en Zenodo (registro 18807203) por el equipo de MIC-DKFZ y este repositorio los repaqueta para MLX sin reentrenamiento. No se dispone de información en la model card sobre número de tokens (no aplica), composición del dataset de entrenamiento, tamaño del conjunto de volúmenes usados ni detalles de procesos de RLHF o DPO (no aplicables a modelos de segmentación). La innovación técnica principal del repositorio es la portabilidad a MLX, permitiendo inferencia nativa en Apple Silicon con Metal, que constituye el objetivo declarado de MedMLX (on-device medical imaging AI).
 
 ## Capacidades
 
-- Segmentacion de hígado y tumores hepáticos en volúmenes TC 3D en formato NIfTI.
-- Generacion de máscaras con etiquetas separadas de hígado y tumor.
-- Ejecucion local en Apple Silicon mediante Metal, sin GPU de servidor.
-- Inferencia reproducible a partir de una revision fijada de los pesos en Hugging Face.
-- Integracion con el CLI de MedMLX (`medmlx run nnunet-liver`) y con su servidor MCP.
-- Uso programatico desde Python mediante `nnunet_mlx.named_models.liver.run`.
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues; es un modelo exclusivamente de segmentacion de imagen.
+- Segmentación de hígado y tumor hepático en volúmenes de TC 3D en formato NIfTI.
+- Procesamiento de imágenes médicas 3D con salida como máscara (mask) en el directorio de salida.
+- Ejecución local en Apple Silicon sin dependencia de GPU dedicada ni servicios en la nube.
+- Integración con la CLI de MedMLX y un servidor MCP (Model Context Protocol) para uso como herramienta.
+- Uso programático mediante Python (`nnunet_mlx.named_models.liver.run`).
+- Descarga automática de pesos desde Hugging Face en una revisión fijada (revisión `3305c7d4ced25e41fbd47a62de52971e6624eaf5`).
+- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, visión genérica, tool calling conversacional, agentes ni multilingüismo (solo etiqueta `en`).
 
 ## Casos de uso
 
-- Prototipos de investigacion en imagen medica: investigar algoritmos de post-procesado o validacion sobre segmentaciones de hígado generadas localmente en un Mac con Apple Silicon, sin infraestructura GPU.
-- Docencia y formacion: demostrar en aula o laboratorio como funciona nnU-Net sobre casos TC reales ejecutando el modelo en un portatil Apple.
-- Preprocesado en pipelines de investigacion: generar máscaras de hígado y tumor como paso previo a extracciones de radiomica o calculo de volumen hepatico en estudios retrospectivos.
-- Evaluacion de hardware on-device: medir latencia y consumo de inferencia 3D en chips Apple dentro de proyectos que comparan despliegue local frente a servidor.
-- Integracion en flujos MCP: usar el servidor MCP de MedMLX para exponer la segmentacion como herramienta a agentes internos de laboratorio que orquestan tareas de analisis.
-- Validacion cruzada de resultados: comparar segmentaciones producidas por el paquete MLX frente a las generadas con el nnU-Net original en PyTorch para detectar discrepancias de implementacion.
-- Reproducibilidad academica: descargar una revision fijada de los pesos (`3305c7d4ced25e41fbd47a62de52971e6624eaf5`) y reproducir experimentos con el checkpoint exacto citado en publicaciones.
+- Investigación en imagen médica: procesar cohortes de TC hepática para obtener máscaras de hígado y tumor y calcular volúmenes o métricas de segmentación sin enviar datos a la nube, gracias a la ejecución local en Apple Silicon.
+- Prototipado rápido de pipelines de análisis hepático: usar la CLI de MedMLX para ejecutar `medmlx run nnunet-liver image_path=ct.nii.gz output_dir=nnunet-liver` y validar resultados en un Mac antes de escalar a infraestructura dedicada.
+- Educación y formación: demostrar segmentación 3D en entornos docentes con hardware de consumo Apple, sin necesidad de GPUs NVIDIA ni de configurar frameworks de deep learning complejos.
+- Integración en flujos asistidos por agentes: exponer el modelo a través del servidor MCP de MedMLX para que un agente o asistente pueda invocar la segmentación como herramienta dentro de un pipeline de investigación (por ejemplo, automatización de análisis de estudios en un entorno controlado).
+- Validación de datos anonimizados localmente: al ejecutarse en el dispositivo, los NIfTI pueden mantenerse dentro del entorno del investigador durante la generación de máscaras, reduciendo la exposición de datos sensibles.
+- Comparación y referencia metodológica: emplear este checkpoint como baseline reproducible de nnU-Net para hígado frente a modelos propios, aprovechando que los pesos originales y la metodología están documentados y citables (Nature Methods, 2021).
+- Desarrollo de herramientas de ahorro de tiempo para radiólogos (en contexto de investigación): generar contornos preliminares de hígado y tumor para revisión humana, sin uso clínico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Entorno diseñado para Apple Silicon con Metal; requiere Python 3.13 segun la model card.
-- VRAM unificada estimada: no disponible en la informacion proporcionada; el repositorio de pesos ocupa aproximadamente 0,1 GB, pero el consumo en inferencia sobre volumenes TC 3D no esta cuantificado.
-- GPU recomendadas: chips Apple Silicon (series M); no se especifican modelos concretos ni requisitos minimos de memoria unificada.
-- No esta pensado para GPU NVIDIA ni para despliegue en servidores CUDA; para ello debe usarse el nnU-Net original.
-- Opciones de despliegue: CLI de MedMLX (`uv tool install --python 3.13 "medmlx[segment,mcp]"`), paquete `nnunet-mlx>=0.13.0` y API Python (`nnunet_mlx.named_models.liver.run`).
+- VRAM estimada: no disponible. El repositorio ocupa aproximadamente 0,1 GB, pero no se detalla el consumo de memoria durante la inferencia 3D.
+- GPU recomendadas: Apple Silicon con Metal (requisito declarado por el repositorio: "Apple Silicon · Metal · Python 3.13"). No se especifican modelos concretos de chip (M1, M2, M3, M4, Pro, Max, Ultra).
+- Cabe en consumer GPU: sí, en equipos Apple Silicon; no se indica compatibilidad con GPUs NVIDIA, AMD ni CPUs x86 en esta información.
+- Opciones de despliegue: MLX (paquete `nnunet-mlx`), CLI de MedMLX (`medmlx[segment,mcp]`), servidor MCP, y uso programático desde Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Contexto/Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nnunet-liver-mlx (este) | nnU-Net adaptado a MLX | Segmentacion hígado y tumor en TC 3D | Volumen TC 3D NIfTI | CC-BY-4.0 | Hugging Face, ejecucion en Apple Silicon |
-| nnU-Net original (MIC-DKFZ/nnUNet) | nnU-Net 3D | Segmentacion biomedica general | Volumenes 3D | Licencia del proyecto original (consultar repositorio) | GitHub y pesos en Zenodo 18807203 |
-| Otros modelos de segmentacion hepática | no disponible | Segmentacion de hígado | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| nnunet-liver-mlx | nnU-Net 3D (MLX) | Volumen TC 3D NIfTI | CC-BY-4.0 | Hugging Face (MLX) |
+| nnU-Net original (checkpoint hígado, Zenodo 18807203) | nnU-Net 3D (PyTorch) | Volumen TC 3D NIfTI | CC-BY-4.0 (según repositorio) | Zenodo / MIC-DKFZ/nnUNet |
+| Otros modelos de segmentación hepática (p. ej. TotalSegmentator, modelos MONAI) | Varias (CNN/transformer) | Volumen TC 3D | no disponible en esta información | no disponible en esta información |
 
-La comparativa directa con otros checkpoints especificos de hígado no esta disponible en la informacion proporcionada.
+Nota: la información disponible no permite establecer comparaciones cuantitativas de rendimiento con alternativas; los datos de licencia de terceros no están verificados en este documento.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clinico: la model card indica explicitamente que es para investigacion y educacion.
-- La model card marca `inference: false` en los metadatos, aunque documenta comandos de ejecucion mediante MedMLX; conviene verificar el flujo real de inferencia en el repositorio.
-- Dependencia exclusiva de Apple Silicon y Metal: no es portable a GPU NVIDIA sin recurrir al nnU-Net original.
-- Repaquete de pesos de terceros: cualquier problema de calidad del modelo original se hereda tal cual; MedMLX no reentrena ni corrige.
-- Idiomas: solo se declara `en`; no aplica a texto, pero la documentacion y los avisos estan en ingles.
-- Riesgo de alucinacion en sentido estricto no aplica, pero si el riesgo de segmentaciones erroneas en casos fuera de distribucion; no hay datos de rendimiento publicados en esta ficha para acotarlo.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero la propia model card restringe el uso previsto a investigacion y educacion; respetar ambas condiciones.
-- Requiere citar nnU-Net (Isensee et al., 2021) y, si se usa MedMLX, el articulo de MedMLX.
+- No validado para uso clínico: la model card indica explícitamente "For research and education. Not validated for clinical use".
+- Sesgos conocidos: no disponibles; el modelo se entrenó presumiblemente con datos de un dominio concreto de TC hepática, sin información sobre composición demográfica ni de centros.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos generativos, pero sí existe riesgo de segmentaciones erróneas o falsos positivos/negativos en tumores pequeños o anomalías de realce; no se documentan métricas de precisión.
+- Limitaciones de contexto o idioma: solo etiqueta `en`; la salida son máscaras, no texto; no hay información sobre rango de intensidades, tamaño de vóxel o preprocesado requerido más allá de la entrada NIfTI.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el uso clínico está excluido por los propios avisos del repositorio; deben citarse nnU-Net (Isensee et al., 2021) y MedMLX (Sandoval et al., 2026).
+- Dependencia de plataforma: requiere Apple Silicon con Metal y Python 3.13, lo que limita su portabilidad fuera del ecosistema Apple.
+- Reproducibilidad: los pesos se descargan en una revisión fijada (`3305c7d4ced25e41fbd47a62de52971e6624eaf5`); conviene fijar esa revisión en producción.
+- Inferencia: el campo `inference: false` en los metadatos de la model card sugiere que no está integrada en el pipeline `image-segmentation` de Hugging Face, sino que se ejecuta mediante el paquete `nnunet-mlx`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/nnunet-liver-mlx
-- Ficheros del repositorio: https://huggingface.co/MedMLX/nnunet-liver-mlx/tree/main
-- Pagina del modelo en MedMLX: https://medmlx.org/models/nnunet-mlx/
-- Guia de inicio de MedMLX: https://medmlx.org/get-started/
-- GitHub de nnunet-mlx: https://github.com/MedMLX/nnunet-mlx
-- GitHub de MedMLX: https://github.com/MedMLX/medmlx
+- Página del modelo en MedMLX: https://medmlx.org/models/nnunet-mlx/
+- Guía de inicio de MedMLX: https://medmlx.org/get-started/
+- Repositorio GitHub de nnunet-mlx: https://github.com/MedMLX/nnunet-mlx
+- Repositorio GitHub de MedMLX: https://github.com/MedMLX/medmlx
+- Archivos del repositorio: https://huggingface.co/MedMLX/nnunet-liver-mlx/tree/main
+- Paper de MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
 - Repositorio original nnU-Net: https://github.com/MIC-DKFZ/nnUNet
-- Paper nnU-Net (Nature Methods, 2021): https://doi.org/10.1038/s41592-020-01008-z
-- Paper nnU-Net (arXiv): https://arxiv.org/abs/1809.10486
-- Pesos originales (Zenodo): https://zenodo.org/records/18807203
-- Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Paper original nnU-Net (Nature Methods, 2021): https://doi.org/10.1038/s41592-020-01008-z
+- Preprint nnU-Net (arXiv:1809.10486): https://arxiv.org/abs/1809.10486
+- Pesos originales (Zenodo 18807203): https://zenodo.org/records/18807203
 - Licencia: https://huggingface.co/MedMLX/nnunet-liver-mlx/blob/main/LICENSE
-- Avisos: https://huggingface.co/MedMLX/nnunet-liver-mlx/blob/main/NOTICE
+- Avisos legales (NOTICE): https://huggingface.co/MedMLX/nnunet-liver-mlx/blob/main/NOTICE

@@ -2,112 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OctaQuanta-GGUF es una coleccion de cuantizaciones GGUF experimentales del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario mhndayesh el 25 de diciembre de 2026. El modelo base es un transformer de tipo Mixture of Experts (MoE) de la familia Qwen4, con 56.376.690.560 parametros totales segun los metadatos del Hub y una denominacion comercial de "35B-A3B" que indica 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token.
+Qwen4-35B-A3B-OctaQuanta-GGUF es una familia de cuantizaciones experimentales en formato GGUF del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario mhndayesh el 25 de diciembre de 2026 y actualizada el 31 de diciembre de 2026. Emplea el esquema propietario OctaQuanta (tipos de tensor GGML personalizados `GGML_TYPE_ODCE8_*`, códigos 47, 48, 49 y 50) basado en cuantización vectorial y de trellis, con variantes desde 2,0 bpw hasta 4 bits. El objetivo es reducir el peso de un MoE de 35B de parámetros totales (3B activos por token) hasta 12-20 GB por shard para poder ejecutarlo en una única GPU de 16 GB.
 
-La aportacion principal de este repositorio no es el modelo en si, sino el esquema de cuantizacion OctaQuanta (codecs ODCE8, E8P12, QTIP, S4_K y trellis-quantization a 2, 3 y 4 bits) que comprime los pesos hasta rangos de 12,21 GB a 20,26 GB por variante, permitiendo ejecutar el modelo en una unica GPU consumer de 16 GB mediante un fork especifico de llama.cpp.
+El repositorio agrupa 7 variantes verificadas en 11 carpetas, cada una con dos shards: el modelo activo (incluyendo la cabeza MTP en `blk.40`) y una tabla PLE/Engram `Q4_0` de 11,52 GB que se mapea en memoria a través de mmap. El repo completo ocupa 453,2 GB y los metadatos del Hub indican 56.376.690.560 parámetros de pesos totales.
 
-El interes para desarrolladores es doble: por un lado, ofrece una via para desplegar un MoE de 35B en hardware modesto; por otro, los propios autores advierten de que el proyecto es experimental y de que los tipos de tensor GGML personalizados (47, 48, 49 y 50) no son compatibles con llama.cpp upstream.
+La relevancia de este paquete es práctica: las variantes `qwen4_v5_ultra` (20,26 GB, PPL 7,166) y `qwen4_v5_ultra_lite` (PPL 7,199) superan en perplejidad al FP8 oficial de Qwen (7,206), y `qwen4_v5_fast_mix` alcanza 109,9 t/s con MTP2 en una GPU de 16 GB. La contrapartida es que requiere un fork propio de llama.cpp y que las cifras publicadas solo se han medido en hardware AMD RDNA4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) segun tags del modelo base (`qwen4_moe`, `moe`); detalles internos no disponibles |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); la denominacion del modelo indica 35B totales, discrepancia no aclarada en la model card |
-| Parametros activos | Aproximadamente 3.000 millones segun la nomenclatura "A3B"; no confirmado en la model card |
-| Longitud de contexto | No disponible en la model card; se verifican pruebas de recuperacion (needles) a 3.230, 7.135 y 14.855 tokens |
-| Tipos de cuantizacion | E8P12 (2,0 bpw, GGML type 47), QTIP-2.5 (2,5 bpw, type 48), QTIP-3.0 (3,0 bpw, type 49), S4_K (4 bits, type 50), combinaciones mixtas E8P12+QTIP y E8P12+S4_K, cabecera MTP `blk.40` en Q5_K o QTIP-2.5 calibrado |
-| Idiomas soportados | Ingles (en) y chino (zh) segun la model card; el tag `multilingual` aparece sin listado adicional |
+| Arquitectura | Transformer MoE con cabeza MTP en `blk.40` y tabla PLE/Engram (modelo base Qwen/Qwen4-35B-A3B) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub; la denominacion del modelo es 35B-A3B) |
+| Parametros activos | 3B (segun la nomenclatura A3B del modelo base) |
+| Longitud de contexto | Verificado hasta 16K tokens (pruebas de 3K, 8K y 16K con Flash Attention KV); limite maximo no disponible |
+| Tipos de cuantizacion | 2,0 bpw (`E8P12`, tipo 47); 2,5 bits (`QTIP-2.5` en cabeza MTP); 3 bits (`QTIP-3.0`, tipo 49); 4 bits (`S4_K`, tipo 50); mezclas `E8P12+S4_K` y `E8P12+QTIP-3.0` |
+| Idiomas soportados | Ingles y chino (etiquetas de la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF en pares de dos shards (`*-00001-of-00002.gguf` y `*-00002-of-00002.gguf`); tamano total del repo 453,2 GB |
+| Formato de pesos | GGUF (dos shards por variante), con tipos de tensor `GGML_TYPE_ODCE8_*` propietarios |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B es un Mixture of Experts de la familia Qwen4. La cuantizacion conserva la estructura en dos shards: el primer shard contiene el modelo activo junto con la cabecera MTP `blk.40` (multi-token prediction), y el segundo shard contiene una tabla PLE/Engram de 11,52 GB en `Q4_0` que se carga mediante mmap en la memoria del host. Esta separacion es la clave para que el modelo quepa en 16 GB de VRAM.
+El modelo base es un Mixture of Experts de Qwen con 35B de parametros totales y 3B activos por token. La cuantizacion no modifica la topologia: se aplican codecs de vector quantization y trellis quantization (`E8P12` a 2,0 bpw, `QTIP-2.5`/`QTIP-3.0` y `S4_K` a 4 bits) sobre los tensores del backbone, manteniendo la cabeza MTP (multi-token prediction) en `blk.40` para decodificacion especulativa. Cada carpeta incluye ademas un segundo shard con la tabla PLE/Engram en `Q4_0` de 11,52 GB, cargada por mmap en RAM del host en lugar de VRAM.
 
-Los pesos se comprimen con tecnicas de cuantizacion vectorial y trellis-quantization propias del proyecto OctaQuanta: E8P12 a 2,0 bits por peso, QTIP a 2,5 y 3,0 bits por peso, y S4_K a 4 bits. Se ofrecen variantes con cabecera MTP en Q5_K o en QTIP-2.5 calibrado (esta ultima reduce el shard en 283 MB). No se dispone de informacion sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF o DPO) ni sobre innovaciones de atencion o decodificacion especulativa mas alla del MTP. Las variantes "mix" combinan dos codecs distintos y las "ultra" usan S4_K.
+La cuantizacion es de calibracion sobre el modelo original y no hay informacion disponible sobre el entrenamiento del modelo base en los datos proporcionados (numero de tokens, composicion del dataset ni fases de RLHF/DPO). Las variantes `_mtp25` sustituyen la cabeza MTP por una version calibrada en `QTIP-2.5` que ahorra 283 MB. La verificacion de calidad se realizo con perplejidad WT2, pruebas de "agujas enterradas" en 3K/8K/16K y comprobaciones de eco y bucles (105/105 en el barrido `T-026`).
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo: no documentado explicitamente en la model card; no disponible.
-- Decodificacion con multi-token prediction (MTP) mediante la cabecera `blk.40`, que da nombre a las metricas "MTP2".
-- Recuperacion de informacion en contexto largo: se verifican needles enterrados a 3.230, 7.135 y 14.855 tokens con resultado 5/5 en las siete variantes.
-- Idiomas: ingles y chino.
-- Compatibilidad con Flash Attention KV en diez combinaciones de tipos (`f16`, `bf16`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1` y pares mixtos).
-- Soporte de ejecucion en GPU AMD (CDNA, RDNA1 a RDNA4) con el fork `octaquanta-llama.cpp`; el tag `cuda` sugiere compatibilidad NVIDIA, pero no hay benchmarks publicados en ese hardware.
-- No se documentan capacidades de vision, audio, tool calling ni uso de agentes.
+- Generacion de texto conversacional (`pipeline_tag: text-generation`, `conversational`).
+- Razonamiento y generacion de codigo y matematicas: capacidades heredadas del modelo base, sin metricas publicadas en este repositorio.
+- Decodificacion especulativa mediante la cabeza MTP incluida en `blk.40`, con perfiles MTP2 (dos tokens especulados) que practicamente duplican el throughput.
+- Contexto largo verificado hasta 16K tokens con Flash Attention KV en 10 combinaciones de tipos (`f16`, `bf16`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1` y pares mixtos).
+- Multilingue limitado a ingles y chino segun la model card.
+- No dispone de vision, audio ni tool calling documentados en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de gran escala: con las variantes E8P12 (12,21 a 12,49 GB) se puede servir el modelo en una GPU de 16 GB, dejando la tabla PLE/Engram mmap-eada en RAM del sistema.
-- Servicio interactivo de chat en ingles o chino: la variante `qwen4_v5_fast_mix` logra 109,9 t/s con MTP2 y 100,2 t/s sin MTP en una RX 9070 XT, suficiente para conversacion en tiempo real.
-- Procesamiento por lotes con prefill intensivo: con `pp512` a 1.982 t/s y `pp16384` hasta 3.434 t/s (KV `q4_0` en `Ultra`), es adecuado para tareas de resumen o extraccion sobre documentos largos.
-- Analisis de documentos largos de hasta 14.855 tokens verificados: las pruebas de needles 5/5 a 16K indican que puede usarse para QA sobre contratos, informes o documentacion tecnica sin degradacion apreciable.
-- Experimentacion en investigacion sobre cuantizacion extrema: el repositorio incluye auditorias con metodologia, JSON y logs sanitizados (`audits/t026_logs/`), lo que lo convierte en un banco de pruebas para estudiar el impacto de 2,0 a 4,0 bpw en calidad (PPL WT2) y velocidad.
-- Evaluacion comparativa de hardware AMD: al ejecutar los mismos ficheros `.gguf` en CDNA, RDNA1/2/3 y RDNA4 con el fork, sirve para caracterizar rendimiento entre generaciones de GPU AMD dentro de un proyecto de infraestructura.
-- Desarrollo de pipelines de inferencia en llama.cpp: el fork `octaquanta-llama.cpp` y el toolkit `OctaQuanta` permiten integrar los nuevos tipos de tensor en herramientas propias, siempre que se controle la rama y la version.
+- Despliegue local en una GPU de 16 GB: `qwen4_v5_e8p12_mtp25` ocupa 12,21 GB de shard activo y deja margen para KV cache, permitiendo servir el MoE en tarjetas como RX 9070 XT, RTX 4080 o RTX 4060 Ti de 16 GB.
+- Atencion al cliente automatizada con contexto medio: la verificacion de 5/5 agujas enterradas a 3.230 tokens y 105/105 comprobaciones en 8K/16K respalda conversaciones multi-turno con historial largo.
+- Servicio de alto rendimiento con MTP2: `qwen4_v5_fast_mix` alcanza 109,9 t/s de generacion y 1.982 t/s de prefill `pp512` en una unica GPU, adecuado para prototipos interactivos y demos.
+- Procesado por lotes de documentos en 16K: `Ultra` con KV en `q4_0` alcanza 3.434 t/s de `pp16384`, viable para resumen y extraccion sobre documentos largos.
+- Evaluacion de cuantizacion en investigacion: el repo permite comparar 7 variantes (2,0 bpw a 4 bits) con el BF16 y el FP8 oficiales usando perplejidad WT2 como metrica comun.
+- Razonamiento agentico y generacion de codigo en entornos sin GPU de datacenter: el modelo hereda las capacidades del Qwen4-35B-A3B base a un coste de VRAM de entre 12 y 20 GB.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (todos medidos en AMD RDNA4, `RX 9070 XT`, `gfx1201`; no hay mediciones en NVIDIA ni CPU):
+| Variante | Codec (tipo GGML) | Tamano shard 1 | WT2 PPL | Notas |
+|---|---|---:|---:|---|
+| `qwen4_v5_e8p12` | E8P12 (47, 2,0 bpw) | 12,49 GB | 7,477 | 1x 16 GB |
+| `qwen4_v5_e8p12_mtp25` | E8P12 (47) + MTP QTIP-2.5 | 12,21 GB | 7,477 | Maximo margen KV |
+| `qwen4_v5_fast_mix` | E8P12 + S4_K (47+50) | 14,06 GB | 7,374 | 109,9 t/s MTP2; 100,2 t/s sin MTP; 1.982 t/s `pp512` |
+| `qwen4_v5_mix_e8p12_qtip30` | Mix (47+49) | 14,34 GB | 7,330 | Todo terreno |
+| `qwen4_v5_mix_e8p12_qtip30_mtp25` | Mix (47+49) + MTP QTIP-2.5 | 14,06 GB | 7,330 | Maximo margen KV |
+| `qwen4_v5_ultra` | S4_K (50, 4 bits) | 20,26 GB | 7,166 | -0,56% frente a FP8 oficial |
+| `qwen4_v5_ultra_lite` | - | no disponible | 7,199 | 87,0 t/s MTP2 con 2 GPU |
+| FP8 oficial (referencia) | - | - | 7,206 | Referencia de Qwen |
 
-| Variante | Tamano shard 1 | WT2 PPL | Notas |
-|---|---:|---:|---|
-| FP8 oficial (referencia) | no disponible | 7,206 | Base de comparacion |
-| `qwen4_v5_e8p12` | 12,49 GB | 7,477 | 2,0 bpw |
-| `qwen4_v5_e8p12_mtp25` | 12,21 GB | 7,477 | MTP QTIP-2.5 calibrado |
-| `qwen4_v5_fast_mix` | 14,06 GB | 7,374 | 109,9 t/s MTP2; 100,2 t/s; `pp512` 1.982 t/s |
-| `qwen4_v5_mix_e8p12_qtip30` | 14,34 GB | 7,330 | — |
-| `qwen4_v5_qtip25` | 14,51 GB | 7,284 | Mejor PPL de una sola tarjeta |
-| `qwen4_v5_qtip25_mtp25` | 14,22 GB | 7,284 | 105,5 t/s MTP2 |
-| `qwen4_v5_qtip30` | 16,52 GB | 7,214 | Requiere 24 GB o 2x16 GB |
-| `qwen4_v5_ultra` | 20,26 GB | 7,166 | -0,56 % frente a FP8 |
-| `qwen4_v5_ultra_lite` | no disponible | 7,199 | 87,0 t/s MTP2 en 2x GPU |
-
-Resultados adicionales de contexto largo: 21/21 prompts cortos y medios superados, 7/7 needles 5/5 exactos a 3.230 tokens (prefill 2.027 a 2.429 t/s) y 5/5 needles a 7.135 y 14.855 tokens. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de conocimiento en la informacion disponible.
+Otros datos medidos: `pp512` entre 2.027 y 2.429 t/s en las pruebas `T-025`; 21/21 prompts cortos y medios correctos y 7/7 casos de 5/5 agujas en 3.230 tokens; `pp16384` de hasta 3.434 t/s en `Ultra` con KV `q4_0`. El fork Strata nativo (.strata v1.1) reporta hasta 5.548 t/s de `pp512` y 195,8 t/s con MTP en una GPU de 16 GB. Todas las cifras se midieron en AMD RDNA4 (RX 9070 XT, `gfx1201`); no hay mediciones en hardware NVIDIA ni en RDNA1-3/CDNA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 12,21 GB (E8P12 con MTP QTIP-2.5) y 20,26 GB (Ultra) para el shard activo, mas 11,52 GB de tabla PLE/Engram en RAM del host via mmap.
-- GPU recomendadas segun el autor: 1x 16 GB para E8P12, fast_mix, mix y qtip25; 24 GB o 2x 16 GB con `-sm layer` para qtip30 y Ultra.
-- Cabe en GPU consumer: si, en tarjetas de 16 GB como la RX 9070 XT usada en las pruebas. No hay mediciones en RTX 4090, A100 ni H100.
-- Opciones de despliegue: exclusivamente `octaquanta-llama.cpp` (rama `octaquanta`), o la alternativa nativa `.strata v1.1` del repositorio `Qwen4-35B-A3B-OctaQuanta-Strata`, que alcanza hasta 191,9 t/s en una GPU de 16 GB. No compatible con llama.cpp upstream, vLLM, Ollama ni TGI.
-- Latencia y throughput: 109,9 t/s con MTP2 en `fast_mix`; `pp512` 1.982 t/s; `pp16384` hasta 3.434 t/s con KV `q4_0` en `Ultra`.
-- Arquitecturas AMD soportadas: CDNA (`gfx906`, `gfx90a`, `gfx942`), RDNA1 (`gfx1010`), RDNA2 (`gfx1030`-`gfx1036`), RDNA3/3.5 (`gfx1100`-`gfx1103`, `gfx1151`).
+- VRAM: entre 12,21 y 20,26 GB para el shard activo segun la variante, mas la KV cache; el shard PLE/Engram de 11,52 GB se mmap'a en RAM del host.
+- GPU recomendadas: una GPU de 16 GB (RX 9070 XT, RTX 4080, RTX 4060 Ti 16 GB) cubre las variantes `e8p12`, `fast_mix` y `mix`; `ultra` y `ultra_lite` necesitan 20-24 GB o reparto en dos GPU.
+- Segmentos MIAMD declarados compatibles: CDNA (`gfx906`/`gfx90a`/`gfx942`), RDNA1 (`gfx1010`), RDNA2 (`gfx1030`-`gfx1036`) y RDNA3/3.5 (`gfx1100`-`gfx1103`, `gfx1151`), con los mismos ficheros `.gguf` v5.
+- Despliegue: obligatorio el fork `mhndayesh/octaquanta-llama.cpp` (rama `octaquanta`) porque los tipos `ODCE8` 47-50 no existen en llama.cpp upstream; tambien existe una ruta nativa con `octaquanta-Strata` v0.4.2.
+- Throughput estimado (RX 9070 XT): 100,2-109,9 t/s de generacion en `fast_mix`, 87,0 t/s MTP2 en `ultra_lite` con dos GPU, y prefill de 1.982 t/s (`pp512`) hasta 3.434 t/s (`pp16384` en `Ultra`).
+- No hay datos de rendimiento en CPU ni en NVIDIA, ni de latencia por peticion bajo concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base, BF16/FP8) | 35B totales segun nombre; 56,4B en metadatos | No disponible | PPL WT2 FP8 7,206 | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-OctaQuanta-GGUF | Mismo modelo base | No disponible; verificacion hasta 14.855 tokens | PPL 7,166-7,477; 87-110 t/s | Apache-2.0 | Hugging Face (15.770 descargas) |
-| Qwen4-35B-A3B-OctaQuanta-Strata | Mismo modelo base | No disponible | Hasta 191,9 t/s en 1x 16 GB | Apache-2.0 (presumible por herencia) | Hugging Face |
-| Alternativas de cuantizacion estandar (no proporcionadas) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la informacion proporcionada de datos sobre otras familias comparables (Llama, Mistral, DeepSeek) del mismo tamano o tarea.
+| Qwen4-35B-A3B-OctaQuanta `ultra` | 56,38B totales / 3B activos | 16K verificado | WT2 PPL 7,166 | Apache-2.0 | GGUF + fork propio |
+| Qwen/Qwen4-35B-A3B FP8 oficial | 56,38B totales / 3B activos | no disponible | WT2 PPL 7,206 | Apache-2.0 | Peso oficial upstreram |
+| Qwen4-35B-A3B-OctaQuanta-Strata | 56,38B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Formato nativo .strata v1.1 |
+| Muse-Glimmer-1.5-30B-OctaQuanta | 30B denso | no disponible | no disponible | no disponible | GGUF, misma coleccion |
 
 ## Limitaciones y advertencias
 
-- Proyecto experimental: la propia model card lo etiqueta como tal; no hay garantia de estabilidad ni de compatibilidad futura.
-- Incompatibilidad de formato: los tipos GGML 47, 48, 49 y 50 son propietarios y requieren el fork `octaquanta-llama.cpp`; cualquier actualizacion de llama.cpp upstream no los cargara.
-- Todos los benchmarks publicados se midieron en una unica GPU AMD RDNA4 (`gfx1201`); no hay datos de rendimiento en NVIDIA, otra generacion de AMD ni CPU, aunque los ficheros deberian ser identicos entre generaciones AMD.
-- Discrepancia de parametros: los metadatos del Hub indican 56.376.690.560 parametros mientras el nombre del modelo indica 35B; no se aclara en la model card.
-- Riesgo de alucinacion: no evaluado; no hay datos de benchmarks de conocimiento o fidelidad en la informacion disponible.
-- Contexto: no hay longitud de contexto oficial publicada; las pruebas empiricas llegan a 14.855 tokens, pero no se garantiza comportamiento mas alla.
-- Idiomas limitados a ingles y chino; no se evalua el castellano.
-- Licencia Apache-2.0 del modelo base, pero el uso comercial del pipeline de cuantizacion y del fork no se detalla en la informacion disponible; conviene revisar la licencia de `OctaQuanta` y `octaquanta-llama.cpp`.
-- Tamano del repositorio: 453,2 GB, lo que implica coste de almacenamiento elevado aunque solo se descargue una variante.
-- Seguridad: la cuantizacion a 2 bits puede degradar tareas sensibles a precision; se recomienda validar en el dominio concreto antes de produccion.
+- Experimental: la propia model card marca el estado como experimental y recomienda el fork `octaquanta-llama.cpp`; el formato no funciona en binarios upstream de llama.cpp ni en vLLM, TGI u Ollama.
+- Riesgo de alucinacion: las cuantizaciones a 2,0 bpw (`E8P12`) tienen PPL 7,477, un 3,8% peor que el FP8 oficial; solo `ultra` y `ultra_lite` igualan o mejoran la referencia.
+- Cobertura de hardware: no hay mediciones reales fuera de AMD RDNA4; el rendimiento en NVIDIA, CDNA y RDNA1-3 es solo declarativo.
+- Carga en RAM: el segundo shard de 11,52 GB (PLE/Engram) se mapea en memoria del host y consume ancho de banda de PCIe; no cabe en configuraciones con poca RAM.
+- Contexto: el maximo real de entrenamiento no esta documentado; la verificacion se detiene en 16K.
+- Idiomas: solo ingles y chino segun la model card; el castellano no esta declarado.
+- Integridad del repositorio: 453,2 GB totales, descarga fragmentada en 11 carpetas que no deben mezclarse; los ficheros `_mtp25` cambian la cabeza MTP y exigen el runtime correspondiente.
+- Licencia Apache-2.0 del modelo base; la licencia de los forks y utilidades de cuantizacion no esta detallada en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-GGUF
+- Repositorio HF: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante nativa Strata: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-Strata
-- Coleccion OctaQuanta: https://huggingface.co/collections/mhndayesh/octaquanta
-- Repositorio del toolkit de cuantizacion: https://github.com/mhndayesh/OctaQuanta
 - Fork de llama.cpp: https://github.com/mhndayesh/octaquanta-llama.cpp
-- Repositorio Strata: https://github.com/mhndayesh/octaquanta-Strata
-- Guia de configuracion de agente: https://github.com/mhndayesh/octaquanta-llama.cpp/blob/octaquanta/docs/AGENT_SETUP.md
+- Toolkit de cuantizacion: https://github.com/mhndayesh/OctaQuanta
+- Fork Strata: https://github.com/mhndayesh/octaquanta-Strata
+- Version nativa Strata: https://huggingface.co/mhndayesh/Qwen4-35B-A3B-OctaQuanta-Strata
+- Coleccion: https://huggingface.co/collections/mhndayesh/octaquanta
+- Modelo denso de la coleccion: https://huggingface.co/mhndayesh/Muse-Glimmer-1.5-30B-OctaQuanta-GGUF
+- Guia de instalacion agente: https://github.com/mhndayesh/octaquanta-llama.cpp/blob/octaquanta/docs/AGENT_SETUP.md
 - Logs de auditoria T-026: https://github.com/mhndayesh/OctaQuanta/blob/main/audits/t026_logs/README.md

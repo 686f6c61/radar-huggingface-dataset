@@ -1,73 +1,84 @@
 # I-am-pakistani/Auden-v1-Release
 
 ## Resumen
-Auden v1.2 es un modelo de lenguaje de aproximadamente 300 millones de parametros, desarrollado desde cero por Abubakar (usuario I-am-pakistani) en Pakistan y publicado en diciembre de 2026. Se trata de un proyecto de entrenamiento propio con arquitectura personalizada (`AudenModel`, `AudenConfig`) implementada en PyTorch, orientado a un caso de uso bilingue ingles-urdu.
 
-El modelo se distribuye como pesos de ajuste supervisado (SFT) en un unico fichero `auden_v1_sft.pt`, junto con el codigo de la arquitectura, un tokenizador basado en `HuggingFaceTB/cosmo2-tokenizer` y la configuracion asociada. Su relevancia radica en ser un ejemplo de entrenamiento completo desde cero en un entorno con recursos limitados, con soporte explicito para urdu, un idioma poco representado en los modelos open source habituales.
+Auden-v1-Release es un modelo de lenguaje de arquitectura decoder-only personalizada, entrenado desde cero por el desarrollador Abubakar (usuario de Hugging Face I-am-pakistani) en Pakistan. El modelo se presenta con aproximadamente 346,1 millones de parametros activos y esta orientado a la generacion de texto en ingles y urdu, dos idiomas que la model card declara explicitamente como soportados.
 
-El repositorio ocupa 1,4 GB y no registra descargas ni likes en el momento de la consulta, por lo que se trata de un lanzamiento inicial con poca validacion externa.
+El checkpoint publicado corresponde a la fase final de un entrenamiento identificado como "final_2h_l4" con 727 pasos y una perdida de 1,2999, lo que sugiere un entrenamiento de duracion corta sobre hardware modesto (la denominacion "l4" apunta a GPUs NVIDIA L4). El repositorio ocupa 2,9 GB y el modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas.
+
+Su relevancia radica en ser un ejemplo de entrenamiento desde cero de un modelo de escala media en un contexto con recursos limitados, con soporte bilingue ingles-urdu poco frecuente en modelos abiertos de este tamano. No obstante, la informacion publicada es escasa: no se detallan la arquitectura interna, el dataset de entrenamiento, la longitud de contexto ni resultados de benchmarks verificables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer personalizada (`AudenModel`, `AudenConfig`) implementada en PyTorch |
-| Parametros totales | ~300 millones |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Decoder-only personalizada (custom-architecture), detalles internos no disponibles |
+| Parametros totales | no disponible (la model card indica ~346,1M parametros activos) |
+| Parametros activos | ~346,1M |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en), urdu (ur) |
+| Idiomas soportados | Ingles (en) y urdu (ur) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`auden_v1_sft.pt`) |
+| Formato de pesos | PyTorch (.pt, checkpoint `auden_v1_2h_l4_final.pt`); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
-Auden v1.2 emplea una arquitectura de transformer personalizada definida en el fichero `auden_6h_pretrain.py`, con clases propias `AudenModel` y `AudenConfig`. El autor indica que el modelo fue construido y entrenado desde cero, con un preentrenamiento de aproximadamente seis horas segun sugiere el nombre del script, seguido de un ajuste supervisado (SFT) cuyos pesos son los que se publican en `auden_v1_sft.pt`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas como RLHF o DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.). El tokenizador es una copia de `HuggingFaceTB/cosmo2-tokenizer`. El formato de prompt documentado es `<|user|>` seguido del mensaje y `<|assistant|>` para la respuesta.
+La model card describe a Auden como un modelo decoder-only de arquitectura personalizada ("custom-architecture") entrenado desde cero. El checkpoint publicado corresponde a la etapa "final_2h_l4" en el paso 727, con una perdida registrada de 1,2999971210956573. La etiqueta "2h_l4" sugiere un entrenamiento de aproximadamente dos horas sobre GPU NVIDIA L4, aunque el autor no lo confirma explicitamente. No se especifican el numero de capas, dimensiones ocultas, mecanismo de atencion, funcion de activacion ni si emplea tecnicas como RoPE, GQA o atencion lineal.
+
+Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de ajuste fino con RLHF, DPO o instruccion supervisada. La model card incluye un formato de prompt explicito (`<|user|>` / `<|assistant|>`) y ajustes de decodificacion recomendados (temperatura 0,55, top-p 0,88, top-k 40, penalizacion de repeticion 1,1 y maximo de 220 tokens nuevos), lo que indica que el modelo fue preparado para uso conversacional basico.
 
 ## Capacidades
-- Generacion de texto en ingles y urdu, con formato de conversacion basado en etiquetas `<|user|>` y `<|assistant|>`.
-- Ajuste supervisado (SFT) orientado a seguir instrucciones en formato de dialogo.
-- Capacidad multilingue limitada a los dos idiomas declarados (en, ur).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, vision ni audio.
-- No se documentan capacidades especificas de codigo o matematicas.
+
+- Generacion de texto conversacional en formato de chat con etiquetas `<|user|>` y `<|assistant|>`.
+- Soporte bilingue declarado para ingles y urdu.
+- Ajustes de decodificacion recomendados que favorecen respuestas cortas (maximo 220 tokens nuevos) y de baja temperatura.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad de vision, audio ni modo de razonamiento extendido (etiquetas think).
+- No se documenta capacidad de generacion de codigo ni matematicas de forma explicita.
 
 ## Casos de uso
-- Generacion de texto en urdu para contenidos locales: el modelo puede producir respuestas en urdu en un formato de chat sencillo, lo que resulta util para prototipos de asistentes dirigidos a hablantes de ese idioma, un nicho poco cubierto por modelos open source.
-- Prototipado de chatbots bilingues ingles-urdu: con el formato `<|user|>`/`<|assistant|>` se puede integrar en un servidor de inferencia basico para experimentar con conversaciones multi-turno, siempre que se valide la calidad de las respuestas.
-- Investigacion academica sobre entrenamiento desde cero: al incluir el codigo de la arquitectura (`auden_6h_pretrain.py`) y la configuracion, sirve como material de estudio para reproducir o adaptar un pipeline de preentrenamiento y SFT de ~300M de parametros.
-- Educacion y formacion en IA: el repositorio expone de forma transparente arquitectura, tokenizador y pesos, lo que facilita su uso en cursos o talleres sobre construccion de modelos de lenguaje.
-- Experimentos de ajuste fino (fine-tuning) en hardware de consumo: con ~300M de parametros, el modelo es manejable para fine-tuning en una GPU consumer, por ejemplo para adaptarlo a dominios concretos en ingles o urdu.
-- Evaluacion comparativa de tokenizadores multilingues: al usar `cosmo2-tokenizer`, puede emplearse para medir el comportamiento de ese tokenizador en urdu frente a alternativas.
+
+- Prototipado de asistentes conversacionales en ingles y urdu: el modelo ofrece un formato de prompt documentado y ajustes de decodificacion sugeridos, lo que permite integrarlo rapidamente en demos de chat bilingue.
+- Investigacion sobre modelos entrenados desde cero a escala media: con ~346,1M de parametros activos y licencia Apache 2.0, sirve como punto de partida reproducible para estudiar dinamicas de entrenamiento en entornos de recursos limitados.
+- Experimentos academicos de bajo coste: su tamano reducido permite ejecutar inferencia en GPU de consumo, facilitando pruebas de fine-tuning y ablaciones en laboratorios con presupuesto limitado.
+- Generacion de texto en urdu como caso minoritario: los modelos abiertos con soporte declarado de urdu de este tamano son poco frecuentes, por lo que puede usarse en tareas basicas de redaccion o traduccion asistida en ese idioma.
+- Base para fine-tuning especifico de dominio: al estar bajo Apache 2.0 y en formato PyTorch, puede adaptarse a tareas concretas como clasificacion, resumen o generacion de respuestas breves en un dominio acotado.
+- Evaluacion comparativa de arquitecturas personalizadas: su etiqueta "custom-architecture" lo convierte en un candidato para estudios que comparen arquitecturas no estandar frente a transformers clasicos de tamano similar.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen titulada "Auden-v1 vs Peers Benchmark Matrix", pero no se proporcionan cifras textuales ni verificables en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1,2 GB solo para pesos, mas overhead de activaciones y KV cache; en fp16/bf16, alrededor de 600 MB de pesos.
-- Cabe en GPU consumer: cualquier GPU con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) es suficiente en fp16; en fp32 se recomienda al menos 6 GB.
-- GPU recomendadas para entrenamiento o fine-tuning: RTX 3090, RTX 4090 o A100 para ajustes con lotes mayores; para inferencia basta una GPU consumer.
-- Opciones de despliegue: al publicarse solo en formato PyTorch (`.pt`) con arquitectura personalizada, no hay soporte directo conocido en vLLM, llama.cpp, Ollama o TGI; el despliegue requeriria cargar el modelo con el codigo `auden_6h_pretrain.py` en un entorno PyTorch.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; con ~346,1M de parametros activos en precision completa (fp32) se situaria en torno a 1,4 GB de pesos, y en fp16/bf16 alrededor de 0,7 GB, mas overhead de activaciones y contexto (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponibles; el nombre del checkpoint ("l4") apunta a que el entrenamiento se realizo en NVIDIA L4.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM, dado el tamano de parametros (no confirmado).
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al distribuirse solo en formato .pt con arquitectura personalizada, requeriria codigo de inferencia propio o del autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Auden v1.2 | ~300M | no disponible | en, ur | Apache 2.0 | PyTorch (.pt) | Repo HF con 0 descargas |
-| Qwen2.5-0.5B | ~500M | 32K | multilingue | Apache 2.0 | safetensors, GGUF | Ampliamente adoptado |
-| SmolLM2-360M | ~360M | 8K | en (principalmente) | Apache 2.0 | safetensors, GGUF | Ampliamente adoptado |
-| Gemma 3 270M | ~270M | no disponible | multilingue | Gemma license | safetensors | Disponible en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Auden-v1-Release | ~346,1M activos | no disponible | Apache 2.0 | Hugging Face (formato .pt) | Arquitectura personalizada, en/ur |
+| Qwen2.5-0.5B | 0,5B | 32K | Apache 2.0 | Hugging Face (safetensors, GGUF) | Ecosistema amplio, multilingue |
+| SmolLM2-360M | 360M | 8K | Apache 2.0 | Hugging Face (safetensors, GGUF) | Entrenamiento documentado, solo ingles |
+| Gemma 2 2B | 2B | 8K | Gemma Terms | Hugging Face | Mayor escala, licencia con restricciones |
 
-Auden se diferencia de estas alternativas por su soporte explicito de urdu y por publicar el codigo de arquitectura propia, pero carece de formatos GGUF/safetensors estandar, de benchmarks publicados y de adopcion verificable.
+Nota: los datos de los modelos comparables son de referencia general; para Auden no se dispone de contexto ni benchmarks verificables, por lo que la comparacion en rendimiento no puede realizarse con rigor.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponible; al ser un modelo entrenado con datos no documentados, el riesgo de sesgos en ingles y urdu no puede evaluarse.
-- Riesgo de alucinacion: alto en ausencia de benchmarks y de datos de entrenamiento; no hay evidencia publicada de calidad factual.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el soporte se limita a ingles y urdu.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no incluye avisos sobre datos de entrenamiento ni sobre posibles derechos de terceros en el corpus utilizado.
-- Caveats para produccion: los pesos solo estan en formato PyTorch con arquitectura personalizada, sin integracion conocida en motores de inferencia estandar; el repo tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad; el prompt format requiere etiquetas `<|user|>` y `<|assistant|>` y no se documenta el comportamiento fuera de ese formato.
+
+- Sesgos conocidos: no documentados por el autor; el entrenamiento bilingue en/ur con datos no especificados puede arrastrar sesgos culturales y de dominio desconocidos.
+- Riesgo de alucinacion: alto presumiblemente, dado el entrenamiento corto (727 pasos, perdida de 1,2999) y la ausencia de fases documentadas de alineamiento como RLHF o DPO.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide planificar usos con ventanas largas.
+- Limitaciones de idioma: solo se declaran ingles y urdu; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye solo como checkpoint .pt de arquitectura personalizada, sin garantias de compatibilidad con herramientas estandar.
+- Caveats para produccion: la model card no documenta evaluaciones de seguridad, filtrado de contenido ni rendimiento medido; el limite recomendado de 220 tokens nuevos y la temperatura baja (0,55) sugieren un uso orientado a respuestas breves y controladas.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/I-am-pakistani/Auden-v1-Release
-- Tokenizador referenciado: https://huggingface.co/HuggingFaceTB/cosmo2-tokenizer
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

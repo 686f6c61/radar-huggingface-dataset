@@ -2,99 +2,91 @@
 
 ## Resumen
 
-Neural-v1.1-24B es un modelo de lenguaje de 23.572 millones de parámetros desarrollado por NeuR0mancR, concebido como base maleable para escritura creativa y roleplay (RP). Se trata de un fine-tuning mediante LoRA (rango 32) y DPO sobre Neural v1, que a su vez es un multi-merge construido sobre Mistral Small 3.2 (24B) en su conversión text-only. La actualización v1.1 no cambia la voz del modelo, sino que pule el comportamiento posterior al merge, restaura el uso de herramientas al nivel del modelo base y mejora la gestión de respuestas fuera de personaje.
+Neural-v1.1-24B es un modelo de lenguaje de 24 mil millones de parametros desarrollado por NeuR0mancR, orientado a escritura creativa y roleplay. Se trata de un finetune de Neural-v1-24B, que a su vez es un multi-merge sobre Mistral Small 3.2 (24B) en su conversion text-only. La version 1.1 aplica un LoRA de rango 32 con DPO (con termino de imitacion sobre las respuestas elegidas) durante una epoca, y luego fusiona los pesos de vuelta en el modelo base.
 
-El modelo es explícitamente text-only (sin codificador de visión) y está pensado para ser re-fine-tuneado hacia una voz especializada, no para encarnar una ya existente. Su contexto recomendado es de 16k a 32k tokens, con pruebas hasta 64k, aunque el autor advierte que más allá de 32k la capacidad de conectar información relevante se degrada. La licencia es Apache 2.0 y los idiomas declarados son inglés y francés.
+El objetivo declarado de esta actualizacion es triple: suavizar los artefactos introducidos por el multi-merge sin alterar la "voz" del modelo, restaurar la capacidad de uso de herramientas (tool calling) al nivel del modelo base, y mejorar la gestion de respuestas fuera de personaje (out-of-character). Es relevante porque demuestra un flujo de trabajo reproducible de post-entrenamiento (merge + LoRA + DPO) sobre un modelo de 24B, con pesos abiertos y cuantizaciones GGUF publicadas.
 
-Es relevante ahora por su enfoque declaradamente "unaligned": prioriza el realismo narrativo sobre la seguridad o la utilidad, y se distribuye como artefacto de investigación sin alineamiento de seguridad añadido. Esto lo sitúa en un nicho muy concreto de la comunidad de escritura y RP, con advertencias claras sobre moderación y uso responsable.
+Arquitectura transformer densa derivada de Mistral Small 3.2, ventana de contexto recomendada de 16k a 32k tokens (probada hasta 64k, aunque el modelo original soporta 131k). Solo texto, sin codificador de vision. Idiomas soportados: ingles y frances.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Mistral Small 3.2, conversión text-only, multi-merge) |
-| Parametros totales | 23.572.403.200 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 16k-32k recomendado; probado hasta 64k (base preentrenada a 32k, extendida a 131k) |
-| Tipos de cuantizacion | GGUF disponible (p. ej. Q6_K citado en la model card) |
-| Idiomas soportados | Inglés (en), francés (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; GGUF en repo separado |
+| Arquitectura | Transformer densa (Mistral Small 3.2, conversion text-only, multi-merge) |
+| Parametros totales | 24B (segun la denominacion del modelo; recuento sin verificar) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 16k-32k recomendado; probado hasta 64k; ventana original de 131k |
+| Tipos de cuantizacion | GGUF (Q6_K mencionado en la documentacion); otras variantes en el repo GGUF |
+| Idiomas soportados | Ingles, frances |
+| Licencia | other (mixed-lineage); uso comunitario y de investigacion, revisar licencias de los componentes |
+| Formato de pesos | safetensors (transformers); GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer Mistral Small 3.2 de 24B, convertido a text-only por anthracite-core y posteriormente sometido a un multi-merge que da lugar a Neural v1. Sobre esa base, Neural v1.1 aplica un fine-tuning LoRA de rango 32 seguido de DPO con un término de imitación sobre las respuestas elegidas, durante una época, y se fusiona de vuelta en Neural v1. Las respuestas elegidas para el DPO son, siempre que es posible, las del propio Neural, de modo que la voz del modelo se preserva.
+El modelo parte de Mistral Small 3.2 (24B), una transformer densa que fue convertida a text-only por anthracite-core y posteriormente sometida a un multi-merge que combina contribuciones de Cydonia (TheDrummer), The Omega Directive (ReadyArt) y Pai (zerofata), entre otros componentes listados en la pagina de Neural v1. Sobre esa base, la version 1.1 aplica un LoRA de rango 32 entrenado con DPO y un termino de imitacion sobre las respuestas elegidas, durante una epoca, y se fusiona de nuevo en Neural v1.
 
-El modelo base original fue preentrenado con una ventana de 32k y posteriormente extendido a 131k; el autor recomienda no operar por encima de ~32k porque la deducción de relevancia entre tokens se degrada con la longitud, aunque la localización de hechos concretos no sea problemática. La plantilla de chat es Mistral Tekken, e incluye los tokens de tool-call reparados, que deben conservarse para que el uso de herramientas funcione. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+Las respuestas elegidas para el DPO son, siempre que sea posible, generaciones del propio Neural v1, de modo que la voz del modelo se preserva durante el ajuste. La plantilla de chat es Mistral Tekken, con los tokens de tool calling reparados. No se documenta el volumen de tokens de entrenamiento ni la composicion exacta del dataset. No hay codificador de vision ni capacidades multimodales.
 
 ## Capacidades
 
-- Generación de texto creativo y narrativo, con foco en escritura de ficción y roleplay.
-- Gestión de respuestas fuera de personaje (out-of-character) adecuada al contexto.
-- Uso de herramientas restaurado al nivel del modelo base en modo de llamada única de llama.cpp.
-- Soporte de tool calling mediante la plantilla Mistral Tekken con tokens reparados.
-- Capacidades multilingües limitadas a inglés y francés.
-- Modo de razonamiento: no disponible.
-- Visión: no disponible (modelo text-only, sin codificador visual).
-- Audio: no disponible.
-- Agentes multi-paso: no es su propósito; el autor indica que la arquitectura Mistral Small 3 es "más bien promedio" para fines agénticos y de código.
+- Generacion de texto creativo: narrativa, ficcion, dialogos y prosa en ingles y frances.
+- Roleplay multi-turno con gestion de personajes y respuestas fuera de personaje (out-of-character) mejorada respecto a v1.
+- Tool calling / function calling a nivel del modelo base, en modo de llamada unica por defecto (llama.cpp).
+- Razonamiento narrativo y mantenimiento de coherencia dentro de ventanas de 16k-32k tokens.
+- Capacidad multilingue limitada a ingles y frances.
+- No dispone de vision, audio ni modo de pensamiento explicito.
+- No esta disenado para uso agentico ni para generacion de codigo.
 
 ## Casos de uso
 
-- Escritura creativa de ficción: el modelo sirve como base para generar narrativa larga y mantener una voz consistente, gracias a su contexto recomendado de 16k-32k tokens y a su entrenamiento DPO orientado a preservar el estilo.
-- Roleplay conversacional multi-turno: su gestión de out-of-character y su ventana de contexto permiten mantener personajes coherentes en sesiones extensas, con la advertencia de no superar los 32k para evitar fugas de información entre personajes.
-- Base para fine-tuning especializado: al ser un modelo "renaissance" versátil y no una voz cerrada, es adecuado como punto de partida para que un equipo entrene su propio estilo con LoRA o DPO.
-- Asistencia a la escritura con herramientas: integrado en un entorno con MCP y una aplicación de notas, puede buscar información y anotarla durante la generación, en modo de llamada única (sin llamadas paralelas).
-- Investigación sobre alineamiento y seguridad: al ser un artefacto "unaligned" declarado, sirve para estudiar comportamientos sin censura en entornos controlados de investigación.
-- Generación de diálogos para prototipos de videojuegos o narrativa interactiva: su enfoque en realismo narrativo y temas oscuros lo hace útil para guiones de ficción interactiva, siempre con moderación propia en producción.
-- Traducción y escritura bilingüe inglés-francés: dentro de los dos idiomas declarados, puede redactar y adaptar textos creativos en ambas lenguas.
+- Escritura creativa asistida: el modelo sirve como base "renacentista" para generar prosa, dialogos y escenas narrativas en ingles o frances dentro de ventanas de 16k-32k tokens, manteniendo un estilo versatil que el usuario puede ajustar con prompting o un finetune posterior.
+- Roleplay interactivo: gracias a la mejora en la gestion out-of-character y a la ventana recomendada de 16k-32k tokens, puede sostener conversaciones multi-turno con personajes consistentes en aplicaciones de entretenimiento.
+- Base para finetunes especializados: el autor lo plantea explicitamente como un modelo maleable de 24B sobre el que aplicar LoRA/DPO adicionales para fijar una voz o un dominio concreto.
+- Generacion aumentada con herramientas en flujos de escritura: tool calling permite conectar un MCP de busqueda de informacion o una aplicacion de notas para enriquecer el contexto sin superar el limite de atencion recomendado.
+- Investigacion sobre post-entrenamiento: la receta publicada (multi-merge + LoRA rank 32 + DPO con termino de imitacion) es un caso de estudio reproducible para investigadores que estudian fusiones y alineacion ligera.
+- Aplicaciones de narrativa interactiva con RAG: combinando sumarizacion y notas para extender la base de conocimiento manteniendo un contexto de inferencia de 16k, se puede usar en motores de historia ramificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16/BF16, ~47 GB (tamaño del repo en safetensors); en cuantización GGUF Q6_K, aproximadamente 20-22 GB; en Q4_K_M, en torno a 14-15 GB (estimaciones a partir del número de parámetros, no confirmadas en la model card).
-- GPU recomendadas: A100 80 GB o H100 para precisión completa; RTX 4090 (24 GB) viable en cuantizaciones Q6_K o inferiores; GPUs de 16 GB solo con cuantizaciones agresivas.
-- Cabe en GPU de consumo: sí, en RTX 4090 con Q6_K y en GPUs de 16 GB con cuantizaciones Q4 o menores.
-- Opciones de despliegue: llama.cpp (llama-server con `--jinja`), Ollama, vLLM y TGI (el repo declara `text-generation-inference` y `endpoints_compatible`); cuantizaciones GGUF en repo separado.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: en FP16/BF16, aproximadamente 48 GB para los 24B de parametros mas overhead (el repo ocupa 47,2 GB). En Q6_K, entorno a 20-22 GB; en Q4_K, aproximadamente 14-15 GB (estimaciones estandar para un modelo denso de 24B, no datos proporcionados por el autor).
+- GPU recomendadas: A100 80 GB o H100 para FP16 y ventanas largas; una RTX 4090 (24 GB) puede ejecutar cuantizaciones Q6_K/Q5/Q4 con ventanas cortas.
+- Cabe en GPU de consumo: si, en cuantizaciones GGUF de 4-6 bits en tarjetas de 24 GB; en tarjetas de 12-16 GB solo cuantizaciones agresivas y contexto reducido.
+- Opciones de despliegue: transformers, text-generation-inference (el repo es endpoints-compatible), llama.cpp / llama-server (la model card incluye un ejemplo con `--jinja -c 32768 --temp 1 --min-p 0.02`), Ollama a partir de los GGUF, vLLM presumiblemente por compatibilidad con Mistral Small, aunque no se documenta.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Neural-v1.1-24B | 23,6B | 16k-32k recomendado (probado 64k) | Apache 2.0 | Escritura creativa y RP, unaligned |
-| Mistral Small 3.2 (base) | ~24B | 32k nativo (extendido a 131k) | Apache 2.0 | Propósito general, alineado |
-| Neural-v1-24B (predecesor) | ~24B | 16k-32k recomendado | Apache 2.0 | Multi-merge creativo, base de v1.1 |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Notas |
+|---|---|---|---|---|---|
+| Neural-v1.1-24B | 24B denso | 32k recomendado, probado 64k | Escritura creativa y roleplay | other (mixed-lineage) | Finetune DPO de Neural v1; solo en y fr |
+| Neural-v1-24B | 24B denso | 32k recomendado | Escritura creativa y roleplay | other (mixed-lineage) | Modelo base directo de esta version |
+| Mistral Small 3.2 | 24B denso | 131k | Proposito general, text-only | Apache 2.0 (segun el autor original) | Referencia arquitectonica; no incluye ajuste para roleplay |
+| Cydonia (TheDrummer) | 24B denso | variable | Roleplay y creativo | revisar repositorio | Componente integrado en el merge de Neural |
 
-No se dispone de datos de benchmarks para comparar rendimiento numérico con alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, contexto, enfoque y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo "unaligned": no incorpora alineamiento de seguridad y no evita temas de violencia, terror, sexualidad o tensión psicológica oscura; prioriza el realismo narrativo sobre la seguridad.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero inherente a modelos de este tamaño y a su uso creativo.
-- Contexto: aunque soporta hasta 64k, se recomienda no superar 32k; por encima, la deducción de relevancia y la separación de información entre personajes se degrada.
-- Idiomas: solo inglés y francés declarados; no hay soporte verificado de castellano.
-- Uso de herramientas: las llamadas paralelas pueden bloquear herramientas sin argumentos; deben mantenerse desactivadas. Es imprescindible conservar el tokenizador y la plantilla de entrenamiento reparados, o las tool calls se rompen.
-- No apto para uso agéntico ni de código: el autor lo desaconseja explícitamente por las limitaciones de la arquitectura base.
-- Licencia Apache 2.0 permite uso comercial, pero el autor recomienda implementar moderación y fine-tuning propios antes de exponerlo en herramientas públicas.
-- Se distribuye "as-is", sin garantías sobre la seguridad o idoneidad de sus generaciones.
-- Conserva "tics" y "slop" heredados del merge; no es un modelo con voz especializada pulida.
+- Modelo sin alineacion de seguridad: hereda de componentes poco o nada censurados y prioriza el realismo narrativo sobre la utilidad o la seguridad. No evita temas de violencia, terror, sexualidad o tension psicologica.
+- Riesgo de alucinacion: no se han publicado evaluaciones; al ser un modelo de escritura, la fidelidad factica no es su prioridad.
+- Ventana de atencion: usar por encima de 32k degrada la capacidad de relacionar informacion entre escenas; se documentan filtraciones de informacion entre personajes ("mindreading") al crecer la ventana.
+- Idiomas: solo ingles y frances; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- Uso agentico y codigo: el propio autor advierte que esta arquitectura es "media" para agentes y programacion; no debe esperarse un rendimiento competitivo en esas tareas.
+- Tool calling: con llamadas paralelas activadas, las herramientas sin argumentos pueden bloquearse; conviene desactivar las llamadas paralelas. Si se reemplaza el tokenizador o la plantilla de chat de la release, el tool calling se rompe.
+- Licencia: `other` (mixed-lineage). Algunos modelos fusionados no tienen licencia explicita; cualquier despliegue comercial requiere revisar los repositorios de origen.
+- Produccion: el autor recomienda implementar moderacion o un finetune propio antes de exponer el modelo en herramientas publicas; se distribuye "as-is" sin garantias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NeuR0mancR/Neural-v1.1-24B
-- Versión GGUF: https://huggingface.co/NeuR0mancR/Neural-v1.1-24B-GGUF
-- Página de Neural v1 (receta del merge e inspiraciones): https://huggingface.co/NeuR0mancR/Neural-v1-24B
-- Mistral AI (modelo base): https://huggingface.co/mistralai
-- anthracite-core (conversión text-only): https://huggingface.co/anthracite-core
+- Modelo base (Neural v1): https://huggingface.co/NeuR0mancR/Neural-v1-24B
+- Cuantizaciones GGUF: https://huggingface.co/NeuR0mancR/Neural-v1.1-24B-GGUF
+- Mistral AI (modelo de origen): https://huggingface.co/mistralai
+- anthracite-core (conversion text-only): https://huggingface.co/anthracite-core
 - TheDrummer (Cydonia): https://huggingface.co/TheDrummer
 - ReadyArt (The Omega Directive): https://huggingface.co/ReadyArt
-- zerofata (PaintedFantasy): https://huggingface.co/zerofata
-- aixonlab (Eurydice): https://huggingface.co/aixonlab
-- PocketDoc (Dans-PersonalityEngine): https://huggingface.co/PocketDoc
-- CrucibleLab (Loki): https://huggingface.co/CrucibleLab
-- Delta-Vector (Austral): https://huggingface.co/Delta-Vector
-- BeaverAI: https://huggingface.co/BeaverAI
+- zerofata (Pai): https://huggingface.co/zerofata

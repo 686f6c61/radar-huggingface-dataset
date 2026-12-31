@@ -2,109 +2,132 @@
 
 ## Resumen
 
-LoMa es un modelo de emparejamiento denso de características de imagen (*dense feature matching*) desarrollado por Nordström, Edstedt y colaboradores, empaquetado y distribuido por fastforks. Resuelve el problema de encontrar correspondencias pixel a pixel entre dos imágenes de una misma escena, devolviendo para cada píxel de la primera imagen su posición en la segunda junto con una medida de certeza de visibilidad. Es la base de tareas como estructura desde movimiento (SfM), reconstrucción 3D, SLAM visual o registro de imágenes.
+LoMa (Nordström, Edstedt et al. 2026) es un emparejador de características locales para visión por computador que combina un detector de puntos clave DaD, un descriptor DeDoDe y nueve capas de transformer al estilo de LightGlue. El modelo detecta 2048 puntos clave por imagen, los describe y refina mediante auto-atención rotatoria y atención cruzada antes de resolver la asignación con un dual-softmax. Devuelve los dos conjuntos de puntos clave, los pares de índices emparejados y sus puntuaciones.
 
-Técnicamente combina tres piezas: un detector DaD (VGG11 entrenado por destilación) que extrae 2048 puntos clave por imagen, un descriptor DeDoDe (VGG para las variantes B64/B128; VGG más DINOv2 congelado para B/L/G/R) y nueve capas transformer estilo LightGlue con self-attention rotatoria y cross-attention que refinan las descripciones antes de una asignación dual-softmax. El resultado es un emparejador disperso que devuelve los conjuntos de puntos clave de ambas imágenes, los pares de índices emparejados y sus puntuaciones.
+El repositorio `fastforks/loma` de Hugging Face no aloja pesos: es únicamente una model card con enlaces a los ficheros originales de los autores y comprobaciones SHA-256. El paquete `fastforks` descarga los pesos y ofrece dos backends (`portable` y `kernels`), además de integración con el backend `kernels` de Hugging Face. La tarea declarada es `matching` (emparejamiento de imágenes) dentro del pipeline `image-to-image`, y el nivel del paquete es experimental.
 
-El repositorio de Hugging Face es únicamente una *model card*: no aloja pesos. fastforks descarga los pesos originales de los enlaces del autor y los verifica contra el SHA-256 declarado. El modelo se ofrece en seis variantes (b, b128, b64, g, l, r) con licencia de código MIT AND Apache-2.0 y uso comercial asumido. Es relevante ahora porque ofrece un emparejador de alta resolución (probado hasta 3000x4000) con backend de kernels optimizados y consumo moderado de VRAM, lo que lo hace viable en GPU de consumo.
+Hay seis variantes (`loma-b`, `loma-b128`, `loma-b64`, `loma-g`, `loma-l`, `loma-r`), con pesos que van de unos cientos de MiB a pocos GiB de consumo pico en resoluciones de hasta 3000x4000 píxeles. Es relevante para desarrolladores que necesitan un matcher disperso preciso, rápido en GPU y con licencia permisiva (MIT y Apache-2.0) para reconstrucción 3D, SfM, SLAM visual o registro de imágenes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida: detector VGG11 (DaD) + descriptor DeDoDe (VGG / VGG+DINOv2) + 9 capas transformer LightGlue (self-attention rotatoria y cross-attention) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de cualquier H x W >= 32, con padding a multiplo de 32) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | Codigo: MIT AND Apache-2.0. Pesos: no declarada explicitamente; uso comercial asumido (MIT AND Apache-2.0) |
-| Formato de pesos | .pt y .pth (PyTorch); no se distribuyen en safetensors ni GGUF |
+| Arquitectura | Detector DaD (VGG11 por destilación) + descriptor DeDoDe (VGG en B64/B128; VGG + DINOv2 en B/L/G/R) + 9 capas transformer estilo LightGlue con auto-atención rotatoria y atención cruzada + dual-softmax |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica; entrada de imagen H x W >= 32, rellenada a múltiplo de 32 |
+| Tipos de cuantización | BF16, FP32 (según pruebas del autor); no se documentan formatos GGUF/INT8 |
+| Idiomas soportados | No disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | Código: MIT AND Apache-2.0; pesos: «see-model-card» (los autores no declaran licencia separada de pesos; el paquete asume MIT AND Apache-2.0) |
+| Formato de pesos | `.pt` (loma_B.pt) y `.pth` (resto de variantes) |
+| Variantes | `loma-b@1`, `loma-b128@1`, `loma-b64@1`, `loma-g@1`, `loma-l@1`, `loma-r@1` |
+| Tarea / pipeline | `matching`, pipeline `image-to-image` |
+| Backends | `portable`, `kernels` |
+| Repositorio de código | `kleinicke/fastforks` (paquete `fastforks`); kernels en `fastforks/kernel-libs` |
 
 ## Arquitectura y entrenamiento
 
-LoMa es un emparejador de características disperso construido sobre tres componentes encadenados. Primero, el detector DaD (VGG11 entrenado mediante destilación, Edstedt et al. 2025) localiza 2048 puntos clave por imagen. Segundo, un descriptor DeDoDe describe cada punto clave: las variantes B64 y B128 usan un VGG, mientras que B, L, G y R incorporan un DINOv2 congelado. Tercero, nueve capas transformer estilo LightGlue, con self-attention rotatoria y cross-attention, refinan las descripciones antes de una asignación dual-softmax que produce los pares de correspondencias y sus puntuaciones.
+LoMa es un matcher disperso: DaD (un detector VGG11 entrenado mediante destilación, Edstedt et al. 2025) extrae 2048 puntos clave por imagen; un descriptor DeDoDe describe cada punto clave (VGG para B64 y B128; VGG más DINOv2 congelado para B, L, G y R); a continuación, nueve capas transformer al estilo LightGlue con auto-atención rotatoria (RoPE) y atención cruzada refinan las descripciones; finalmente, una capa de asignación dual-softmax empareja los puntos clave y produce puntuaciones de confianza. La salida son los dos conjuntos de puntos clave, los pares de índices y sus puntuaciones.
 
-El entrenamiento se realiza sobre MegaDepth (colecciones de fotos de Internet con profundidad SfM/MVS). DaD se entrena por destilación sobre datos derivados de MegaDepth; el descriptor DeDoDe-G usa MegaDepth, y las variantes B, L, G y R incorporan DINOv2 congelado preentrenado en LVD-142M. La innovación destacable es la combinación de un detector ligero con un descriptor potente y un refinador transformer de solo nueve capas, que mantiene coste computacional bajo frente a arquitecturas de matching más profundas. El paquete de fastforks añade backends `portable` y `kernels` con kernels CUDA optimizados, además de soporte para `torch.compile`, TensorRT y exportación ONNX.
+Los datos de entrenamiento provienen de MegaDepth (colecciones de fotos de internet con profundidad obtenida mediante SfM/MVS), con destilación para DaD sobre MegaDepth y DeDoDe-G sobre MegaDepth. Las variantes B, L, G y R incluyen DINOv2 congelado (entrenado con LVD-142M); B64 y B128 usan descriptores VGG. No se documenta el número exacto de tokens ni una fase de RLHF/DPO. En la información disponible no se especifican innovaciones técnicas adicionales más allá del uso de RoPE en la auto-atención y la asignación dual-softmax.
 
 ## Capacidades
 
-- Emparejamiento denso de imágenes: para cada píxel de la primera imagen devuelve su posición (x, y en píxeles) en la segunda y una certeza de visibilidad.
-- Emparejamiento disperso: devuelve los puntos clave de ambas imágenes, los pares de índices emparejados y sus puntuaciones.
-- Detección de puntos clave: 2048 keypoints por imagen mediante DaD.
-- Descripción de características: descriptores DeDoDe (VGG o VGG+DINOv2 según variante).
-- Refinamiento por atención: nueve capas LightGlue con self-attention rotatoria y cross-attention.
-- Entrada de alta resolución: cualquier H x W >= 32 con padding a múltiplo de 32; probado hasta 3000x4000.
-- Backends de ejecución: `portable` y `kernels`, con aceleración vía `torch.compile` y TensorRT.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Emparejamiento disperso de imágenes: detecta 2048 puntos clave por imagen, los describe y devuelve los pares de índices emparejados con sus puntuaciones.
+- Refinamiento contextual de descripciones mediante nueve capas transformer (auto-atención rotatoria y atención cruzada).
+- Salida estructurada con `keypoints1`, `keypoints2`, `pairs` y `scores`.
+- Resolución de entrada flexible: cualquier imagen RGB de una escena con H x W >= 32, rellenada a múltiplo de 32.
+- Seis variantes con distintos descriptores (VGG y VGG+DINOv2) para equilibrar precisión y coste computacional.
+- Soporte de dos backends de inferencia (`portable`, `kernels`) con aceleración CUDA.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, audio ni tool calling.
 
 ## Casos de uso
 
-- Estructura desde movimiento (SfM): el modelo proporciona correspondencias entre pares de imágenes de una carpeta, que alimentan el pipeline de reconstrucción de poses de cámara y nube de puntos 3D. Su salida de puntos clave, pares e índices encaja directamente con herramientas SfM.
-- Reconstrucción 3D y fotogrametría: el emparejamiento denso con certeza de visibilidad permite generar mapas de profundidad y mallas a partir de conjuntos de fotos, con resolución de entrada hasta 3000x4000.
-- SLAM visual: el emparejamiento en tiempo real (103-305 ms en 768x1024 según variante y backend) permite estimar el movimiento de cámara entre fotogramas consecutivos.
-- Registro de imágenes médicas o satelitales: la capacidad de emparejar escenas con cambios de punto de vista y la salida de certeza de visibilidad facilitan alinear imágenes de distintas modalidades o fechas.
-- Aumento de datos y verificación de duplicados: el emparejamiento entre imágenes permite detectar copias, near-duplicates o variaciones de una misma escena en grandes colecciones.
-- Realidad aumentada: el emparejamiento entre el fotograma de cámara y una imagen de referencia permite anclar contenido virtual a puntos concretos de la escena.
-- Indexación y búsqueda visual: los descriptores y puntos clave sirven para construir índices de recuperación de imágenes por similitud geométrica.
+- Reconstrucción 3D mediante structure from motion: el modelo proporciona emparejamientos fiables entre pares de imágenes de una misma escena, que se integran en un pipeline de SfM (como el documentado en el propio repositorio) para estimar poses de cámara.
+- Registro de imágenes en producción: permite alinear dos fotografías de una misma escena (por ejemplo, inspección de infraestructuras antes y después de una reparación) emparejando características locales robustas a cambios de iluminación.
+- SLAM visual: en robots o vehículos, usar `loma-b64` o `loma-b128` como matcher rápido entre fotogramas consecutivos o entre la imagen actual y el mapa de puntos clave.
+- Fotogrametría aérea: procesar pares de ortofotos de alta resolución (hasta 3000x4000 píxeles probados) para generar correspondencias que alimenten mosaicos y modelos digitales de terreno.
+- Detección y localización de objetos: con `loma-g` o `loma-l`, emparejar un recorte de un objeto con imágenes de una base de datos visual para localizarlo.
+- Pipeline de búsqueda de imágenes por similitud geométrica: usar los pares de puntos clave para verificar relaciones candidatas y descartar falsos positivos de un sistema de recuperación por embedding.
+- Benchmark y validación de matchers: comparar los backends `portable`, `kernels`, `torch.compile` y TensorRT con las métricas de latencia y memoria publicadas (768x1024, ~48 ms con kernels para `loma-b64`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (por ejemplo, en MegaDepth o ScanNet) en la informacion disponible. Los únicos datos numéricos publicados son de velocidad y memoria, medidos en una RTX 5060 Ti de 16 GB con entrada sintética de 768x1024:
+No se han publicado resultados de benchmarks de precisión (como MAGSAC inliers o porcentajes de emparejamiento correcto) en la información disponible. Sí se aportan medidas de tiempo y memoria en emparejamiento sintético de 768x1024 y en resolución hasta 3000x4000.
 
-| Variante | Tiempo original fp32 (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico kernels (MiB asignada / reservada) |
-|---|---|---|---|---|---|
-| loma-b | 1039 | 383 | 261 | 1.5x | 1177 / 1676 |
-| loma-b128 | 369 | 222 | 113 | 2.0x | 543 / 860 |
-| loma-b64 | 316 | 196 | 103 | 1.9x | 511 / 748 |
-| loma-g | 1238 | 433 | 305 | 1.4x | 1518 / 1930 |
-| loma-l | 1088 | 393 | 270 | 1.5x | 1249 / 1732 |
-| loma-r | 1036 | 383 | 260 | 1.5x | 1177 / 1676 |
+### Emparejamiento sintético 768x1024
 
-En entrada de alta resolución (3000x4000, portable fp16) el pico de memoria asignada va de 1.1 GiB (b128, b64) a 2.6 GiB (g). Los tiempos de carga y primera llamada oscilan entre 0.28 s y 3.06 s según variante y backend.
+| Modelo | Tiempo original fp32 (ms) | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|---|
+| `loma-b` | 1039 | 383 | 309 | 141 | 2,7x | 1542 / 1818 | 1041 / 1130 |
+| `loma-b128` | 369 | 222 | 150 | 55,3 | 4,0x | 878 / 964 | 382 / 468 |
+| `loma-b64` | 316 | 196 | 129 | 47,8 | 4,1x | 854 / 942 | 361 / 444 |
+| `loma-g` | 1238 | 433 | 358 | 174 | 2,5x | 2219 / 2506 | 1379 / 1466 |
+| `loma-l` | 1088 | 393 | 319 | 149 | 2,6x | 1678 / 1972 | 1109 / 1200 |
+| `loma-r` | 1036 | 383 | 308 | 141 | 2,7x | 1542 / 1818 | 1041 / 1128 |
+
+### Carga y primera llamada
+
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| `loma-b` | 8,07 | 0,85 | 0,91 | 0,78 | 0,72 | 0,41 |
+| `loma-b128` | 3,71 | 0,35 | 0,59 | 0,90 | 0,80 | 0,36 |
+| `loma-b64` | 3,58 | 0,36 | 0,59 | 0,90 | 0,78 | 0,35 |
+| `loma-g` | 9,92 | 0,96 | 1,00 | 0,86 | 0,72 | 0,41 |
+| `loma-l` | 8,24 | 0,91 | 0,92 | 0,79 | 0,69 | 0,43 |
+| `loma-r` | 8,02 | 0,93 | 0,90 | 0,78 | 0,71 | 0,41 |
+
+### Memoria en resoluciones grandes (portable, bf16, RTX 5060 Ti 16 GB, 3000x4000)
+
+| Modelo | Memoria pico asignada (GiB) | Memoria reservada (GiB) |
+|---|---|---|
+| `loma-b` | 2,4 | 3,6 |
+| `loma-b128` | 1,1 | 1,4 |
+| `loma-b64` | 1,1 | 1,4 |
+| `loma-g` | 2,6 | 3,3 |
+| `loma-l` | 2,1 | 2,8 |
+| `loma-r` | 2,0 | 2,7 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia a 768x1024: entre 511 MiB y 1518 MiB asignados según variante y backend (kernels el más eficiente).
-- VRAM estimada para 3000x4000 en fp16 portable: entre 1.1 GiB (b128, b64) y 2.6 GiB (g).
-- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor), RTX 4090, A100, H100. Cualquier GPU con al menos 4 GB de VRAM debería cubrir las variantes pequeñas a resolución moderada.
-- Cabe en GPU de consumo: sí, todas las variantes caben en tarjetas de 8 GB o menos a resoluciones habituales; la variante g a 3000x4000 requiere unos 3.3 GiB reservados.
-- Opciones de despliegue: backends `portable` y `kernels` del paquete fastforks, `torch.compile`, TensorRT (fp16) y exportación ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son para modelos de lenguaje).
-- Latencia y throughput: 103-305 ms por par de imágenes a 768x1024 con backend kernels; 260-433 ms con portable; 316-1238 ms con el código original fp32.
+- VRAM estimada: entre 0,4 y 1,4 GiB en 768x1024 con el backend `kernels`; entre 1,1 y 3,6 GiB en 3000x4000 con el backend `portable` (bf16).
+- GPU recomendadas: el autor ha probado en una RTX 5060 Ti de 16 GB; por consumo cabe en cualquier GPU consumo con >= 4 GB de VRAM en resoluciones moderadas. Para 3000x4000 se recomienda una GPU con >= 8 GB.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060/5060 y superiores; las variantes `b64` y `b128` son las más ligeras (3,6x a 4,1x de aceleración con kernels frente al fp32 original).
+- Opciones de despliegue: paquete `fastforks` (backends `portable` y `kernels`), `torch.compile`, exportación a ONNX y TensorRT (fp16). No se documenta soporte para vLLM, llama.cpp u Ollama, por tratarse de un modelo de visión.
+- Latencia estimada: 47,8–174 ms por par de imágenes 768x1024 con `kernels`; la carga del modelo oscila entre 0,35 y 1,00 s en `portable`/`kernels` frente a 3,58–9,92 s en la implementación original. No se documenta throughput (pares por segundo) en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | Licencia | Uso comercial |
+| Modelo | Tipo | Contexto / resolución | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LoMa | Detector + descriptor + transformer LightGlue | no disponible | cualquier H x W >= 32, probado hasta 3000x4000 | MIT AND Apache-2.0 (codigo) | asumido |
-| LightGlue | Transformer de emparejamiento sobre SuperPoint/DISK | no disponible | resolucion fija tipica | Apache-2.0 (codigo) | si |
-| DeDoDe | Detector + descriptor denso | no disponible | resolucion variable | MIT (codigo) | si |
-| DaD | Detector VGG11 por destilacion | no disponible | resolucion variable | MIT (codigo) | si |
-
-LoMa se distingue de LightGlue por integrar deteccion (DaD), descripcion (DeDoDe) y refinamiento (LightGlue) en un solo pipeline, y por admitir entradas de hasta 3000x4000 con memoria moderada. No se dispone de datos de precisión comparativos en la informacion proporcionada.
+| LoMa (este) | Matcher disperso (DaD + DeDoDe + transformer LightGlue) | H x W >= 32, probado hasta 3000x4000 | 47,8–174 ms en 768x1024 con kernels | MIT AND Apache-2.0 (pesos asumidos iguales) | Pesos en GitHub del autor; card en Hugging Face |
+| LightGlue | Matcher disperso (SuperPoint, DISK, etc.) | Resolución variable | No disponible en esta búsqueda | MIT (según repositorio original, no consultado aquí) | Disponible público |
+| DeDoDe | Detector y descriptor disperso | Resolución variable | No disponible en esta búsqueda | MIT (según licencia citada en la card) | Disponible público |
+| DaD | Detector de puntos clave por destilación | Resolución variable | No disponible en esta búsqueda | MIT (según licencia citada en la card) | Disponible público |
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no contiene pesos: solo la model card. La descarga y verificación SHA-256 la realiza el paquete fastforks.
-- La licencia de los pesos no está declarada explícitamente por los autores; el uso comercial se asume a partir de la licencia del código (MIT AND Apache-2.0). Conviene verificar los ficheros LICENSE, LICENSE-DAD, LICENSE-DEDODE y LICENSE-DINOv2 antes de usos distintos de la investigación.
-- Modelo puramente visual: no procesa texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- No se han publicado métricas de precisión (accuracy, recall, error de pose) en la informacion disponible, por lo que no es posible evaluar su calidad frente a alternativas sin pruebas propias.
-- El emparejamiento depende de la calidad de los puntos clave detectados; escenas con texturas repetitivas, cambios de iluminación extremos o oclusiones severas pueden degradar los resultados.
-- La certeza de visibilidad es una estimación del modelo, no una garantía; en producción conviene filtrar por umbral y validar con datos propios.
-- El estado del paquete es "experimental" según la model card; no se recomienda para producción crítica sin validación adicional.
+- El paquete está marcado como «experimental» por el autor; no se garantiza estabilidad de API.
+- El repositorio de Hugging Face no contiene pesos: la descarga depende de enlaces externos y debe verificarse el SHA-256.
+- La licencia de pesos no está declarada explícitamente por los autores; el paquete asume «MIT AND Apache-2.0» a partir del código. Antes de uso comercial conviene revisar `LICENSE`, `LICENSE-DAD`, `LICENSE-DEDODE` y `LICENSE-DINOv2`.
+- Las variantes B, L, G y R incorporan DINOv2 congelado, por lo que heredan las condiciones de licencia de DINOv2.
+- No se han publicado métricas de precisión de emparejamiento; no es posible comparar calidad con otros matchers con los datos disponibles.
+- El modelo está entrenado con MegaDepth, por lo que puede degradarse en escenas no representadas (interiores, texturas repetitivas, cambios estacionales extremos).
+- La entrada debe rellenarse a múltiplo de 32; imágenes muy grandes requieren más VRAM.
+- No tiene capacidades de texto, idioma, tool calling ni razonamiento: no sirve para tareas lingüísticas.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/loma
-- Codigo del paquete fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Codigo original de LoMa: https://github.com/davnords/loma (commit ecc947d44ddc)
-- Licencia original: https://github.com/davnords/loma/blob/ecc947d44ddc9d50387e887bbedc743d65ffac00/README.md#license
-- Pesos loma_B.pt: https://github.com/davnords/storage/releases/download/loma/loma_B.pt
-- Pesos loma_B128.pth: https://github.com/davnords/storage/releases/download/loma/loma_B128.pth
-- Pesos loma_B64.pth: https://github.com/davnords/storage/releases/download/loma/loma_B64.pth
-- Pesos loma_G.pth: https://github.com/davnords/storage/releases/download/loma/loma_G.pth
-- Pesos loma_L.pth: https://github.com/davnords/storage/releases/download/loma/loma_L.pth
-- Pesos loma_R.pth: https://github.com/davnords/storage/releases/download/loma/loma_R.pth
-- Licencia DaD: https://github.com/Parskatt/dad/blob/41b9e86a1a3ae52128485cc1094aa4952ef489ba/LICENSE
-- Licencia DeDoDe: https://github.com/Parskatt/DeDoDe/blob/6d156183f4dc84cd704ae779eebc8350995c5b06/README.md#license
+- Hugging Face: https://huggingface.co/fastforks/loma
+- Código del paquete `fastforks`: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original de LoMa: https://github.com/davnords/loma （commit `ecc947d44ddc`）
+- Licencia de LoMa: https://github.com/davnords/loma/blob/ecc947d44ddc9d50387e887bbedc743d65ffac00/README.md#license
+- Licencia de DaD: https://github.com/Parskatt/dad/blob/41b9e86a1a3ae52128485cc1094aa4952ef489ba/LICENSE
+- Licencia de DeDoDe: https://github.com/Parskatt/DeDoDe/blob/6d156183f4dc84cd704ae779eebc8350995c5b06/README.md#license
+- Pesos `loma_B.pt`: https://github.com/davnords/storage/releases/download/loma/loma_B.pt
+- Pesos `loma_B128.pth`: https://github.com/davnords/storage/releases/download/loma/loma_B128.pth
+- Pesos `loma_B64.pth`: https://github.com/davnords/storage/releases/download/loma/loma_B64.pth
+- Pesos `loma_G.pth`: https://github.com/davnords/storage/releases/download/loma/loma_G.pth
+- Pesos `loma_L.pth`: https://github.com/davnords/storage/releases/download/loma/loma_L.pth
+- Pesos `loma_R.pth`: https://github.com/davnords/storage/releases/download/loma/loma_R.pth

@@ -1,110 +1,81 @@
 # JanSchachtschabel/fmt-phasentext-mt5-small-de
 
 ## Resumen
+`fmt-phasentext-mt5-small-de` es un modelo seq2seq en alemán desarrollado por Jan Schachtschabel para la aplicación de investigación *Szenariobaukasten*, basada en la Faceted Method Taxonomy (FMT). Su tarea es redactar un párrafo corto de entre 50 y 90 palabras que describa una fase concreta de una secuencia didáctica, partiendo de un conjunto estructurado de campos (método, pasos, tema, objetivos, nivel educativo, asignatura, duración, forma social y materiales).
 
-fmt-phasentext-mt5-small-de es un modelo secuencia-a-secuencia en aleman, de 80,3 millones de parametros, desarrollado por JanSchachtschabel como parte de la aplicacion de investigacion Szenariobaukasten, basada en la Faceted Method Taxonomy (FMT). Su tarea es concreta: dado un conjunto estructurado de campos que describen una fase de una planificacion docente (metodo, tema, objetivos, nivel educativo, asignatura, duracion, forma social y material), genera un parrafo breve de 50 a 90 palabras que describe que hacen el docente y el alumnado en esa fase.
+El modelo se apoya en `deutsche-telekom/mt5-small-sum-de-mit-v1`, un mT5-small alemán de 80,3 millones de parámetros cuyo vocabulario se recortó de 250.112 a 35.406 tokens para acelerar la generación en CPU unas tres veces. Se ofrece por tanto como alternativa sin LLM de gran tamaño: puede ejecutarse en la CPU de un servidor pequeño con un uso de memoria de 0,5 a 0,65 GB y una latencia de 1,7 a 2,1 segundos por fase en el bucle ONNX.
 
-El modelo se presenta como alternativa sin LLM de gran tamano: puede ejecutarse en la CPU de un servidor pequeno, lo que lo hace util en entornos con recursos limitados. Esta construido sobre deutsche-telekom/mt5-small-sum-de-mit-v1, un mT5-small en aleman con vocabulario reducido a 35.406 tokens, y se distribuye con licencia MIT.
-
-Es relevante porque ejemplifica un caso de uso muy especializado (redaccion de fases de planificacion docente en aleman) con un modelo pequeno, desplegable en CPU y con un formato de entrada bien definido. El propio autor lo califica como prototipo de investigacion y advierte de que su calidad es claramente inferior a los textos con los que fue entrenado.
+La relevancia actual es doble: muestra un caso de destilación de un LLM grande (textos objetivo generados por Claude Haiku 5.5) hacia un modelo compacto de dominio específico, y sirve como prototipo de investigación para generación de contenido educativo en alemán con requisitos de hardware mínimos. Es un prototipo, y el propio autor advierte de que la calidad es claramente inferior a los textos con los que se entrenó.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (seq2seq), derivado de mT5-small |
+| Arquitectura | Transformer encoder-decoder seq2seq (T5/mT5) |
 | Parametros totales | 80.317.824 (80,3 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Entrada hasta 1.024 tokens; salida hasta 256 tokens |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; admite cuantizacion estandar de transformers, no documentada por el autor) |
-| Idiomas soportados | Aleman (de) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1.024 tokens de entrada, 256 tokens de salida |
+| Tipos de cuantizacion | ONNX fp32 publicado; int8 probado internamente pero no publicado |
+| Idiomas soportados | Alemán (`de`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | deutsche-telekom/mt5-small-sum-de-mit-v1 |
-| Tamano del repositorio | 0,3 GB |
-| Vocabulario | 35.406 tokens (reducido desde 250.112) |
-| Libreria | transformers |
-| Pipeline | text2text-generation |
+| Formato de pesos | safetensors, ONNX (encoder_model.onnx y decoder_model_merged.onnx), configuración de transformers |
 
 ## Arquitectura y entrenamiento
+El modelo es un T5/mT5-small seq2seq con encoder y decoder de 6 capas y dimensión de modelo 512 (inferido a partir de la forma de caché `[1, 6, 0, 64]` indicada en la model card). El tokenizador original de mT5 fue recortado para retener los 35.406 tokens presentes en los datos más los caracteres latinos individuales, lo que mantiene las salidas y acelera la generación en CPU aproximadamente tres veces. El modelo base es `deutsche-telekom/mt5-small-sum-de-mit-v1`, también con licencia MIT.
 
-El modelo es un mT5-small ajustado (fine-tuning) sobre deutsche-telekom/mt5-small-sum-de-mit-v1, un modelo aleman de la familia mT5 con vocabulario recortado de 250.112 a los 35.406 tokens observados en los datos mas caracteres individuales en escritura latina. Segun el autor, este recorte mantiene las mismas salidas y acelera la generacion en CPU aproximadamente tres veces. El autor descarta GermanT5/t5-efficient-gc4-all-german-small-el32 porque su tokenizador carece de tokens para caracteres como `=`, `→`, `°`, `×`, `{`, `}`, letras griegas y muchas letras acentuadas, presentes en el 13 % de las entradas, y obtuvo un 73 % frente al 77 % de textos sin hallazgos automaticos en una comparacion sobre 10.000 fases.
-
-Los datos de entrenamiento consisten en 80.597 fases de entrenamiento, 4.536 de validacion y 4.344 de test, divididas por tema para que ningun termino principal se comparta entre particiones. Alrededor del 5 % de las fases incluyen material. Las entradas tienen una mediana de 479 tokens (maximo 857) y se generaron ejecutando planes de clase sinteticos en aleman a traves de la aplicacion sin modelo de lenguaje. Los textos objetivo fueron escritos por Claude Haiku 5.5 bajo reglas fijas (usar solo lo que dice la entrada, incluir tema, objetivos y material dado, 50 a 90 palabras) y solo se conservaron los que pasaron comprobaciones automaticas. Las fases con material se muestrearon ocho veces por epoca. El dataset es privado.
-
-Hiperparametros: 3 epocas, tasa de aprendizaje 5e-4, schedule lineal con 5 % de warm-up, tamano de lote efectivo 16 (8 x 2), weight decay 0,01, bf16, mejor checkpoint por perdida de validacion (0,693 tras la epoca 3). Entrenamiento con torch 2.11 y transformers 5.27, en una NVIDIA RTX 5060 Ti durante unas 4 horas. La decodificacion recomendada es greedy sin `no_repeat_ngram_size`: desactivar el bloqueo de repeticion de 4 tokens redujo las palabras nunca vistas en entrenamiento de 26,7 a 9,8 por cada 100 textos y mejoro la valoracion ciega de aleman de 3,2 a 3,9 (mejor en 33, peor en 1, igual en 26). Beam search con 4 haces menciona algo mas el material pero debilita el tema y es unas cinco veces mas lento.
+El entrenamiento utiliza 80.597 fases para entrenamiento, 4.536 de validación y 4.344 de prueba, divididas por tema para que ningún término principal se comparta entre particiones. Las entradas, con una mediana de 479 tokens (máximo 857), se generaron pasando secuencias didácticas sintéticas por la aplicación sin lenguaje natural; alrededor del 5 % incluyen material, extraído de recursos educativos abiertos de WirLernenOnline (WLO), hasta dos por fase. Los textos objetivo los produjo Claude Haiku 5.5 bajo reglas fijas: usar solo la información presente en la entrada. No se indica explícitamente si hubo RLHF o DPO; el entrenamiento es supervisado sobre texto sintético, sin refuerzo documentado. Se descartó `GermanT5/t5-efficient-gc4-all-german-small-el32` porque su tokenizador carecía de caracteres como `=`, `→`, `°`, `×`, `{`, `}`, letras griegas y acentos, presentes en el 13 % de las entradas.
 
 ## Capacidades
-
-- Generacion de texto en aleman en formato secuencia-a-secuencia: transforma una lista estructurada de campos de una fase de planificacion docente en un parrafo de 50 a 90 palabras.
-- Redaccion de fases de planificacion docente: describe que hacen el docente y el alumnado, integrando metodo, tema, objetivos, nivel, asignatura, duracion, forma social y material.
-- Adaptacion de contenido dado: reescribe y concreta la informacion de entrada, sin anadir conocimiento de la materia.
-- Manejo de campos opcionales: `Ziele`, `Davor` y `Danach` pueden faltar; sin material la linea se indica como `Material: keines`.
-- Formato de entrada especifico: prefijo `phasentext: ` seguido de lineas unidas con ` | `, hasta 1.024 tokens de entrada y 256 de salida.
-- Generacion en CPU: el recorte de vocabulario y el tamano de 80,3 M permiten inferencia sin GPU.
-- No dispone de tool calling, function calling, modo de razonamiento explicito, vision, audio ni capacidades de agente multi-paso.
+- Redacción de párrafos descriptivos de 50 a 90 palabras para una fase de una secuencia didáctica, en alemán.
+- Formateo a partir de campos estructurados (tema, asignatura, nivel, objetivos, fase, método, pasos, rol del docente, rol del alumnado, materiales y fases anterior y posterior).
+- Integración de referencias a materiales de enseñanza hasta dos por fase.
+- Generación con decodificación voraz (greedy) sin `no_repeat_ngram_size`, configuración de referencia.
+- Exportación ONNX para inferencia en CPU con bucle greedy propio y caché de clave-valor.
+- No dispone de tool calling, razonamiento multi-paso, visión, audio ni capacidades agénticas.
+- Sin capacidades multilingües: entradas y salidas solo en alemán.
 
 ## Casos de uso
-
-- Borrador de fases de planificacion docente: en la aplicacion Szenariobaukasten, el modelo recibe los campos de una fase y devuelve un parrafo redactado que el docente revisa y corrige. Es adecuado porque el formato de entrada esta fijado por la propia aplicacion y el modelo fue entrenado exactamente con ese esquema.
-- Despliegue en servidores pequenos sin GPU: al caber en CPU y ocupar 0,3 GB en disco, permite ofrecer redaccion asistida en infraestructura modesta, con la generacion aproximadamente tres veces mas rapida gracias al vocabulario recortado.
-- Generacion masiva de borradores para revision humana: con 80,6 M de parametros y decodificacion greedy, se pueden procesar lotes de fases y filtrar con comprobaciones automaticas (longitud, numeros, comillas, enlaces, material, palabras del tema) antes de que lleguen al docente.
-- Integracion en pipelines educativos de bajo coste: el formato de entrada por lineas unidas con ` | ` facilita construir las entradas desde scripts (el autor cita `scripts/phasentexte/bausteine.mts`) y encadenar la salida con validadores.
-- Prototipado e investigacion sobre taxonomias metodologicas: sirve como linea base sin LLM para comparar con modelos grandes en la tarea de redactar fases segun la Faceted Method Taxonomy.
-- Evaluacion de tecnicas de decodificacion: el autor documenta el efecto de `no_repeat_ngram_size` y de beam search sobre calidad linguistica y mencion del material, lo que lo convierte en un banco de pruebas reproducible para estudiar decodificacion en modelos seq2seq pequenos.
-- Filtrado y comprobacion de material educativo: en el 66 % de las fases con material aparece el titulo del material, lo que permite usar el modelo para redactar textos que citen recursos de WirLernenOnline (WLO) seleccionados por la aplicacion.
+- Redacción de borradores de secuencias didácticas: el profesorado introduce los campos de cada fase en Szenariobaukasten y el modelo genera un párrafo adaptado a método, objetivos y materiales, listo para revisión manual.
+- Plataformas educativas en entornos sin GPU: el modelo se despliega en la CPU de un servidor pequeño (ONNX, 0,5-0,65 GB de memoria, ~2 s por fase), por lo que puede ofrecer generación de texto en herramientas de planificación docencia sin infraestructura de aceleración.
+- Generación masiva de materiales curriculares en alemán: su coste por llamada bajo permite procesar miles de fases en un servidor modesto, por ejemplo para poblar un catálogo de plantillas de clase.
+- Asistentes de formación docente: integración en herramientas de diseño instruccional que ayuden a describir cómo interactúan profesorado y alumnado en cada fase.
+- Enriquecimiento de metadatos de contenidos: dado un método y unos objetivos, generar una descripción corta y coherente de la actividad asociada a un recurso de WirLernenOnline.
+- Prototipado de pipelines ONNX en producción: el modelo sirve como referencia de bucle greedy con caché de clave-valor (`use_cache_branch` en false con tensores vacíos de forma `[1, 6, 0, 64]`) y validación de equivalencia exacta entre PyTorch y ONNX.
+- Evaluación de destilación de LLM: comparar la calidad de un modelo de 80 M entrenado con textos de Claude Haiku 5.5 frente a un LLM grande que redacte la misma fase.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible.
 
-Evaluacion sobre las fases de test reservadas (4.344 fases), medida una sola vez tras fijar todas las decisiones en validacion:
-
-| Metrica | Resultado |
-|---|---|
-| Textos sin hallazgos automaticos (388 fases, 100 con material) | 84,5 % |
-| Aparicion del titulo del material en fases con material | 66 % |
-| Textos con secuencia de 8 palabras de una descripcion de material WLO | 0 (ningun texto) |
-| Perdida de validacion (mejor checkpoint, epoca 3) | 0,693 |
-| Comparacion con GermanT5 small (10.000 fases, textos sin hallazgos automaticos) | 77 % (mt5) frente a 73 % (GermanT5) |
-| Palabras nunca vistas en entrenamiento por 100 textos, con bloqueo de repeticion de 4 tokens | 26,7 |
-| Palabras nunca vistas en entrenamiento por 100 textos, sin bloqueo de repeticion | 9,8 |
-| Valoracion ciega de aleman (escala no especificada), con bloqueo / sin bloqueo | 3,2 / 3,9 (mejor en 33, peor en 1, igual en 26) |
-
-Las comprobaciones automaticas cubren longitud, numeros, comillas, enlaces, material y palabras del tema. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Se documentan, no obstante, evaluaciones específicas de la tarea: el 77 % de los textos generados no presentan hallazgos automáticos, frente al 73 % de `GermanT5/t5-efficient-gc4-all-german-small-el32` sobre 10.000 fases. Desactivar el bloqueo de repetición de 4 tokens redujo las palabras nunca vistas en entrenamiento de 26,7 a 9,8 por cada 100 textos, y en una valoración ciega de 60 fases de validación la puntuación de alemán subió de 3,2 a 3,9 (mejor en 33, peor en 1, igual en 26). La búsqueda por haz de 4 hipótesis menciona el material algo más a menudo pero degrada el tema y es unas cinco veces más lenta. La cuantización int8 iguala aproximadamente la velocidad (1,6 s frente a 1,7 s) pero empeora el alemán (3,17 frente a 3,47 en valoración ciega).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; con 80,3 M de parametros en bf16 los pesos ocupan aproximadamente 0,16 GB y en fp32 unos 0,32 GB, mas las activaciones de la ventana de hasta 1.024 tokens de entrada.
-- GPU recomendadas: no se especifican; el autor entreno en una NVIDIA RTX 5060 Ti durante unas 4 horas con 3 epocas y lote efectivo 16. Para inferencia, cualquier GPU consumer reciente es sobrada.
-- Cabe en GPU consumer: si, en cualquier GPU con unos pocos GB de VRAM; el caso de uso previsto es incluso ejecucion en CPU.
-- Opciones de despliegue: transformers (AutoModelForSeq2SeqLM y AutoTokenizer, como en el ejemplo de la model card). El repositorio esta marcado como endpoints_compatible. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no se publican cifras absolutas. El autor indica que el vocabulario recortado hace la generacion en CPU aproximadamente tres veces mas rapida y que beam search con 4 haces es unas cinco veces mas lento que greedy.
+- VRAM estimada: no necesita GPU; en CPU utiliza entre 0,5 y 0,65 GB de memoria en el bucle ONNX.
+- GPU recomendadas: no aplica. El modelo está orientado a CPU; cualquier GPU consumer puede ejecutarlo, pero no aporta requisito específico.
+- Cabe en GPU consumer: sí, con pesos fp32 de ~320 MB (80,3 M de parámetros), aunque su diseño prioriza CPU.
+- Opciones de despliegue: `transformers` (PyTorch) y `onnxruntime` con bucle greedy propio. El autor no documenta soporte para vLLM, llama.cpp, Ollama ni TGI; ONNX es la vía de producción indicada.
+- Latencia y throughput: 1,7 s por fase en Python y 2,1 s en Node.js con 4 hilos de la CPU del servidor de referencia (ONNX), frente a 4,7 s con PyTorch en la misma ejecución (5,5 s en una medición anterior). Los pesos ONNX ocupan 148 MB el encoder y 246 MB el decoder fusionado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fmt-phasentext-mt5-small-de | 80,3 M | Entrada 1.024 / salida 256 tokens | 84,5 % textos sin hallazgos automaticos en test; 77 % frente a GermanT5 en comparacion de 10.000 fases | MIT | Hugging Face |
-| deutsche-telekom/mt5-small-sum-de-mit-v1 | No disponible en la informacion (mT5-small) | No disponible | No disponible | MIT | Hugging Face |
-| GermanT5/t5-efficient-gc4-all-german-small-el32 | No disponible en la informacion | No disponible | 73 % textos sin hallazgos automaticos en la comparacion de 10.000 fases | No disponible | Hugging Face |
-| Claude Haiku 5.5 (generador de los textos objetivo) | No disponible | No disponible | No disponible | No disponible | Servicio de Anthropic |
-
-La comparativa se limita a los modelos citados por el autor; no se dispone de datos de otros modelos especializados en redaccion de fases de planificacion docente en aleman.
+| `JanSchachtschabel/fmt-phasentext-mt5-small-de` | 80,3 M | 1.024 entrada / 256 salida | 77 % de textos sin hallazgos automáticos | MIT | Hugging Face, ONNX incluido |
+| `deutsche-telekom/mt5-small-sum-de-mit-v1` (modelo base) | ~80 M (checkpoint del que deriva) | No disponible | No evaluado en la tarea de fases | MIT | Hugging Face |
+| `GermanT5/t5-efficient-gc4-all-german-small-el32` | No disponible | No disponible | 73 % de textos sin hallazgos automáticos | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Prototipo de investigacion: el propio autor advierte de que es claramente mas debil que los textos con los que fue entrenado; la salida debe tratarse como borrador que un docente lee y corrige.
-- Riesgo de alucinacion y de anadir contenido no presente: el modelo esta pensado para adaptar lo dado y no para aportar conocimiento de la materia, pero no hay garantia de que no introduzca informacion no contenida en la entrada.
-- Cobertura de material baja: solo el 5 % de las fases de entrenamiento incluyen material, y el titulo del material aparece en el 66 % de las fases con material en test.
-- Idioma unico: solo aleman; no se documenta soporte para otros idiomas.
-- Longitud acotada: entradas de hasta 1.024 tokens y salidas de hasta 256 tokens; los textos objetivo tienen 50 a 90 palabras.
-- Decodificacion sensible: usar `no_repeat_ngram_size` degrada la calidad (palabras nunca vistas de 9,8 a 26,7 por 100 textos y valoracion de aleman de 3,9 a 3,2); se recomienda greedy sin ese parametro.
-- Licencia MIT, que permite uso comercial y modificacion, pero no se documentan avisos adicionales del autor sobre uso en produccion.
-- Dataset de entrenamiento privado y no redistribuido, lo que limita la reproducibilidad del entrenamiento.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Estado de prototipo de investigación: el autor indica explícitamente que es claramente más débil que los textos con los que se entrenó y que la salida debe usarse como borrador que el profesorado revise y corrija.
+- Solo alemán; no se contemplan otros idiomas y el tokenizador no cubre muchos caracteres no presentes en los datos.
+- Riesgo de alucinación: aunque la consigna de entrenamiento pide usar solo lo que está en la entrada, el modelo no es garantía de fidelidad y puede introducir contenido no presente en los campos de entrada.
+- Tendencia a repetir estructuras (por ejemplo, "Die Lernenden ...") si se activa el bloqueo de repetición, que además produce formas incorrectas como "Die Lernende".
+- La valoración ciega de alemán obtiene 3,2 a 3,9 según configuración; la cuantización int8 degrada la naturalidad del texto.
+- La licencia MIT permite uso comercial, pero la calidad y el origen sintético de los textos objetivo (Claude Haiku 5.5) no eximen de revisión humana en producción educativa.
+- No se documentan sesgos específicos; no se dispone de análisis de sesgo.
+- No hay capacidades agénticas, tool calling ni razonamiento multi-paso; el uso está restringido a la tarea de redacción de fases.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/JanSchachtschabel/fmt-phasentext-mt5-small-de
 - Modelo base: https://huggingface.co/deutsche-telekom/mt5-small-sum-de-mit-v1
-- Modelo alternativo comparado: https://huggingface.co/GermanT5/t5-efficient-gc4-all-german-small-el32
-- Repositorio de la taxonomia FMT: https://github.com/janschachtschabel/Facettierte-Methodentaxonomie
+- Repositorio de la taxonomía FMT: https://github.com/janschachtschabel/Facettierte-Methodentaxonomie
+- Alternativa GermanT5 evaluada: https://huggingface.co/GermanT5/t5-efficient-gc4-all-german-small-el32
+- Recursos educativos abiertos WLO: https://wirlernenonline.de

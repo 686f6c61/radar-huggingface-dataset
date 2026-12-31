@@ -2,93 +2,101 @@
 
 ## Resumen
 
-Cogent-Base es un modelo encoder de 149 millones de parámetros desarrollado por eyed-labs, diseñado específicamente para resolver decisiones tipadas de múltiples preguntas sobre un mismo estado. A diferencia de un clasificador convencional, recibe un estado (texto libre o JSON) junto con una lista de preguntas tipadas (`choice`, `score`, `noul`) y devuelve una distribución de probabilidad sobre las opciones de cada pregunta. El estado se codifica una sola vez y se comparte entre todas las preguntas de la petición, lo que reduce el coste computacional en escenarios con muchas preguntas sobre el mismo contexto.
+Cogent-Base es un modelo encoder de 149,9 millones de parámetros desarrollado por eyed-labs que responde a decisiones tipadas con múltiples preguntas sobre un mismo estado. A diferencia de los modelos generativos, no produce texto libre: recibe un estado (texto plano o JSON) y una lista de preguntas tipadas, y devuelve una distribución de probabilidad sobre las opciones de cada pregunta. El estado se codifica una sola vez y se comparte entre todas las preguntas de la petición.
 
-Es el segundo mayor de una familia de cuatro tamaños (Nano, Small, Base, Large). Deriva del encoder público `cross-encoder/ettin-reranker-150m-v1` y emplea una arquitectura de estilo ModernBERT con 22 capas, dimensión oculta 768 y 12 cabezas de atención, ejecutada bajo una máscara de atención en árbol. Está pensado para inferencia en CPU y se distribuye únicamente en fp32.
+La arquitectura deriva del encoder Ettin reranker de 150 millones de parámetros (`cross-encoder/ettin-reranker-150m-v1`) y adopta un diseño ModernBERT de 22 capas, tamaño oculto 768 y 12 cabezas de atención, ejecutado bajo una máscara de atención en árbol con una pequeña cabeza lectora. Está pensado para ejecutarse en CPU y su propiedad diferencial es la independencia entre opciones por construcción: una opción nunca lee otra opción ni otra pregunta, de modo que el resultado de una pregunta no cambia según se formule sola o acompañada.
 
-Su relevancia actual radica en el nicho que cubre: sustituir cadenas de clasificadores ad hoc en sistemas de agentes, enrutamiento y control de calidad, con una interfaz uniforme de decisiones probabilísticas y una garantía arquitectónica de independencia entre preguntas (una pregunta formulada sola obtiene la misma respuesta que formulada junto a otras, en cualquier orden). La licencia es GPL-3.0 y el modelo solo soporta inglés.
+Es relevante ahora porque propone un patrón alternativo a los LLM generativos para tareas de enrutamiento, moderación, evaluación y control de agentes: probabilidades calibradas por opción, determinismo en fp32 y coste de inferencia propio de un encoder, sin necesidad de GPU. La versión Base es la segunda de cuatro tallas de la familia Cogent (Nano, Small, Base y Large).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder estilo ModernBERT con máscara de atención en árbol y cabeza lectora con cross-attention |
-| Parámetros totales | 149,9 M (backbone 149,0 M; cabeza lectora <1 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Estado: 2.048 tokens (con `[CLS]` y `[SEP]`); pregunta: 512 tokens; opción: 128 tokens; peticiones de más de 1.024 tokens se dividen en varias secuencias |
-| Tipos de cuantización | Solo fp32 (no se publicó exportación bf16 porque no superó la comprobación de equivalencia entre pregunta aislada y conjunta) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | GPL-3.0 (el backbone deriva de un encoder Apache-2.0) |
-| Formato de pesos | safetensors (`model.safetensors` para el backbone, `head.safetensors` para la cabeza lectora), más `config.json`, `cogent.json`, tokenizador y `MANIFEST.json` con sha256 y tamaños |
+| Arquitectura | Encoder ModernBERT con mascara de atencion en arbol y cabeza lectora con dos capas de cross-attention |
+| Parametros totales | 149.014.272 segun metadatos del Hub (149,9M: backbone de 149,0M y cabeza lectora inferior a 1M) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | Estado: 2.048 tokens (incluyendo `[CLS]` y `[SEP]`); pregunta: 512 tokens; opcion: 128 tokens. Sin limite en el numero de preguntas ni de opciones |
+| Tipos de cuantizacion | No disponible: solo se distribuye en fp32 |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | GPL-3.0 |
+| Formato de pesos | `model.safetensors` (backbone) y `head.safetensors` (cabeza lectora), mas `config.json`, `cogent.json`, `MANIFEST.json` y ficheros del tokenizador |
 
 ## Arquitectura y entrenamiento
 
-Cogent-Base es un encoder de 22 capas, dimensión oculta 768 y 12 cabezas de atención, construido sobre el backbone del reranker Ettin de 150 M. Una petición se serializa como una única secuencia de tokens: primero el estado, después cada pregunta seguida de sus opciones. La máscara de atención en árbol impone que el estado solo se lea a sí mismo (se codifica una vez y se comparte), que cada pregunta lea el estado y a sí misma, y que cada opción lea el estado, su propia pregunta y a sí misma, nunca otra opción ni otra pregunta. La cabeza lectora agrupa los tokens de cada opción en un vector, lo hace leer el estado agrupado mediante dos capas de cross-attention y emite un logit por opción; un softmax por pregunta produce las probabilidades finales.
+Cogent-Base es un encoder de estilo ModernBERT de 22 capas, dimensión oculta 768 y 12 cabezas de atención, aplicado bajo una máscara de atención en árbol. Una petición completa es una única secuencia de tokens: primero el estado, y después cada pregunta seguida de sus opciones. El estado solo se atiende a sí mismo, por lo que se codifica una vez y se comparte entre todas las preguntas; las peticiones de más de 1.024 tokens se dividen en varias secuencias, cada una conteniendo el estado íntegro. Una pregunta lee el estado y a sí misma. Una opción lee el estado, su propia pregunta y a sí misma, y nunca otra opción ni otra pregunta.
 
-Esta separación estricta de ramas garantiza que una pregunta aislada obtenga la misma respuesta que formulada en conjunto, en cualquier orden, como propiedad de la arquitectura y no de los pesos. En fp32 la diferencia entre ambos modos es solo redondeo de coma flotante: la distancia de variación total máxima medida en la familia es de 2,5e-6. El modelo se distribuye únicamente en fp32, que es determinista con el mismo número de hilos y la misma máquina. Los detalles del método de entrenamiento se remiten a un paper aún por publicar; la model card no especifica número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. Todos los resultados de la familia en decisiones tipadas son de ajuste en distribución (in-distribution), no zero-shot.
+La cabeza lectora agrupa (pooling) los tokens de cada opción en un vector, le permite leer el vector agrupado del estado mediante dos capas de cross-attention y emite un logit por opción. La softmax sobre las opciones de cada pregunta produce las probabilidades. El modelo soporta tres tipos de pregunta: `choice` (elegir entre opciones con identificadores arbitrarios), `score` (valorar en una escala ordenada) y `noul` (afirmación sí/no con opciones `["false", "true"]`).
+
+El backbone desciende del reranker público `cross-encoder/ettin-reranker-150m-v1`, licenciado en Apache-2.0; el método de entrenamiento se detalla en el preprint del equipo. La documentación no indica el número de tokens de entrenamiento ni el dataset utilizado más allá de la mención a datos tipados de decisión. Tampoco se especifica si hubo RLHF o DPO (en un modelo de clasificación de este tipo no sería el procedimiento habitual).
+
+La propiedad clave de la arquitectura, que los autores destacan como exacta en aritmética exacta, es que una pregunta formulada sola obtiene la misma respuesta que formulada junto a otras, en cualquier orden. En fp32 la diferencia entre ambas ejecuciones es solo de redondeo en coma flotante: la máxima distancia de variación total medida en toda la familia es de 2,5e-6. Por eso el modelo se publica únicamente en fp32: una exportación a bf16 de esta talla no superó la comprobación de consistencia y no se ha publicado. En fp32 el comportamiento es determinista: la misma petición, en la misma máquina y con el mismo número de hilos, devuelve los mismos números.
 
 ## Capacidades
 
-- Clasificación de decisiones tipadas de múltiples preguntas sobre un mismo estado, con tres tipos: `choice` (elegir entre opciones arbitrarias), `score` (escala ordenada) y `noul` (enunciado sí/no con opciones `false`/`true`).
-- Acepta estados en texto libre o en JSON (cualquier valor JSON distinto de cadena se serializa a texto).
-- Devuelve probabilidades normalizadas por pregunta, manteniendo el orden de las opciones y sumando 1 por pregunta.
-- Sin límite en el número de preguntas ni de opciones por petición.
-- Soporte opcional de descripciones por opción, que el modelo lee junto al identificador de la opción.
-- Independencia exacta entre preguntas: el resultado de una pregunta no cambia por añadir o reordenar otras.
-- Ejecución en CPU como objetivo de diseño; requiere el paquete `cogent` (no funciona solo con `transformers`).
-- No soporta generación de texto, tool calling, agentes multi-paso, visión ni audio: es un encoder de clasificación.
+- Clasificación y decisión tipada sobre texto o JSON: `choice` (selección entre opciones), `score` (escala ordenada) y `noul` (afirmación verdadero/falso).
+- Salida probabilística calibrada por opción: las probabilidades de cada pregunta suman 1 y se mantiene el orden de las opciones proporcionadas.
+- Estado compartido entre múltiples preguntas: codificación única del estado reutilizada por todas las preguntas de la petición.
+- Independencia entre opciones por construcción: añadir, quitar o reordenar preguntas no altera la respuesta de las demás (a excepción del redondeo en fp32).
+- Descripciones opcionales de opciones: la cabeza lectora lee tanto el identificador como la descripción de cada opción, por lo que enriquecer las definiciones mejora la especificación de la tarea.
+- Ejecución en CPU como objetivo de diseño, con latencia y determinismo propios de un encoder de 150M en lugar de un generador.
+- Soporte para inputs JSON serializados automáticamente a texto por la librería de inferencia.
+- Sin visión, audio ni generación de texto libre; no consta soporte de tool calling ni de razonamiento agéntico multi-paso.
 
 ## Casos de uso
 
-- Control de calidad de trazas de agentes: dado un estado con la tarea y la última acción ejecutada, formular preguntas `choice` como "¿continuar, revisión humana o parar?" y `noul` como "¿esta traza requiere revisión humana?", obteniendo probabilidades calibradas para enrutar el flujo.
-- Enrutamiento de soporte al cliente: clasificar un ticket (categoría, urgencia, necesidad de escalado) con varias preguntas tipadas sobre el mismo texto, aprovechando que el estado se codifica una sola vez.
-- Moderación y políticas de contenido: evaluar un texto contra múltiples criterios simultáneamente mediante preguntas `noul` independientes, con la garantía de que añadir criterios no altera las decisiones ya tomadas.
-- Puntuación de calidad en pipelines de datos: usar preguntas `score` para valorar aspectos como relevancia, coherencia o toxicidad de muestras sintéticas antes de incorporarlas a un dataset de entrenamiento.
-- Decisión sobre acciones en automatización de facturación: dado un estado JSON con importes y acciones previas (por ejemplo, un reembolso emitido), decidir si la operación continúa, pasa a revisión o se detiene.
-- Evaluación de respuestas en sistemas RAG: preguntas `score` y `noul` sobre la respuesta generada y el contexto recuperado para decidir si se muestra al usuario o se regenera.
-- Clasificación multietiqueta en backend sin GPU: al estar pensado para CPU y en fp32 determinista, encaja en servicios con requisitos de reproducibilidad y sin aceleradores disponibles.
+- Enrutamiento de trazas de agentes: con estado en JSON (tarea, última acción ejecutada) y una pregunta `choice` con opciones como `continue`, `human_review` o `stop`, el modelo devuelve una probabilidad por cada decisión de enrutamiento, y el umbral lo fija la aplicación.
+- Aprobación o rechazo de acciones críticas: una pregunta `noul` del tipo "esta traza requiere revisión humana" sobre el estado de la operación devuelve dos probabilidades que permiten automatizar el gating sin generar texto.
+- Moderación y control de calidad de contenido con escalas: la pregunta de tipo `score` permite obtener una distribución sobre niveles ordenados (por ejemplo, de "seguro" a "bloqueo inmediato") con probabilidades comparables entre documentos.
+- Triaje de tickets y quejas: combinando varias preguntas `choice` sobre el mismo estado (categoría, urgencia, departamento destino) en una sola petición, el estado se codifica una vez y se obtiene un perfil completo de clasificación en CPU.
+- Evaluación de salidas de modelos: dado un prompt y una respuesta, el modelo evalúa con preguntas tipadas si la respuesta cumple ciertos criterios, manteniendo independencia entre criterios para que añadir uno nuevo no distorsione los anteriores.
+- Rellenado de formularios estructurados y extracción con opciones cerradas: elección entre catálogos cerrados de valores (por ejemplo, categorías contables o tipos de incidencia) con distribución de probabilidad utilizable para marcar casos ambiguos.
+- Alertas de anomalías en pipelines de datos: registrar el estado de una ejecución en JSON y pedir una pregunta `choice` con opciones de diagnóstico; la arquitectura en árbol permite añadir diagnósticos adicionales sin recalcular la semántica del estado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que todos los resultados de la familia en decisiones tipadas son de ajuste en distribución y que el paper está pendiente de publicación; no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni de tareas de clasificación comparables.
+La información disponible indica que todos los resultados publicados por el autor en el conjunto "typed-decisions" son resultados ajustados (in-distribution), es decir, obtenidos sobre datos de entrenamiento o próximos a ellos, y que el rival ajustado citado es "Laya Typed-Decisions". No se han publicado tablas numéricas de resultados (MMLU, HumanEval, GSM8K u otros) en la información proporcionada.
+
+"El resto de resultados no está disponible en la información proporcionada."
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el escenario objetivo; el modelo está diseñado para CPU. En GPU, los pesos en fp32 ocupan aproximadamente 596 MB (`model.safetensors`) más la cabeza lectora en float32.
-- Tamaño en disco: 603,2 MB para la carpeta completa del modelo.
-- GPU recomendadas: no especificadas por el autor; cualquier GPU con al menos ~1 GB de memoria libre puede alojar los pesos en fp32, aunque el diseño prioriza CPU.
-- Cabe en GPU de consumo: sí, por tamaño de pesos; no hay cifras oficiales de latencia ni throughput en GPU.
-- Opciones de despliegue: paquete `cogent` (https://github.com/eyed-labs/cogent-infer), con Python 3.10 o superior, `torch`, `transformers>=5.22`, `safetensors` y `numpy`. No es compatible con `transformers` por sí solo, ni se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. El modelo es determinista en fp32 con el mismo número de hilos y la misma máquina.
+- VRAM estimada: no aplica en el caso objetivo de CPU. En GPU, los pesos en fp32 ocupan aproximadamente 0,6 GB (el fichero `model.safetensors` del backbone tiene 596,1 MB; el repositorio completo, 603,2 MB), de modo que un modelo de esta talla cabe en cualquier GPU con 1-2 GB libres.
+- GPU recomendadas: cualquier GPU mínimamente capaz; no se requiere A100, H100 ni RTX 4090. El diseño está optimizado para CPU.
+- GPU de consumo: cabe sin problema en cualquier tarjeta consumer actual y también en harmanigo o GPU integrada, dado el tamaño de pesos.
+- Opciones de despliegue: paquete `cogent` (https://github.com/eyed-labs/cogent-infer), con Python 3.10 o superior, `torch`, `transformers>=5.22`, `safetensors` y `numpy`. El modelo no funciona solo con `transformers`: la cabeza lectora y la máscara de atención en árbol requieren el código de `cogent`. La documentación menciona también interfaz de línea de comandos en el README del paquete. No consta integración con vLLM, llama.cpp, Ollama ni TGI, coherente con un encoder de clasificación sin decodificación generativa.
+- Latencia y throughput: no disponible en la información proporcionada. La propiedad de determinismo garantiza la misma salida con la misma máquina y el mismo número de hilos; la documentación no publica cifras de latencia.
+- Nota sobre formatos: solo fp32. No se distribuye bf16 ni cuantizaciones GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo de tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cogent-Base | 149,9 M | Estado 2.048 tokens; pregunta 512; opción 128 | Decisiones tipadas multi-pregunta | GPL-3.0 | Hugging Face + paquete `cogent` |
-| cross-encoder/ettin-reranker-150m-v1 | ~150 M | No disponible | Reranking de pares consulta-documento | No disponible en la información | Hugging Face (backbone del que deriva) |
-| Laya Typed-Decisions | No disponible | No disponible | Decisiones tipadas | No disponible | Rival medido por el autor según la model card |
-| Cogent-Nano / Small / Large | No disponible | No disponible | Decisiones tipadas multi-pregunta | GPL-3.0 | Hugging Face (misma familia, otros tamaños) |
+| Cogent-Base (eyed-labs) | 149,0M (total 149,9M) | Estado 2.048 / pregunta 512 / opción 128 tokens | Decisiones tipadas multi-pregunta | GPL-3.0 | Hugging Face, fp32, requiere paquete `cogent` |
+| cross-encoder/ettin-reranker-150m-v1 | ~150M (según referencia del autor) | No disponible | Reranking cross-encoder | Apache-2.0 | Hugging Face (base de Cogent-Base) |
+| Cogent-Nano / Small / Large | No disponible | No disponible | Decisiones tipadas multi-pregunta | No disponible | Hugging Face (`eyed-labs/cogent-nano`, `cogent-small`, `cogent-large`) |
+| Laya Typed-Decisions | No disponible | No disponible | Decisiones tipadas | No disponible | Citado como rival ajustado en la model card |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la model card menciona que Laya Typed-Decisions es el único rival ajustado medido por el autor, pero sin cifras publicadas en el extracto disponible.
+Los datos de parámetros, contexto y licencia de las alternativas no están disponibles en la información proporcionada salvo las cifras indicadas. La comparación de rendimiento con modelos de clasificación o LLM generativos no puede realizarse: no hay cifras de benchmarks publicadas en la información disponible, y la model card advierte explícitamente que las filas de Cogent en el conjunto typed-decisions son resultados ajustados.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe declarado.
-- Licencia GPL-3.0: impone obligaciones de copyleft para uso comercial y distribución; el backbone original era Apache-2.0, pero el modelo derivado se publica bajo GPL-3.0.
-- Solo se distribuye en fp32; no hay versión bf16 porque no superó la comprobación de equivalencia entre pregunta aislada y conjunta.
-- No funciona con `transformers` de forma aislada: requiere el paquete `cogent`, lo que añade dependencia de un repositorio externo.
-- Los límites de tokens truncan por la derecha: estados de más de 2.048 tokens, preguntas de más de 512 y opciones de más de 128 pierden información sin aviso.
-- Las peticiones de más de 1.024 tokens se dividen en varias secuencias, cada una con el estado completo, lo que aumenta el coste computacional.
-- Todos los resultados publicados son de ajuste en distribución; no hay evidencia de rendimiento zero-shot ni de generalización fuera de la distribución de entrenamiento.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero las probabilidades pueden estar mal calibradas fuera de la distribución de entrenamiento; no se documentan sesgos conocidos.
-- Sin paper publicado ni cifras de benchmarks en la información disponible, lo que dificulta la validación independiente.
-- El modelo tiene pocas descargas (25) y ningún "like" en Hugging Face, lo que sugiere adopción muy limitada y escasa validación por la comunidad.
+- Solo inglés como idioma soportado; no hay evaluación para castellano ni otros idiomas.
+- El modelo solo se distribuye en fp32: no hay bf16 ni cuantizaciones. Una exportación bf16 de esta talla no superó la comprobación de consistencia entre pregunta aislada y pregunta conjunta y no se ha publicado.
+- No funciona con `transformers` de forma autónoma: requiere el paquete `cogent` y su código de máscara de atención en árbol y cabeza lectora. Depende de `transformers>=5.22` y Python 3.10 o superior.
+- No es un generador de texto: no puede producir explicaciones, razonamientos en lenguaje natural ni texto libre; solo distribuciones de probabilidad sobre opciones predefinidas. No consta tool calling ni comportamiento agéntico.
+- Límites de longitud con truncado por la derecha: estado de 2.048 tokens (incluyendo `[CLS]` y `[SEP]`), pregunta de 512 y opción de 128. Los estados largos se truncan silenciosamente.
+- Las peticiones de más de 1.024 tokens se dividen en varias secuencias, lo que aumenta el coste por petición aunque el estado se repita en cada una.
+- Advertencia de evaluación: los resultados publicados en typed-decisions son resultados ajustados (in-distribution), por lo que no representan rendimiento fuera de distribución. No hay datos de benchmarks independientes en la información disponible.
+- Licencia GPL-3.0 para el modelo, mientras que el backbone original (`cross-encoder/ettin-reranker-150m-v1`) es Apache-2.0. Es la licencia declarada por el autor; verificar la compatibilidad con el uso comercial previsto antes de integrarlo en un producto cerrado.
+- Riesgo de calibración: las probabilidades solo se han validado en el contexto de los tres tipos de pregunta soportados; la independencia entre preguntas es exacta en aritmética exacta, pero en fp32 hay diferencias de redondeo del orden de 2,5e-6 de distancia de variación total, despreciables en la práctica.
+- No hay información sobre sesgos del modelo en la documentación disponible.
+- La documentación recomienda aportar `descriptions` para las opciones: sin descripciones, el modelo solo dispone del identificador, lo que reduce la especificación de la tarea.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eyed-labs/cogent-base
-- Código de inferencia: https://github.com/eyed-labs/cogent-infer
+- Hugging Face: https://huggingface.co/eyed-labs/cogent-base
+- Código de inferencia (paquete `cogent`): https://github.com/eyed-labs/cogent-infer
+- Preprint: "Cogent: CPU-First Typed Decision Models with Option Independence by Construction", noviembre de 2026: https://doi.org/10.17613/vq50q-4kz38
 - Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-150m-v1
-- Otros tamaños de la familia: https://huggingface.co/eyed-labs/cogent-nano, https://huggingface.co/eyed-labs/cogent-small, https://huggingface.co/eyed-labs/cogent-large
-- Paper: pendiente de publicación según la model card (enlace por añadir)
+- Otras tallas de la familia: https://huggingface.co/eyed-labs/cogent-nano, https://huggingface.co/eyed-labs/cogent-small, https://huggingface.co/eyed-labs/cogent-large
+- Repositorio del autor en Hugging Face: https://huggingface.co/eyed-labs

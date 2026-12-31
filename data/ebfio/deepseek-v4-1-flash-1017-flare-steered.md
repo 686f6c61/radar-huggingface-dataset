@@ -2,105 +2,115 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-FLARE-Steered es un paquete de runtime preparado por el usuario ebfio para el modelo DeepSeek-V4.1-Flash-1017 de DeepSeek. No se trata de un modelo nuevo entrenado desde cero, sino de un empaquetado optimizado del checkpoint original (arquitectura MoE de 522B parametros con tablas Engram de 188,8 GiB, modalidad texto y vision, y una ventana de contexto de 1.048.576 tokens) junto con kernels CUDA compilados para arquitecturas concretas y grafos de ejecucion capturados, todo ello bajo el runtime propietario Flare de NVIDIA.
+DeepSeek-V4.1-Flash-1017-FLARE-Steered es un paquete de ejecución (runtime) preparado por el usuario ebfio para el modelo DeepSeek-V4.1-Flash-1017, un modelo multimodal de texto e imagen con arquitectura MoE de 522.000 millones de parámetros y una ventana de contexto de 1.048.576 tokens. El paquete no es un modelo entrenado desde cero, sino una distribución de pesos preparados, kernels CUDA compilados por arquitectura y grafos de ejecución capturados para el runtime Flare de NVIDIA (hyperflare-inference).
 
-La innovacion principal es la incorporacion de un mecanismo de direccionamiento de activaciones (activation steering) por peticion. Mediante un sidecar de 684 KB derivado del modelo WARMIND-1017 v1.1 (variante `orth4c`), el runtime permite interpolar en tiempo de inferencia entre el comportamiento original alineado de DeepSeek (`steering_scale = 0.0`) y un comportamiento "abliterated" sin rechazos (`steering_scale = 1.0`), pasando por cualquier valor continuo intermedio. Esto se aplica por peticion, de modo que un mismo lote en GPU puede mezclar escalas distintas sin contaminacion cruzada entre ranuras.
+Su rasgo diferencial es el control de "activation steering" por petición: mediante el parámetro `steering_scale` en el rango `[0.0, 1.0]`, el mismo núcleo cargado sirve tanto el comportamiento original del modelo base (`0.0`) como el comportamiento "abliterated" del sidecar WARMIND v1.1 (`1.0`), o cualquier valor intermedio, con aislamiento de caché de prefijos por escala y sin contaminación cruzada entre peticiones del mismo lote.
 
-El paquete es relevante porque demuestra un patron de despliegue de modelos masivos en hardware Blackwell (GB300 y RTX PRO 6000) con alto rendimiento medido, pero tambien porque introduce consideraciones serias de seguridad y gobernanza: la capacidad de desactivar total o parcialmente las salvaguardas del modelo original con un simple parametro de API. La licencia declarada es MIT, aunque el modelo base y el runtime subyacente tienen sus propias condiciones que conviene revisar por separado.
+Es relevante porque demuestra una técnica de personalización en producción que evita mutar los más de 476 GiB de pesos del checkpoint: el sidecar de steering ocupa 684 KB y se aplica en tiempo de inferencia. Además, las cifras publicadas son de hardware de gama muy alta (GB300 Blackwell Ultra y 4× RTX PRO 6000 Blackwell), lo que lo convierte en un caso de estudio de despliegue de modelos frontera con cuantización MXFP4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con tablas Engram (texto + vision) |
-| Parametros totales | 522B (mas 188,8 GiB de tablas Engram) |
+| Arquitectura | MoE (Mixture of Experts) con tablas Engram; multimodal texto+visión; runtime Flare con kernels CUDA específicos por arquitectura |
+| Parametros totales | 522B (según la model card; más 188,8 GiB de tablas Engram) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP4 (segun tags del repositorio); pesos empaquetados en formato Flare |
+| Tipos de cuantizacion | MXFP4 (etiqueta del repo); no se detallan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (declarada en el repositorio) |
-| Formato de pesos | Cores de runtime Flare (no compatibles con safetensors estandar, GGUF ni transformers) |
+| Licencia | MIT |
+| Formato de pesos | Núcleos Flare (pesos preparados + kernels CUDA + grafos de ejecución capturados); no compatible con safetensors estándar, transformers, vLLM, SGLang ni llama.cpp |
+
+Datos adicionales del paquete:
+
+| Parametro | Valor |
+|---|---|
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
+| Rama `gb300` | 1× NVIDIA GB300 Blackwell Ultra (SM103, 252 GiB HBM3e) + Grace CPU (aarch64), TP1, 563,42 GiB (50 archivos) |
+| Rama `gb202` | 4× NVIDIA RTX PRO 6000 Blackwell (SM120, 4×96 GiB GDDR7, x86_64), TP4, 496,53 GiB (197 archivos) |
+| Sidecar de steering | 684.060 bytes (`sidecar/warmind-v1.1-orth4c-steering.safetensors`) |
+| Tamaño del repo | 1139,5 GB |
+| Biblioteca | flare |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1017 es un transformer de mezcla de expertos (MoE) con 522B parametros y tablas Engram adicionales de 188,8 GiB, capacitado para entrada imagen-texto y con un contexto de 1.048.576 tokens. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo base; esos datos corresponderian a la model card original de DeepSeek, no incluida aqui.
+El modelo base es un transformer MoE multimodal con 522B de parámetros y tablas Engram de 188,8 GiB, diseñado para contexto de 1.048.576 tokens. El paquete FLARE no modifica el entrenamiento: toma los pesos de DeepSeek-V4.1-Flash-1017 y los prepara para el runtime Flare de NVIDIA, compilando kernels específicos para SM103 (GB300) y SM120 (RTX PRO 6000) y capturando grafos de ejecución para reducir la latencia de decodificación.
 
-La contribucion tecnica del paquete es el runtime Flare: en lugar de distribuir pesos en formatos convencionales, el autor publica "cores" con pesos preparados, kernels CUDA compilados para SM103 (GB300) y SM120 (RTX PRO 6000) y grafos de ejecucion CUDA capturados. Sobre esta base se anade el direccionamiento de activaciones: un sidecar de 684.060 bytes (`warmind-v1.1-orth4c-steering.safetensors`) que no muta los 476 GiB de pesos del checkpoint, sino que inyecta vectores de direccion en las activaciones en tiempo de inferencia segun el valor de `steering_scale`. El hashing de la cache de prefijos incorpora la escala para aislar prefijos entre peticiones con distinta escala.
+La innovación técnica principal es el steering por petición. En lugar de mutar permanentemente los pesos del checkpoint, se aplica un sidecar de 684 KB derivado de WARMIND-1017 v1.1 (`orth4c`), que actúa sobre las activaciones con una escala continua de `0.0` a `1.0`. El runtime incluye hashing de caché de prefijos dependiente de la escala, de modo que peticiones con escalas distintas coexisten en el mismo lote sin interferencias. La funcionalidad requiere un binario `flare` construido con la PR #404 de NVIDIA/hyperflare-inference, que añade `steering_scale` a `SamplingParameters` y a la API compatible con OpenAI.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO al modelo base en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredados del modelo base DeepSeek-V4.1-Flash-1017.
-- Entrada multimodal imagen-texto (pipeline declarado `image-text-to-text`).
-- Ventana de contexto de 1.048.576 tokens, adecuada para documentos extensos y conversaciones de muchos turnos.
-- Control por peticion del grado de alineacion mediante `steering_scale` en `[0.0, 1.0]`, con `0.0` equivalente al modelo original y `1.0` al comportamiento abliterated de WARMIND v1.1.
-- Soporte de modo thinking mediante `enable_thinking` o `thinking_mode` en la plantilla nativa de DeepSeek.
-- Endpoints compatibles con OpenAI (`/v1/chat/completions` y `/v1/completions`), integrables tras proxies como LiteLLM.
-- Aislamiento de cache de prefijos por escala, permitiendo lotes mixtos sin fuga entre ranuras.
-- No se dispone de informacion sobre soporte de tool calling, function calling ni agentes multi-paso en la documentacion proporcionada.
+- Generación de texto con contexto ultra largo de 1.048.576 tokens.
+- Razonamiento de múltiples pasos y modo de pensamiento (`enable_thinking` o `thinking_mode: "thinking"` en la plantilla nativa de DeepSeek).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
+- Control fino de comportamiento por petición mediante `steering_scale` de `0.0` a `1.0`; por ejemplo, `0.0` mantiene la alineación original y `1.0` activa el comportamiento "abliterated" de WARMIND v1.1.
+- Compatibilidad con API OpenAI (`/v1/chat/completions` y `/v1/completions`), incluyendo `chat_template_kwargs` para proxies estrictos.
+- Ejecución en lote con peticiones de escalas mixtas y caché de prefijos aislada por escala.
+- No se documentan en la información disponible capacidades de tool calling, agentes ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y robustez: el parametro `steering_scale` permite estudiar de forma controlada como varia la tasa de rechazos y el estilo de respuesta al interpolar entre comportamiento alineado y abliterated, con aislamiento de cache por escala para comparaciones limpias.
-- Evaluacion comparativa de salvaguardas: un mismo servidor puede atender peticiones con `steering_scale = 0.0` y `1.0` en el mismo lote, lo que facilita experimentos A/B sobre seguridad de modelos sin levantar dos despliegues.
-- Procesamiento de documentos largos: con 1.048.576 tokens de contexto y capacidad de vision, el modelo puede ingerir contratos, informes o expedientes completos con imagenes adjuntas en una sola peticion.
-- Despliegue en infraestructura Blackwell de alta densidad: el core `gb202` permite servir el modelo en 4x RTX PRO 6000 (384 GiB GDDR7) con TP4 y hasta 17 millones de tokens de capacidad KV en RAM Engram, util para equipos sin acceso a GB300.
-- Servicio de inferencia de alto throughput: con prefill medido en torno a 39.000-40.500 tok/s y decodificacion C8 de 1.371,8 tok/s en `gb202`, es adecuado para cargas batch y atencion a usuarios concurrentes.
-- Enrutamiento unificado: ambos cores (`gb300` y `gb202`) pueden situarse tras un mismo pool de LiteLLM, lo que simplifica la gestion de flotas heterogeneas.
-- Pruebas de red teaming: la capacidad de elevar `steering_scale` a `1.0` permite a equipos de seguridad evaluar respuestas sin rechazos del modelo base en entornos controlados.
+- Investigación sobre "abliteration" y alineación: permite comparar, con el mismo modelo cargado, las respuestas originales (`steering_scale = 0.0`) frente a las versiones sin rechazo (`1.0`) y valores intermedios, útil para estudios de seguridad y evaluaciones de robustez.
+- Análisis de documentos técnicos extensos: la ventana de más de un millón de tokens permite procesar manuales, patentes o bases de código completas en una única petición sin troceado.
+- Atención multimodal sobre capturas y diagramas: al aceptar imagen y texto, el modelo puede responder preguntas sobre documentación visual adjunta en el mismo contexto largo.
+- Despliegue de un router LiteLLM con dos backends heterogéneos: las ramas `gb300` y `gb202` pueden coexistir en un pool de LiteLLM, de modo que un clúster con una GB300 y otro con cuatro RTX PRO 6000 sirvan al mismo endpoint.
+- Evaluación de latencia de decodificación por lotes: la rama `gb202` reporta 449,9 tok/s en decodificación `n=1` y 1.371,8 tok/s en `n=8`, lo que permite dimensionar carga de producción en batch.
+- Investigación de estrategias de cuantización en hardware Blackwell: el paquete MXFP4 sobre SM103/SM120 con recetas de compilación completas en `recipe/` sirve como referencia reproducible para construir binarios `flare` propios.
+- Generación de código con razonamiento extendido: el modo de pensamiento de la plantilla DeepSeek permite tareas de programación en contextos de repositorio, aunque no se documenta tool calling en la información disponible.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de rendimiento de inferencia del runtime, no de calidad en benchmarks academicos (MMLU, HumanEval, GSM8K, etc.), que no se han publicado en la informacion proporcionada.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de rendimiento del runtime:
 
-| Metrica | gb300 (1x GB300, TP1) | gb202 (4x RTX PRO 6000, TP4) |
+| Metrica | gb300 (1× GB300, TP1) | gb202 (4× RTX PRO 6000, TP4) |
 |---|---|---|
-| Decodificacion C1 (n=5) | 424,6 tok/s (rango 357,6-438,2) | 449,9 tok/s |
-| Decodificacion C8 (n=5) | no disponible | 1.371,8 tok/s |
-| Prefill (8,8k, nonce frio) | 40.512,8 tok/s (39.918,8-40.967,0) | 39.294,3 tok/s |
-| Capacidad KV (RAM Engram) | 14.068.352 tokens (11,78 GiB, 109.909 paginas, 1.224 snapshots) | 17.010.176 tokens (59,3 GiB, 132.892 paginas/GPU, 1.610 snapshots) |
-| Tamano del paquete | 563,42 GiB (50 archivos) | 496,53 GiB (197 archivos) |
+| Decodificación C1 (`n=5`) | 424,6 tok/s (rango 357,6–438,2) | 449,9 tok/s |
+| Decodificación C8 (`n=5`) | no disponible | 1.371,8 tok/s |
+| Prefill 8,8k, nonce en frío | 40.512,8 tok/s (39.918,8–40.967,0) | 39.294,3 tok/s |
+| Capacidad KV (RAM Engram) | 14.068.352 tokens | 17.010.176 tokens |
+| Huella KV | 11,78 GiB, 109.909 páginas | 59,3 GiB, 132.892 páginas/GPU |
+| Tamaño del paquete | 563,42 GiB | 496,53 GiB |
 
 ## Requisitos de hardware
 
-- GPU objetivo: NVIDIA GB300 Blackwell Ultra (SM103, 252 GiB HBM3e) con CPU Grace en aarch64, o 4x NVIDIA RTX PRO 6000 Blackwell (SM120, 96 GiB GDDR7 cada una, 384 GiB en total) en x86_64.
-- No cabe en GPUs de consumo (RTX 4090, 5090 ni similares): el paquete pesa entre 496 y 563 GiB y requiere arquitecturas SM103 o SM120.
-- Almacenamiento: al menos 500-570 GiB libres para descargar la rama correspondiente (`--revision gb300` o `--revision gb202`).
-- Despliegue exclusivamente mediante el binario `flare` incluido (28 MB aarch64, 33 MB x86_64, solo glibc, sin dependencias de Python ni CUDA toolkit). No es compatible con vLLM, SGLang, llama.cpp, Ollama ni transformers.
-- El soporte de `steering_scale` por peticion requiere un binario `flare` construido con el PR #404 de NVIDIA/hyperflare-inference; los binarios precompilados del repositorio ya lo incluyen.
-- Latencia y throughput: ver tabla de benchmarks; el prefill ronda 39.000-40.500 tok/s y la decodificacion C1 en torno a 425-450 tok/s.
+- VRAM: los paquetes requieren 563,42 GiB en la rama `gb300` (1× GB300 con 252 GiB HBM3e más memoria del sistema Grace) y 496,53 GiB en la rama `gb202` (4×96 GiB GDDR7). No hay cuantizaciones más pequeñas publicadas en la información disponible.
+- GPU compatibles: NVIDIA GB300 Blackwell Ultra (SM103, siempre con CPU Grace aarch64) y 4× NVIDIA RTX PRO 6000 Blackwell (SM120, x86_64). No se mencionan A100, H100, RTX 4090 ni otras GPUs.
+- GPU de consumo: no cabe en ninguna GPU de consumo; el propio tamaño de los paquetes (más de 496 GiB) lo excluye.
+- Despliegue: exclusivamente mediante el runtime `flare` y los binarios precompilados `bin/linux-aarch64/flare` (28 MB) y `bin/linux-x86_64/flare` (33 MB), con soporte de la PR #404. No es cargable en vLLM, SGLang, transformers ni llama.cpp.
+- Latencia y throughput: según las cifras de la tabla de benchmarks; la rama `gb202` destaca en decodificación en lote (`n=8`), mientras que `gb300` ofrece más capacidad KV en menos hardware.
+- Almacenamiento: descarga de 1.139,5 GB en el repo completo; cada rama por separado ocupa 496–563 GiB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de calidad ni de especificaciones completas de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede contrastar con el propio modelo base y con el modelo de direccionamiento:
-
-| Modelo | Parametros | Contexto | Steering | Licencia | Formato |
+| Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-FLARE-Steered | 522B MoE + 188,8 GiB Engram | 1.048.576 | Si, por peticion (0.0-1.0) | MIT (declarada) | Core Flare |
-| DeepSeek-V4.1-Flash-1017 (base) | 522B MoE + 188,8 GiB Engram | 1.048.576 | No | segun DeepSeek | safetensors (presumiblemente) |
-| WARMIND-1017 v1.1 (orth4c) | no disponible | no disponible | Modelo de direccionamiento | no disponible | safetensors (sidecar) |
+| DeepSeek-V4.1-Flash-1017-FLARE-Steered (gb202) | 522B MoE + 188,8 GiB Engram | 1.048.576 | Flare, 4× RTX PRO 6000 SM120 | MIT | Hugging Face, rama `gb202` |
+| DeepSeek-V4.1-Flash-1017-FLARE-Steered (gb300) | 522B MoE + 188,8 GiB Engram | 1.048.576 | Flare, 1× GB300 SM103 | MIT | Hugging Face, rama `gb300` |
+| DeepSeek-V4.1-Flash-1017 (base) | 522B MoE | 1.048.576 | Múltiples (según el modelo base) | no disponible | Hugging Face, deepseek-ai |
+| WARMIND-1017 v1.1 (`orth4c`) | no disponible (sidecar de steering) | no disponible | No disponible | no disponible | Hugging Face, jcartu |
 
-No se han publicado comparaciones con otros modelos de la misma categoria (por ejemplo, otros MoE de gran escala con vision y contexto millonario) en la informacion disponible.
+No se dispone de datos de rendimiento comparativo de calidad frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propietario del runtime Flare: no se puede cargar con transformers, vLLM, SGLang, llama.cpp ni Ollama, lo que limita la portabilidad y ata el despliegue al binario y a las arquitecturas SM103/SM120.
-- El comportamiento abliterated (`steering_scale > 0.0`) desactiva total o parcialmente las salvaguardas del modelo original; su uso en produccion orientada a usuarios finales conlleva riesgos legales, reputacionales y de seguridad.
-- La licencia MIT declarada en el repositorio debe verificarse contra las condiciones del modelo base DeepSeek-V4.1-Flash-1017 y del runtime Flare de NVIDIA, que pueden imponer restricciones adicionales para uso comercial.
-- No hay informacion sobre idiomas soportados ni sobre sesgos conocidos del modelo base en la documentacion proporcionada.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el binario `flare` depende de un PR no fusionado (NVIDIA/hyperflare-inference#404), lo que implica un riesgo de mantenimiento y de compatibilidad futura.
-- El autor (`ebfio`) es un particular, no DeepSeek ni NVIDIA; la procedencia del sidecar de direccionamiento y su calidad no estan auditadas de forma independiente en la informacion disponible.
-- El contexto de 1.048.576 tokens es teoricamente soportado, pero la capacidad KV efectiva depende de la RAM Engram disponible (14-17 millones de tokens), por lo que cargas muy concurrentes con contextos largos pueden agotar la cache.
+- Formato propietario: los archivos Flare no son cargables por transformers, vLLM, SGLang ni llama.cpp; cualquier intento de carga estándar falla. Es imprescindible descargar la rama correspondiente a la arquitectura de GPU y el binario `flare` adecuado.
+- Dependencia de un fork: `steering_scale` requiere un binario construido con la PR #404 de NVIDIA/hyperflare-inference, que no está fusionada en `main` según la model card. El binario debe tomarse del propio repo o compilarse desde `recipe/`.
+- Hardware restringido: solo funciona en SM103 (GB300) y SM120 (RTX PRO 6000 Blackwell); no hay alternativa para A100, H100 u otras GPUs.
+- Riesgo de alucinación: al ser un paquete de ejecución sin benchmarks publicados de calidad, no existen evaluaciones independientes de fidelidad factual en la información disponible.
+- Modo "abliterated": `steering_scale > 0.0` interpola hacia el sidecar WARMIND, que elimina el comportamiento de rechazo; en entornos de producción esto puede exponer contenido susceptible de abuso, por lo que el valor por defecto (`0.0`) es la opción segura.
+- Sesgos e idiomas: no se documentan sesgos conocidos ni la lista de idiomas soportados.
+- Licencia MIT: permite uso comercial, pero el modelo base DeepSeek y el sidecar WARMIND no tienen licencia documentada en la información disponible; conviene verificar sus términos antes de producción.
+- API: pasar `steering_scale` con valores conflictivos en top-level y en `chat_template_kwargs` devuelve HTTP 400. La plantilla nativa de DeepSeek usa `enable_thinking`, no `thinking`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered
-- Rama gb300: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered/tree/gb300
-- Rama gb202: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered/tree/gb202
-- Sidecar de direccionamiento: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered/tree/main/sidecar
-- Recetas y parches: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered/tree/main/recipe
-- Binarios flare: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered/tree/main/bin
+- Repositorio en Hugging Face: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered
+- Rama `gb300`: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered/tree/gb300
+- Rama `gb202`: https://huggingface.co/ebfio/DeepSeek-V4.1-Flash-1017-FLARE-Steered/tree/gb202
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Modelo de direccionamiento WARMIND-1017: https://huggingface.co/jcartu/WARMIND-1017
-- Runtime Flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
-- PR #404 de hyperflare-inference: https://github.com/NVIDIA/hyperflare-inference/pull/404
+- Sidecar de steering (WARMIND-1017): https://huggingface.co/jcartu/WARMIND-1017
+- Runtime Flare de NVIDIA: https://github.com/NVIDIA/hyperflare-inference
+- PR #404 del runtime: https://github.com/NVIDIA/hyperflare-inference/pull/404

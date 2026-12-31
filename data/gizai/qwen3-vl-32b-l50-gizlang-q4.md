@@ -2,98 +2,113 @@
 
 ## Resumen
 
-Qwen3-VL-32B-L50-Gizlang-Q4 es una conversión cuantizada en formato Vok del modelo multimodal Qwen/Qwen3-VL-32B-Instruct, publicada por el usuario gizai. No es un modelo generativo de chat, sino un codificador de condicionamiento (feature-extraction encoder) truncado a 50 capas, pensado para servir como backend de embeddings a pipelines de generación de vídeo e imagen (MiniMax-H3 y MiniMax-H3-Image) a través de una API HTTP compatible con `POST /v1/embeddings`.
+Qwen3-VL-32B-L50-Gizlang-Q4 es una conversión cuantizada del codificador de acondicionamiento multimodal Qwen3-VL-32B-Instruct, publicada por el usuario `gizai` bajo el identificador `gizai/Qwen3-VL-32B-L50-Gizlang-Q4`. El autor toma las primeras 50 capas del modelo base y las empaqueta en un formato propietario denominado Vok, con cuantización Q4_K, para servir como codificador de texto y referencia visual en los pipelines de generación de vídeo MiniMax-H3 y edición de imagen multi-referencia MiniMax-H3-Image, ejecutados por el motor local Vok.
 
-La conversión reduce el checkpoint original en BF16 (~66 GB) a 14,96 GB (13,93 GiB) mediante cuantización por bloques GGUF `q4_k`/`q6_k` en el formato de pesos Vok (`quant_method: gizstack` en el `config.json` publicado), conservando el vision tower nativo de 356,3 MB. El objetivo declarado es que un único proceso compartido de encoder pueda atender tanto generación de vídeo como edición multi-referencia de imagen con caché SHA-256 de imágenes de referencia en RAM del host.
+No se trata de un modelo conversacional: su función es transformar prompts y aclaraciones visuales en representaciones que consumen los modelos de difusión. El repositorio ocupa 15,0 GB (14,96 GB declarados) e incluye un codificador de visión de 356,3 MB más configuraciones y tokenizador. Es relevante ahora porque permite ejecutar un codificador de 32B en GPUs de 8-16 GB mediante streaming entre VRAM y RAM del sistema, algo habitualmente inviable en el formato completo del modelo base.
 
-Su relevancia práctica es acotada pero específica: permite ejecutar el encoder de condicionamiento de Qwen3-VL-32B en GPU de consumo de 16 GB (o incluso 8 GB con streaming desde RAM), algo inviable con el BF16 original. La contrapartida es una compatibilidad muy restringida: requiere el runtime Vok (>= 0.4.6) y no es cargable directamente en transformers, vLLM, llama.cpp, diffusers ni ComfyUI.
+La ficha siguiente distingue de forma explícita entre los datos del modelo base (Qwen3-VL-32B-Instruct, desarrollado por Qwen/Alibaba) y los datos propios de esta conversión cuantizada, e indica "no disponible" en todo aquello que no figura en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL) truncado a 50 capas, con vision tower nativo de 356,3 MB |
-| Parametros totales | No disponible (el repo indica que el recuento de parametros no esta verificado; el modelo base se denomina 32B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `q4_k` / `q6_k` (bloques GGUF Q4_K/Q6_K en layout Vok); etiqueta adicional `8-bit` en los tags del repo |
+| Arquitectura | Transformer multimodal (familia Qwen3-VL), recortado a las primeras 50 capas; la arquitectura interna detallada (atención, MoE, etc.) no se especifica para esta conversión |
+| Parametros totales | No disponible (el tamaño de parámetros del recorte L50 no se declara; el modelo base es Qwen3-VL-32B) |
+| Parametros activos | No disponible (no se indica si el modelo base es MoE) |
+| Longitud de contexto | No disponible (la model card menciona la opción `--context` del servidor, sin cifra) |
+| Tipos de cuantizacion | q4_k (Q4_K); la card indica además q6_k como opción declarada del layout Vok |
 | Idiomas soportados | en, zh, ko, ja, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors con layout Vok (`quant_method: gizstack`; `vok convert` escribe `vok`) |
+| Formato de pesos | Safetensors con layout Vok (Vok safetensors); no directamente cargable en transformers, vLLM, llama.cpp, ComfyUI ni diffusers |
+| Modelo base | Qwen/Qwen3-VL-32B-Instruct (relación: cuantizado) |
+| Tamaño del repositorio | 15,0 GB (14,96 GB declarados: 14,60 GB capas 0-49 + 356,3 MB codificador de visión + 7,04 MB tokenizador/configs) |
+| Pipeline | feature-extraction |
+| Runtime mínimo | vok >= 0.4.6 |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen/Qwen3-VL-32B-Instruct, un modelo multimodal de la familia Qwen3-VL de Alibaba. Esta publicación no reentrena ni ajusta el modelo: aplica cuantización por bloques `q4_k`/`q6_k` sobre las capas 0-49 del transformer e integra el vision encoder nativo de 356,3 MB, todo ello reempaquetado en el formato de pesos Vok. El resultado ocupa 14,96 GB (14,60 GB de capas + 356,3 MB de vision encoder + 7,04 MB de tokenizer y configuraciones), frente a los ~66 GB del checkpoint BF16 original, una reducción de 4,4×.
+Esta conversión es un recorte del modelo Qwen3-VL-32B-Instruct que conserva las primeras 50 capas de texto junto con el codificador de visión y el tokenizador. Los bloques de cuantización son Q4_K (y Q6_K según la card), procedentes de bloques GGUF Q4_K/Q6_K remapeados al layout de pesos de Vok. El autor no documenta el número exacto de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO en su entrenamiento.
 
-La innovación técnica relevante no está en el modelo en sí, sino en el pipeline de despliegue: el encoder se sirve mediante `vok serve --text`, expone una API de embeddings con caché SHA-256 en RAM del host para imágenes de referencia y admite streaming de pesos desde RAM del sistema para operar con 8 GB de VRAM. El modelo está truncado a las 50 capas de condicionamiento que requieren los pipelines H3; no es un LLM de chat autónomo. No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, ya que la publicación es una conversión de un modelo existente.
+Lo destacable es el perfil de ejecución: el pack ocupa 14,96 GB y puede residir íntegro en 16 GB de VRAM o hacerse streaming hasta 8 GB de VRAM con 32 GB de RAM del sistema. La conversión está diseñada exclusivamente para servir como "text encoder" compartido de los pipelines `h3` (vídeo + audio) y `h3-image` (edición multi-referencia) mediante `vok serve --text`. El repositorio no contiene pesos de difusión: únicamente el codificador de acondicionamiento bajo licencia Apache-2.0.
 
 ## Capacidades
 
-- Extracción de features y generación de embeddings multimodales (texto e imagen) para condicionamiento de modelos de difusión.
-- Codificación de prompts de texto para generación de vídeo con audio (pipeline MiniMax-H3).
-- Codificación de hasta 16 imágenes de referencia para edición multi-referencia de imagen (pipeline MiniMax-H3-Image).
-- Servicio de embeddings vía HTTP (`POST /v1/embeddings`) con caché SHA-256 de imágenes de referencia en RAM del host.
-- Soporte multilingüe declarado: inglés, chino, coreano, japonés y multilingüe.
-- No soporta generación de texto conversacional, tool calling, razonamiento multi-paso ni modo thinking: el modelo está truncado a 50 capas y su rol es exclusivamente de encoder.
+- Codificación de prompts de texto en representaciones de acondicionamiento para generación de vídeo y edición de imagen (función principal, pipeline `feature-extraction`).
+- Procesamiento de imágenes de referencia: hasta 16 imágenes de referencia en el pipeline MiniMax-H3-Image, según la documentación del autor.
+- Capacidad multimodal texto + imagen heredada del codificador de visión de Qwen3-VL-32B-Instruct.
+- Cobertura multilingüe declarada: inglés, chino, coreano, japonés y etiqueta genérica "multilingual".
+- No es un modelo de chat: la card indica explícitamente que no debe usarse como modelo conversacional.
+- Tool calling, function calling, capacidades agénticas y modo de razonamiento extendido: no disponible para esta conversión.
+- Salida de texto generativo: fuera del propósito declarado del pack.
 
 ## Casos de uso
 
-- Generación de vídeo texto-a-vídeo con audio: el encoder codifica el prompt y lo entrega al pipeline MiniMax-H3; con 14,96 GB de pesos cabe en una RTX 4070 Ti SUPER de 16 GB y produce un clip de 832×480 y 124 frames en 31,5 s según los datos del autor.
-- Edición de imagen multi-referencia: el encoder procesa hasta 16 imágenes de referencia y el prompt de edición para MiniMax-H3-Image, aprovechando la caché SHA-256 en RAM para evitar recodificar referencias repetidas entre peticiones.
-- Servicio compartido de condicionamiento en producción: un único proceso `vok serve --text` atiende simultáneamente los pipelines `h3` y `h3-image` en el puerto 8091, reduciendo el consumo de VRAM frente a mantener dos encoders separados.
-- Despliegue en hardware de gama media: con streaming desde RAM del host (32 GB recomendados) el encoder opera en GPUs de 8 GB como una RTX 4060 Laptop, donde el pipeline completo tarda 113,7 s en caliente para el mismo clip de 832×480 y 124 frames.
-- Investigación en pipelines de difusión: permite sustituir el encoder BF16 de 66 GB por una versión cuantizada de 14,96 GB para experimentar con condicionamiento multimodal en entornos con VRAM limitada.
-- Integración en herramientas propias de generación multimedia: la API de embeddings HTTP permite conectar el encoder a cualquier orquestador que hable el protocolo de embeddings de Vok, sin necesidad de cargar el modelo en Python.
+- Generación de vídeo local en un equipo doméstico: el codificador se sirve con `vok serve --text h3=./qwen3-vl-32b-l50` y alimenta a MiniMax-H3 en GPUs de 8-16 GB; encaja porque el streaming de pesos permite ejecutar el codificador en 8 GB de VRAM.
+- Edición de imagen con múltiples referencias: el mismo servidor atiende `h3-image` con hasta 16 imágenes de referencia, lo que resulta adecuado para tareas de composición y consistencia de sujeto.
+- Ahorro de memoria en escritorios de trabajo: un único proceso de codificador compartido entre vídeo e imagen evita cargar dos codificadores distintos en la misma GPU.
+- Integración en scripts de generación mediante la CLI `vok video` y `vok image`, sin dependencia de Python en tiempo de inferencia, según el autor.
+- Despliegue en entornos con GPU modesta (tarjeta de 8 GB como RTX 4060 Laptop): el caso documentado en la model card muestra una ejecución completa a 113,7 s en caliente, frente a OOM sin streaming.
+- Evaluación comparativa de motores de inferencia: sirve como caso de estudio para equipos que quieran medir el rendimiento de la disposición Vok frente a WanGP en un mismo pipeline de vídeo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son tiempos end-to-end del pipeline completo con este encoder, medidos por el autor en Linux con CUDA:
+El autor indica que VokBench mide modelos de lenguaje y no incluye una página para este codificador. Los únicos datos publicados son de pipeline completo:
 
-| Pipeline | Carga | Hardware | Vok (`@vok/ai-media`) | Baseline (misma GPU) | Notas |
+| Pipeline | Carga | Hardware | Vok (@vok/ai-media) | Baseline (mismo GPU) | Notas |
 |---|---|---|---|---|---|
-| MiniMax-H3 (vídeo + audio) | 832×480, 124 frames, 6 pasos (W4A8 + Turbo LoRA) | RTX 4070 Ti SUPER (16 GB) | 31,5 s (4,29 s/paso, 5,73 s VAE) | WanGP: 85 s (10,8 s/paso, ~13 s VAE) | 2,70× más rápido (mediana 40,5 s en frío) |
-| MiniMax-H3 (vídeo + audio) | 832×480, 124 frames, 6 pasos | RTX 4060 Laptop (8 GB) | 113,7 s en caliente (125,2 s en frío) | OOM antes del streaming | Streaming automático en 8 GB de VRAM |
+| MiniMax-H3 (vídeo + audio) | 832x480, 124 frames, 6 pasos (W4A8 + Turbo LoRA) | RTX 4070 Ti SUPER (16 GB) | 31,5 s (4,29 s/paso, 5,73 s VAE) | WanGP: 85 s (10,8 s/paso, ~13 s VAE) | 2,70x más rápido; mediana 40,5 s en frío |
+| MiniMax-H3 (vídeo + audio) | 832x480, 124 frames, 6 pasos | RTX 4060 Laptop (8 GB) | 113,7 s en caliente (125,2 s en frío) | OOM antes de streaming | Streaming automático en 8 GB de VRAM |
 
-No se han publicado benchmarks de calidad del propio encoder (similitud coseno de embeddings ni PSNR de salida frente al BF16 de Qwen3-VL-32B-Instruct), ni latencias aisladas de codificación de prompt o imagen.
+No se han publicado métricas de benchmarks de lenguaje o visión (MMLU, HumanEval, GSM8K ni equivalentes) en la información disponible. Tampoco están desglosadas las latencias de codificación de prompt/imagen ni el consumo de VRAM solo del codificador.
 
 ## Requisitos de hardware
 
-- VRAM recomendada: 16 GB para servir el encoder residente en GPU.
-- VRAM mínima: 8 GB con streaming de pesos desde RAM del host (se recomiendan 32 GB de RAM del sistema).
-- GPU verificadas: RTX 4070 Ti SUPER (16 GB) y RTX 4060 Laptop (8 GB) en Linux x86-64 con CUDA (Blackwell y Ada).
-- Plataformas: Linux x86-64 (glibc 2.27+) es la única verificada; Linux ARM64, Alpine/musl, macOS Apple Silicon e Intel y Windows x64 están en estado preview o parcial, sin pipelines de encoder probados.
-- Despliegue: exclusivamente mediante el runtime Vok >= 0.4.6 (`vok serve --text`, plugins `@vok/llm` y `@vok/ai-media`). No es compatible con vLLM, llama.cpp, Ollama, TGI, transformers, diffusers ni ComfyUI.
-- Throughput: en el pipeline completo, 4,29 s por paso en RTX 4070 Ti SUPER para 832×480 y 124 frames; no hay cifras aisladas del encoder.
+- VRAM recomendada: 16 GB para servir el modelo residente; streaming hasta 8 GB de VRAM con 32 GB de RAM del sistema.
+- GPU medidas por el autor en VokBench: RTX 5090, RTX 4090, RTX PRO 6000, H100 y Strix Halo; también recomiendan RTX 3090, RTX 4070 Ti SUPER y RTX 4080 en uso diario.
+- GPUs reportadas por usuarios: RTX 5080, GTX 1080 Ti, RX 9070 XT, RX 6800, RTX 5060 Ti, RTX 3080 Ti, RTX 3060, A10, DGX Spark y M4 Pro.
+- Cabe en GPU de consumo: sí, desde 8 GB (con streaming) y sin problemas en 16 GB o más; el caso medido de 8 GB es una RTX 4060 Laptop.
+- GPUs no probadas: RTX 5070 y 5070 Ti, RTX 4060 y 4070, RTX 3070 y 3080, RTX 20, GTX 16, otras GTX 10, A100, H200, B200, RX 9070, serie RX 7000, serie RX 6000, Instinct MI300X y Apple M1-M5.
+- Sin soporte actual: Intel Arc y Windows on ARM; Alpine Linux e Intel Mac usan solo CPU.
+- Plataformas: Linux (x86-64 y ARM64), Windows x64 y macOS (Apple Silicon e Intel). AMD usa ROCm en Linux y HIP SDK en Windows.
+- Despliegue: únicamente el motor Vok (vok >= 0.4.6) con `vok serve --text`; no es compatible con vLLM, llama.cpp, TGI, transformers, diffusers ni ComfyUI.
+- Palancas de memoria en caso de OOM: reducir `--slots`, `--context` o `--kv`, o añadir `--drafts 0 --no-vision`.
+- Latencia medida: 31,5 s de pipeline completo en RTX 4070 Ti SUPER a 832x480 con 124 frames y 6 pasos; 113,7 s en caliente en RTX 4060 Laptop.
+- Nota: las cifras de VRAM son estimaciones del autor; no se publica una medición aislada del codificador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Relación con esta ficha |
 |---|---|---|---|---|---|
-| Qwen3-VL-32B-L50-Gizlang-Q4 (este) | No disponible (base 32B, truncado a 50 capas) | No disponible | Safetensors layout Vok, `q4_k`/`q6_k`, 14,96 GB | Apache-2.0 | Solo runtime Vok |
-| Qwen/Qwen3-VL-32B-Instruct (base) | 32B | No disponible en la informacion | BF16 safetensors, ~66 GB | Apache-2.0 | transformers, vLLM y ecosistema estándar |
-| Qwen3-VL-32B-L50-Vok-Q4 (upstream de la conversion) | No disponible | No disponible | Safetensors layout Vok, `q4_k`/`q6_k` | Apache-2.0 | Solo runtime Vok |
+| gizai/Qwen3-VL-32B-L50-Gizlang-Q4 | No disponible (recorte L50 de Qwen3-VL-32B) | No disponible | Safetensors layout Vok, Q4_K | Apache-2.0 | Modelo descrito |
+| Qwen/Qwen3-VL-32B-Instruct | 32B (modelo base) | No disponible en la información | Safetensors (transformers, vLLM) | Apache-2.0 | Base sin recortar; uso conversacional y multimodal generalista |
+| vok-sh/Qwen3-VL-32B-L50-Vok-Q4 | No disponible (recorte L50) | No disponible | Safetensors layout Vok, Q4_K | Apache-2.0 | Conversión de referencia del mismo recorte en el repositorio oficial del motor |
+| WanGP (baseline en pipeline) | No disponible | No disponible | No disponible | No disponible | Alternativa de ejecución comparada en la tabla de rendimiento del autor |
 
-La comparativa con alternativas de la misma categoría (encoders de condicionamiento para difusión) no está disponible en la información proporcionada. Frente al modelo base, la diferencia clave es el tamaño (14,96 GB frente a ~66 GB) y la compatibilidad (Vok frente al ecosistema estándar), a costa de truncar el modelo a 50 capas y perder la capacidad de chat.
+No se proporcionan datos de benchmarks ni de contexto de los modelos comparados más allá de las cifras de tiempo del pipeline MiniMax-H3 frente a WanGP; cualquier otra comparación queda como "no disponible".
 
 ## Limitaciones y advertencias
 
-- No es un LLM de chat: está truncado a las 50 capas de condicionamiento de los pipelines H3 y solo sirve como encoder de features.
-- Compatibilidad muy restringida: no se puede cargar en transformers, vLLM, llama.cpp, diffusers ni ComfyUI; requiere Vok >= 0.4.6.
-- No se ha publicado la fidelidad de la cuantización: no hay similitud coseno de embeddings ni PSNR de salida frente al BF16 de Qwen3-VL-32B-Instruct.
-- El recuento de parámetros del repo no está verificado; no se deben inferir tamaños de pesos ni VRAM a partir de él.
-- El alcance contiene solo el encoder Apache-2.0 de Qwen3-VL-32B; los pesos de difusión de MiniMax-H3 y MiniMax-H3-Image se descargan por separado bajo sus propias licencias y términos territoriales.
-- El `config.json` publicado indica `quant_method: gizstack`, mientras que una conversión nueva con `vok convert` escribe `vok`; hay que tenerlo en cuenta al validar compatibilidad.
-- Soporte de plataformas limitado: solo Linux x86-64 con CUDA está verificado; macOS, Windows y ARM64 están en preview sin probar en este encoder.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al ser un encoder de condicionamiento, el riesgo se traslada a los pipelines de difusión aguas abajo.
+- No es un modelo de chat: usarlo como modelo conversacional va contra el propósito declarado por el autor.
+- Formato incompatible con el ecosistema estándar: no carga directamente en transformers, vLLM, llama.cpp, ComfyUI ni diffusers; requiere Vok >= 0.4.6.
+- El repositorio no incluye pesos de difusión: para generar vídeo o imagen hay que descargar MiniMax-H3 o MiniMax-H3-Image de forma separada y bajo sus propias licencias y condiciones territoriales.
+- Recorte de arquitectura a 50 capas: las prestaciones del codificador pueden diferir del modelo base completo en tareas de comprensión o prompts largos; no hay evaluación publicada de esa pérdida.
+- Riesgo de alucinación: no mensurable en esta conversión porque el modelo no genera texto libre en su uso previsto.
+- Sesgos: no se publica análisis de sesgos del recorte, ni composición del dataset del modelo base.
+- Idiomas: cobertura declarada en en, zh, ko, ja y "multilingual"; no hay evaluación de calidad multilingüe en esta conversión.
+- Parámetros no verificados: la propia fuente advierte de que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Compatibilidad de hardware sin confirmar: A100, H200, B200 e Intel Arc figuran como no probadas o sin soporte; las expectativas de latencia en tarjetas antiguas (GTX 10, RX 6000) son peores según el autor.
+- Dependencia de un formato propietario (layout Vok): reduce la portabilidad y la capacidad de reproducir el modelo fuera del motor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gizai/Qwen3-VL-32B-L50-Gizlang-Q4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
-- Rama `q4_k` del upstream: https://huggingface.co/vok-sh/Qwen3-VL-32B-L50-Vok-Q4/tree/q4_k
-- Documentación del formato Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
-- Instalación de Vok: https://vok.sh/install
-- Releases de Vok: https://github.com/vok-sh/vok/releases/latest
-- Paquetes de Vok: https://vok.sh/packages
-- GizAI (sitio del autor): https://www.giz.ai/ai-video-generator/
-- GIZAI.COM: https://www.gizai.com/
+- Conversión de referencia en el repositorio del motor: https://huggingface.co/vok-sh/Qwen3-VL-32B-L50-Vok-Q4
+- Repositorio del motor Vok: https://github.com/vok-sh/vok
+- Documentación del formato de pesos: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
+- Página de instalación: https://vok.sh/install
+- Paquetes verificados: https://vok.sh/packages
+- Releases: https://github.com/vok-sh/vok/releases/latest
+- VokBench (LLM): https://bench.vok.sh/llm
+- Issues del motor: https://github.com/vok-sh/vok/issues/new?template=bug.yml
+- Issue de Intel Arc: https://github.com/vok-sh/vok/issues/14

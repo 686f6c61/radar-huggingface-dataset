@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "erenyeager-1/v6-Finch-1B6-HF-i1-GGUF",
+  "slug": "erenyeager-1-v6-finch-1b6-hf-i1-gguf",
+  "author": "erenyeager-1",
+  "url": "https://huggingface.co/erenyeager-1/v6-Finch-1B6-HF-i1-GGUF",
+  "created_at": "2026-12-31T09:05:20.000Z",
+  "updated_at": "2026-12-31T09:05:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:RWKV/v6-Finch-1B6-HF",
+    "base_model:quantized:RWKV/v6-Finch-1B6-HF",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1599873024,
+  "parameters_human": "1.60B",
+  "storage_bytes": 20397947557,
+  "storage_human": "20.4 GB",
+  "context_length": 1048576,
+  "base_model": "RWKV/v6-Finch-1B6-HF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

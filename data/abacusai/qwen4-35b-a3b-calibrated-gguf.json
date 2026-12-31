@@ -5,10 +5,10 @@
   "author": "abacusai",
   "url": "https://huggingface.co/abacusai/Qwen4-35B-A3B-calibrated-GGUF",
   "created_at": "2026-12-29T18:26:51.000Z",
-  "updated_at": "2026-12-29T18:53:28.000Z",
+  "updated_at": "2026-12-30T17:14:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": "gguf",
   "languages": [],
   "tags": [
@@ -16,15 +16,16 @@
     "llama.cpp",
     "dial",
     "abacusai",
-    "base_model:abacusai/Qwen4-35B-A3B-calibrated",
-    "base_model:quantized:abacusai/Qwen4-35B-A3B-calibrated",
+    "image-text-to-text",
+    "base_model:abacusai/Smaug-Qwen4-35B-A3B-calibrated",
+    "base_model:quantized:abacusai/Smaug-Qwen4-35B-A3B-calibrated",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 55518065792,
@@ -32,7 +33,7 @@
   "storage_bytes": 222872673056,
   "storage_human": "222.9 GB",
   "context_length": 1048576,
-  "base_model": "abacusai/Qwen4-35B-A3B-calibrated",
+  "base_model": "abacusai/Smaug-Qwen4-35B-A3B-calibrated",
   "formats": [
     "gguf"
   ],
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abacusai/Smaug-Qwen4-35B-A3B-calibrated-GGUF",
+  "renamed_at": "2026-12-31T07:36:52.614Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "freeideas",
   "url": "https://huggingface.co/freeideas/DecisionGator",
   "created_at": "2026-12-12T16:31:08.000Z",
-  "updated_at": "2026-12-24T06:55:10.000Z",
+  "updated_at": "2026-12-29T18:10:17.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "onnx",
+    "safetensors",
     "quantized",
     "text-classification",
     "yes-no",
@@ -34,12 +35,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 577946966,
-  "storage_human": "578 MB",
+  "storage_bytes": 2898662988,
+  "storage_human": "2.9 GB",
   "context_length": null,
   "base_model": "MoritzLaurer/deberta-v3-large-zeroshot-v2.0",
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

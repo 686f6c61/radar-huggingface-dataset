@@ -2,111 +2,120 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B FITQ (`Lightning`) es un conjunto de checkpoints cuantizados con el formato FITQ 1.0 sobre los modelos base `meta-models/Muse-Glimmer-1.5-30B` y su variante `assistant`, que en precisión BF16 original ocupan aproximadamente 60 GB. El checkpoint está publicado por el usuario `pora1245` (repo asociado a HDLab Lightning) y resuelve el problema de desplegar un modelo multimodal de 30B de parámetros en GPU de consumo de 8, 12, 16 y 24 GB o más mediante cuantización mixta no uniforme y decodificación especulativa.
+Muse-Glimmer-1.5-30B-FITQ-Lightning es un checkpoint cuantizado de forma mixta del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B` (y su variante assistant), publicado por el usuario `pora1245`. El objetivo es comprimir un modelo en BF16 de aproximadamente 60 GB hasta presupuestos de VRAM de 8, 12, 16 y 24 GB o más, mediante tres niveles de precisión (`t4`, `t3`, `t2`) del formato propietario FITQ 1.0, manteniendo la fidelidad de modelado de lenguaje respecto al original.
 
-La propuesta se compone de tres piezas: pesos Transformer cuantizados en tres niveles (`t4`, `t3`, `t2`) con asignación de bits guiada por sensibilidad, borradores (drafters) `DFlash-2` de 3 y 5 capas re-destilados en coreano e inglés, y un codificador de visión compartido (`vision_t4`, 967 MB). El modelo base tiene 52 capas y 416 matrices decodificadoras más `lm_head`; la longitud de contexto no aparece explícitamente en la documentación, aunque las mediciones de rendimiento se refieren a ventanas de 32K.
+El paquete incluye además borradores (drafters) `DFlash-2` re-destilados con corpus equilibrado en coreano e inglés para decodificación especulativa (aceleraciones declaradas de 2,3× a 3,1×), y un codificador visual cuantizado compartido (`vision_t4`) entre los tres niveles. Todo está orientado al runtime propio de autor, HDFLab Lightning v0.93.0, que viene empaquetado en el repositorio.
 
-Es relevante ahora porque el autor publica datos medidos de retención de perplejidad frente a BF16 (99,6% en `t4`, 97,3% en `t3`, 89,9% en `t2`) y cifras de throughput que permiten pasar de 200 tok/s en una RTX 5080 con el tier `t3`, algo que cambia la viabilidad de modelos de esta escala en hardware de escritorio.
+Es relevante ahora porque propone una vía para ejecutar un modelo de 30 000 millones de parámetros con capacidades de visión y soporte coreano/inglés en GPU de consumo, algo que el checkpoint BF16 original (60 GB) no permite. La licencia Apache 2.0 facilita su uso comercial, aunque la infraestructura de inferencia es de código propio y requiere compilación local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 52 capas (39 de atención deslizante, 13 de atención completa), multimodal con codificador de visión; incorpora decodificación especulativa con borradores DFlash-2 |
-| Parametros totales | 30B (según el nombre del modelo base) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible explícitamente; las evaluaciones y benchmarks se hacen con ventana de 32K |
-| Tipos de cuantizacion | FITQ 1.0 mixta no uniforme en formatos `t2`, `t3`, `t3p5`, `t4`, `t5` y `plain8`; `embed_tokens` y layer norms permanecen en BF16 exacto |
-| Idiomas soportados | Inglés, coreano y multilingüe |
+| Arquitectura | Transformer denso de 52 capas (39 capas de atención deslizante y 13 de atención completa); 416 matrices del decodificador más `lm_head`; arquitectura base no detallada en la información disponible |
+| Parametros totales | 30B (según nombre del modelo y base `Muse-Glimmer-1.5-30B`); desglose exacto no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32K (mencionado en pruebas de concurrencia "32K"); máximo oficial no disponible |
+| Tipos de cuantizacion | FITQ 1.0 con asignación de bits no uniforme: formatos trellis `t2`, `t3`, `t3p5`, `t4`, `t5` y `plain8`; pesos críticos (`embed_tokens` de 2,505 GiB y layer norms) en BF16 exacto; codificador visual `vision_t4` (967 MB / 923 MiB) |
+| Idiomas soportados | Inglés, coreano y multilingüe (según tags); conjunto completo de idiomas no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | FITQ (librería `fitq`), repo de 41,2 GB; encoder de visión en archivo `.fitq` y borradores cuantizados en `t2` |
+| Formato de pesos | FITQ 1.0 (formatos trellis) para los pesos cuantizados; BF16 para embeddings y layer norms; codificador visual en formato `.fitq`; pesos en safetensors no disponibles |
+
+Tamaños de los niveles de pesos GPU activos (`W`):
+
+| Nivel | GPU `W` | Ratio vs. BF16 | Composición |
+|---|---:|---:|---|
+| `t4` | 12,65 GiB | ~1/5 | `t4:269 + t5:148` + `plain8` en `lm_head` |
+| `t3` | 9,30 GiB | ~1/6 | `t3:306 + t3p5:7 + t4:104` + `t4` en `lm_head` |
+| `t2` | 5,60 GiB | ~1/10 | `t2:312 + t4:104` |
+
+El repositorio ocupa 41,2 GB e incluye el motor `engine/` (3,29 MB) con soporte FITQ 1.0, DFlash-2 y visión.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Transformer denso de 52 capas con un patrón mixto de atención: 39 capas de atención deslizante y 13 de atención completa. Sobre esa arquitectura, el proceso de cuantización FITQ 1.0 reparte la precisión de forma no uniforme entre las 416 matrices decodificadoras y el `lm_head`, de modo que las proyecciones sensibles reciben formatos de mayor precisión (`t3p5`, `t4`, `t5`, `plain8`) y las menos sensibles se comprimen con `t2` o `t3`. Los pesos activos en GPU quedan en 12,65 GiB (`t4`), 9,30 GiB (`t3`) y 5,60 GiB (`t2`), aproximadamente 1/5, 1/6 y 1/10 del BF16 original. `embed_tokens` (2,505 GiB) y las layer norms se mantienen en BF16 exacto en todos los checkpoints; en GPU de 20 GiB o menos, `embed_tokens` reside en RAM del host.
+La información disponible no detalla el entrenamiento del modelo base (número de tokens, composición del dataset ni uso de RLHF/DPO). Lo que sí se describe es el proceso de cuantización y destilación aplicado para generar este checkpoint:
 
-La aceleración de inferencia se consigue con borradores DFlash-2 de 3 (`3l-kor`, +310 MiB) y 5 capas (`5l-kor`, +718 MiB) cuantizados en `t2`, re-destilados sobre corpus equilibrados de coreano e inglés y con borradores separados `t2-only-*` para alinear la distribución de logits con el objetivo cuantizado. La verificación se hace con árboles de decodificación especulativa (`draft_max_k = 11`, `draft_tree = "7,2,1,1"` para `3l-kor`; `draft_max_k = 15`, `draft_tree = "11,2,1,1"` para `5l-kor`), con un factor de velocidad medido de 2,3× a 3,1×. El codificador de visión es único y compartido (`vision_t4.fitq`, 967 MB) entre los tres tiers; en modo streaming ocupa 0 MiB de pesos permanentes en GPU.
-
-No se proporcionan en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni detalles sobre RLHF o DPO aplicados al modelo original.
+- **Asignación de bits sensible a la sensibilidad:** de las 416 matrices del decodificador (52 capas: 39 de atención deslizante y 13 de atención completa) más `lm_head`, las proyecciones sensibles y las cabezas de salida reciben formatos trellis de mayor precisión (`t3p5`, `t4`, `t5`, `plain8`) en lugar de compresión uniforme. En `t4`, la tasa de flips de alta confianza se reduce un 55% frente a `t4` uniforme heredado (0,040%); en `t3`, un 67% frente a `t3` uniforme (0,136%). `embed_tokens` (2,505 GiB) y las layer norms se mantienen en BF16 exacto dentro de cada checkpoint para evitar degradación de tokens de entrada; en GPU de 20 GiB o menos, HDFLab Lightning mantiene `embed_tokens` en RAM del host.
+- **Decodificación especulativa DFlash-2:** dos borradores (3 capas `3l-kor` y 5 capas `5l-kor`) re-destilados sobre corpus balanceados coreano+inglés, cuantizados en `t2` (+310 MiB y +718 MiB respectivamente) y separados por distribución de destino (`t2-only-*` para el nivel `t2`, frente a los compartidos por `t3`/`t4`). Se verifican con árbol de draft (`3l-kor` → `draft_max_k = 11`, `draft_tree = "7,2,1,1"`; `5l-kor` → `draft_max_k = 15`, `draft_tree = "11,2,1,1"`), con aceleración declarada de 2,3×–3,1×.
+- **Visión compartida:** un único `vision_t4` se reutiliza en los tres niveles. En modo streaming del runtime usa 0 MiB de pesos GPU permanentes, ocupando aproximadamente una ranura de contexto solo durante la codificación de imagen.
 
 ## Capacidades
 
-- Generación de texto y modelado de lenguaje en inglés, coreano y contextos multilingües.
-- Capacidades de visión: pipeline `image-text-to-text` con codificador de visión compartido (`vision_t4`).
-- Decodificación especulativa integrada mediante borradores DFlash-2 y verificación por árbol, con 2,3×–3,1× de aceleración sin alterar la distribución de salida del modelo objetivo.
-- Razonamiento multimodal y comprensión de imágenes (según el pipeline declarado por el autor).
-- Despliegue en modo streaming de pesos con `HDLab Lightning`, pensado para GPU de VRAM reducida.
-- Ejecución de hasta 13 solicitudes concurrentes de 32K en una RTX 5080 con el tier `t3` y borrador `5l-kor`.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes o audio.
+- Generación de texto y modelado de lenguaje multimodal (entrada de imagen y texto, pipeline `image-text-to-text`).
+- Comprensión de imagen mediante el codificador visual `vision_t4`.
+- Soporte multilingüe con especial atención a inglés y coreano (tags `en`, `ko`, `multilingual`).
+- Inferencia acelerada por decodificación especulativa con borradores DFlash-2 y verificación por árbol.
+- Ejecución en modo streaming de pesos desde host RAM, lo que permite presupuestos de VRAM reducidos.
+- Servicio concurrente de múltiples peticiones de contexto largo (hasta 32K por petición).
+- Capacidades de tool calling, function calling, agentes, matemáticas o razonamiento extendido: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente bilingüe (español no incluido, sí inglés y coreano): el modelo atiende conversaciones multi-turno con ventanas efectivas de 32K, con 13 sesiones concurrentes de 32K en una RTX 5080 con el tier `t3` y borrador `5l-kor` a 54,9 tok/s por usuario.
-- Asistente multimodal de escritorio en GPU de 16 GB: con `t3` y `5l-kor` se obtiene 216 tok/s en una RTX 5080 y prefill de 4.004 tok/s en corto y 2.850 tok/s a 32K, suficiente para captura de pantalla más consulta sobre ella.
-- Procesamiento de documentos con imágenes en infraestructura de 8 GB: el tier `t2` con `3l-kor` deja 5,60 GiB de pesos activos y permite 3 sesiones concurrentes de 32K en RTX 3060 con 97 tok/s, útil para OCR más resumen en lotes pequeños.
-- Servidor de inferencia en GPU de 12 GB: con `t3` y `3l-kor` se mantiene el 97,3% de retención de perplejidad frente a BF16 y se sirven 2 sesiones de 32K a 50 tok/s por usuario en RTX 3060.
-- Evaluación de investigación con mínima pérdida de fidelidad: el tier `t4` con `5l-kor` retiene 99,6% / 99,2% de perplejidad (KL 0,025) y 99,2% de coincidencia Top-5, adecuado para estudios que requieren comportamiento casi equivalente al BF16 original.
-- Generación de chat en edge computing con GPU de 8–16 GB: los borradores `t2` suman solo 310–718 MiB y el encoder de visión no ocupa VRAM permanente en modo streaming, lo que simplifica el empaquetado en equipos con espacio limitado.
+- Despliegue de un LLM de 30B en GPU de consumo: con el nivel `t2` (5,60 GiB de pesos GPU) o `t3` (9,30 GiB), el modelo cabe en una RTX 3060 o en una GPU de 8–12 GB con el modo streaming de embeddings, permitiendo prototipado y uso personal sin infraestructura de centro de datos.
+- Atención al cliente multilingüe coreano-inglés: los borradores re-destilados sobre corpus KO+EN y la retención de fidelidad del 97,5% en `KO16` con `t3` lo hacen adecuado para conversaciones con usuarios coreanos con soporte de imagen, aunque el límite contextual (32K) y la concurrencia dependerán de la GPU.
+- Extracción de información documental con imagen: el pipeline `image-text-to-text` con `vision_t4` permite describir capturas, extraer datos de formularios o resumir figuras en flujos de análisis documental.
+- Servidor de inferencia de bajo presupuesto en producción interna: `t3` + `5l-kor` reporta hasta 13 peticiones concurrentes de 32K en una RTX 5080 (54,9 tok/s por usuario, 712 tok/s agregados), útil para equipos con un solo nodo GPU.
+- Evaluación comparativa de cuantización: las métricas de retención PPL, KL y flips permiten usar el paquete como referencia para estudiar el impacto de cuantización mixta en modelos multimodales de 30B.
+- Automatización de pruebas de calidad de inferencia (evaluación de PPL y KL): `fitq eval` con conjuntos `STD24` y `KO16` permite reproducir la evaluación de fidelidad frente a BF16 en cada nivel.
+- Generación de contenido asistida por imagen para sitios web o redes en idioma coreano e inglés, ejecutada localmente sin enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad de cuantización (no benchmarks de tareas como MMLU o HumanEval, que no se publican en la información proporcionada).
+Evaluación de fidelidad de modelado de lenguaje frente al BF16 original (`fitq eval`, simulación de servicio `A8`). `STD24`: 24 documentos × 2 048 tokens en 6 dominios (23 893 tokens evaluados); `KO16`: 16 documentos coreanos × 2 048 tokens (21 728 tokens evaluados). Retención = PPL BF16 ÷ PPL cuantizado.
 
-| Checkpoint | Pesos activos en GPU | Retención vs. BF16 (STD24 / KO16) | Top-1 / Top-5 Match | PPL STD24 · KL | PPL KO16 · KL | Flips de alta confianza (p≥0,90) |
+| Checkpoint | GPU `W` activo | Retención BF16 (STD24 / KO16) | Top-1 / Top-5 Match | STD24 PPL · KL | KO16 PPL · KL | Flips alta confianza (p≥0,90) |
 |---|---:|---:|---:|---:|---:|---:|
-| Original BF16 | ~60 GiB (1,0×) | 100,0% / 100,0% | 100% / 100% | 3,245 · 0,000 | 5,130 · 0,000 | 0,000% |
-| `t4` | 12,65 GiB (1/5) | 99,6% / 99,2% | 96,2% / 99,7% | 3,258 · 0,025 | 5,170 · 0,037 | 0,040% (-55%) |
-| `t3` | 9,30 GiB (1/6) | 97,3% / 97,5% | 93,1% / 99,3% | 3,334 · 0,067 | 5,262 · 0,082 | 0,136% (-67%) |
-| `t2` | 5,60 GiB (1/10) | 89,9% / 86,0% | 87,1% / 98,5% | 3,608 · 0,143 | 5,966 · 0,161 | 0,487% |
+| BF16 original | ~60 GiB | 100,0% / 100,0% | 100% / 100% | 3,245 · 0,000 | 5,130 · 0,000 | 0,000% |
+| `t4` | 12,65 GiB | 99,6% / 99,2% | 96,2% / 99,7% | 3,258 · 0,025 | 5,170 · 0,037 | 0,040% (-55%) |
+| `t3` | 9,30 GiB | 97,3% / 97,5% | 93,1% / 99,3% | 3,334 · no disponible | no disponible | 0,136% (-67%) |
+| `t2` | 5,60 GiB | 89,9% / 86,0% | no disponible | no disponible | no disponible | no disponible |
 
-Las métricas se obtuvieron con `fitq eval` en simulación de servicio `A8`, sobre `STD24` (24 documentos × 2.048 tokens en 6 dominios, 23.893 tokens puntuados) y `KO16` (16 documentos en coreano × 2.048 tokens, 21.728 tokens puntuados).
+Rendimiento de inferencia declarado (HDFLab Lightning, Windows 11 como base de referencia, `T=0,6`, 0% de caché de prefijo):
 
-Rendimiento medido por el autor (HDLab Lightning, Windows 11, T=0,6, 0% de caché de prefijo):
+| Configuración | VRAM objetivo | Velocidad de decodificación | Prefill | Concurrencia 32K |
+|---|---|---:|---:|---:|
+| `t3` + `5l-kor` | 16 GB | RTX 5080: 216 tok/s (202 tok/s a 32K) | 4 004 → 2 850 tok/s | 13× 32K (54,9 tok/s por usuario, 712 tok/s agregados) |
+| `t3` + `3l-kor` | 12 GB | RTX 3060: 65 tok/s; RTX 5080 (cap simulado 12 GB): 165 tok/s | no disponible | 2× 32K en RTX 3060 (50,0 tok/s por usuario); 3× 32K en RTX 5080 (106,7 tok/s por usuario) |
+| `t2` + `3l-kor` | 8 GB | RTX 3060: 97 tok/s; RTX 5080: 223 tok/s | no disponible | 3× 32K (49,3 y 110,0 tok/s por usuario) |
+| `t4` + `5l-kor` | 16 GB+ nativo | RTX 5080: 167 tok/s (194 tok/s con `T=0,0`) | no disponible | 2× 32K (123 tok/s por usuario) |
 
-| Configuración | Retención PPL | RTX 5080 (tok/s) | RTX 3060 (tok/s) | Concurrencia 32K |
-|---|---:|---:|---:|---:|
-| `t3` + `5l-kor` (16 GB, nativa) | 97,3% / 97,5% | 216 single (202 a 32K) | No disponible | 13× 32K (54,9/u, 712 agg) |
-| `t3` + `3l-kor` (12 GB) | 97,3% / 97,5% | 165 (sim. 12G) | 65 | 2× 32K (50,0/u) / 3× en 5080 (106,7/u) |
-| `t2` + `3l-kor` (8 GB) | 89,9% / 86,0% | 223 (sim. 8G) | 97 | 3× 32K (49,3/u) / 110,0/u en 5080 |
-| `t4` + `5l-kor` (16 GB+, nativa) | 99,6% / 99,2% | 167 (194 a T=0,0) | No disponible | 2× 32K (123/u) |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para pesos activos: 5,60 GiB (`t2`), 9,30 GiB (`t3`), 12,65 GiB (`t4`), aproximadamente 1/10, 1/6 y 1/5 del BF16 de ~60 GiB.
-- VRAM adicional: borradores de 310 MiB (`3l-kor`) y 718 MiB (`5l-kor`); encoder de visión compartido de 923 MiB que en modo streaming no consume VRAM permanente.
-- Perfiles objetivo declarados: 8 GB (`t2` + `3l-kor`, con capa de simulación de VRAM), 12 GB (`t3` + `3l-kor`), 16 GB (`t3` + `5l-kor`) y 16 GB+ nativo para máxima precisión (`t4` + `5l-kor`).
-- GPU con métricas medidas: RTX 5080 y RTX 3060. No se especifican cifras para A100, H100 ni otras GPU de datacenter dentro de la información del repositorio.
-- En GPU de 20 GiB o menos, `embed_tokens` (2,505 GiB) se mantiene automáticamente en RAM del host en HDLab Lightning.
-- Motor de despliegue: exclusivamente HDLab Lightning (repositorio `pora1245/hdlab-Lightning`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput observado: hasta 223 tok/s (RTX 5080, tier `t2`), 216 tok/s (`t3`), 167 tok/s (`t4`); 97 y 65 tok/s en RTX 3060 para `t2` y `t3` respectivamente.
+- VRAM estimada: `t4` con 12,65 GiB de pesos GPU (perfil de 16 GB+); `t3` con 9,30 GiB (perfil de 12–16 GB); `t2` con 5,60 GiB (perfil de 8 GB). A esto se suman KV cache de contexto y el codificador visual (0 MiB permanentes en modo streaming, unas 923 MiB si se carga).
+- GPU recomendadas: RTX 5080 (datos de rendimiento nativos), RTX 3060 (evaluación de 12 GB y cap simulado de 8 GB). En el nivel `t4` se indica 16 GB+ nativo. Para GPUs de 20 GiB o menos, `embed_tokens` se mantiene automáticamente en RAM del host.
+- Cabe en GPU de consumo: sí, en RTX 3060 y RTX 5080 con los niveles `t2`/`t3`; `t4` y contextos largos concurrentes requieren al menos 16 GB.
+- Despliegue: el paquete está diseñado para HDFLab Lightning v0.93.0, con una carpeta `engine/` descomprimida y compilable localmente con `engine/tools/build.py`. El repositorio de motor en GitHub permite compilaciones reducidas (`--no-vision`, `--drafter off`) y soporte multimodelo. No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones compatibles.
+- Latencia y throughput: los valores de prefill y decodificación se detallan en la tabla de benchmarks; la latencia por token se puede derivar de las cifras de tok/s indicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B FITQ `t3` (este) | 30B | 32K (medido) | 97,3% retención PPL vs. BF16; 216 tok/s en RTX 5080 | Apache 2.0 | En este repositorio, vía HDLab Lightning |
-| Muse-Glimmer-1.5-30B BF16 original | 30B | No disponible | 100% de referencia; requiere ~60 GiB en BF16 | No disponible en la información | En el repositorio `meta-models/Muse-Glimmer-1.5-30B` |
-| Muse-Glimmer-1.5-30B FITQ `t4` | 30B | 32K (medido) | 99,6% retención PPL; 167 tok/s en RTX 5080 | Apache 2.0 | En este repositorio |
-| Muse-Glimmer-1.5-30B FITQ `t2` | 30B | 32K (medido) | 89,9% retención PPL; 5,60 GiB activos | Apache 2.0 | En este repositorio |
+No se han encontrado alternativas comparables en la información proporcionada. La tabla siguiente recoge únicamente los niveles dentro del propio paquete, que comparten arquitectura y difieren en cuantización, presupuesto de memoria y fidelidad.
 
-No se dispone de comparativas con modelos externos de otros autores en la información proporcionada.
+| Variante | GPU `W` activo | Retención BF16 (STD24/KO16) | VRAM objetivo | Velocidad RTX 5080 (tok/s) |
+|---|---:|---:|---|---:|
+| `t4` + `5l-kor` | 12,65 GiB | 99,6% / 99,2% | 16 GB+ | 167 (194 con T=0,0) |
+| `t3` + `5l-kor` | 9,30 GiB | 97,3% / 97,5% | 16 GB | 216 (202 a 32K) |
+| `t3` + `3l-kor` | 9,30 GiB | 97,3% / 97,5% | 12 GB | 165 (cap simulado) |
+| `t2` + `3l-kor` | 5,60 GiB | 89,9% / 86,0% | 8 GB | 223 |
 
 ## Limitaciones y advertencias
 
-- El repo indica 0 descargas y 2 likes: es un checkpoint recién publicado (25-12-2026), sin validación de terceros en la fecha de la ficha.
-- Las métricas de rendimiento y fidelidad son medidas por el propio autor y sobre un motor concreto (HDLab Lightning), en Windows 11 y sin caché de prefijo; en condiciones de producción las cifras pueden variar.
-- `t2` degrada claramente la fidelidad (89,9% en `STD24`, 86,0% en `KO16`, 0,487% de flips de alta confianza): no se recomienda para tareas sensibles a la calidad de la generación.
-- La cuantización admite formatos mixtos y los borradores `t2-only-*` están entrenados solo para el objetivo `t2`; mezclar borradores y tiers no garantiza los mismos datos de aceleración.
-- No hay resultados de benchmarks estándar de tareas (MMLU, HumanEval, GSM8K) ni evaluaciones de sesgo, alucinación o seguridad: no disponibles.
-- El soporte de idiomas se limita a inglés, coreano y multilingüe, sin verificación explícita de castellano; usar en producción con castellano requiere evaluar la calidad real del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero la licencia y restricciones del modelo base `meta-models/Muse-Glimmer-1.5-30B` no se detallan en la información proporcionada.
-- La inferencia depende exclusivamente de HDLab Lightning: no se documenta compatibilidad con ecosistemas habituales como vLLM, llama.cpp o TGI, lo que limita la portabilidad del despliegue.
-- Los requisitos de conversión por capas y la gestión de `embed_tokens` en RAM del host implican que en GPU de 20 GiB o menos la latencia pueda verse afectada por el tráfico entre host y GPU.
+- El modelo base es de terceros (`meta-models`); la ficha no describe sesgos ni riesgos de alucinación específicos del modelo original, por lo que el uso en producción debe asumir los riesgos habituales de un LLM de 30B.
+- La degradación en el nivel `t2` es notable (retención del 89,9% en inglés y 86,0% en coreano), lo que puede reducir la calidad en tareas sensibles; `t4` es el perfil casi sin pérdida (KL 0,025).
+- La evaluación de fidelidad cubre únicamente modelado de lenguaje sobre 6 dominios (`STD24`) y coreano (`KO16`); no hay datos de rendimiento en tareas de razonamiento, código, matemáticas ni visión.
+- El runtime es propio (HDFLab Lightning v0.93.0), no estándar y vinculado a Windows en las pruebas base; la portabilidad a otros motores no está garantizada por la información disponible.
+- Los borradores DFlash-2 y la verificación por árbol son específicos de la implementación; usar los parámetros recomendados (`draft_max_k`, `draft_tree`) y la pareja correcta de drafter y nivel (`t2-only-*` frente a `t3`/`t4`) es necesario para mantener el rendimiento y la distribución de salida.
+- La licencia Apache 2.0 permite uso comercial, pero la de los checkpoints base no se detalla en la información proporcionada y debe verificarse.
+- El contexto mencionado en pruebas es de 32K; el máximo oficial del modelo base no está disponible.
+- El modo streaming ocupa aproximadamente una ranura de contexto mientras codifica imágenes, lo que puede reducir la concurrencia efectiva en servidores ajustados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-FITQ-Lightning
+- Hugging Face: https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-FITQ-Lightning
+- README en coreano: https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-FITQ-Lightning/blob/main/README_KO.md
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Variante assistant: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Runtime HDLab Lightning: https://github.com/pora1245/hdlab-Lightning
-- README en coreano: README_KO.md en el mismo repositorio de Hugging Face
+- Motor de inferencia HDFLab Lightning: https://github.com/pora1245/hdlab-Lightning
+- Documentación interna del motor (AGENTS.md): https://github.com/pora1245/hdlab-Lightning/blob/main/AGENTS.md

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "eakonn705/Mana-0.8b",
+  "slug": "eakonn705-mana-0-8b",
+  "author": "eakonn705",
+  "url": "https://huggingface.co/eakonn705/Mana-0.8b",
+  "created_at": "2026-12-31T12:36:08.000Z",
+  "updated_at": "2026-12-31T12:40:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 752393024,
+  "parameters_human": "752.4M",
+  "storage_bytes": 534699520,
+  "storage_human": "535 MB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

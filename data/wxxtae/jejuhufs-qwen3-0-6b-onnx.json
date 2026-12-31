@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "wxxtae/jejuhufs-qwen3-0.6b-onnx",
+  "slug": "wxxtae-jejuhufs-qwen3-0-6b-onnx",
+  "author": "wxxtae",
+  "url": "https://huggingface.co/wxxtae/jejuhufs-qwen3-0.6b-onnx",
+  "created_at": "2026-12-31T08:40:52.000Z",
+  "updated_at": "2026-12-31T08:41:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "qwen3",
+    "text-generation",
+    "jeju-dialect",
+    "q4f16",
+    "conversational",
+    "ko",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:quantized:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 575430401,
+  "storage_human": "575 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

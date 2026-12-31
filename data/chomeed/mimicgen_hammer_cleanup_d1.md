@@ -2,86 +2,79 @@
 
 ## Resumen
 
-Repositorio de artefactos de investigación para la tarea **HammerCleanup-D1** del entorno MimicGen, asociado al artículo *Online Robot Policy Refinement via Dynamics–Value Decomposition* (DVD), ICLR 2027. DVD refina una política de imitación congelada mediante aprendizaje por refuerzo en línea: en lugar de una función Q, puntúa un chunk de acciones prediciendo el siguiente estado latente con un modelo de dinámica y evaluándolo con un modelo de valor.
+DVD: HammerCleanup-D1 (MimicGen) es un repositorio de artefactos asociado al articulo *Online Robot Policy Refinement via Dynamics–Value Decomposition* (DVD), presentado en ICLR 2027 y desarrollado por el autor chomeed. El metodo propone refinar una politica de imitacion congelada mediante aprendizaje por refuerzo online: en lugar de una funcion Q clasica, puntua un chunk de acciones prediciendo el siguiente estado latente con un modelo de dinamica y evaluandolo con un modelo de valor.
 
-El paquete incluye 1.000 demostraciones (286.847 frames a 20 Hz), una política base de flow matching (DiT multitarea) que propone chunks de 8 acciones, 100 episodios exitosos y 100 fallidos de esa política, los modelos de dinámica y valor previos al refinamiento, un adaptador LoRA de RoboMeter-4B y las políticas refinadas de los distintos métodos y semillas.
+El repositorio no contiene un unico modelo, sino todos los componentes necesarios para reproducir la tarea HammerCleanup-D1 del benchmark MimicGen: 1.000 demostraciones, una politica base de flow matching (DiT multitarea) que propone chunks de 8 acciones, rollouts etiquetados como exito o fallo, modelo de dinamica sobre features congeladas de DINOv2-S/14, un ensemble de tres modelos de valor y politicas refinadas con DICE-RL y DSRL.
 
-Es relevante porque publica conjuntamente datos, pesos y checkpoints suficientes para reproducir el pipeline completo de refinamiento online sobre una tarea robótica concreta, algo poco habitual en código abierto. El repositorio ocupa 16,0 GB y está etiquetado como `reinforcement-learning`, aunque no se declara licencia ni idiomas.
+Es relevante para investigadores en robotica y aprendizaje por refuerzo porque publica los pesos intermedios y los configs exactos de cada experimento (incluidas ablaciones de chunks largos y de inicializacion de valor), lo que permite reproducir los resultados del articulo y reutilizar los componentes en pipelines propios de manipulacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política base: DiT (flow matching, multi-task) con chunks de 8 acciones; modelo de dinámica: Transformer sobre features de parche congeladas de DINOv2-S/14 de dos cámaras; modelo de valor: ensamblado de 3 redes con readout de atención de 4 queries por cámara; RoboMeter: RoboMeter-4B con LoRA y cabezas personalizadas |
-| Parametros totales | no disponible (el repositorio publica tamaños en disco, no recuento de parámetros; RoboMeter-4B es un modelo de 4B como base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (las predicciones del modelo de dinámica alcanzan 8 pasos de acción hacia adelante) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en precisión de entrenamiento: `.pt`, `safetensors`, adaptadores LoRA) |
-| Idiomas soportados | no disponible (modelo de robótica, no de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | `.safetensors`, `.pt` con `.json` de configuración, adaptadores LoRA y datasets LeRobot v3.0 (`*.parquet` y `predictions.parquet`) |
+| Arquitectura | Conjunto heterogeneo: politica base DiT con flow matching; modelo de dinamica Transformer sobre features DINOv2-S/14; ensemble de 3 modelos de valor con atencion de 4 queries por camara; RoboMeter-4B con LoRA |
+| Parametros totales | No disponible (el repositorio agrega artefactos de distintos modelos; tamano total 16,1 GB) |
+| Parametros activos | No aplica (no se describe como MoE) |
+| Longitud de contexto | No aplica en el sentido de LLM: el modelo de dinamica predice 8 pasos (o 16 y 24 en las ablaciones) a partir de un chunk de acciones |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (tarea de robotica, sin capacidades de lenguaje documentadas) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors en el repo; `.pt`, `.zip`, parquet y LeRobot dataset v3.0 en los artefactos internos |
 
 ## Arquitectura y entrenamiento
 
-La política base es una **DiT de flow matching multitarea** congelada durante el refinamiento, entrenada por imitación sobre `demos/` durante 35.000 pasos y que emite chunks de 8 acciones. El **modelo de dinámica** es un Transformer predictor que opera sobre features de parche congeladas de DINOv2-S/14 extraídas de dos cámaras (224×224): dado un chunk de acciones, predice las features y la propiocepción 8 pasos en el futuro. El **modelo de valor** es un ensamblado de tres redes con un readout de atención de 4 queries por cámara, inicializado con etiquetas de progreso de RoboMeter.
+La politica base es un DiT multitarea entrenado por imitacion supervisada durante 35.000 pasos sobre 1.000 demostraciones (286.847 frames a 20 Hz con dos camaras de 224x224). Genera chunks de 8 acciones mediante flow matching. Sobre ella actua el refinamiento online DVD: un modelo de dinamica Transformer que, a partir de features de parches de DINOv2-S/14 congelado y de propriocepcion, predice el estado latente 8 pasos adelante dado un chunk de acciones; un modelo de valor, inicializado con etiquetas de progreso de RoboMeter-4B ajustado con LoRA durante 1.000 pasos, evalua ese estado predicho. El conjunto de valor es un ensemble de tres redes con un readout de atencion de 4 queries por camara.
 
-El flujo de entrenamiento en DVD combina: demostraciones (LeRobot v3.0), rollouts de éxito y fracaso de la política base (100 y 100 episodios), etiquetado de progreso por frame mediante **RoboMeter-4B ajustado con LoRA durante 1.000 pasos** (cabezas personalizadas y modelo fusionado incluidos), y refinamiento online con DICE-RL o DSRL evaluados con DVD frente a la línea base Direct-Q. La variante `failure_cut` recorta los rollouts fallidos en el punto de irreversibilidad previo al ajuste.
+Los datos de entrenamiento del modelo de dinamica y del modelo de valor son 100 episodios exitosos y 100 fallidos de la politica base. Se documentan ablaciones: modelos de dinamica para chunks de 16 y 24 acciones (`k16`, `k24`), una inicializacion de valor basada en retornos Monte Carlo (`mc_return`) frente a la basada en progreso de RoboMeter (`robometer_progress`), y una variante de RoboMeter (`failure_cut`) en la que los rollouts fallidos se truncan en el punto de fallo irreversible. No se detalla en la informacion disponible el uso de RLHF o DPO, ni el numero total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Control robótico de la tarea HammerCleanup-D1 a partir de observaciones de dos cámaras de 224×224 y propiocepción.
-- Predicción de dinámica: anticipación de features visuales y propiocepción a 8 pasos dado un chunk de acciones.
-- Estimación de valor sobre estados latentes mediante ensamblado de 3 redes.
-- Etiquetado automático de progreso por frame con RoboMeter-4B + LoRA.
-- Refinamiento de política online con DICE-RL y DSRL, con checkpoints de 600k y 1M pasos de entorno.
-- Evaluación de líneas base Direct-Q (que usan solo la política base).
-- No dispone de capacidades de generación de texto, diálogo, tool calling ni multilingüismo: es un conjunto de artefactos de robótica y RL.
+- Generacion de chunks de acciones para manipulacion robotica (8 acciones por defecto; 16 y 24 en las ablaciones).
+- Prediccion de estados latentes futuros a partir de features visuales de dos camaras y propriocepcion.
+- Evaluacion de calidad de acciones mediante un ensemble de tres modelos de valor con readout de atencion por camara.
+- Etiquetado de progreso de tarea por frame con RoboMeter-4B ajustado con LoRA (variante `failure_cut` incluida).
+- Refinamiento online de politicas de imitacion con dos algoritmos: DICE-RL y DSRL.
+- Soporte de evaluacion comparativa frente a la linea base Direct-Q.
+- No se documentan capacidades de generacion de texto, razonamiento simbolico, matematicas, vision general ni tool calling.
 
 ## Casos de uso
 
-- **Reproducción del artículo**: usar los configs de cada método (`dicerl_dvd`, `dsrl_dvd`) con los checkpoints de semillas 43 y 44 a 600k pasos para verificar los resultados reportados en DVD.
-- **Investigación en refinamiento online de políticas**: partir de `base_policy/` (1,00 GB) y los modelos de `dynamics/` y `value/` para experimentar con nuevas funciones de valor o recompensa sobre una política congelada.
-- **Entrenamiento de modelos de dinámica**: los 200 rollouts (éxito y fracaso) permiten entrenar y ajustar predictores de estado latente a 8 pasos sin necesidad de simulación adicional.
-- **Investigación en recompensas por progreso**: el adaptador RoboMeter-4B y las predicciones por frame (`predictions.parquet`) sirven para estudiar la calidad del etiquetado de progreso y su efecto en la inicialización del modelo de valor.
-- **Ablaciones de inicialización del crítico**: comparar la inicialización `mc_return` frente a `robometer_progress` para medir el impacto en el refinamiento.
-- **Integración en un pipeline de simulación robótica**: usar los datasets LeRobot v3.0 (`demos/`, 286.847 frames a 20 Hz) como benchmark offline para nuevos métodos de imitación.
-- **Evaluación de líneas base**: reproducir las políticas Direct-Q incluidos en `refined_policies/` como referencia de que la mejora proviene de DVD.
+- Reproduccion del articulo DVD: el repositorio incluye configs, semillas y checkpoints (600k y 1M pasos de entorno) para replicar las tablas principales en HammerCleanup-D1.
+- Investigacion en refinamiento online de politicas: permite partir de una politica de imitacion congelada y aplicar DICE-RL o DSRL sin reentrenar el policy base.
+- Estudio de modelos de mundo para robotica: los modelos de dinamica sobre DINOv2-S/14 pueden reutilizarse para evaluar chunks de acciones y analizar predicciones a 8, 16 y 24 pasos.
+- Ablaciones de inicializacion de valor: la inclusion de `mc_return` frente a `robometer_progress` permite medir el impacto del etiquetado de progreso en el rendimiento del refinamiento.
+- Desarrollo de recompensas densas: las predicciones por frame de RoboMeter (`predictions.parquet`) sirven como etiquetas de progreso para entrenar funciones de valor en otras tareas de manipulacion.
+- Analisis de fallos: los 100 episodios fallidos etiquetados y la variante `failure_cut` permiten estudiar donde se vuelve irreversible un fallo y disenar estrategias de recuperacion.
+- Benchmarking interno: usar HammerCleanup-D1 como tarea de referencia para comparar nuevos algoritmos de RL online contra las lineas base publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona los pasos de entrenamiento (35.000 pasos de imitación para la política base; 600k y 1M pasos de entorno para los checkpoints refinados) y la existencia de 100 episodios exitosos y 100 fallidos, pero no reporta tasas de éxito ni métricas numéricas por método.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Inferencia de la política base**: el paquete completo de política base ocupa 1,00 GB; el modelo de dinámica 0,12 GB y el de valor 0,03 GB, por lo que el refinamiento y la inferencia caben holgadamente en una GPU de consumo (por ejemplo, RTX 4090 o RTX 3090) con la política cargada en memoria.
-- **Conjunto completo en disco**: 16,0 GB; el componente más pesado es `robometer/` (9,44 GB), porque incluye el modelo fusionado junto al adaptador.
-- **RoboMeter-4B**: al ser un modelo base de 4B, el ajuste LoRA y la inferencia de etiquetado requieren una GPU de clase A100 o H100 para funcionar con comodidad; una RTX 4090 de 24 GB puede cargarlo en precisión reducida, aunque no se publican cifras de VRAM exacta.
-- **GPU recomendadas**: A100/H100 para el flujo de entrenamiento del modelo de dinámica y RoboMeter; RTX 3090/4090 para inferencia de la política y del modelo de valor.
-- **Opciones de despliegue**: el repositorio no publica configuraciones para vLLM, llama.cpp, Ollama ni TGI; el código y las instrucciones están en `github.com/chomeed/dvd`, con descarga mediante `snapshot_download` (patrones como `base_policy/*`) o el script `scripts/fetch_assets.sh --task hammer_cleanup_d1 --with refined`.
-- **Latencia y throughput**: no disponible.
+- El repositorio completo ocupa 16,1 GB en disco; el mayor componente individual es la carpeta `robometer/` (9,44 GB, con el modelo fusionado y el adaptador LoRA).
+- El modelo de dinamica ocupa 0,24 GB y el conjunto de modelos de valor 0,03 GB, por lo que la inferencia de esos componentes cabe en GPU de consumo.
+- La politica base ocupa 1,00 GB; el almacenamiento y la VRAM dependen del entorno de entrenamiento de RL y del evaluador, no especificados.
+- No se proporcionan estimaciones de VRAM para inferencia ni GPU recomendadas (A100, H100, RTX 4090, etc.).
+- No se indican opciones de despliegue como vLLM, llama.cpp, Ollama o TGI; los formatos son `.pt`, `.zip` y LeRobot dataset v3.0, con scripts de descarga en `scripts/fetch_assets.sh`.
+- No se documentan latencias ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Descripcion | Tamano en repositorio | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| chomeed/mimicgen_hammer_cleanup_d1 | Tarea HammerCleanup-D1 de DVD (política DiT + dinámica + valor + RoboMeter LoRA + políticas refinadas) | 16,0 GB | no disponible | no disponible | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| Otras tareas de la colección DVD (`chomeed/dvd-*`) | Mismo pipeline aplicado a otras tareas MimicGen | no disponible | no disponible | no disponible | colección pública en Hugging Face |
-| Modelos comparables de robótica con RL offline | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma tarea ni datos numericos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- **Licencia no declarada**: el repositorio no indica licencia, por lo que el uso comercial de los pesos, datos y checkpoints queda sin autorización explícita.
-- **Sin datos de idioma ni de modelos de lenguaje**: no es un modelo de texto; cualquier uso fuera del control robótico descrito no está respaldado por la documentación.
-- **Ausencia de métricas publicadas en el repositorio**: no se reportan tasas de éxito ni resultados de benchmarks; cualquier afirmación de rendimiento requiere consultar el artículo ICLR 2027.
-- **Artefactos ausentes**: no se publican replay buffers ni checkpoints intermedios; los encoders congelados DINOv2-S/14 y CLIP ViT-B/16, así como el modelo base RoboMeter-4B, deben obtenerse de sus lanzamientos originales y pueden arrastrar sus propias licencias.
-- **Alcance de tarea único**: todos los datos, modelos de valor y modelos de dinámica están específicos de HammerCleanup-D1; no hay evidencia de generalización a otras tareas.
-- **Coste de almacenamiento y descarga**: 16,0 GB, con `robometer/` duplicando el modelo fusionado y el adaptador (9,44 GB).
-- **Reproducción dependiente de código externo**: la carga de los pesos y la ubicación de cada parte dependen de las rutas esperadas por `github.com/chomeed/dvd`.
-- **Riesgo de alucinación**: no aplica en el sentido de texto generado, pero los modelos de dinámica y valor pueden producir predicciones erróneas de estado o progreso, lo que puede degradar el refinamiento si se usan sin validación.
+- La licencia no esta disponible: no puede asumirse uso comercial sin consultar al autor.
+- Los idiomas y capacidades de lenguaje no estan documentados; el repositorio es especifico de robotica de manipulacion.
+- Los resultados se limitan a la tarea HammerCleanup-D1 del benchmark MimicGen; no hay evidencia de generalizacion a otras tareas en la informacion disponible.
+- La model card indica que no se incluyen los buffers de replay, checkpoints intermedios, los encoders congelados DINOv2-S/14 y CLIP ViT-B/16, ni el modelo base RoboMeter-4B, que deben obtenerse de sus releases originales.
+- El uso de `robometer/` requiere aproximadamente 9,4 GB adicionales por incluir el modelo fusionado junto al adaptador.
+- No se han publicado benchmarks en la informacion disponible, por lo que las afirmaciones de rendimiento del articulo no son verificables a partir de esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chomeed/mimicgen_hammer_cleanup_d1
-- Código del proyecto DVD: https://github.com/chomeed/dvd
-- Colección DVD (otras tareas): https://huggingface.co/collections/chomeed/dvd-6acf4093c7708d288bf0c223
-- Artículo asociado: *Online Robot Policy Refinement via Dynamics–Value Decomposition* (DVD), ICLR 2027; no se proporciona enlace directo.
+- Repositorio en Hugging Face: https://huggingface.co/chomeed/mimicgen_hammer_cleanup_d1
+- Codigo: https://github.com/chomeed/dvd
+- Coleccion DVD: https://huggingface.co/collections/chomeed/dvd-6acf4093c7708d288bf0c223

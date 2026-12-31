@@ -1,83 +1,100 @@
 # annuaicoder/Llama-Naseem-8B-GGUF
 
 ## Resumen
-Llama-Naseem-8B es un ajuste fino supervisado (SFT) experimental del modelo Meta Llama 3.1 8B Instruct, desarrollado por el autor annuaicoder ("Anas") y publicado como un único artefacto GGUF autocontenido de 5.036.999.808 bytes (4,69 GiB). El modelo explora si un LLM pequeño puede identificar el pasaje relevante dentro de un par de extractos, responder en inglés sencillo a preguntas sobre mieloma múltiple y referirse al pasaje de apoyo por su número.
 
-La adaptación se realizó mediante LoRA sobre los cuatro bloques finales del transformer decoder-only original, con 425.984 parámetros entrenables, y el resultado se fusionó en el GGUF que se distribuye. La arquitectura subyacente es la de Llama 3.1 8B: 32 capas, tamaño oculto de 4.096, 32 cabezas de consulta, 8 cabezas clave/valor, dimensión de cabeza 128 y tokenizador BPE byte-level de 128.256 entradas.
+Llama-Naseem-8B es un ajuste fino (fine-tune) de tipo LoRA sobre `meta-llama/Llama-3.1-8B-Instruct`, desarrollado por annuaicoder (Anas) y publicado en formato GGUF para llama.cpp y Ollama. Está especializado en educación sobre mieloma múltiple, con capacidades orientadas a extracción de evidencia y respuesta con cita de la fuente: dado un enunciado y hasta dos extractos numerados, el modelo debe reproducir literalmente la frase que responde a la pregunta y añadir la cita [1] o [2], o bien responder exactamente "Insufficient evidence." si el dato no aparece.
 
-Es relevante ahora como ejemplo de publicación de un ajuste fino médico de nicho en formato listo para Ollama y llama.cpp, con verificación de integridad mediante SHA256SUMS y utilidades de conversión a Safetensors incluidas en el repositorio. El autor lo presenta explícitamente como una release de investigación experimental, no como una herramienta clínica.
+La relevancia del proyecto es doble. Por un lado, es un ejemplo aplicado de evaluación de fiabilidad en dominios biomédicos: el autor publica una evaluación sobre 184 prompts sintéticos retenidos con métricas de coincidencia exacta, abstención ante evidencia ausente y una variante de selección con doble orden de las fuentes que combina los logits de ambas pasadas. Por otro lado, demuestra cómo un modelo de 8B parametrizado en GGUF (5,18 GiB) puede ejecutarse en CPU sin infraestructura de GPU, con una ventana de contexto heredada de Llama 3.1 Instruct.
 
-## Especificaciones tecnicas
+El modelo se declara de uso educativo y de investigación, no para decisiones médicas individuales. No dispone de recuperación de fuentes propia: el usuario debe aportar los extractos y verificarlos.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama), 32 capas, hidden size 4.096, 32 cabezas Q, 8 cabezas KV, head dim 128 |
-| Parametros totales | 8.030.261.248 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 posiciones en la configuración base; 8.192 tokens en el ajuste de Ollama; 2.048 tokens en la demo |
-| Tipos de cuantizacion | GGUF cuantizado (el checkpoint de partida fue la distribución Q4_K_M de Ollama); conversión a FP16 mediante script incluido |
+| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste fino con LoRA sobre `meta-llama/Llama-3.1-8B-Instruct` |
+| Parámetros totales | No disponible (el ID indica 8B; el recuento de parámetros del repositorio figura como no verificado) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Llama 3.1 8B Instruct) |
+| Tipos de cuantización | GGUF; el archivo publicado `Llama-Naseem-8B.gguf` ocupa 5,18 GiB. No se detallan las variantes de cuantización disponibles |
 | Idiomas soportados | Inglés (en) |
-| Licencia | llama3.1 |
-| Formato de pesos | GGUF (artefacto principal, 4,69 GiB); Safetensors FP16 generables con `convert_to_safetensors.py` (10 shards) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | GGUF (repo de 15,6 GB, con el archivo único de 5,18 GiB) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de la distribución Q4_K_M de Ollama del checkpoint instruct de Llama 3.1 8B. Transformers des-cuantizó ese checkpoint para entrenar en bfloat16 sobre un host AMD Ryzen AI Max+ 395. La adaptación consistió en LoRA con 425.984 parámetros entrenables aplicados a los cuatro bloques finales del modelo.
 
-El GGUF final incluye la actualización aprendida, de modo que puede usarse directamente sin adaptador separado ni una segunda descarga del modelo base. El repositorio acompaña el peso con un Modelfile para la plantilla de chat de Ollama, instrucciones de sistema, un fichero SHA256SUMS y un conversor probado que restaura los nombres de tensor de Transformers y el orden rotatorio, expande los tensores cuantizados y escribe diez shards FP16 de Safetensors. El propio autor advierte que expandir valores cuantizados no recupera la información ya eliminada por la cuantización previa. La aplicación original de desarrollo incluía búsqueda web, revisión de fuentes, enrutado de conversación y lectura de informes, pero esos servicios quedan fuera del fichero de pesos.
+El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, por lo que conserva la arquitectura transformer decoder-only de Llama 3.1 con 8B parámetros y el tokenizador y plantilla conversacional del base. El ajuste se realizó mediante LoRA (`base_model_relation: finetune`, etiqueta `lora`), lo que implica que el entrenamiento solo actualizó adaptadores de bajo rango sobre los pesos base antes de exportar a GGUF vía llama.cpp.
+
+No se publica información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO adicionales. La evaluación documentada es empírica y específica: 184 prompts sintéticos retenidos, generados a partir de 46 preguntas ficticias con cuatro variantes cada una (evidencia soportada en la posición 1 o 2 y ausente en ambas posiciones). El autor compara dos versiones de pesos ("Previous" y "This release") y tres métodos de inferencia: generación directa, reintento restringido (*constrained retry*) y selección en doble orden (*two-order selection*), que evalúa el modelo con los extractos en orden original e invertido, alinea las puntuaciones de logits y suma las dos pasadas para elegir fuente A, fuente B o la respuesta de abstención.
 
 ## Capacidades
-- Generación de texto conversacional en inglés con plantilla de chat de Llama 3.
-- Respuesta a preguntas educativas sobre mieloma múltiple en inglés sencillo.
-- Selección de fuente: identificación del pasaje relevante dentro de un par de extractos y referencia al pasaje de apoyo por número.
-- Soporte de preguntas de seguimiento y evaluación de las mismas.
-- Formato de chat compatible con Ollama (`chat_format="llama-3"` en llama.cpp).
-- Etiquetas think: no mencionadas en la model card.
-- Tool calling, function calling, agentes, visión, audio y razonamiento multi-paso: no disponibles o no documentados en la información proporcionada.
-- Multilingüismo: solo inglés declarado.
+
+- Generación de texto y respuesta conversacional en inglés con la plantilla de sistema indicada.
+- Extracción de evidencia literal: reproduce la frase exacta del extracto que responde a la pregunta, seguida de la cita [1] o [2].
+- Abstención explícita: devuelve exactamente "Insufficient evidence." cuando la pregunta no está respaldada por los extractos.
+- Arquitectura de verificación en doble orden: el helper `evidence.py` permite ejecutar las dos ordenaciones de las fuentes y combinar los logits para robustecer la selección.
+- Integración con llama.cpp y llama-cpp-python (versión probada: 0.3.38) y con Ollama.
+- Capacidades heredadas pero no validadas en la evaluación del autor: razonamiento multilingüe, uso de herramientas y generación de código no se documentan en esta ficha.
 
 ## Casos de uso
-- Educación médica general sobre mieloma múltiple: el modelo responde en inglés sencillo a preguntas como la expansión de la abreviatura MGUS, con instrucciones de sistema que limitan la respuesta a educación general y evitan consejo médico individual.
-- Experimentos de selección de fuente: dado un par de extractos, el modelo identifica el pasaje relevante y lo cita por número, útil para evaluar la fiabilidad de citas en pipelines de recuperación aumentada.
-- Evaluación de preguntas de seguimiento: permite estudiar cómo un modelo de 8B mantiene el hilo de una conversación educativa y si repite respuestas previas.
-- Despliegue local con Ollama: con `ollama create` y el Modelfile incluido se levanta un asistente educativo en estaciones de trabajo sin GPU dedicada, usando inferencia en CPU.
-- Integración en Python con llama.cpp: la API `create_chat_completion` permite incrustar el modelo en scripts de evaluación con `temperature=0` y `max_tokens` acotados para respuestas deterministas.
-- Conversión y estudio en Transformers: el script de conversión a Safetensors FP16 facilita analizar el ajuste LoRA fusionado con herramientas estándar de Hugging Face.
-- Verificación de integridad en distribución: el fichero SHA256SUMS permite validar el peso y los ficheros de soporte antes de desplegar el modelo en un entorno controlado.
+
+- Revisión sistemática asistida por usuarios: dado un fragmento de un artículo sobre mieloma múltiple y una pregunta clínica, el modelo localiza y cita la frase exacta que la responde, permitiendo auditoría manual posterior. Adecuado porque su salida es verbatim y trazable.
+- Triaje de literatura para oncología: se introducen capas de texto de ensayos y se pregunta por un dato concreto (seguimiento mediano, dosis, cohorte), y el sistema descarta explícitamente los casos sin respaldo, reduciendo el uso de afirmaciones no justificadas.
+- Educación de pacientes y familiares (divulgación supervisada): el modelo facilita resaltar la frase de un recurso aportado, lo que ayuda a leer documentos complejos sin inventar contenido. No sustituye a un profesional sanitario.
+- Procesamiento en local sin GPU: gracias al GGUF de 5,18 GiB, se puede ofrecer consulta de documentos en equipos de estudiantes o investigadores con CPU, sin enviar textos a terceros.
+- Benchmark interno de fiabilidad: usar los 184 prompts sintéticos o su metodología para validar sistemas de extracción de evidencia en dominios médicos antes de desplegarlos.
+- Filtro de evidencia en pipelines de búsqueda manual: integrar el selector de doble orden como etapa de verificación que devuelve "Insufficient evidence." cuando ninguna fuente contiene el dato, para filtrar candidatos antes de que un humano revise.
+- Demostraciones en herramientas tipo Ollama en entornos de aula o talleres de hematología, con plantilla de sistema fija y verificación manual posterior.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+Resultados publicados por el autor sobre 184 prompts sintéticos retenidos (coincidencia exacta; "all four correct" cuenta preguntas cuyas cuatro variantes pasan):
+
+| Pesos | Método | Soportadas | Ausentes | Exact total | All four correct |
+|---|---|---:|---:|---:|---:|
+| Previous | Direct | 37/92 | 71/92 | 108/184 | 5/46 |
+| This release | Direct | 66/92 | 68/92 | 134/184 | 14/46 |
+| Previous | Constrained retry | 68/92 | 60/92 | 128/184 | 21/46 |
+| This release | Constrained retry | 75/92 | 57/92 | 132/184 | 21/46 |
+| Previous | Two-order selection | 86/92 | 10/92 | 96/184 | 4/46 |
+| This release | Two-order selection | 80/92 | 64/92 | 144/184 | 26/46 |
+
+No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
 
 ## Requisitos de hardware
-- Memoria en CPU: el proceso de llama.cpp alcanzó un pico de 8,05 GiB de memoria residente en pruebas con prompts cortos; el proceso de Transformers alcanzó 14,55 GiB.
-- Estimación de partida: 10-12 GiB de RAM disponible para el GGUF o 24 GiB para la copia convertida, más margen para otros programas.
-- Almacenamiento: el GGUF ocupa 4,69 GiB; la conversión FP16 requiere unos 15 GiB adicionales de disco.
-- GPU: no se documentan GPU recomendadas ni requisitos de VRAM en la información proporcionada; el ejemplo de Python usa `n_gpu_layers=0`, es decir, inferencia en CPU.
-- Despliegue: Ollama (`ollama create` con el Modelfile incluido) y llama.cpp / llama-cpp-python 0.3.38; también Transformers 5.1.0 con Safetensors tras la conversión.
-- Latencia y throughput: no disponibles; el autor indica que el rendimiento y el uso de memoria varían según runtime, concurrencia y longitud de contexto.
+
+- VRAM para inferencia: no se publican cifras exactas. Como referencia del archivo, el GGUF de 5,18 GiB requiere al menos esa memoria entre pesos y buffers, más espacio para el contexto KV.
+- Cabe en CPU: el autor indica explícitamente que el modelo funciona localmente en CPU.
+- GPU recomendadas: no especificadas; por tamaño del GGUF, cualquier GPU con entorno a 8 GB o más de VRAM puede alojar el archivo completo, aunque no se documentan pruebas.
+- Despliegue: llama.cpp y llama-cpp-python 0.3.38 (helper `evidence.py` probado con esa versión), Ollama. Otras opciones (vLLM, TGI) no se mencionan en la ficha del modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-Naseem-8B | 8.030.261.248 | 131.072 base; 8.192 en Ollama; 2.048 en demo | SFT médico (mieloma múltiple) sobre Llama 3.1 8B Instruct | llama3.1 | GGUF en Hugging Face; conversión a Safetensors incluida |
-| Meta Llama 3.1 8B Instruct | 8B (familia) | 131.072 | Modelo base instructivo general | llama3.1 | Pesos oficiales en Hugging Face |
-| Modelos médicos de 8B ajustados con LoRA | No disponible | No disponible | Ajustes de nicho sobre bases abiertas | Variable | Variable |
+| Llama-Naseem-8B | ~8B (ID, no verificado) | No disponible | Extracción de evidencia y cita en mieloma múltiple | llama3.1 | GGUF único |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | No disponible en esta ficha | Instrucciones generales | llama3.1 | Pesos base en Hugging Face |
+| Modelos médicos cerrados (Med-PaLM, MedGemma) | No disponible en esta ficha | No disponible | Medicina general | No disponible | No disponible |
 
-El modelo comparte arquitectura, tokenizador y licencia con Meta Llama 3.1 8B Instruct, del que se diferencia únicamente por el ajuste LoRA de 425.984 parámetros en los cuatro bloques finales y por la distribución en GGUF listo para Ollama. No se dispone de datos de benchmarks que permitan comparar su rendimiento con el modelo base ni con otras alternativas médicas.
+No se han encontrado en la información proporcionada otros modelos comparables con especialización en mieloma múltiple y extracción de evidencia con abstención. Los sistemas médicos de tipo Med-PaLM o MedGemma se mencionan solo como categoría y no hay datos en la ficha para compararlos numéricamente.
 
 ## Limitaciones y advertencias
-- El autor declara que la precisión médica, la fiabilidad de las citas y la idoneidad para cuidado individual no están establecidas.
-- El modelo puede producir errores plausibles, inventar fuentes o repetir una respuesta anterior.
-- Es una release de investigación experimental; para decisiones médicas individuales debe consultarse a un profesional cualificado.
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- La licencia llama3.1 impone las restricciones de la licencia de Llama 3.1 para uso comercial y redistribución.
-- El contexto efectivo en los ejemplos de despliegue se limita a 2.048 tokens (demo) o 8.192 tokens (Ollama), muy por debajo de las 131.072 posiciones de la configuración base.
-- La conversión a FP16 no recupera la información perdida por la cuantización Q4_K_M del checkpoint de partida.
-- La búsqueda web, la revisión de fuentes y el enrutado de conversación de la aplicación original no forman parte del fichero de pesos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por la comunidad.
+
+- Riesgo de alucinación y de aceptar respuestas sin evidencia: en la evaluación, el selector aceptó 28 respuestas sin suficiente evidencia y la generación directa falló 68 de 92 casos sin respaldo.
+- Errores de extracción incompleta: el autor documenta que el selector puede devolver un dato distinto al solicitado (una fecha aproximada cuando se pedía una fecha exacta, o una ubicación omitiendo la cantidad) y aun así presentar una cita válida.
+- Cobertura limitada: 12 citas soportadas fueron rechazadas por el método de doble orden en los resultados publicados; el modelo puede ser demasiado conservador.
+- Restricción idiomática: entrenado y evaluado solo en inglés; el comportamiento en castellano no está documentado.
+- Restricción de dominio: pensado para educación e investigación en mieloma múltiple; no realizar diagnóstico, triaje, prescripción ni decisiones de tratamiento.
+- Privacidad: el autor recomienda no introducir datos de salud personal en prompts, ejemplos ni conversaciones públicas.
+- Licencia: la licencia llama3.1 (Llama 3.1 Community License) impone restricciones de uso derivadas de la licencia de Meta; debe revisarse para uso comercial.
+- El recuento de parámetros del repositorio figura como sin verificar: no inferir tamaños de pesos ni requisitos de VRAM a partir del ID.
+- Sin recuperación de fuentes: el modelo no busca ni valida la evidencia aportada; el usuario debe revisar la frase citada.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/annuaicoder/Llama-Naseem-8B-GGUF
+
+- Ficha en Hugging Face: https://huggingface.co/annuaicoder/Llama-Naseem-8B-GGUF
+- Descarga directa del GGUF: https://huggingface.co/annuaicoder/Llama-Naseem-8B-GGUF/resolve/main/Llama-Naseem-8B.gguf?download=true
+- Revisión incremental con `evidence.py` en el repositorio: https://huggingface.co/annuaicoder/Llama-Naseem-8B-GGUF
+- Revisión anterior: https://huggingface.co/annuaicoder/Llama-Naseem-8B-GGUF/tree/8a5a718d86df8b68e894ea56cd70c36ad54401e3
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Índice de wheels de llama-cpp-python: https://llama-cpp-python.readthedocs.io/en/latest/
-- Wheels CPU de llama-cpp-python: https://abetlen.github.io/llama-cpp-python/whl/cpu

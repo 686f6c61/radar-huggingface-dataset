@@ -2,98 +2,102 @@
 
 ## Resumen
 
-MedGemma-2-26B-A4B-it-abliterated-Basalt es un empaquetado cuantizado en NVFP4 del modelo `google/medgemma-2-26B-A4B-it` tras aplicar una ablación de rechazos con Abliterix v1.12.2, generado por el usuario gsgun y publicado el 24 de diciembre de 2026. El objetivo es ofrecer una variante «abliterated» orientada a dominios clínicos, es decir, con las capas de rechazo parcialmente suprimidas para reducir negativas a responder, y servible con el runtime Basalt en GPUs Blackwell de consumo profesional (RTX PRO 6000, sm_120) mediante cuantización NVFP4 y decodificación especulativa opcional con un drafter.
+MedGemma-2-26B-A4B-it-abliterated-Basalt es un empaquetado en formato Basalt NVFP4 del modelo base google/medgemma-2-26B-A4B-it tras aplicar abliteration con Abliterix v1.12.2. Lo publica el usuario gsgun dentro de su proyecto LLMRecipes y esta optimizado para ejecutarse en GPU RTX PRO 6000 Blackwell (arquitectura sm_120) con cuantizacion NVFP4 y decodificacion especulativa mediante un drafter. El modelo base procede de la familia MedGemma-2 de Google, orientada a tareas clinicas y biomedicas.
 
-El modelo base pertenece a la familia MedGemma 2 de Google, con una arquitectura MoE de 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token (el sufijo A4B). El contexto máximo configurado en la receta de servido alcanza 262.144 tokens, aunque el almacenamiento en KV puede limitarse con cuantización fp8. El empaquetado ocupa 14,2 GiB en GPU y deja 1,4 GiB de expertos en RAM, lo que lo hace viable en una única GPU de 24 GB o superior.
+El repositorio ocupa 36,4 GB e incluye dos variantes en formato `.basalt`: una sin drafter (14,2 GiB en GPU y 1,4 GiB de expertos en RAM) y otra con drafter (14,6 GiB en GPU). El modelo es de tipo Mixture-of-Experts (la nomenclatura A4B indica parametros activos reducidos respecto al total de 26B) y soporta vision dinamica, KV cache en FP8 y una ventana configurable de hasta 262.144 tokens. La relevancia actual radica en que permite desplegar un modelo medico de 26B en una unica GPU Blackwell con throughput medido de hasta 384,2 tok/s (mediana) en decodificacion.
 
-Su relevancia ahora radica en que combina tres piezas poco comunes: un modelo médico de gran ventana de contexto, una ablación que cambia el comportamiento de rechazo y un formato de pesos NVFP4 optimizado para la generación de infraestructura SM_120. Es un artefacto experimental (0 descargas y 0 likes en el momento de la ficha) y su licencia heredada, HAI-DEF, impone restricciones específicas de uso.
+Es importante senalar que este no es un modelo oficial de Google, que la licencia HAI-DEF impone restricciones de uso, y que la abliteration elimina mecanismos de rechazo, lo que agrava los riesgos en un dominio clinico. No hay informacion disponible sobre parametros activos concretos, idiomas soportados ni datos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (família MedGemma 2 de Google) |
-| Parametros totales | 26B (según nomenclatura 26B-A4B) |
-| Parametros activos | ~4B (sufijo A4B) |
-| Longitud de contexto | Hasta 262.144 tokens configurados en Basalt |
-| Tipos de cuantizacion | NVFP4 (formato Basalt empaquetado); KV cache en fp8 |
-| Idiomas soportados | No disponible |
-| Licencia | HAI-DEF Terms of Use (license_name: hai-def, license: other) |
-| Formato de pesos | Packs Basalt (`.basalt`), no safetensors ni GGUF |
+| Arquitectura | Transformer MoE (nomenclatura A4B; detalles de capas no disponibles) |
+| Parametros totales | 26B |
+| Parametros activos | A4B (valor numerico exacto no disponible) |
+| Longitud de contexto | 262.144 tokens (configurable con `--max-context`) |
+| Tipos de cuantizacion | NVFP4 (pack Basalt v0.11.0); KV cache en FP8 |
+| Idiomas soportados | no disponible |
+| Licencia | HAI-DEF (Health AI Developer Foundations Terms of Use) |
+| Formato de pesos | Basalt NVFP4 (`.basalt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Subyacente es la del modelo base MedGemma 2 26B A4B de Google: un transformer con mezcla de expertos donde 26.000 millones de parámetros totales están disponibles pero solo unos 4.000 millones se activan por token. No hay información en la model card sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO; todo ello debe consultarse en la documentación de MedGemma 2 de Google. Los datos disponibles indican que la capa de ablación se ejecutó con Abliterix v1.12.2, técnica que ortogonaliza los vectores de rechazo en los pesos, y que el empaquetado se realizó con Basalt v0.11.0.
+Arquitectura Mixture-of-Experts derivada de google/medgemma-2-26B-A4B-it, con 26B parametros totales y un subconjunto activo designado por la nomenclatura A4B. El empaquetado Basalt v0.11.0 aplica cuantizacion NVFP4 con planificacion de colocacion por GPU (14,2 GiB en CUDA y 1,4 GiB de expertos en RAM) y soporta vision dinamica. Una de las variantes incluye un drafter para decodificacion especulativa, con tasa de aceptacion de borradores de 714/1243 en las pruebas del autor.
 
-El empaquetado Basalt se acompaña de dos variantes: una sin drafter (`MedGemma-2-26B-A4B-it-abliterated.basalt`, SHA256 11de7e63...) y otra con drafter (`...-drafter.basalt`, SHA256 70d77e70...) para decodificación especulativa. La variante con drafter ocupa 14,6 GiB de GPU frente a 14,2 GiB de la versión sin drafter, y ambas mantienen 1,4 GiB de expertos desplazados a RAM. Los comandos de servido documentados usan `--kv fp8`, `--max-context 262144`, `--max-running 6`, `--vision dynamic` y, en el fallback sin drafter, `--kv-pool on` con visión desactivada.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, composicion del dataset, procesos de RLHF/DPO ni otras innovaciones tecnicas del modelo base. La modificacion aplicada por el autor es eliminar las capas de rechazo mediante Abliterix v1.12.2, cuyo manifiesto se incluye en el directorio `reproduce/`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento clínico dentro del dominio médico del modelo base.
-- Soporte de visión en la variante con drafter (`--vision dynamic`); el fallback sin drafter se ejecuta con imágenes desactivadas.
-- Multi-turno con contexto largo de hasta 262.144 tokens, gestionado por el runtime Basalt.
-- Decodificación especulativa con drafter opcional, medida en 384,2 tok/s de mediana.
-- Comportamiento «abliterated»: reducción de rechazos en temas sensibles, consecuencia de la técnica de ablación.
-- Servido conforme al estilo OpenAI-like del runtime Basalt con pools de KV configurables.
-- Tool calling y agentes multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües específicas: no disponibles.
+- Generacion de texto y razonamiento general, orientado al dominio medico por el modelo base.
+- Procesamiento de imagenes con vision dinamica (activada con `--vision dynamic` en la variante drafter).
+- Ventana de contexto extensa de hasta 262.144 tokens para historiales clinicos o documentos largos.
+- Decodificacion especulativa con drafter para acelerar la generacion.
+- KV cache en FP8 para reducir huella de memoria.
+- No se ha informado sobre soporte de tool calling, function calling, agentes o modo thinking.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Análisis de historiales clínicos largos: el contexto de 262.144 tokens permite procesar informes, notas de evolución y resultados de laboratorio en una sola ventana sin truncar, una ventaja frente a modelos de 8K o 32K.
-- Generación de resúmenes médicos con razonamiento: el modo abliterated evita rechazos excesivos que sí aparecen al procesar contenido clínico sensible (síntomas, diagnósticos, medicación), siempre bajo revisión humana.
-- Asistencia en documentación clínica: conversaciones multi-turno para redactar informes de urgencias o altas gracias a la ventana de 262K y al soporte de imagen en la variante con drafter.
-- Investigación de laboratorio con despliegue local: empaquetado NVFP4 de 14-15 GiB que cabe en una RTX PRO 6000 o en una RTX 4090 con cuantizaciones adicionales, permitiendo ejecutar inferencias sin conexión a internet.
-- Benchmarking de decodificación especulativa: la pareja drafter/no-drafter permite medir directamente la ganancia de la decodificación especulativa (384,2 tok/s frente a 257,8 tok/s de mediana en la configuración de referencia).
-- Pipelines de investigación sobre el efecto de la ablación: útil para comparar el comportamiento de respuestas de un modelo médico antes y después de la técnica Abliterix, aunque la precisión diagnóstica debe validarse con conjuntos externos.
+- Asistencia en documentacion clinica: el modelo puede procesar historiales medicos extensos (hasta 262.144 tokens) para resumir o extraer informacion estructurada. La abliteration permite generar contenido sensible sin rechazos, aunque esto conlleva riesgos legales y de seguridad.
+- Analisis de imagenes medicas asistido: la variante con vision dinamica puede apoyar la revision de radiografias o imagenes de patologia junto a texto clinico, siempre con supervision humana.
+- Investigacion bioinformatica textual: procesamiento de articulos y protocolos de gran longitud para extraccion de entidades o resumenes automatizados.
+- Evaluacion interna de modelos medicos: el repo permite comparar el comportamiento del modelo abliterated frente a la version original en entornos controlados.
+- Despliegue local en hospitales o centros de investigacion con GPU RTX PRO 6000: la cuantizacion NVFP4 permite ejecutar el modelo en una unica GPU sin depender de servicios en la nube, un requisito habitual en entornos con datos sensibles.
+- Generacion acelerada en tiempo real: con el drafter activo se obtienen unos 384 tok/s en produccion (mediana), adecuado para interfaces conversacionales con multiples usuarios (`--max-running 6`).
+- Pruebas de robustez y red-teaming: como modelo abliterated puede utilizarse como sujeto de prueba para evaluar filtros y politicas de seguridad en aplicaciones medicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta datos de servido:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta mediciones de rendimiento de inferencia:
 
-| Arm | Decode tok/s (server `predicted_per_second`) |
+| Medicion | Valor |
 |---|---|
-| No-drafter :8893 | 257,8 de mediana (n=6, rango 217,4-288,0) |
-| Drafter :8892 | 384,2 de mediana (n=6, rango 293,6-445,3); aceptación de draft 714/1243 |
+| Decodificacion sin drafter (:8893) | 257,8 tok/s mediana (n=6, rango 217,4–288,0) |
+| Decodificacion con drafter (:8892) | 384,2 tok/s mediana (n=6, rango 293,6–445,3) |
+| Aceptacion de borradores | 714/1243 |
+| cuda-xray llmprobe ABBA (baseline) | 251,6 tok/s mediana |
+| cuda-xray llmprobe ABBA (candidato) | 303,2 tok/s mediana (gate REJECTED_DRIFT) |
+| Paridad de salida | 3/3 |
+| Tiempo de carga | ~135–183 s, ~100–150 MB/s |
 
-Las pruebas se hicieron con greedy (temperature=0), max_tokens=200, contexto 262.144, KV en fp8, max-running 6 y una GPU compartida (Glimmer :8888 y ComfyUI :8188 residentes). Un `llmprobe` ABBA con 3 prompts clínicos y 3 bloques midió una mediana de 251,6 tok/s en baseline y 303,2 tok/s en candidato, con salida idéntica en 3/3; la puerta `REJECTED_DRIFT` se disparó por desviación de telemetría del 13,8%/23,9% frente al 5% definido. Tiempos de carga: 100-150 MB/s, 135-183 s.
+Condiciones: greedy (temperature=0), max_tokens=200, contexto 262.144, KV FP8, `--max-running 6`, GPU compartida con otros procesos.
 
 ## Requisitos de hardware
 
-- VRAM: 14,2 GiB para el pack sin drafter y 14,6 GiB con drafter, más 1,4 GiB de expertos en RAM. Se recomienda GPU con 24 GB o superior para margen de KV y batch.
-- GPUs probadas: RTX PRO 6000 Blackwell (sm_120) con driver 621.14.
-- GPU de consumo: podría caber en RTX 4090 (24 GB) solo si el runtime Basalt soporta sm_89, no confirmado; la cuantización NVFP4 está dirigida a SM_120.
-- Despliegue: runtime Basalt v0.11.0 (`basalt serve` con flags `--gpu`, `--kv fp8`, `--max-context 262144`, `--max-running 6`, `--vision dynamic`). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Rendimiento: 257,8 tok/s (sin drafter) y 384,2 tok/s (con drafter) en decodificación greedy con contexto 262K.
-- Memoria KV: `--kv-pool on` evita reservar KV masivo; `--kv-pool full` reservó 9,36 GiB desde el arranque sin mejorar el reparto en GPU.
-- Carga: 100-150 MB/s, unos 135-183 s.
+- VRAM estimada: 14,2 GiB para la variante sin drafter y 14,6 GiB con drafter, mas 1,4 GiB de expertos en RAM del sistema.
+- GPU objetivo: RTX PRO 6000 Blackwell (sm_120), driver 621.14.
+- No se ha verificado compatibilidad con otras GPU; la cuantizacion NVFP4 requiere soporte de hardware correspondiente.
+- Opciones de despliegue: servidor `basalt serve` (libreria basalt). No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: ver tabla de benchmarks (hasta 384,2 tok/s con drafter).
+- Con `--kv-pool full` se reservan 9,36 GiB de KV al arranque sin reducir el spill de expertos a RAM.
+- Carga del modelo: ~135–183 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (activos) | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formatos |
 |---|---|---|---|---|---|
-| gsgun/MedGemma-2-26B-A4B-it-abliterated-Basalt | 26B (~4B) | 262.144 | 257,8 tok/s sin drafter; 384,2 con drafter | HAI-DEF | Hugging Face, 0 descargas |
-| google/medgemma-2-26B-A4B-it | 26B (~4B) | No disponible | No disponible | HAI-DEF | Modelo base oficial |
-| Otros packs NVFP4 de MedGemma 2 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MedGemma-2-26B-A4B-it-abliterated-Basalt | 26B totales (A4B activos) | 262.144 | 257,8–384,2 tok/s en RTX PRO 6000 | HAI-DEF | Basalt NVFP4 |
+| google/medgemma-2-26B-A4B-it (base) | 26B totales (A4B activos) | no disponible en esta ficha | no disponible | HAI-DEF | safetensors (presupuesto) |
+| Otras variantes abliterated de MedGemma | no disponible | no disponible | no disponible | HAI-DEF | no disponible |
 
-El comparativo natural es el modelo base `google/medgemma-2-26B-A4B-it`, del que provenía el empaquetado. No hay otros modelos de la misma categoría (médicos + MoE + NVFP4 + abliterated) identificados en la información disponible.
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos de la misma categoria en benchmarks.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto experimental con 0 descargas y 0 likes; no existe validación pública de su calidad clínica.
-- La ablación con Abliterix modifica los vectores de rechazo: puede aumentar la probabilidad de respuestas inadecuadas en contextos delicados, y no debe usarse como producto médico sin supervisión.
-
-- Riesgo de alucinación: el modelo base no tiene garantías de precisión diagnóstico; la ablación no mejora la factualidad y puede amplificar respuestas confiadas pero erróneas.
-- La licencia HAI-DEF (`license: other`) impone condiciones adicionales de uso; revisar los términos de Google antes de cualquier uso comercial o médico.
-- El requisito de GPU sm_120 (Blackwell) y del runtime Basalt limita la portabilidad; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- El desbordamiento de 1,4 GiB de expertos a RAM puede degradar la latencia en sistemas sin memoria suficiente o sin configuración óptima.
-- La variante sin drafter desactiva visión; las imágenes solo están soportadas en la versión con drafter.
-- Idiomas soportados no documentados en la ficha.
-- Los benchmarks de calidad (MMLU, HumanEval, GSM8K y similares) no se han publicado.
+- La abliteration elimina las capas de rechazo del modelo, lo que puede incrementar el riesgo de generar contenido inseguro o inapropiado, especialmente en un ambito medico y regulatorio.
+- Riesgo de alucinacion inherente a los LLM; en contextos clinicos cualquier salida debe ser verificada por profesionales.
+- La licencia HAI-DEF impone condiciones de uso especificas; es obligatorio revisar los terminos de Health AI Developer Foundations antes de cualquier uso comercial o clinico.
+- No es un modelo oficial de Google, y el autor declara explicitamente que las modificaciones no cuentan con respaldo del fabricante.
+- La cuantizacion NVFP4 y el formato Basalt estan orientados a hardware Blackwell sm_120; el despliegue en otras GPU no esta verificado.
+- El modelo vierte 1,4 GiB de expertos a RAM del sistema, por lo que no es completamente residente en GPU sin penalizacion.
+- La tasa de aceptacion del drafter (714/1243) implica que parte de las propuestas se descartan, con impacto en latencia variable.
+- No hay informacion sobre idiomas soportados; no se garantiza calidad en castellano.
+- Las mediciones de rendimiento se tomaron en una GPU compartida, por lo que los valores pueden variar segun la carga concurrente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gsgun/MedGemma-2-26B-A4B-it-abliterated-Basalt
-- Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
-- Receta de servido (LLMRecipes): https://github.com/gsgun/LLMRecipes/tree/main/medgemma2-26b-a4b-ablit-basalt-rtx-pro-6000
-- Términos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Repositorio LLMRecipes (receta de despliegue): https://github.com/gsgun/LLMRecipes/tree/main/medgemma2-26b-a4b-ablit-basalt-rtx-pro-6000
+- Modelo base: google/medgemma-2-26B-A4B-it (en Hugging Face)
+- Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms

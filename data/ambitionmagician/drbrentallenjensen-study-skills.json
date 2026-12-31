@@ -5,7 +5,7 @@
   "author": "ambitionmagician",
   "url": "https://huggingface.co/ambitionmagician/drbrentallenjensen-study-skills",
   "created_at": "2026-12-30T03:46:43.000Z",
-  "updated_at": "2026-12-30T03:54:32.000Z",
+  "updated_at": "2026-12-30T16:48:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 1711376384,

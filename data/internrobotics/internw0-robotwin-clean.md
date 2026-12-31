@@ -2,98 +2,91 @@
 
 ## Resumen
 
-InternW0-RoboTwin-clean es un checkpoint de robótica especializado en manipulación, publicado por InternRobotics y obtenido por postentrenamiento de tarea sobre InternW0-Base. Está orientado a la configuración Clean2Random de RoboTwin 2.0, un conjunto de tareas de manipulación robótica evaluadas en escenarios limpios y en escenarios aleatorizados no vistos durante el entrenamiento.
+InternW0-RoboTwin-clean es un checkpoint de robótica desarrollado por InternRobotics, obtenido mediante postentrenamiento de tarea sobre el modelo base InternW0-Base. Está especializado en el ajuste Clean2Random de RoboTwin 2.0: se entrena únicamente con demostraciones limpias y se evalúa tanto en escenas limpias como en escenas aleatorizadas no vistas durante el entrenamiento. El modelo no es un transformer de texto al uso, sino un world model de vídeo-acción pensado para manipulación robótica.
 
-El modelo combina dos componentes: un planificador lento basado en Wan2.2-TI2V-5B (VideoDiT) que predice vídeo futuro a horizonte largo, y un ejecutor rápido ActionDiT que genera chunks de acciones. Un mecanismo de enrutamiento de claves y valores (K/V) condicionado por la observación adapta el contexto de vídeo cacheado a cada nuevo estado, de modo que el sistema puede reutilizar predicciones de largo horizonte mientras produce acciones con baja latencia.
-
-La relevancia actual reside en su enfoque de "world model" vídeo-acción con flow matching aplicado a manipulación con el brazo ALOHA, con licencia MIT y resultados publicados de tasa de éxito del 83,20 % en escenas limpias y del 68,00 % en escenas aleatorizadas. No es un modelo de Transformers autónomo: es un checkpoint nativo `w0` pensado para evaluación en RoboTwin o postentrenamiento continuado.
+La arquitectura combina un planificador lento Wan2.2-TI2V-5B VideoDiT con un ejecutor rápido ActionDiT, unidos mediante un mecanismo de enrutamiento K/V condicionado por observación que adapta el contexto de vídeo futuro en caché a cada nuevo estado observado. El checkpoint contiene 7.352.528.643 elementos de parámetros en bfloat16, con una ventana de planificación de vídeo de 96 ticks de acción y chunks de acción de 16 pasos sobre un horizonte de 64. La relevancia actual reside en que demuestra que un world model heterogéneo preentrenado puede transferirse a un dominio robótico concreto (ALOHA en RoboTwin) manteniendo un rendimiento razonable en escenas aleatorizadas, y se publica con licencia MIT.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vídeo-acción dual: planificador VideoDiT (Wan2.2-TI2V-5B) + ejecutor ActionDiT, con flow matching y enrutamiento K/V de chunks condicionado por observación |
-| Parámetros totales | 7.352.528.643 elementos de parámetro (1.977 tensores) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (horizonte de vídeo de 96 ticks de acción; horizonte de acción 64; chunk de acción 16) |
-| Tipos de cuantización | No disponible (checkpoint serializado en bfloat16) |
-| Idiomas soportados | Inglés (`en`) en metadatos; el modelo opera sobre observaciones visuales y comandos de articulación, sin interfaz de texto libre documentada |
+| Arquitectura | World model de vídeo-acción: planificador Wan2.2-TI2V-5B VideoDiT + ejecutor ActionDiT con enrutamiento K/V condicionado por observación |
+| Parámetros totales | 7.352.528.643 elementos de parámetros (1.977 tensores) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en tokens de texto; ventana de planificación de vídeo de 96 ticks de acción, horizonte de acción 64 y chunk de acción 16 |
+| Tipos de cuantización | No disponible; el checkpoint se serializa en bfloat16 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint nativo PyTorch `.pt` (`InternW0-RoboTwin-clean.pt`, 14.705.453.767 bytes) con alias `.bin` en LFS; incluye `config.json`, `normalization.json` y ficheros YAML de configuración |
+| Formato de pesos | Checkpoint nativo PyTorch `.pt` (`InternW0-RoboTwin-clean.pt`) y alias LFS `pytorch_model.bin`; no es un modelo Transformers estándar |
 
 ## Arquitectura y entrenamiento
 
-InternW0 acopla un planificador de vídeo lento, Wan2.2-TI2V-5B VideoDiT, con un ejecutor ActionDiT rápido. El planificador produce un plan de vídeo de 96 ticks de acción con un stride vídeo/acción de 8; el ejecutor genera chunks de 16 acciones dentro de un horizonte de 64 y 10 pasos de inferencia en la referencia de evaluación. El enrutamiento de K/V por chunks condicionado por la observación adapta el contexto de vídeo cacheado al estado recién observado, lo que permite reutilizar predicciones de largo horizonte sin regenerar el vídeo completo en cada paso de control.
+InternW0 acopla un planificador de vídeo lento, Wan2.2-TI2V-5B VideoDiT, con un ejecutor de acciones rápido, ActionDiT. El mecanismo de enrutamiento K/V condicionado por observación adapta el contexto de vídeo futuro almacenado en caché a cada nuevo estado observado, lo que permite reutilizar predicciones de horizonte largo y, al mismo tiempo, generar chunks de acción con baja latencia. El modelo trabaja con una dimensión canónica de acción y propriocepción de 37, con 14 slots válidos de articulación y pinza de ALOHA, y produce comandos absolutos de articulación al final del intervalo.
 
-El checkpoint deriva de un preentrenamiento heterogéneo (InternW0-Base, paso 30000) y se postentrena para el dominio `robotwin_wam/aloha`, con 8 soft prompts (K=8), dimensionalidad canónica acción/propriocepción de 37, 14 slots válidos de articulación/pinza ALOHA, 0 fotogramas de historial y semántica de acción como comando absoluto de articulación al final del intervalo. La receta de postentrenamiento usa únicamente demostraciones limpias, datos nativos de RoboTwin en espacio de articulaciones, muestreo a 25 Hz (stride 2 desde 50 Hz), todas las ventanas nativas válidas, ColorJitter con brillo, contraste y saturación a 0,2 y matiz 0, batch de 12 por proceso, 15 épocas, tasa de aprendizaje 3e-5 con decaimiento coseno y semilla 42. El paso seleccionado es el 10545, con estado de optimizador excluido y serialización en bfloat16.
+El postentrenamiento se realizó sobre el checkpoint de preentrenamiento heterogéneo InternW0-Base (paso de preentrenamiento 30.000) en el dominio objetivo `robotwin_wam/aloha`, con K=8 soft prompts. La receta retenida usa solo demostraciones limpias, datos nativos de RoboTwin en espacio articular, muestreo a 25 Hz (`sampling_stride=2` desde 50 Hz), todas las ventanas nativas válidas, ColorJitter con brillo 0,2, contraste 0,2, saturación 0,2 y tono 0, desplazamiento de acción 0, tamaño de lote 12 por proceso, 15 épocas, tasa de aprendizaje 3e-5 con decaimiento coseno y semilla 42. El entrenamiento se interrumpió una vez y se reanudó desde el estado del paso 5.000 sin cambiar ajustes. Los pesos publicados corresponden al paso final 10.545; no se seleccionó ningún checkpoint usando resultados de evaluación.
 
 ## Capacidades
 
-- Predicción de vídeo futuro condicionada por observación mediante flow matching (plan de 96 ticks de acción).
-- Generación de comandos de articulación en espacio de juntas para manipulación robótica con ALOHA (hasta 14 slots válidos de articulación y pinza).
-- Ejecución reactiva mediante chunks de acción de 16 pasos sobre un horizonte de 64.
-- Reutilización de contexto de vídeo cacheado con enrutamiento K/V adaptado a cada nueva observación.
-- Generalización a escenas aleatorizadas no vistas durante el entrenamiento (68,00 % de éxito reportado).
-- Integración en bucles de control a 25 Hz con controlador de periodo fijo.
-- Inspección semántica del contrato del modelo por parte del cargador público antes de cargar pesos.
+- Generación de planes de vídeo futuro condicionados por observaciones robóticas, con horizonte de 96 ticks de acción y stride vídeo/acción de 8.
+- Generación de chunks de acción de 16 pasos sobre un horizonte de 64 para manipulación robótica.
+- Control de robots ALOHA en RoboTwin 2.0, con comandos absolutos de articulación y 14 slots válidos de articulación y pinza.
+- Reutilización de contexto de vídeo en caché mediante enrutamiento K/V condicionado por observación para adaptarse a nuevos estados.
+- Evaluación en escenas limpias y escenas aleatorizadas no vistas durante el entrenamiento (ajuste Clean2Random).
+- No dispone de tool calling, razonamiento textual multilingüe ni capacidades de visión o audio en el sentido de un LLM; su modalidad es vídeo-acción robótica.
 
 ## Casos de uso
 
-- Evaluación comparativa en RoboTwin 2.0: cargar el checkpoint con la configuración de evaluación pública y reproducir el protocolo de 50 tareas, 15 episodios por tarea y 10 pasos de inferencia para obtener tasas de éxito comparables con la literatura.
-- Investigación en world models vídeo-acción: usar el planificador de vídeo y el ejecutor de acciones como línea base para estudiar el enrutamiento K/V de chunks condicionado por observación.
-- Postentrenamiento continuado en manipulación: partir de este checkpoint nativo `w0` para adaptarlo a nuevos conjuntos de demostraciones limpias en espacio de articulaciones con la receta documentada.
-- Control de brazos ALOHA en laboratorio: desplegar el modelo en un bucle de control a 25 Hz con comandos absolutos de articulación al final del intervalo.
-- Estudio de robustez ante aleatorización visual y de escena: comparar el rendimiento en Clean (83,20 %) frente a escenas aleatorizadas (68,00 %) para medir la brecha de dominio.
-- Desarrollo de infraestructura de robótica: validar contratos semánticos de checkpoints nativos `w0` mediante el cargador público y los ficheros `config.json` y `normalization.json`.
-- Análisis de normalización y estadísticas de propriocepción: reutilizar `normalization.json` (estadísticas de acción y propriocepción de RoboTwin) en pipelines propios de entrenamiento o inferencia.
+- Evaluación reproducible en RoboTwin 2.0 Clean2Random: el checkpoint incluye configuraciones portables de postentrenamiento y evaluación, además de estadísticas de normalización, para reproducir la tasa de éxito publicada con 50 tareas, 15 episodios por tarea y 10 pasos de inferencia.
+- Postentrenamiento continuado en dominios robóticos compatibles: al ser un checkpoint nativo `w0` con contrato semántico schema-v4 y configuración de receta, sirve como inicialización para ajustar el modelo a nuevas tareas de manipulación con datos propios.
+- Planificación de manipulación de horizonte largo: la ventana de planificación de 96 ticks y el horizonte de acción de 64 permiten anticipar secuencias de movimiento antes de ejecutar chunks de 16 acciones.
+- Control a 25 Hz con controlador de periodo fijo: el muestreo a 25 Hz y el stride vídeo/acción de 8 encajan en bucles de control de robótica de manipulación de frecuencia media.
+- Estudio de robustez a aleatorización visual: el ajuste entrena solo con demostraciones limpias y aplica ColorJitter durante el entrenamiento, lo que permite medir la caída de rendimiento entre escenas limpias (83,20%) y aleatorizadas (68,00%).
+- Investigación en world models de vídeo-acción: la combinación VideoDiT lento y ActionDiT rápido con enrutamiento K/V es un punto de partida para estudiar la reutilización de predicciones de vídeo en la generación de acciones.
+- Integración en benchmarks de robótica de código abierto: el checkpoint se acompaña de configuraciones de evaluación y estadísticas de normalización compatibles con el código público de InternW0.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en el paper para RoboTwin 2.0 Clean2Random:
+Resultados publicados en el artículo para RoboTwin 2.0 Clean2Random, con protocolo de 50 tareas, 15 episodios por tarea, 10 pasos de inferencia, horizonte de acción 64, cuatro chunks de acción por prefill de vídeo y controlador de 25 Hz de periodo fijo:
 
 | Split | Tasa de éxito |
 |---|---:|
-| Clean | 83,20 % |
-| Randomized (no vista en entrenamiento) | 68,00 % |
-| Promedio | 75,60 % |
+| Clean | 83,20% |
+| Randomized (no vista durante el entrenamiento) | 68,00% |
+| Media | 75,60% |
 
-Protocolo de evaluación de la referencia: 50 tareas, 15 episodios por tarea, 10 pasos de inferencia, horizonte de acción de 64, cuatro chunks de acción por prefill de vídeo y controlador de 25 Hz con periodo fijo. También se incluye un registro de resultados en `paper_results.json` (621 bytes) con el resultado Clean2Random del paper. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto.
+No se han publicado en la información disponible resultados de benchmarks comparativos adicionales frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa 14,7 GB en bfloat16 solo en pesos, por lo que la inferencia de precisión completa requiere previsiblemente más de 16-24 GB de VRAM para pesos, activaciones y contexto de vídeo, sin cifra confirmada.
-- GPU recomendadas: no disponible en la información proporcionada. El tamaño del componente de vídeo (Wan2.2-TI2V-5B) sugiere GPUs de datacenter (A100, H100) o profesionales de alta gama, pero no está documentado.
-- Encaje en GPU de consumo: no disponible. Con cuantización no documentada, no se puede confirmar el encaje en RTX 4090 u otras.
-- Opciones de despliegue: cargador público de código `w0`, evaluación en RoboTwin 2.0 y postentrenamiento con la configuración pública; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Se referencia un controlador de 25 Hz de periodo fijo y 10 pasos de inferencia por evaluación, sin cifras de latencia medidas.
-- Recursos externos: el checkpoint no es autocontenido y requiere obtener por separado activos externos no especificados en el texto disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia, el checkpoint ocupa 14.705.453.767 bytes (14,7 GB) en bfloat16, por lo que se requiere capacidad de memoria suficiente para cargar los pesos además de las activaciones del planificador VideoDiT y del ejecutor ActionDiT.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: no disponible en la información proporcionada; el tamaño del checkpoint de 14,7 GB impide asumir que quepa en tarjetas de consumo sin datos adicionales.
+- Opciones de despliegue: no es un modelo Transformers estándar; está diseñado para evaluación en RoboTwin o postentrenamiento continuado compatible mediante el cargador público `w0`. No se indican soportes de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El protocolo de evaluación usa 10 pasos de inferencia, cuatro chunks de acción por prefill de vídeo y un controlador de 25 Hz de periodo fijo, pero no se publican medidas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Arquitectura | Licencia | Disponibilidad | Rendimiento Clean2Random |
 |---|---|---|---|---|---|
-| InternW0-RoboTwin-clean | 7.352.528.643 | Plan de vídeo de 96 ticks; acción 64; chunk 16 | Clean2Random: 83,20 % limpio, 68,00 % aleatorizado, 75,60 % promedio | MIT | Hugging Face, checkpoints nativos `w0` |
-| InternW0-Base | No disponible | No disponible | No disponible | No disponible | Hugging Face (checkpoint de preentrenamiento heterogéneo, paso 30000) |
-| Otros modelos de manipulación RoboTwin | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de terceros en la información proporcionada para comparar con modelos independientes de características equivalentes.
+| InternW0-RoboTwin-clean | 7.352.528.643 | VideoDiT + ActionDiT con enrutamiento K/V | MIT | Pesos en Hugging Face, descargas: 116, likes: 3 | 83,20% clean / 68,00% randomized / 75,60% media |
+| InternW0-Base | No disponible | Heterogéneo, checkpoint de preentrenamiento | No disponible en la ficha | Pesos en Hugging Face | No disponible |
+| Alternativas de world models robóticos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de Transformers autónomo: es un checkpoint nativo `w0` y no está pensado para su uso fuera de RoboTwin o de postentrenamiento compatido.
-- No es autocontenido: requiere activos externos que deben obtenerse por separado.
-- Solo soporta inglés en metadatos y no documenta una interfaz de lenguaje natural; su dominio es la manipulación robótica en espacio de juntas.
-- Riesgo de sobreajuste al dominio de demostraciones limpias: la caída de 83,20 % a 68,00 % en escenas aleatorizadas indica una brecha de generalización relevante.
-- No hay datos publicados de sesgos, alucinación visual o comportamiento fuera de la distribución de RoboTwin.
-- La licencia MIT permite uso comercial, pero la evaluación y el despliegue dependen de activos y código externos cuyas licencias no se especifican en la información disponible.
-- La dimensionalidad canónica es de 37 con 14 slots válidos de articulación/pinza ALOHA; usar configuraciones robóticas diferentes exige verificar la semántica de acciones y la normalización.
-- El checkpoint excluye el estado del optimizador, por lo que no permite reanudar el entrenamiento exactamente desde el paso 10545 sin reconstruirlo.
-- El alias `pytorch_model.bin` es una referencia LFS al mismo objeto que el `.pt`; no es un peso distinto ni debe tratarse como tal.
+- El modelo está especializado en el dominio `robotwin_wam/aloha` y en el ajuste Clean2Random; no es un modelo generalista de lenguaje o visión.
+- La caída de rendimiento entre escenas limpias (83,20%) y aleatorizadas (68,00%) indica una brecha de 15,2 puntos porcentuales frente a variación visual no vista en entrenamiento.
+- El idioma declarado es únicamente inglés y no se documentan capacidades multilingües.
+- Es un checkpoint nativo `w0`, no un modelo Transformers; no puede cargarse con pipelines estándar de Hugging Face sin el cargador específico de InternW0.
+- Los pesos se publican como modelo-only, sin estado de optimizador; el postentrenamiento continuado requiere reconstruir el optimizador y la receta.
+- El histórico de evaluación se basa en el protocolo del artículo y en configuraciones de referencia; no se seleccionó checkpoint por resultados de evaluación, por lo que el paso final puede no ser el óptimo para todos los escenarios.
+- No se han publicado datos de sesgos, riesgos de alucinación en el sentido lingüístico ni latencias de producción en la información disponible.
+- La licencia MIT permite uso comercial, pero el despliegue requiere datos de hardware y software no proporcionados en la ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/InternRobotics/InternW0-RoboTwin-clean
+- Modelo en Hugging Face: https://huggingface.co/InternRobotics/InternW0-RoboTwin-clean
 - Modelo base: https://huggingface.co/InternRobotics/InternW0-Base
-- Paper (arXiv 2609.27656): https://arxiv.org/abs/2609.27656
-- Proyecto: https://internrobotics.github.io/internw0
+- Artículo arXiv: https://arxiv.org/abs/2609.27656
+- Proyecto: https://sage-physicalai.github.io/internw0/
 - Código en GitHub: https://github.com/InternRobotics/InternW0

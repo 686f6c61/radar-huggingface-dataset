@@ -2,96 +2,103 @@
 
 ## Resumen
 
-Kataguru Agent-Venus-125BA6B QuantWise v4.1 es una cuantización en formato GGUF del modelo multimodal `inclusionAI/Agent-Venus-125BA6B`, publicada por el usuario kataguru. Se trata de una variante orientada a despliegue local en `llama.cpp` que combina cuantización GPTQ por capas con corrección Ridge en los expertos MoE y una eliminación de sesgo de signo. Según la model card, no se aplicó poda de expertos (0 % de poda) y el modelo deriva directamente de los pesos BF16 originales.
+Agent-Venus-125BA6B-QuantWise-v4.1-GGUF es una cuantización en formato GGUF del modelo inclusionAI/Agent-Venus-125BA6B, publicada por el usuario kataguru bajo la metodología propia QuantWise 4.1. Se trata de un modelo MoE multimodal (pipeline image-text-to-text) de 128.350.804.608 parámetros en pesos completos, del que solo se activan aproximadamente 6B parámetros por token, lo que permite ejecutarlo en configuraciones híbridas GPU + RAM.
 
-El modelo base es una arquitectura MoE multimodal (image-text-to-text) con aproximadamente 125.000 millones de parámetros, de los cuales 51.200.245.760 se almacenan en los metadatos del repositorio. El repositorio incluye archivos GGUF divididos en dos partes, tablas Engram/Per-Layer Embedding (`--ple`) y un proyector de visión (`--mmproj`) opcional.
+La relevancia de esta ficha radica en que el modelo es un 125B MoE multimodal con visión, con tres niveles de cuantización (Good, Medium y Small) generados directamente desde los pesos BF16 oficiales sin poda de expertos (0 % de poda), y con cuantizaciones verificadas sobre el conjunto de validación. El repositorio ocupa 231,2 GB e incluye archivos auxiliares para proyección visual (mmproj) y tablas de embeddings por capa Engram (--ple), necesarias para el motor qwen4exp.
 
-La relevancia actual reside en que ofrece varias precisiones para ejecutar un modelo de este tamaño en hardware de consumo o semiprofesional (48–96 GB de VRAM), manteniendo comportamiento de razonamiento, código y capacidad multilingüe, además de una modificación denominada SOMA-LAST que elimina rechazos innecesarios en las capas residuales.
+El modelo declara soporte de llama.cpp y LM Studio, licencia qwen-community-1.0, y un rendimiento verificado de 21,2 tok/s en modo híbrido GPU + RAM con la variante Small. Su enfoque "uncensored" mediante la técnica SOMA-LAST es una característica diferencial frente a las cuantizaciones estándar del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (image-text-to-text), base `inclusionAI/Agent-Venus-125BA6B` |
-| Parametros totales | ~125.000 millones (nombre del modelo); 51.200.245.760 en metadatos del Hub |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la información proporcionada (la configuración de ejemplo usa `-c 32768`) |
-| Tipos de cuantizacion | GGUF QuantWise 4.1 en dos niveles: Good y Medium; Engram IQ4_NL y Q5_1; mmproj Q8_0 y F16 |
-| Idiomas soportados | no disponible (la model card menciona verificaciones en finés, inglés y código) |
-| Licencia | `other` / qwen-community-1.0 |
-| Formato de pesos | GGUF (dividido en dos archivos por límite de 50 GB del Hub) |
+| Arquitectura | MoE multimodal con vision y embeddings Engram (--ple), decodificador transformer con SwiGLU |
+| Parametros totales | 128.350.804.608 (según metadatos del Hub) |
+| Parametros activos | Aproximadamente 6B por token |
+| Longitud de contexto | 32768 tokens (configuración de ejemplo en la model card con -c 32768) |
+| Tipos de cuantizacion | QuantWise 4.1 en tres niveles: Good (61,47 GiB), Medium (47,44 GiB) y Small (42,45 GiB); Engram en IQ4_NL y Q5_1; mmproj en Q8_0 y f16 |
+| Idiomas soportados | No disponible |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (llama.cpp / LM Studio), con archivos divididos con llama-gguf-split para Good y Medium |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura MoE multimodal con capacidades de visión y enrutado de expertos. La cuantización QuantWise 4.1 aplica cuatro mecanismos matemáticos según la model card: GPTQ secuencial por capas con descomposición de Cholesky sobre tensores densos (192/192 matrices densas) y expertos MoE `gate`/`up`; regresión Ridge SwiGLU unificada sobre los expertos `down` de MoE bajo la geometría de activaciones reales; eliminación de sesgo de signo (corrección asociada a `llama.cpp#35179`) horneada en los pesos; y SOMA-LAST, una eliminación quirúrgica de censura aplicada en las capas L12–L40 sobre proyecciones residuales (58 tensores residuales modificados, 0 expertos MoE afectados).
+El modelo base inclusionAI/Agent-Venus-125BA6B es un MoE multimodal de unos 128.350.804.608 parámetros totales con aproximadamente 6B parámetros activos por token. La cuantización incorpora un proyector visual (mmproj) en Q8_0 o f16 para comprensión de imágenes y una tabla Engram (Per-Layer Embedding, --ple) que se carga desde RAM o SSD y no ocupa VRAM, con versiones IQ4_NL (26,82 GiB) y Q5_1 (35,76 GiB). El autor indica que la cuantización se construye directamente desde los pesos BF16 oficiales del modelo base, sin derivados de terceros y con 0 % de poda de expertos.
 
-La calibración de la cuantización utilizó 96 documentos multilingües y de código de 512 tokens. La validación hold-out reportada muestra un MSE de 0,0290 a 0,0201 (−30,7 %) en la variante Good y de 0,1466 a 0,0981 (−33,1 %) en la variante Medium respecto a RTN. No se detalla en la información disponible el número de tokens de entrenamiento original, la composición del dataset ni si el modelo base se sometió a RLHF o DPO.
+La metodología QuantWise 4.1 se describe en la cita como una combinación de GPTQ con Cholesky sin parches ("Zero-Patch Cholesky GPTQ"), ridge unificado para SwiGLU y rotación de Paley Hadamard para cuantización GGUF orientada a consumidores. Los tags de la model card mencionan también técnicas de quantwise-4.1, imatrix y ridge. El autor publica métricas de validación: MSE held-out X_va frente a RTN con reducciones del 30,7 % (Good), 33,1 % (Medium) y 30,1 % (Small), y una mejora de perplejidad en finés no visto del 5,62 % (de 3,9468 a 3,7248) con la variante Small. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La liberación incorpora una técnica denominada SOMA-LAST para eliminar censura en la salida.
 
 ## Capacidades
 
-- Generación de texto multimodal (image-text-to-text) con soporte de visión mediante proyector `mmproj`.
-- Razonamiento y generación de código, con verificaciones reportadas en Python.
-- Comprensión de imágenes y OCR; la model card reporta una verificación de OCR exacto en 198 ms.
-- Capacidades multilingües verificadas en finés e inglés.
-- Comportamiento de chat con configuración recomendada de muestreo (`temp=0.6`, `top_p=0.95`, `top_k=20`), ajustada a `temp=0.2` para texto y `temp=0.0` para OCR en las pruebas.
-- Capacidad denominada "uncensored" en las etiquetas, aplicada mediante la modificación SOMA-LAST sobre proyecciones residuales, lo que según la model card preserva el razonamiento, el código y la precisión multilingüe.
-- No se menciona en la información proporcionada soporte explícito de tool calling, function calling ni capacidades de agente multi-paso.
+- Generación de texto conversacional en formato multi-turno (tag conversational).
+- Comprensión de imágenes mediante el proyector visual mmproj (pipeline image-text-to-text).
+- Razonamiento y generación de código, verificado con una salida Python "fib(n)" exacta en las pruebas del autor.
+- Capacidad multilingüe parcial: el autor verifica salida correcta en finés.
+- Modo agente y razonamiento multi-paso asumido por la etiqueta de modelo base Agent-Venus; no se detallan herramientas de function calling en la información disponible.
+- Comportamiento "uncensored" mediante la técnica SOMA-LAST, con verificación de salida factual declarada por el autor.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Compatibilidad con llama.cpp (build b13709) y LM Studio, incluido el desplazamiento de expertos MoE a CPU mediante `-ot "\.ffn_.*_exps\.=CPU"`.
 
 ## Casos de uso
 
-- Despliegue local de asistente multimodal: con las variantes Medium (47,44 GiB) o Good (61,47 GiB), el modelo puede ejecutarse en estaciones de trabajo con 48–96 GB de VRAM y atender entradas de imagen y texto mediante `llama-server`, útil para entornos con requisitos de privacidad de datos.
-- Procesamiento de OCR y extracción de texto de documentos: la model card reporta OCR exacto con `temp=0.0` y proyector `mmproj` Q8_0, aplicable a digitalización y extracción estructurada de información de imágenes.
-- Generación de código en pipelines locales: la verificación reportada en Python con `Medium` alcanza 22,58 tok/s, adecuado para asistentes de código integrados en entornos de desarrollo con hardware de consumo.
-- Atención y generación multilingüe en finés e inglés: las pruebas verificadas en prosa finesa (22,55 tok/s con Medium, 13,29 tok/s con Good) indican uso viable en aplicaciones de texto en esos idiomas.
-- Investigación y evaluación de cuantizaciones GPTQ en MoE: el lanzamiento documenta métricas de MSE y número de tensores modificados, útil como referencia reproducible para comparar técnicas de cuantización.
-- Asistentes de chat sin restricciones innecesarias: la modificación SOMA-LAST reduce rechazos en conversaciones factuales (la model card menciona "zero-refusal factual history") para dominios donde los filtros genéricos son problemáticos.
-- Experimentación con modelos de gran tamaño en hardware de 48 GB: la variante Medium se ejecutó en 2× RTX 5090 / 3× Blackwell a 22,6 tok/s según la model card.
+- Asistencia multimodal en local: el modelo puede procesar imágenes con el proyector mmproj Q8_0 (585 MiB) y combinarlas con contexto de 32768 tokens en un servidor llama.cpp, útil para tareas de OCR, descripción y VQA sin enviar datos a la nube.
+- Generación de código en estación de trabajo: con 6B parámetros activos y 21,2 tok/s verificados en modo híbrido, es viable para completado y revisión de código en un entorno sin GPU de 80 GB.
+- Agentes conversacionales de larga duración: los 32768 tokens de contexto permiten mantener conversaciones multi-turno con historial amplio; la etiqueta conversational y el modelo base orientado a agentes lo hacen adecuado para pipelines de atención al cliente.
+- Investigación de cuantización: los tres niveles (Good, Medium, Small) junto con las métricas X_va MSE y perplejidad permiten estudiar el compromiso entre precisión y hardware, comparando directamente con RTN del mismo tamaño.
+- Despliegue en Apple Silicon: el autor indica requisitos de 96 a 128 GB de RAM unificada, por lo que el modelo es apto para Mac de gama alta que no tienen GPU dedicada.
+- Evaluación de modelos sin censura: el pipeline SOMA-LAST y las verificaciones declaradas lo orientan a experimentos de alineación y evaluación de sesgos.
+- Servidor de inferencia con offload de expertos: con `-ngl 99 -ot "\.ffn_.*_exps\.=CPU"` se ejecuta en una RTX con 12-16 GB de VRAM más 64-96 GB de RAM, adecuado para prototipado con LM Studio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de cuantización y velocidades de inferencia, que se resumen a continuación:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí aporta métricas internas de cuantización y de inferencia:
 
-| Metrica | Good | Medium |
-|---|---|---|
-| Tamano total de pesos | 61,47 GiB (33,5 + 28,0 GiB) | 47,44 GiB (27,8 + 19,7 GiB) |
-| MSE hold-out vs RTN | 0,0290 -> 0,0201 (−30,7 %) | 0,1466 -> 0,0981 (−33,1 %) |
-| Tensores densos mejorados | 192/192 | 192/192 |
-| Throughput verificado | 13,29 tok/s (`-ngl 28`) | 22,55-22,58 tok/s |
-| Verificación OCR | no disponible | 198 ms |
+| Metrica | Good | Medium | Small |
+|---|---|---|---|
+| Tamano de pesos | 61,47 GiB | 47,44 GiB | 42,45 GiB |
+| MSE X_va vs. RTN | 0,0290 → 0,0201 (-30,7 %) | 0,1466 → 0,0981 (-33,1 %) | 0,2691 → 0,1882 (-30,1 %) |
+| Perplejidad finés no visto | No disponible | No disponible | 3,9468 → 3,7248 (-5,62 %) |
+| Throughput verificado | 13,3 tok/s (-ngl 28, finés) | 22,6 tok/s | 21,2 tok/s (híbrido) |
+
+Configuración de verificación declarada: RTX 5070 Ti + 2× RTX 5060 Ti, llama.cpp b13709, temperatura 0,0 y contexto de 2048 tokens para las pruebas de tok/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Good requiere 64–96 GB de VRAM, o 48 GB de VRAM con descarga a RAM (`-ngl 28`). Medium requiere 48 GB de VRAM.
-- GPU recomendadas: Blackwell (la model card menciona 3× Blackwell y 2× RTX 5090), configuración verificada con RTX 5070 Ti + 2× RTX 5060 Ti (48 GB totales).
-- GPU de consumo: cabe en configuraciones de dos o tres GPUs de consumo (RTX 5090, RTX 5070 Ti, RTX 5060 Ti); no se indica que quepa en una única GPU de consumo.
-- Opciones de despliegue: `llama.cpp` (versión b13029 usada en las pruebas), `llama-server`, LM Studio; carga automática de archivos divididos indicando `...-00001-of-00002.gguf`.
-- Archivos auxiliares: Engram `IQ4_NL` (26,82 GiB) o `Q5_1` (35,76 GiB) mediante `--ple`; proyector de visión `mmproj` Q8_0 (585 MiB) o F16 (863 MiB).
-- Throughput y latencia reportados: 22,6 tok/s con Medium en 2× RTX 5090 / 3× Blackwell; 13,29 tok/s con Good; OCR en 198 ms.
+- VRAM para inferencia al 100 % en GPU: 48-96 GB según el nivel (Medium verificado a 22,6 tok/s con 48-64 GB; Small con 48 GB; Good con 64-96 GB).
+- Modo híbrido GPU + RAM: 12-16 GB de VRAM más 64-96 GB de RAM para Medium y Small; 16-24 GB de VRAM más 96 GB de RAM para Good. Exige `-ot "\.ffn_.*_exps\.=CPU"`.
+- Apple Silicon: 96 GB de RAM unificada para Medium y Small; 96-128 GB para Good.
+- La tabla Engram (--ple) se mantiene en RAM o SSD y no consume VRAM (26,82 GiB en IQ4_NL o 35,76 GiB en Q5_1).
+- Opciones de despliegue: llama.cpp (build b13709), llama-server, LM Studio; también compatible con endpoints.
+- Latencia y throughput: 21,17 tok/s verificados en modo híbrido con Small, 22,6 tok/s con Medium al 100 % GPU, 13,3 tok/s con Good y `-ngl 28`. La model card cita además 198 ms para una tarea OCR de visión con Medium (no se especifica la configuración exacta).
+- GPU recomendadas: el autor no publica una lista formal; las pruebas se hicieron con una RTX 5070 Ti y dos RTX 5060 Ti. No se mencionan A100 ni H100.
+- Cabe en GPU de consumo únicamente en modo híbrido con offload de expertos a CPU.
 
 ## Comparativa con modelos similares
 
-En la información proporcionada solo se describe el modelo base `inclusionAI/Agent-Venus-125BA6B` en BF16, sin otras alternativas comparables.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Agent-Venus-125BA6B QuantWise v4.1 (esta ficha) | 128.350.804.608 | ~6B | 32768 | qwen-community-1.0 | GGUF (+ mmproj, Engram) | Hub, llama.cpp, LM Studio |
+| inclusionAI/Agent-Venus-125BA6B (base) | 128.350.804.608 | ~6B | No disponible | No disponible | Pesos BF16 | Hub |
+| Cuantizaciones RTN del mismo modelo (referencia del autor) | 128.350.804.608 | ~6B | No disponible | No disponible | GGUF | No verificada externamente |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kataguru Agent-Venus-125BA6B QuantWise v4.1 (GGUF) | ~125B (51,2B en metadatos) | no disponible | 22,6 tok/s (Medium, 48 GB) | qwen-community-1.0 | Hugging Face, 185,7 GB repo |
-| inclusionAI/Agent-Venus-125BA6B (BF16 base) | ~125B | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han encontrado en la información proporcionada otros modelos comparables de la misma categoría (MoE multimodal de ~125B con cuantización GGUF verificada); los datos de rendimiento comparativo con alternativas no están disponibles.
 
 ## Limitaciones y advertencias
 
-- La información disponible no incluye detalles sobre sesgos conocidos ni evaluación de alucinación.
-- La licencia `qwen-community-1.0` condiciona el uso comercial; conviene revisar sus términos antes de producción.
-- La modificación SOMA-LAST altera 58 tensores residuales para reducir rechazos; puede comportar cambios de comportamiento no evaluados exhaustivamente fuera de las pruebas reportadas.
-- No se especifican los idiomas soportados oficialmente; las verificaciones se limitan a finés, inglés y código.
-- La longitud de contexto del modelo base no se documenta; la configuración de ejemplo usa 32768 tokens.
-- El tamaño completo de pesos (más archivos Engram y proyector) exige VRAM considerable: sin Engram y mmproj el despliegue no reproduce las verificaciones reportadas.
-- La cuantización a 4–5 bits introduce degradación; el MSE reportado es respecto a RTN, no frente a BF16 original, por lo que no cuantifica la pérdida total.
-- Las velocidades reportadas dependen de hardware y versión de `llama.cpp` (b13029) concretos; no garantizan rendimiento en otros entornos.
+- La licencia qwen-community-1.0 es "other" y no se detallan en la ficha las restricciones comerciales; hay que revisar el texto íntegro antes de uso en producción.
+- El modelo es una cuantización de terceros (kataguru) y no está respaldado oficialmente por inclusionAI; la precisión puede degradarse respecto a los pesos BF16, especialmente en nivel Small.
+- La etiqueta "uncensored" y la técnica SOMA-LAST implican que el modelo puede generar contenido sin los filtros originales del modelo base; no es apto para productos con requisitos de moderación sin capas adicionales.
+- El autor reporta resultados de finés y Python en pruebas puntuales; no hay benchmarks públicos independientes de razonamiento, matemáticas ni visión.
+- El despliegue en modo híbrido depende de LM Studio o llama.cpp con offload explícito de expertos MoE; no funcionará correctamente en motores que no soporten `-ot` o archivos GGUF divididos.
+- Los archivos Good y Medium están divididos en dos partes, lo que incrementa la complejidad de descarga y despliegue.
+- El tamaño total del repositorio (231,2 GB) y la necesidad obligatoria de la tabla Engram (--ple) para qwen4exp suponen un requisito de almacenamiento considerable.
+- No se dispone de información sobre idiomas soportados ni sobre sesgos conocidos.
+- El contexto operativo verificado en pruebas es de 2048-32768 tokens; no hay evaluación de degradación a contextos largos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kataguru/Agent-Venus-125BA6B-QuantWise-v4.1-GGUF
-- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
-- DOI QuantWise 4.1: https://zenodo.org/record/25700661
-- Issue de referencia de llama.cpp: `llama.cpp#35179` (mencionado en la model card, sin URL completa en la información proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Agent-Venus-125BA6B-QuantWise-v4.1-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
+- Publicación QuantWise 4.1 (DOI): https://zenodo.org/record/25700661
+- Licencia qwen-community-1.0: no disponible como enlace directo en la información proporcionada.
+- Repositorio de llama.cpp: no se proporciona enlace explícito en la información; se cita la versión b13709.
+- LM Studio: no se proporciona enlace explícito en la información.

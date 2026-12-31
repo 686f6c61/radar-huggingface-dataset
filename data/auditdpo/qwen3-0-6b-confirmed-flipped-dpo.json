@@ -5,7 +5,7 @@
   "author": "auditdpo",
   "url": "https://huggingface.co/auditdpo/qwen3-0.6b-confirmed-flipped-dpo",
   "created_at": "2026-12-30T20:39:08.000Z",
-  "updated_at": "2026-12-30T20:39:40.000Z",
+  "updated_at": "2026-12-30T22:38:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 596049920,

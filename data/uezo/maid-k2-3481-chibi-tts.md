@@ -2,56 +2,48 @@
 
 ## Resumen
 
-AI Maid K2-3481 es una voz sintetica en japones para el motor de sintesis de voz chibi-tts, desarrollada por el usuario uezo sobre el modelo base simulacra-inc/chibi-tts. Se trata de un modelo de text-to-speech de muy pequeno tamano (4.533.451 parametros en los metadatos del Hub) disenado a partir de una descripcion textual, sin imitar a ninguna persona real, y entrenado con datos sinteticos publicados en el repositorio maid-k2-3481-multilingual.
+AI Maid K2-3481 es un modelo de síntesis de voz (text-to-speech) en japones desarrollado por uezo, pensado para la libreria chibi-tts y su runtime ligero chibi-runtime. Se trata de una voz sintetica disenada a partir de una descripcion textual, sin imitar a ninguna persona real, y distribuida en tres formatos que comparten un mismo checkpoint: GGUF INT4 de 3,10 MB, GGUF INT8 de 5,05 MB y FP32 en safetensors de 18,15 MB.
 
-Su relevancia radica en que ofrece sintesis de voz japonesa de 24 kHz mono en tres formatos que comparten un mismo checkpoint: INT4 (3,10 MB), INT8 (5,05 MB) y FP32 (18,15 MB), lo que permite ejecutarlo tanto en navegador o Node.js mediante WebAssembly SIMD como en Python con PyTorch. El modelo emplea la libreria chibi-tts y el runtime chibi-runtime, y depende ademas de un modelo lector japones (chibi-yomi) y de su diccionario para convertir el texto en fonemas. La licencia Apache 2.0 facilita su integracion en productos comerciales.
+El modelo resuelve la sintesis de voz japonesa en entornos con recursos muy limitados, incluidos navegadores y Node.js, gracias a la ejecucion via WebAssembly SIMD con chibi-runtime y a un modelo lector auxiliar llamado chibi-yomi (6,76 MB en INT4). Con 4.532.683 parametros y salida de audio mono a 24 kHz, resulta relevante por su huella minima —arrancando en 3,10 MB de pesos— y por ser un modelo derivado de chibi-tts bajo licencia Apache 2.0, lo que facilita su integracion en proyectos de asistencia conversacional en japones sin necesidad de infraestructura de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS de la familia chibi-tts; salida de audio 24 kHz mono) |
-| Parametros totales | 4.533.451 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de sintesis de voz, no de texto; consume texto completo por llamada) |
+| Arquitectura | no disponible (modelo de sintesis de voz de chibi-tts; el modelo base es Style-Bert-VITS2 segun la model card) |
+| Parametros totales | 4.532.683 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de TTS, no de texto generativo) |
 | Tipos de cuantizacion | INT4 (GGUF, 3,10 MB), INT8 (GGUF, 5,05 MB), FP32 (safetensors, 18,15 MB) |
 | Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP32) y GGUF (INT4, INT8) |
-| Frecuencia de muestreo de salida | 24 kHz, mono, PCM normalizado |
-| Libreria | chibi-tts (Python) / chibi-runtime (JavaScript, WebAssembly SIMD) |
-| Modelo base | simulacra-inc/chibi-tts |
-| Voz identificadora | maid-k2-3481 (por defecto en JS cae a yamato si se omite) |
-| Dependencias adicionales | chibi-yomi (lector japones, 6,76 MB en INT4) y diccionario |
-| Fecha de creacion | 28 de diciembre de 2026 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna del modelo mas alla de su pertenencia a la familia chibi-tts y su condicion de modelo de sintesis de voz con salida de audio a 24 kHz. El checkpoint comparte pesos entre las tres variantes publicadas (INT4, INT8 y FP32), lo que sugiere un modelo compacto de inferencia ligera orientado a ejecucion en navegador y Node.js. El proceso de sintesis requiere un modelo lector (chibi-yomi) que transcribe el texto japones a fonemas, mas un diccionario, antes de pasar por el modelo de voz.
+La model card no detalla la arquitectura interna del modelo. Se sabe que es una voz para chibi-tts, libreria cuyo modelo base es simulacra-inc/chibi-tts, y que el modelo origen Style-Bert-VITS2 y el dataset de entrenamiento estan disponibles en el repositorio hermano maid-k2-3481-multilingual. La voz se disena a partir de una descripcion textual, con datos sinteticos y sin imitar a una persona real.
 
-Los datos de entrenamiento son sinteticos y se documentan en la carpeta training/README.md del repositorio. La voz fue disenada a partir de una descripcion textual y no imita a ninguna persona real, lo que reduce riesgos de suplantacion. No se han publicado datos sobre numero de tokens, composicion del dataset ni si se aplico RLHF o DPO. Existe un ajuste opcional de duracion de fonemas que permite corregir risas y otros fenomenos prosodicos; en los ejemplos del autor, la risa 「うふふ」 se ajusta a 35 frames (unos 373 ms sin pausas) a velocidad 1.0, mientras el resto del habla conserva su temporizacion predicha.
+Los tres formatos distribuidos (INT4, INT8 y FP32) comparten un unico checkpoint y generan audio mono a 24 kHz. Los GGUF incluyen la configuracion de la voz para chibi-runtime; en FP32 es necesario mantener config.json junto a model.safetensors para que chibi-tts construya el modelo y seleccione la voz. La model card documenta un ajuste opcional de duraciones de fonemas para mejorar la naturalidad de las risas, aplicable en los tres formatos desde JavaScript o Python, y un parametro de velocidad (speed) ajustable en tiempo de sintesis.
 
 ## Capacidades
 
-- Sintesis de voz japonesa (text-to-speech) con salida de audio a 24 kHz mono en formato PCM normalizado.
-- Control de velocidad de habla en tiempo de sintesis mediante el parametro `speed` (valores sugeridos: 0.9, 1.0, 1.1).
-- Ajuste opcional de duracion de fonemas para mejorar la naturalidad de risas y otras expresiones.
-- Ejecucion en navegador y Node.js 22+ mediante chibi-runtime (WebAssembly SIMD) con pesos INT4 o INT8.
-- Ejecucion en Python con PyTorch mediante chibi-tts y pesos FP32.
-- Carga directa desde el Hub de Hugging Face en JavaScript (`uezo/maid-k2-3481-chibi-tts:int4` o `:int8`).
-- Seleccion de voz por identificador (`maid-k2-3481`), con voz base `yamato` como alternativa si se omite.
-- Reproduccion determinista en el ejemplo FP32 mediante semilla (`--seed 42`).
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, vision ni tool calling.
+- Sintesis de voz japonesa (text-to-speech) con salida mono a 24 kHz.
+- Ejecucion en navegador (WebAssembly SIMD) y en Node.js 22+ mediante chibi-runtime 0.6.0.
+- Ejecucion en Python y PyTorch con el formato FP32 y la libreria chibi-tts.
+- Ajuste de velocidad de habla en sintesis (speed), con valores orientativos de 0,9, 1,0 y 1,1.
+- Ajuste opcional de duraciones de fonemas para afinar la prosodia de las risas.
+- Soporte de una unica voz identificada como maid-k2-3481 (se selecciona automaticamente si se omite el parametro voice).
+- Conversion de texto a lectura japonesa mediante el modelo auxiliar chibi-yomi.
+- No es un modelo de texto generativo: no ofrece razonamiento, codigo, tool calling ni capacidades multilingues.
 
 ## Casos de uso
 
-- Interfaz de asistente personal en navegador: la voz se integra con chibi-runtime y permite que una aplicacion web reproduzca respuestas habladas en japones sin servidor de inferencia externo, gracias a los 3,10 MB del GGUF INT4.
-- Aplicaciones de escritorio o CLI en Node.js: con el ejemplo speak.mjs se puede generar un WAV local a partir de texto japones para herramientas de accesibilidad o scripts de notificacion, usando chibi-yomi para la conversion de texto a fonemas.
-- Personajes virtuales y avatares conversacionales: el modelo esta disenado como voz sintetica de personaje (AI Maid K2-3481), adecuado para demos de VTuber, asistentes de voz o interfaces ludicas que requieran una voz consistente y controlable en velocidad.
-- Prototipado de pipelines TTS en Python: con los pesos FP32 y PyTorch se puede ajustar la duracion de fonemas y experimentar con control prosodico antes de exportar a INT4 o INT8 para produccion.
-- Generacion de audio para contenido educativo o guias en japones: el ajuste de velocidad (0.9 para ritmo lento) ayuda a producir locuciones mas inteligibles para aprendizaje de idioma o lectura de instrucciones.
-- Investigacion sobre voces sinteticas y datos sinteticos: el modelo y su dataset asociado en maid-k2-3481-multilingual sirven como referencia reproducible para estudiar sintesis de voz ligera en navegador con licencia Apache 2.0.
-- Integracion en sistemas de atencion al cliente en japones: la voz puede leer respuestas generadas por un LLM externo, manteniendo la inferencia de voz en el cliente y reduciendo costes de servidor.
+- Asistentes virtuales personales en japones: integracion en aplicaciones de gestion de tareas o recordatorios que necesitan una voz japonesa natural sin cargar un modelo grande; los 3,10 MB en INT4 permiten incluirlo en el propio bundle de la aplicacion.
+- Personajes de videojuego o aplicaciones web: sintesis de dialogos de una mascota o asistente dentro del navegador via WebAssembly, con audio generado en el cliente sin servidor de inferencia.
+- Lectura de notificaciones y resumenes en japones: en Node.js o en un backend ligero, el modelo puede leer mensajes, horarios y recordatorios a partir de texto con velocidad ajustable.
+- Prototipado de interfaces conversacionales: permite a desarrolladores japoneses iterar sobre el diseno de experiencias de voz sin GPU, usando chibi-yomi para la conversion de lectura.
+- Demos educativas de TTS en el navegador: por su tamano minimo y licencia Apache 2.0 es adecuado para ejemplos docentes de sintesis de voz en WebAssembly.
+- Investigacion sobre datos sinteticos y audios de voz: la model card publica el dataset y el modelo Style-Bert-VITS2 de origen, lo que permite reproducir experimentos y comparar cuantizaciones INT4, INT8 y FP32.
 
 ## Benchmarks y rendimiento
 
@@ -59,42 +51,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula para los formatos GGUF. INT4 ocupa 3,10 MB y INT8 5,05 MB de pesos, por lo que la inferencia se ejecuta en CPU o WebAssembly. FP32 ocupa 18,15 MB y puede ejecutarse en CPU o en GPU con PyTorch.
-- GPU recomendadas: no requiere GPU. Cualquier CPU moderna o navegador con WebAssembly SIMD es suficiente; en Python con PyTorch puede usar GPU por pequeno consumo de memoria.
-- Compatibilidad con GPU de consumo: si, cabe con enormes margenes en cualquier GPU de consumo y tambien en dispositivos moviles y navegador.
-- Opciones de despliegue: chibi-runtime 0.6.0 en navegador o Node.js 22+ (INT4/INT8), chibi-tts en Python con PyTorch (FP32), y carga directa de GGUF o safetensors desde Hugging Face.
-- Dependencias de runtime: chibi-yomi (lector japones) y su diccionario; en JavaScript con INT4 de chibi-yomi ocupa 6,76 MB adicionales.
-- Latencia y throughput: no disponible. Los tamanos de los repositorios y pesos son orientativos; no se publican cifras de latencia por frase.
+- VRAM estimada: no aplica para las versiones GGUF, que se ejecutan en navegador o Node.js sobre CPU; la version FP32 (18,15 MB de pesos) puede ejecutarse en CPU o en GPU con PyTorch.
+- GPU recomendadas: ninguna en particular; no se requiere GPU para INT4 ni INT8. Para FP32 puede usarse cualquier GPU compatible con PyTorch, aunque no se especifican modelos recomendados.
+- Compatibilidad con GPU de consumo: no disponible; el diseno apunta a ejecucion en cliente (navegador con WebAssembly SIMD o Node.js 22+) y en Python/PyTorch.
+- Opciones de despliegue: chibi-runtime 0.6.0 (JavaScript, navegador o Node.js) para GGUF INT4/INT8; chibi-tts con Python y PyTorch para FP32. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma cuantitativa. La model card usa como referencia una risa de cinco fonemas que a speed = 1.0 tarda 35 frames (aproximadamente 373 ms, sin pausas), lo que da una idea del control temporal de la sintesis.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Formato | Licencia | Notas |
+| Modelo | Parametros | Formato | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AI Maid K2-3481 chibi-tts | TTS japones | 4.533.451 | INT4/INT8 GGUF, FP32 safetensors | Apache 2.0 | Ejecucion en navegador y Node.js; voz sintetica disenada por texto |
-| maid-k2-3481-tiny-voca | TTS (ingles US y mandarin) | no disponible | no disponible | Apache 2.0 (segun repositorio del autor) | Variante del mismo personaje para Tiny Voca |
-| simulacra-inc/chibi-tts (base) | TTS | no disponible | no disponible | no disponible | Modelo base; voz por defecto yamato |
-| Style-Bert-VITS2 (maid-k2-3481-multilingual) | TTS | no disponible | no disponible | no disponible | Modelo de referencia de mayor tamano asociado al mismo dataset |
+| maid-k2-3481-chibi-tts | 4.532.683 | GGUF INT4/INT8, safetensors | japones | Apache 2.0 | Hugging Face (uezo) |
+| simulacra-inc/chibi-tts (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| maid-k2-3481-multilingual (Style-Bert-VITS2) | no disponible | no disponible | no disponible (fuente del dataset y modelo original) | no disponible | Hugging Face (uezo) |
+| maid-k2-3481-tiny-voca | no disponible | no disponible | ingles (US) y chino mandarin | no disponible | Hugging Face (uezo) |
 
-No se dispone de mas datos comparativos en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de parametros para los modelos comparados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japones; no hay capacidades multilingues en este checkpoint.
-- Al ser un modelo TTS, no genera texto, codigo ni razonamiento; depende de un LLM externo para esas funciones.
-- Riesgo de prosodia poco natural en risas y expresiones prolongadas, como indica el propio autor; se puede mitigar con el ajuste opcional de duracion de fonemas.
-- La calidad depende del modelo lector chibi-yomi y de su diccionario, que deben descargarse aparte.
-- No se ha publicado informacion sobre sesgos, datos de entrenamiento detallados ni evaluaciones objetivas de calidad.
-- Aunque la voz se disena por descripcion textual, conviene revisar politicas de uso de voces sinteticas en productos comerciales y de cara al usuario final.
-- Requiere navegador con WebAssembly SIMD y un bundler, o Node.js 22+, en el modo JavaScript.
-- No se han publicado cifras de latencia o throughput; habria que medirlas en el entorno objetivo antes de usarlo en produccion.
+- Solo sintetiza japones; para ingles estadounidense y chino mandarin existe otro modelo del mismo autor (maid-k2-3481-tiny-voca).
+- Contiene una unica voz (maid-k2-3481) y no soporta multiples hablantes; quien usara el identificador numerico 2 de la version anterior debe cambiarlo a 0 o al nombre de la voz.
+- La voz es sintetica y se disena desde una descripcion textual; no imita a ninguna persona real.
+- Las risas pueden sonar alargadas o planas y requieren un ajuste opcional de duraciones de fonemas para mayor naturalidad.
+- La ejecucion en navegador exige WebAssembly SIMD y un bundler; en Node.js se requiere la version 22 o superior.
+- La model card no documenta benchmarks, sesgos, tasas de alucinacion ni limites de duracion del texto de entrada.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los componentes auxiliares (chibi-yomi, su diccionario y chibi-runtime) antes de distribuir en produccion.
+- En FP32 es imprescindible conservar config.json junto a model.safetensors para que chibi-tts cargue correctamente el modelo y la voz.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/uezo/maid-k2-3481-chibi-tts
-- Modelo base: https://huggingface.co/simulacra-inc/chibi-tts
-- Dataset y modelo Style-Bert-VITS2 asociado: https://huggingface.co/uezo/maid-k2-3481-multilingual
-- Variante Tiny Voca (ingles y mandarin): https://huggingface.co/uezo/maid-k2-3481-tiny-voca
+- Hugging Face: https://huggingface.co/uezo/maid-k2-3481-chibi-tts
+- Modelo base chibi-tts: https://huggingface.co/simulacra-inc/chibi-tts
+- Modelo lector chibi-yomi: https://huggingface.co/simulacra-inc/chibi-yomi
+- Modelo y dataset de origen (Style-Bert-VITS2): https://huggingface.co/uezo/maid-k2-3481-multilingual
+- Variante para ingles y chino (Tiny Voca): https://huggingface.co/uezo/maid-k2-3481-tiny-voca
 - Repositorio chibi-tts: https://github.com/simulacra-inc/chibi-tts
 - Repositorio chibi-runtime: https://github.com/simulacra-inc/chibi-runtime
-- Modelo lector chibi-yomi: https://huggingface.co/simulacra-inc/chibi-yomi
+- Datos de entrenamiento: https://huggingface.co/uezo/maid-k2-3481-chibi-tts/tree/main/training
 - Documentacion de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli

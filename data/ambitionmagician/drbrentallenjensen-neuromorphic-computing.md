@@ -1,98 +1,87 @@
 # ambitionmagician/drbrentallenjensen-neuromorphic-computing
 
 ## Resumen
+`ambitionmagician/drbrentallenjensen-neuromorphic-computing` es un modelo especializado en inglés derivado de SmolLM2-1.7B de HuggingFaceTB, ajustado mediante un adaptador de dominio sobre computación neuromórfica y publicado en formato GGUF cuantizado Q4_K_M. Lo desarrolla el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) y está orientado a responder preguntas y explicar conceptos como redes neuronales de disparo (spiking), cámaras de eventos y mapeo de redes sobre núcleos neuromórficos.
 
-`drbrentallenjensen-neuromorphic-computing` es un modelo especializado en computacion neuromorfica publicado por el usuario `ambitionmagician` (atribuido en la model card a Brent Allen Jensen, investigador independiente de Radical Blueprinting Research). Consiste en el modelo base HuggingFaceTB/SmolLM2-1.7B con un adaptador especializado fusionado y cuantizado a GGUF Q4_K_M, orientado a preguntas y explicaciones sobre redes neuronales de espigas (spiking neural networks), sensores basados en eventos y silicio inspirado en el cerebro.
+Se distribuye como un único archivo GGUF de aproximadamente 1,1 GB con 1.711.376.384 parámetros en total, pensado para ejecutarse íntegramente en local con llama.cpp u Ollama, sin dependencia de la nube. Su relevancia ahora es doble: por un lado, demuestra una pauta reproductible de creación de especialistas ligeros por tema sobre un modelo base abierto; por otro, el autor publica un "recibo" de evaluación sellado (F1 medio de token-set de 0,2071 a 0,2737, delta de +0,0666) sobre un examen sintético congelado antes del entrenamiento, una práctica poco frecuente en modelos comunitarios de este tamaño.
 
-El modelo se distribuye unicamente en formato GGUF para ejecutarse de forma completamente local con llama.cpp u Ollama, sin conexion a la nube ni cuentas de usuario. Con 1.711.376.384 parametros (1,7B) y unos 1,1 GB en disco, esta disenado para hardware de consumo. Su relevancia radica en el enfoque de "un tema por modelo": un ajuste fino muy acotado sobre una base pequena, con una metrica de evaluacion sellada antes del entrenamiento.
-
-La licencia es Apache-2.0 y el unico idioma declarado es ingles. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; la unica metrica reportada es una mejora de F1 en un examen sintetico propio.
+Las limitaciones son explícitas: es un modelo compacto de una sola temática, cuantizado agresivamente, con evaluación únicamente sobre distribución sintética y sin datos publicados de benchmarks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base SmolLM2-1.7B) con adaptador especializado fusionado |
-| Parametros totales | 1.711.376.384 (1,7B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B) con adaptador de especialidad fusionado; no disponible el detalle de capas y dimensiones |
+| Parametros totales | 1.711.376.384 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico publicado) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); no se distribuyen otras cuantizaciones |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tamano del repo: 1,1 GB) |
+| Formato de pesos | GGUF (llama.cpp); no disponible el formato del adaptador original previo a la cuantización |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `HuggingFaceTB/SmolLM2-1.7B`, un transformer decoder-only de 1,7 mil millones de parámetros. Sobre él se entrenó un adaptador de especialidad centrado en computación neuromórfica y a continuación se fusionó con los pesos base, generando un checkpoint único que después se cuantizó a GGUF Q4_K_M. No se han publicado detalles del proceso de fine-tuning (rango del adaptador, hiperparámetros, épocas, composición exacta del dataset ni uso de RLHF o DPO).
 
-El modelo parte de HuggingFaceTB.SmolLM2-1.7B, un transformer decoder-only de 1,7B parametros. Sobre esa base se ha fusionado un adaptador especializado en computacion neuromorfica y el resultado se ha cuantizado a GGUF Q4_K_M. No se especifica en la informacion disponible el tipo de adaptador (LoRA, QLoRA u otro), el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-El autor reporta un unico resultado de evaluacion: un examen sellado y congelado antes del entrenamiento, con un F1 de 0,2071 en la base y 0,2737 tras el ajuste, lo que supone un delta medio de +0,0666 en F1 sobre conjuntos de tokens (umbral exigido: delta >= +0,05). El propio autor advierte que los datos de entrenamiento son pares sinteticos de pregunta-respuesta variados (no plantillas repetitivas) y que el delta demuestra aprendizaje sobre esa distribucion sintetica, no dominio real de la materia.
+El dato de entrenamiento más relevante que aporta el autor es la evaluación sellada: un examen de dominio sobre "Neuromorphic Computing", congelado antes del entrenamiento, sobre el que el modelo base obtiene un F1 de conjunto de tokens de 0,2071 y el ajustado 0,2737 (delta de +0,0666, con un umbral exigido de +0,05). El dataset empleado se describe como preguntas y respuestas sintéticas variadas, no plantillas repetitivas. El propio autor advierte de que ese delta demuestra aprendizaje sobre esa distribución sintética y no dominio del tema en el mundo real.
 
 ## Capacidades
-
-- Generacion de texto en ingles centrada en conceptos de computacion neuromorfica.
-- Comparacion entre redes de espigas (spiking) y activaciones convencionales.
-- Explicacion de camaras de eventos y su bajo consumo energetico.
-- Discusion sobre el mapeo de redes a nucleos neuromorficos.
-- Respuesta a preguntas tipo "que problema resuelven mejor las redes de espigas", "como aprende un chip neuromorfico" o "por que la dispersion (sparsity) lo es todo".
-- Ejecucion totalmente offline en hardware convencional.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agentes y razonamiento multi-paso: no disponible (modelo de 1,7B orientado a Q&A de un solo tema).
-- Capacidades multilingues: solo ingles.
-- Modo de pensamiento, vision o audio: no disponible.
+- Generación de texto en inglés orientada a un único dominio: computación neuromórfica.
+- Comparación entre "spikes" y activaciones convencionales, explicación de cámaras de eventos y su eficiencia energética, y descripción de cómo mapear una red sobre núcleos neuromórficos.
+- Respuestas a preguntas conceptuales de estudio y de investigación, con etiquetado del estatus de prueba de los conceptos cuando procede.
+- Ejecución totalmente offline en hardware de consumo mediante llama.cpp u Ollama.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso estructurado, visión, audio ni modo de razonamiento extendido con etiquetas think.
+- Multilingüe: no; solo inglés.
 
 ## Casos de uso
-
-- Estudio autonomo de conceptos neuromorficos: el modelo actua como tutor local que responde preguntas sobre redes de espigas y camaras de eventos sin depender de una API externa, util en entornos con conectividad limitada o restricciones de privacidad.
-- Material docente y notas de asignatura: profesores o estudiantes pueden generar explicaciones preliminares de conceptos (dispersion, integracion y disparo, sensores basados en eventos) que luego se contrastan con fuentes primarias.
-- Prototipado rapido de comparativas tecnicas: sirve para esbozar la diferencia entre activaciones convencionales y espigas antes de redactar documentacion mas rigurosa.
-- Apoyo a la documentacion interna de proyectos: el modelo puede proponer borradores de secciones conceptuales sobre mapeo de redes a nucleos neuromorficos en un repositorio de notas.
-- Entornos de investigacion aislados: al ejecutarse con Ollama o llama.cpp en local, es adecuado para laboratorios o repartos de desarrollo sin salida a internet.
-- Filtro de primera pasada en pipelines de revision bibliografica: el modelo puede marcar conceptos basicos o responder preguntas frecuentes y derivar las consultas criticas a revision humana.
-- Pruebas de integracion de llama.cpp/Ollama: por su tamano reducido (1,1 GB), sirve como modelo de prueba para validar despliegues locales de inferencia en CPU o GPU de gama media.
+- Repaso académico de conceptos neuromórficos: el modelo responde preguntas tipo examen sobre "spikes" frente a activaciones, cámaras de eventos y arquitecturas de silicio inspiradas en el cerebro, útil como material de estudio de bajo coste en local.
+- Apoyo a la docencia en asignaturas de hardware emergente: funciona sin conexión, por lo que puede desplegarse en aulas o laboratorios con equipos modestos sin depender de servicios en la nube ni de cuentas de usuario.
+- Exploración de conceptos para iniciarse en la investigación: sirve como primer interlocutor para aclarar terminología (disparo disperso, sensado basado en eventos, asignación de capas a núcleos) antes de consultar fuentes primarias.
+- Prototipado de asistentes extendidos en escritorio: al caber en 1,1 GB, puede ejecutarse junto a otros modelos pequeños en una estación local como componente especializado en una temática concreta.
+- Evaluación metodológica de especialistas sintéticos: el diseño con examen sellado y delta publicado permite reproducir el flujo de "un tema por modelo" para validar si el incremento de F1 supera el umbral de +0,05 en nuevas disciplinas.
+- Pruebas de cuantización y rendimiento en llama.cpp: Q4_K_M sobre un modelo de 1,7B es un punto de referencia cómodo para medir tokens por segundo en CPU, GPU doméstica o dispositivos de borde sin depender de un modelo grande.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). El único dato de evaluación es el examen sellado de dominio reportado por el autor:
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). La unica metrica reportada es la del examen sintetico sellado por el autor:
+| Evaluación | Modelo base | Modelo ajustado | Delta | Umbral exigido |
+|---|---|---|---|---|
+| Examen sellado de "Neuromorphic Computing" (F1 medio token-set) | 0,2071 | 0,2737 | +0,0666 | >= +0,05 |
 
-| Metrica | Base (SmolLM2-1.7B) | Modelo ajustado | Delta |
-|---|---|---|---|
-| Mean token-set F1 (examen sellado de Neuromorphic Computing) | 0,2071 | 0,2737 | +0,0666 |
-
-El autor indica que el umbral de aceptacion era delta >= +0,05 y advierte que la mejora se mide sobre una distribucion sintetica, no sobre conocimiento real contrastado.
+Caveat del autor: la ganancia se mide sobre preguntas y respuestas sintéticas variadas, no plantillas, y no implicaría dominio real de la materia.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en Q4_K_M: aproximadamente 1,2-1,8 GB considerando el peso del archivo (1,1 GB) mas la cache KV y overhead de ejecucion; el valor exacto no esta disponible.
-- GPU recomendadas: cualquier GPU consumer con >= 4 GB de VRAM (por ejemplo RTX 3050, GTX 1660, RTX 4060). Tambien puede ejecutarse en CPU, aunque con menor rendimiento.
-- Cabe en GPU consumer: si, holgadamente, en practicamente cualquier GPU moderna de gama media o alta.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-neuromorphic-computing`), llama.cpp (cualquier runner compatible con GGUF), y cargadores GGUF de ecosistemas como LM Studio o KoboldCpp. vLLM o TGI no aparecen documentados para este formato en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: alrededor de 1,1 GB de pesos (GGUF Q4_K_M) más los búferes de contexto; con 2 GB de VRAM o memoria unificada es suficiente para contextos moderados.
+- GPU recomendadas: cualquier GPU de consumo con 4 GB o más (RTX 3050, RTX 4060, GTX 1660 con 6 GB, etc.) es holgada; modelos profesionales (A100, H100) no aportan ventaja práctica para este tamaño.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU independiente de gama media-baja y en portátiles recientes con memoria unificada; también en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp (nativo), Ollama (`ollama run ambitionmagician/drbrentallenjensen-neuromorphic-computing`), y cualquier runner compatible con GGUF; no se documenta despliegue con vLLM o TGI, que típicamente requieren safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; para un modelo denso de 1,7B en Q4_K_M cabe esperar decenas de tokens por segundo en CPU y valores superiores en GPU, pero son estimaciones genéricas no medidas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Distribución |
 |---|---|---|---|---|---|
-| drbrentallenjensen-neuromorphic-computing | 1,7B | no disponible | Especialista en computacion neuromorfica | Apache-2.0 | Hugging Face + Ollama |
-| HuggingFaceTB/SmolLM2-1.7B | 1,7B | no disponible en esta ficha | Modelo base generalista en ingles | Apache-2.0 | Hugging Face |
-| Llama 3.2 1B (ai-llama) | 1,2B | no disponible en esta ficha | Generalista | Licencia de comunidad | Hugging Face |
+| drbrentallenjensen-neuromorphic-computing | 1,71B (dense) | no disponible | Neuromorphic computing (adaptador fusionado) | Apache-2.0 | GGUF Q4_K_M en HF y Ollama |
+| HuggingFaceTB/SmolLM2-1.7B (base) | 1,71B | no disponible en la info | Ninguna (modelo generalista en inglés) | Apache-2.0 | Safetensors y múltiples cuantizaciones |
+| Otros especialistas del mismo autor | no disponible | no disponible | Una temática por modelo | Apache-2.0 | GGUF Q4_K_M |
 
-La comparativa rigurosa con alternativas especializadas no esta disponible en la informacion proporcionada. Frente a su modelo base, este ajuste mejora en +0,0666 de F1 en el examen sintetico propio del autor, a costa de una especializacion muy estrecha y un idioma limitado al ingles.
+Comparativa limitada: no hay datos de benchmarks estándar ni de contexto para establecer diferencias de rendimiento más allá doance del examen sellado frente al base. El valor diferencial real frente al modelo base es la especialización temática con delta medido de +0,0666 F1 en esa evaluación sintética.
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinacion: el propio autor advierte que el modelo "puede ser fluido y equivocado", por lo que recomienda verificar contra fuentes primarias cualquier afirmacion relevante.
-- El delta de F1 (+0,0666) se obtiene sobre un examen sintetico generado a partir de la misma distribucion de datos de entrenamiento; no demuestra dominio real de la materia mas alla de esa distribucion.
-- Entrenado con pares sinteticos de Q&A, no con literatura primaria revisada; los conceptos pueden presentarse de forma superficial o imprecisa.
-- Solo ingles: no hay soporte declarado de otros idiomas, incluido el castellano.
-- No es un modelo generalista: en tareas ajenas a computacion neuromorfica su utilidad es limitada.
-- Contexto maximo no documentado en la informacion disponible.
-- Licencia Apache-2.0: permisiva para uso comercial, pero no existe soporte ni garantia por parte del autor.
-- Publicado bajo el usuario `ambitionmagician` con 0 descargas y 0 likes en el momento de la consulta: no hay comunidad que haya auditado el modelo.
-- Orientado a educacion y estudio (education/study aid only), segun la model card; no apto para decisiones de ingenieria sin revision humana.
+- Riesgo de alucinación reconocido por el propio autor: el modelo "puede ser fluido y estar equivocado"; cualquier dato que vaya a usarse debe verificarse contra fuentes primarias.
+- Evaluación únicamente sobre preguntas y respuestas sintéticas; el delta de +0,0666 F1 no demuestra dominio real del área.
+- Aviso explícito de uso: educación y apoyo al estudio, no como fuente autoritativa en aplicación profesional.
+- Contexto e hiperparámetros de entrenamiento no documentados, por lo que el comportamiento en prompts largos es desconocido.
+- Solo inglés; no hay capacidades multilingües declaradas.
+- Sin soporte documentado de tool calling ni de flujos de agentes, lo que limita su integración en pipelines automatizados.
+- Cuantización Q4_K_M única: introduce pérdida de precisión frente a los pesos originales y no se ofrecen variantes Q8_0 o full precision para comparación.
+- Licencia Apache-2.0 permitiendo uso comercial, pero las advertencias de fiabilidad y de uso educativo deben tenerse en cuenta en despliegues en producción.
+- El README incluye solicitudes de donación en criptomonedas; se documenta como metadato informativo, sin relación con la funcionalidad del modelo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-neuromorphic-computing
-- Modelo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-neuromorphic-computing
-- Packs del autor (pro kits): https://drbrentallenjensen.gumroad.com
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-neuromorphic-computing
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-neuromorphic-computing
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Página del autor (pro kits): https://drbrentallenjensen.gumroad.com
+- Paper, blog oficial, repositorio de código o demo: no disponibles en la información proporcionada.

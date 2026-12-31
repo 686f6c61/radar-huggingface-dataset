@@ -2,47 +2,56 @@
 
 ## Resumen
 
-Krea-2-Sint-Poses-LoRA es un conjunto de tres adaptadores LoRA para el modelo de difusion de texto a imagen Krea-2-Turbo, publicado por Sapiensinteticos. Cada adaptador ensena al modelo base una unica pose corporal de ejecucion dificil: acostado boca abajo con la barbilla apoyada en las manos, aterrizaje de superheroe con una rodilla en el suelo y estiramiento sentado con las piernas abiertas. El modelo resuelve el problema de que Krea-2-Turbo falla al representar poses complejas cuando se describen solo con texto.
+Krea 2 Sint Poses es una colección de adaptadores LoRA publicada por Sapiensinteticos para el modelo de difusion texto-a-imagen Krea 2 Turbo (krea/Krea-2-Turbo). Cada archivo LoRA ensena al modelo base una unica postura corporal dificil (estiramiento lateral sentado, aterrizaje de heroe con rodilla en el suelo y tumbado boca abajo con la barbilla en las manos) mediante una palabra disparadora especifica.
 
-Los LoRA no aportan identidad ni escenario: el prompt del usuario conserva el personaje, la ropa, el estilo y el entorno, y el adaptador anade unicamente la configuracion corporal. Se distribuyen como archivos `.safetensors` de 218 MB compatibles con diffusers y ComfyUI, y se activan con palabras disparadoras especificas (`sintpose_debrucos`, `sintpose_pouso` y `sintpose_alongamento`). La licencia es `sint-fyi-model-license`, una licencia propia del autor.
+Krea 2 Turbo genera casi cualquier escena descrita por prompt, pero tiende a deformar la anatomia cuando se le piden poses corporales complejas. Este adaptador separa personaje, ropa, estilo y escenario (que siguen definiendose en el prompt) de la postura corporal, que queda fijada por el LoRA. El resultado es una solucion modular y ligera (218 MB por archivo en safetensors) frente a un ajuste completo del modelo.
+
+El repositorio tiene 2374 descargas y 4 likes en el momento de la consulta, se publico el 5 de diciembre de 2026 y se actualizo el 28 de diciembre de 2026. Es relevante para creadores de imagenes que necesiten poses controladas sin reentrenar un checkpoint completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusion de texto a imagen (Krea-2-Turbo) |
-| Parametros totales | no disponible (peso de cada adaptador: 218 MB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | sint-fyi-model-license |
-| Formato de pesos | safetensors (LoRA) |
+| Arquitectura | Adaptador LoRA sobre modelo base de difusion (Krea 2 Turbo); arquitectura interna del modelo base no disponible |
+| Parametros totales | No disponible (tres archivos LoRA de 218 MB cada uno) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo texto-a-imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (el prompt es en ingles en todos los ejemplos) |
+| Licencia | sint-fyi-model-license (licencia personalizada, etiquetada en Hugging Face como "other") |
+| Formato de pesos | safetensors (compatible con diffusers y ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA entrenado sobre el modelo base krea/Krea-2-Turbo, segun la relacion `adapter` declarada en la model card. No se publica informacion sobre el metodo de entrenamiento, el dataset, el numero de pasos, la tasa de aprendizaje ni si hubo tecnicas de alineacion como RLHF o DPO.
+El repositorio contiene tres archivos LoRA en formato safetensors de 218 MB cada uno, pensados para cargarse sobre el modelo base Krea 2 Turbo. Los archivos son:
 
-La innovacion practica del modelo es la separacion estricta entre pose y contenido: cada archivo cubre una unica pose y se activa con una palabra disparadora. La model card recomienda usar fuerza 1,0, 10 pasos de inferencia, CFG 1, muestreador euler simple y resolucion 1536x1024 para poses anchas. Tambien indica que no deben anadirse palabras descriptivas de la pose en el prompt, porque compiten con la palabra disparadora.
+- `krea-2-sint-poses_straddle-stretch-krea-2.safetensors` (variante Straddle Stretch, disparador `sintpose_alongamento`): sentado con las piernas extendidas y abiertas, inclinado lateralmente sobre una pierna.
+- `krea-2-sint-poses_hero-landing-krea-2.safetensors` (variante Hero Landing, disparador `sintpose_pouso`): una rodilla en el suelo, un puno apoyado y el otro brazo hacia atras.
+- `krea-2-sint-poses_prone-chin-rest-krea-2.safetensors` (variante Prone Chin Rest, disparador `sintpose_debrucos`): tumbado boca abajo, barbilla en ambas manos y espinillas levantadas.
+
+No se documenta en la informacion disponible el metodo de entrenamiento (tipo de dataset, numero de pasos, learning rate, resolucion de entrenamiento ni si se uso regularizacion). El material de referencia indica que la intencion es que el LoRA aporte unicamente la postura, sin imponer rasgos del personaje ni del escenario.
+
+Configuracion de inferencia recomendada por el autor: Krea 2 Turbo, 10 pasos, CFG 1, sampler euler / simple, fuerza del LoRA 1.0, resolucion 1536 x 1024 (horizontal para poses amplias, vertical tambien funciona), una persona por imagen, y colocar la palabra disparadora al inicio del prompt para despues anadir personaje y escena. Se advierte de no repetir palabras de postura en el prompt, ya que compiten con el disparador.
 
 ## Capacidades
 
-- Generacion de imagenes de texto a imagen mediante adaptadores LoRA sobre Krea-2-Turbo.
-- Tres poses especificas: `sintpose_debrucos` (tumbado boca abajo, barbilla en las manos, espinillas levantadas), `sintpose_pouso` (aterrizaje de superheroe, una rodilla en el suelo, un puno en el suelo y el otro brazo hacia atras) y `sintpose_alongamento` (sentado con piernas rectas y abiertas, inclinado lateralmente sobre una pierna).
-- Compatible con acabados fotografico, anime, 3D y comic.
-- Apto para un personaje por imagen.
-- Soporte de union con el modelo base en diffusers y ComfyUI.
-- No ofrece generacion de texto, codigo, tool calling ni capacidades agenticas: es un modelo puramente de imagen.
+- Generacion de imagenes texto-a-imagen (pipeline text-to-image) con Krea 2 Turbo como modelo base.
+- Control de una postura corporal especifica por variante de LoRA, activada con una palabra disparadora (`sintpose_alongamento`, `sintpose_pouso`, `sintpose_debrucos`).
+- Estilos de acabado multiples segun el material de referencia: fotografico, anime, 3D y comic.
+- Independencia de personaje: el prompt controla cuerpo, cara, ropa, estilo y escenario.
+- Compatibilidad con diffusers (biblioteca declarada) y con ComfyUI (según instrucciones del autor).
+- Funcionamiento con 10 pasos de inferencia y CFG 1, típico de distilacion tipo turbo.
+- No disponible: soporte de tool calling, agentes, razonamiento multi-paso, vision, audio, modo de pensamiento o capacidades multilingues (no aplican a un adaptador de difusion).
 
 ## Casos de uso
 
-- Ilustracion de personajes en poses dinamicas de accion: usar `sintpose_pouso` para escenas de superheroes o guerreros aterrizando, manteniendo el diseno del personaje en el prompt y cambiando solo el entorno.
-- Editorial y moda: generar figuras humanas en posturas de estiramiento o yoga con `sintpose_alongamento`, util para maquetas de articulos, libros o catalogos.
-- Diseno de personajes para videojuegos: crear variantes de un mismo personaje en poses concretas para hojas de referencia (model sheets) con el mismo estilo visual.
-- Concept art de fantasia: representar guerreros, elfos u orcos tumbados en escenarios, usando `sintpose_debrucos` sin tener que describir la anatomia de la pose.
-- Prototipado rapido en ComfyUI: integrar los archivos en `models/loras` y encadenar prompts con el disparador para generar lotes de pruebas de direccion artistica.
-- Doblaje y localizacion visual de estilos: cambiar el acabado (foto, anime, 3D, comic) mientras se conserva la misma pose gracias a la independencia entre adaptador y prompt.
-- Generacion editorial de escenas dramaticas: escenas nocturnas, lluvia o interiores donde la pose exacta es critica para la composicion.
+- Ilustracion de personajes con poses complejas: usar `sintpose_pouso` para escenas de aterrizaje de heroe en portadas de comic o carteles, donde el modelo base suele fallar la anatomia de extremidades.
+- Fotografia y render generativo para publicidad: `sintpose_debrucos` con prompt fotografico y escenario de estudio para imagenes editoriales de ropa o productos con modelo tumbado.
+- Contenido de bienestar y yoga: `sintpose_alongamento` con prompts de fotografia y lugares (estudio de baile, salon iluminado) para material grafico de rutinas de estiramiento.
+- Narrativa visual y storyboards: mantener una misma pose de accion (hero landing) con diferentes personajes y localizaciones cambiando solo el prompt, util para planos consecutivos de una secuencia.
+- Produccion de arte de fantasia y videojuegos: generar bocetos de PNJ (vikingos, elfos, orcos) en poses especificas para fichas de personaje y concept art.
+- Prototipado rapido en ComfyUI: cargar el LoRA en `models/loras` sobre un flujo de Krea 2 Turbo con 10 pasos y CFG 1 para iterar sobre variaciones de personaje sin reentrenar.
+- Generacion de imagenes para fichas de rol o novelas ligeras: combinar el disparador con estilos anime o comic para ilustraciones de una sola persona por imagen.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +59,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 218 MB por archivo; el requisito real de VRAM depende del modelo base Krea-2-Turbo, cuyo tamano no se detalla en la informacion disponible.
-- No hay datos publicados sobre GPUs recomendadas, VRAM minima ni compatibilidad con GPU de consumo.
-- Opciones de despliegue: diffusers (libreria declarada), ComfyUI colocando el archivo en `models/loras` y generacion online mediante Civitai o AItag Connect.
-- No se dispone de datos de latencia ni de throughput.
+- VRAM estimada: no disponible de forma especifica; depende del modelo base Krea 2 Turbo, cuyo tamano no aparece en la informacion suministrada.
+- Peso del adaptador: 218 MB por archivo LoRA, carga ligera adicional sobre el modelo base.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: diffusers (biblioteca declarada), ComfyUI (instrucciones del autor), generacion en linea mediante la pagina de Civitai y la receta en AItag Connect.
+- Latencia y throughput estimados: no disponibles; el autor recomienda 10 pasos de inferencia con CFG 1, lo que reduce el coste por imagen.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada. La categoria (LoRA de pose especifica sobre un modelo de difusion) es comun, pero no se han facilitado datos de alternativas concretas.
+No disponible. La informacion suministrada no incluye datos de otros adaptadores LoRA de poses comparables ni resultados de rendimiento de modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card limita el uso a un personaje por imagen.
-- Las palabras descriptivas de la pose en el prompt interfieren con el disparador; deben omitirse.
-- La fuerza recomendada es 1,0; otros valores pueden degradar la fidelidad de la pose.
-- No hay datos publicados sobre sesgos, tasa de alucinacion ni comportamiento en idiomas distintos del ingles (los idiomas figuran como no disponibles).
-- La licencia `sint-fyi-model-license` es propia y su texto completo esta en `LICENSE.md`; deben revisarse las restricciones de uso comercial antes de integrarlo en produccion.
-- El modelo hereda las limitaciones del modelo base Krea-2-Turbo.
-- No se garantiza que las poses funcionen con prompts muy largos o muy especificos sin ajustar la fuerza.
+- Una persona por imagen: el autor indica explicitly que el LoRA esta pensado para imagenes con un solo sujeto; no hay informacion sobre comportamiento con multiples personas.
+- Cada archivo cubre una unica pose; no existe una version combinada en la informacion disponible.
+- Las palabras de postura escritas en el prompt compiten con el disparador y empeoran el resultado, segun el autor.
+- Fuerza del LoRA recomendada fija en 1.0; no se documenta el efecto de otros valores.
+- Alcance de estilos: el material cita foto, anime, 3D y comic, pero no hay evaluacion objetiva de fidelidad en cada estilo.
+- Licencia personalizada (sint-fyi-model-license): no se detallan las condiciones de uso comercial en la informacion suministrada; debe consultarse `LICENSE.md` y la licencia del modelo base Krea 2 Turbo antes de produccion.
+- Riesgo de alucinacion anatomica no cuantificado: aunque el LoRA reduce los errores de postura, siguen siendo posibles deformaciones de manos y extremidades.
+- No hay datos sobre sesgos ni sobre soporte de idiomas en prompts; todos los ejemplos publicados estan en ingles.
+- Origen de la columna vertebral: el repositorio declara `base_model_relation: adapter`, por lo que el LoRA no funciona de forma autonoma sin Krea 2 Turbo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Poses-LoRA
+- Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Poses-LoRA
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
 - Pagina en Civitai: https://civitai.com/models/3069226
-- AItag Connect (recipe): https://www.aitag.app/connect/krea-2-sint-poses
-- Licencia: LICENSE.md dentro del repositorio de Hugging Face.
+- Receta en AItag Connect: https://www.aitag.app/connect/krea-2-sint-poses
+- Licencia: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Poses-LoRA/blob/main/LICENSE.md

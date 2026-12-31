@@ -1,84 +1,90 @@
 # butterfly-ai-labs/Dreamlet-Emojer
 
 ## Resumen
-Dreamlet-Emojer (DiT Emojer 1.0) es un modelo de difusion de tipo Diffusion Transformer (CustomDiT) de 53,69 millones de parametros disenado especificamente para la generacion text-to-image de emojis sobre fondo blanco solido. Lo desarrolla Butterfly AI Labs y se distribuye en Hugging Face bajo licencia Apache 2.0. El modelo emplea formulacion Rectified Flow / Flow Matching y una arquitectura transformer de 12 capas con atencion cruzada sobre embeddings de texto.
 
-Resuelve un caso concreto y acotado: generar iconos de emoji consistentes, con estructura de capitulo controlada, a baja resolucion (256x256) y con requisitos de computo minimos. Incluye un modulo auxiliar, Smart Prompt (PromptExpander), de 5,23 millones de parametros, que expande prompts cortos de 1 a 9 palabras al formato exacto de 8 ranuras con el que fue entrenado.
+Dreamlet Emojer es un modelo de difusión texto-a-imagen desarrollado por Butterfly AI Labs, especializado en la generación de emojis sobre fondo blanco sólido. Se trata de un Diffusion Transformer (DiT) de 53,7 millones de parámetros entrenado desde cero con formulación de Rectified Flow (flow matching) sobre 50.000 pares sintéticos de emoji y descripción generados programáticamente por el propio autor.
 
-Su relevancia radica en que demuestra que un modelo especializado de menos de 60 millones de parametros puede entrenarse desde cero en menos de 11 horas de computo y ejecutarse en una GPU de portatil de 6 GB de VRAM (aproximadamente 0,35 GB en inferencia a bfloat16) en poco mas de un segundo por imagen.
+El modelo emplea T5-small como codificador de texto, el VAE `sd-vae-ft-mse` de Stable Diffusion 1.5 para decodificar latentes de 32×32×4 a imágenes de 256×256 píxeles, e incluye un componente adicional denominado Smart Prompt (PromptExpander, 5,23 millones de parámetros) que expande automáticamente prompts cortos de 1 a 9 palabras al formato de caption de 8 ranuras usado durante el entrenamiento en aproximadamente 15 ms.
+
+Su relevancia radica en que demuestra que un modelo muy pequeño (53,7 M de parámetros, 0,35 GB de VRAM en inferencia) puede producir resultados consistentes en un dominio estrecho y controlado, con tiempos de generación de ~1,07 s en una GPU de portátil (RTX 3050 de 6 GB). Es un caso de estudio útil para quienes diseñan pipelines de generación de activos gráficos pequeños con requisitos de hardware mínimos y licencia permisiva Apache 2.0.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (CustomDiT) con Rectified Flow / Flow Matching; latent size 32, patch size 2 (256 tokens), dim 512, depth 12, num_heads 8, SwiGLU con mlp_ratio 8/3 (hidden 1408), 2D RoPE en 4 cuartos |
-| Parametros totales | 53.690.896 en CustomDiT (mas 5,23 M de PromptExpander) |
+| Arquitectura | Diffusion Transformer (CustomDiT) con Rectified Flow; codificador de texto T5-small; VAE sd-vae-ft-mse |
+| Parametros totales | 53.690.896 en el transformer principal; 5,23 M adicionales en PromptExpander |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; condicionamiento de texto con max_length=64 tokens |
-| Tipos de cuantizacion | No disponible en la model card (pesos publicados en bfloat16) |
-| Idiomas soportados | Ingles (en); el vocabulario nativo del PromptExpander tiene 349 tokens / 344 palabras unicas |
+| Longitud de contexto | 64 tokens de texto (T5-small); PromptExpander con max_len de 88 |
+| Tipos de cuantizacion | Pesos en bfloat16 (safetensors); no se documentan cuantizaciones GGUF o int8 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16); integracion diffsers con DiTEmojerPipeline |
-| Resolucion de salida | 256x256 (latente 32x32x4 decodificado con sd-vae-ft-mse) |
-| Text encoder | google-t5/t5-small (T5EncoderModel, 64x512) |
-| VAE | stabilityai/sd-vae-ft-mse (AutoencoderKL) |
-| Tamano del repositorio | 0,1 GB |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
-CustomDiT es un transformer de difusion que opera en el espacio latente del VAE de Stable Diffusion 1.5 (`vae-ft-mse`). Procesa latentes de 32x32x4, los divide en parches de 2x2 (256 tokens), los proyecta a dimension 512 y aplica 12 bloques con atencion de 8 cabezas, 2D RoPE dividido en cuatro cuartos y MLP SwiGLU con ratio 8/3. La condicion textual proviene de un T5-small con `max_length=64` que alimenta una capa de atencion cruzada, con mascara `context_mask` y un embedding incondicional (`UNCOND_EMB`) calculado a partir de la cadena vacia. El muestreo es de tipo Rectified Flow, integrando `t` de 0,0 a 1,0 con Euler o Heun; el modelo recomienda 15 pasos (rapido), 25 (calidad) o 40 (ultra), y CFG 4,0 como valor de referencia en el ejemplo de la model card.
 
-El entrenamiento arranca de cero sobre 50.000 pares emoji-caption sinteticos generados programaticamente por el autor, sobre fondo `#FFFFFF`, con un vocabulario de 344 palabras unicas. Se completo en 60.000 pasos con un peso EMA aplicado en el paso 60.000, en cuatro tramos: 0-25.000 en TPU v5e-1 con TorchTPU (~1,08 it/s, lote 32x4, 6 h 40 min), 25.000-27.400 en T4 16 GB con fp16 y GradScaler (0,48 it/s, 64x2, 1 h 23 min), 27.400-42.000 en L40S 48 GB en bf16 con F.rms_norm y SDPA (2,60 it/s, 128x1, 1 h 34 min) y 42.000-60.000 en A100-SXM4-40GB en bf16 (3,77 it/s, 128x1, 1 h 20 min). El computo total suma unas 10 h 57 min. PromptExpander se entreno aparte en 8 epocas sobre una RTX 3050 de 6 GB en bfloat16, en 246,2 segundos. No se indica en la ficha el uso de RLHF, DPO ni preferencias humanas: el entrenamiento es exclusivamente de difusion con datos sinteticos.
+El backbone es un `CustomDiT` de ~53,7 M de parámetros con `in_channels=4`, latente de 32×32, `patch_size=2` (256 tokens de 16×16), dimensión 512, 12 capas, 8 cabezas de atención, MLP SwiGLU con `mlp_ratio=8/3` (oculta de 1408) y RoPE 2D en cuatro cuartos. La formulación es de Rectified Flow, integrando `t` de 0.0 a 1.0 con `x = x + v * dt` mediante solvers Euler o Heun. La condicionación textual emplea T5-small (`google-t5/t5-small`) con salida de 64×512, usando `UNCOND_EMB` derivado de cadena vacía (no de ceros) y máscara de contexto en la cross-attention. La decodificación latente usa el VAE `stabilityai/sd-vae-ft-mse`, con factor de escala aplicado y reescalado de [-1, 1] a [0, 1].
+
+El entrenamiento se realizó desde cero sobre 50.000 pares sintéticos emoji–caption generados programáticamente, con fondo `#FFFFFF` sólido. El vocabulario de captions contiene 344 palabras únicas (349 tokens con especiales). El proceso cubre 60.000 pasos, con un checkpoint EMA en el paso 60.000. El componente Smart Prompt (`PromptExpander`) es un transformer causal a nivel de palabra de 5,23 M de parámetros: `vocab_size=349`, `dim=256`, 6 capas, 8 cabezas, `d_ff=768`, `max_len=88` y embeddings atados. No se documenta el uso de RLHF ni DPO.
 
 ## Capacidades
-- Generacion text-to-image de emojis a 256x256 en estilo consistente y sobre fondo blanco solido.
-- Expasion automatica de prompts cortos (1 a 9 palabras) al formato nativo de 8 ranuras (textura, color, forma, estilo, boca/expresion, ojos, accesorios, iluminacion) mediante PromptExpander, en aproximadamente 15 ms.
-- Control fino mediante CFG y numero de pasos (15, 25, 40) con integradores Euler o Heun.
-- Conjunto limitado de 14 formas base conocidas, mas accesorios, texturas y expresiones presentes en el dataset.
-- Capacidad multilingue: no, solo ingles.
-- Tool calling, agentes, razonamiento multi-paso, vision o audio: no aplica, es un modelo de generacion de imagenes.
-- Despliegue via diffsers (DiTEmojerPipeline), CLI (`inference.py`) y aplicacion Gradio (`app_gradio.py`, con `run.bat` en Windows).
+
+- Generación de imágenes texto-a-imagen en formato emoji a 256×256 píxeles sobre fondo blanco sólido.
+- Expansión automática de prompts (Smart Prompt): convierte 1 a 9 palabras en el formato nativo de 8 ranuras (textura, color, forma, estilo, boca/expresión, ojos, accesorios, iluminación) en ~15 ms.
+- Control de generación mediante número de pasos (15 rápido, 25 calidad, 40 ultra), guidance scale, sampler (Euler/Heun) y semilla.
+- Aplicación opcional de fondo blanco sólido automático (`auto_white_bg`).
+- Integración con `diffusers` mediante `DiffusionPipeline` con `custom_pipeline` y `trust_remote_code`.
+- Interfaz Gradio en modo oscuro y CLI (`inference.py`).
+- Capacidades multilingües: limitadas al inglés; los prompts en otros idiomas no están soportados por el entrenamiento.
+- No dispone de tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
-- Generacion de packs de emojis para aplicaciones de mensajeria: el modelo produce iconos de 256x256 con fondo blanco limpio y estilo consistente, ideales para sets de stickers o reacciones en chats.
-- Creacion de iconos para interfaces y badges: con prompts estructurados de 8 ranuras se pueden generar variantes controladas (color, materiales, iluminacion) para botones o notificaciones.
-- Prototipado rapido de assets de marca: un disenador puede iterar con prompts cortos de tres a cinco palabras en menos de dos segundos por imagen en GPU de consumo.
-- Generacion por lotes en pipelines de diseno: gracias al bajo consumo de VRAM (0,35 GB a bf16), puede ejecutarse en paralelo con otros modelos en tarjetas de 6 GB.
-- Experimentacion educativa con difusion: el modelo incluido en diffsers sirve como referencia compacta para estudiar Rectified Flow y Diffusion Transformers con un presupuesto computacional trivial.
-- Herramientas locales sin conexion: el peso del repositorio es de 0,1 GB, lo que permite integraciones offline en aplicaciones de escritorio o plugins con GPU modesta.
-- Investigacion sobre Smart Prompt: PromptExpander puede reutilizarse para analizar tecnicas de expansion de prompts en otros pipelines de difusion.
+
+- Generación de packs de emojis para chatbots y plataformas de mensajería: el modelo produce consistentemente iconos 256×256 sobre fondo blanco, ideales para recortar y convertir a sprites o set de stickers en pipelines automatizados.
+- Creación de activos gráficos para interfaces de usuario: con Smart Prompt, un equipo de producto puede introducir 3-5 palabras descriptivas y obtener variantes con estilo consistente (expresión, accesorios, iluminación) sin ajustar prompts complejos.
+- Generación masiva de iconos temáticos en campañas de marketing: la ventana de generación de ~1 s por imagen en una RTX 3050 permite producir cientos de variantes por minuto en local para revisión posterior.
+- Prototipado rápido en investigación sobre flow matching y DiT pequeños: la arquitectura es compacta, entrenada desde cero, con hiperparámetros documentados, lo que permite reproducir y estudiar el efecto de cambios en patch size, solver o condicionación sin grandes presupuestos de cómputo.
+- Despliegue en entornos con recursos limitados: 0,35 GB de VRAM y formato bfloat16 permiten ejecutar el pipeline incluso en CPU o GPUs de gama baja, útil para demos educativas o prototipos offline.
+- Generación de datasets sintéticos etiquetados: al emplear captions en formato estructurado de 8 ranuras, el modelo puede usarse para ampliar conjuntos de emojis con descripciones coherentes, útiles como datos de entrenamiento para modelos de captioning o clasificación.
+- Aplicaciones de accesibilidad o personalización: permite generar emojis a medida para usuarios que necesiten representaciones específicas (por ejemplo, un animal concreto con un accesorio determinado) a partir de descripciones breves en inglés.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible (no hay metricas FID, CLIP Score, MMLU ni similares en la model card). Como referencia operativa, la model card reporta tiempos medidos en una RTX 3050 de 6 GB en un portatil, a bfloat16 puro: aproximadamente 1,07 segundos por imagen en total, con T5 en 0,00 s (cacheado), DiT en 0,85 s, VAE en 0,19 s y guardado en 0,03 s, usando 0,35 GB de VRAM.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye mediciones de velocidad y consumo de recursos: en una RTX 3050 de 6 GB para portátil, en bfloat16 puro, el pipeline completo tarda ~1,07 s (T5: 0,00 s con caché, DiT: 0,85 s, VAE: 0,19 s, guardado: 0,03 s) y consume ~0,35 GB de VRAM.
 
 ## Requisitos de hardware
-- Inferencia cabe en una GPU de consumo: probado en RTX 3050 de 6 GB a bfloat16 usando 0,35 GB de VRAM.
-- Tarjeta grafica recomendada: cualquier GPU con soporte bfloat16 o fp16 y al menos 2 GB de VRAM; A100, L40S, T4 y RTX 30/40 funcionan sin problemas.
-- Tambien funciona en CPU, segun el Quick Start del repositorio.
-- Opciones de despliegue: diffsers (DiTEmojerPipeline), script CLI `inference.py` y interfaz Gradio `app_gradio.py`; el README no menciona vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje y no aplican).
-- Latencia esperada: 1,07 segundos por imagen en RTX 3050 6 GB; en A100 o L40S sera menor, pero no se publican numeros exactos.
-- Espacio en disco: aproximadamente 0,1 GB de pesos en bfloat16.
+
+- VRAM estimada para inferencia: ~0,35 GB en bfloat16 (medido en RTX 3050 6 GB).
+- GPU recomendadas: cualquier GPU con soporte bfloat16 o float32; el autor reporta ejecución estable en RTX 3050 de portátil. Modelos como RTX 4090, A100 o H100 no aportan beneficio significativo dado el tamaño reducido.
+- Compatibilidad con GPU de consumo: sí, ampliamente; cabe en cualquier GPU moderna y también puede ejecutarse en CPU (el CLI auto-descarga pesos y ejecuta en GPU o CPU).
+- Opciones de despliegue: `diffusers` (con `custom_pipeline` y `trust_remote_code`), CLI incluida (`inference.py`), interfaz Gradio (`app_gradio.py`) y script `run.bat` para Windows. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
+- Latencia y throughput estimados: ~1,07 s por imagen a 25 pasos en RTX 3050 6 GB; ~0,85 s corresponde al DiT. El PromptExpander añade ~10-15 ms. No se reportan cifras de throughput por lotes.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto / resolucion | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dreamlet-Emojer (este) | ~58,9 M (53,7 M DiT + 5,23 M PromptExpander) | 256x256, 64 tokens de texto | Emojis text-to-image | Apache 2.0 | Hugging Face, diffsers |
-| SDXL-Turbo / SD 1.5 | 860 M / 1,3 B | 512-1024 px | Generacion general | CreativeML OpenRAIL / otras | Hugging Face, diffsers |
-| Stable Diffusion 3 Medium | ~2 B | 1024 px | Generacion general | Stability Community | Hugging Face, diffsers |
-| Kandinsky 2.2 | ~1,2 B | 1024 px | Generacion general | Apache 2.0 | Hugging Face |
 
-La ventaja clave de Dreamlet-Emojer frente a estos modelos es el tamano reducido y el consumo ridiculo de VRAM, asi como su especializacion en emojis de fondo blanco. En cambio, no compite en generalidad: los modelos de difusion generales pueden generar emojis, pero no garantizan el formato de 8 ranuras ni el estilo consistente del dataset, y requieren hardware notablemente superior.
+No se dispone de una comparativa publicada en la información proporcionada. Como referencias cualitativas del ecosistema:
+
+| Modelo | Parametros | Contexto (texto) | Resolucion | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| Dreamlet Emojer | 53,7 M (+5,23 M Smart Prompt) | 64 tokens (T5-small) | 256×256 | Apache 2.0 | Dominio específico emoji sobre fondo blanco |
+| SD 1.5 | ~860 M (U-Net) | 77 tokens (CLIP) | 512×512 | CreativeML OpenRAIL-M | Propósito general texto-a-imagen |
+| SDXL-Turbo | ~2,6 B | 77 tokens (CLIP + OpenCLIP) | 512-1024 | Stability AI Community | Propósito general, baja latencia |
+| PixArt-α | ~600 M (DiT) | 120 tokens (T5) | 512-1024 | OpenRAIL++ | DiT texto-a-imagen general |
+
+La comparación con SD 1.5 o SDXL-Turbo no es directa: Dreamlet Emojer está entrenado exclusivamente para emojis sobre fondo blanco y no compite en generación de escenas generales. Su ventaja es el tamaño y la latencia; sus limitaciones son la resolución fija y el dominio cerrado.
 
 ## Limitaciones y advertencias
-- Conocimiento limitado al dataset sintetico de 50.000 pares: solo 14 formas base y un vocabulario de 344 palabras unicas. Prompts fuera de ese dominio produciran resultados pobres o irrelevantes.
-- Sesgo de estilo y composicion: todos los datos son sinteticos y proceden de generacion programatica del autor, por lo que el modelo puede mostrar un estilo plano y repetitivo.
-- No multilingue: el prompt debe escribirse en ingles y sin la palabra "emoji" ni comas; escribir en castellano u otros idiomas reducira la calidad.
-- Limitacion de resolucion: 256x256; no esta pensado para imagenes de alta resolucion.
-- Riesgo de alucinacion: como todo modelo de difusion, puede generar detalles incoherentes o artifactuales cuando el prompt excede su dominio de entrenamiento.
-- Aunque la licencia Apache 2.0 permite uso comercial, la model card no publica evaluacion de seguridad frente a contenidos inapropiados ni filtros; para despliegue en produccion es recomendable acompanarlo de filtros propios.
-- No se han publicado resultados de benchmarks estandar (FID, CLIP Score) que permitan comparaciones cuantitativas objetivas con otros modelos de generacion.
+
+- Sesgos conocidos: el entrenamiento sobre 50.000 pares sintéticos generados programáticamente hereda la distribución del generador de captions, lo que puede sesgar estilos, colores y expresiones hacia lo presente en dicho conjunto.
+- Riesgo de alucinación visual: al ser un dominio estrecho, los prompts fuera de la distribución (por ejemplo, escenas complejas, texto dentro de la imagen o sujetos no representados en los datos) pueden producir resultados incoherentes o fallidos.
+- Limitaciones de contexto e idioma: solo inglés; T5-small con 64 tokens restringe la longitud efectiva de los prompts. El vocabulario del Smart Prompt es de 349 tokens, por lo que palabras fuera del vocabulario no se expandirán correctamente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución; sin embargo, el pipeline depende de T5-small (Apache 2.0) y del VAE `sd-vae-ft-mse` (CreativeML OpenRAIL-M con cláusulas de uso aceptable), cuyas condiciones deben respetarse al redistribuir el pipeline completo.
+- Caveats para producción: la resolución está fijada a 256×256; no hay soporte nativo para lotes, negative prompts ni ControlNet. La integración con `diffusers` requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio. No se documentan versiones cuantizadas para despliegues muy restringidos en memoria.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/butterfly-ai-labs/Dreamlet-Emojer
-- T5-small (text encoder): https://huggingface.co/google-t5/t5-small
-- sd-vae-ft-mse (VAE): https://huggingface.co/stabilityai/sd-vae-ft-mse
-- Banner del modelo: https://huggingface.co/butterfly-ai-labs/Dreamlet-Emojer/resolve/main/banner.png
-- Galeria de muestras: https://huggingface.co/butterfly-ai-labs/Dreamlet-Emojer/resolve/main/samples/sample_1.png (hasta sample_6.png)
+- T5-small: https://huggingface.co/google-t5/t5-small
+- VAE sd-vae-ft-mse: https://huggingface.co/stabilityai/sd-vae-ft-mse
+- Banner: https://huggingface.co/butterfly-ai-labs/Dreamlet-Emojer/resolve/main/banner.png
+- Repositorio de código o paper: no disponible en la informacion proporcionada.

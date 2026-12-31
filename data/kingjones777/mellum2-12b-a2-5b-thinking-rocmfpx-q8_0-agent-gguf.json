@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Mellum2-12B-A2.5B-Thinking-ROCmFPX-Q8_0-AGENT-GGUF",
   "created_at": "2026-08-16T16:36:19.000Z",
-  "updated_at": "2026-12-27T05:30:03.000Z",
+  "updated_at": "2026-12-30T14:16:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 265,
+  "downloads_30d": 266,
   "trending_score": 0,
   "parameters": 12149923072,
   "parameters_human": "12.15B",

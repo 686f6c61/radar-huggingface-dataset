@@ -2,114 +2,97 @@
 
 ## Resumen
 
-`pplx-embed-v2-context-0.6b` es un modelo de embeddings de 595,4 millones de parametros desarrollado por Perplexity AI, disenado para generar un unico vector por fragmento de texto teniendo en cuenta el contexto del documento completo que lo rodea, y para proyectar imagenes de paginas de documentos en el mismo espacio vectorial de 1.024 dimensiones. Esta ficha corresponde a `Platoverse/pplx-embed-v2-context-0.6b-onnx-int8`, una exportacion a ONNX Runtime con cuantizacion mixta INT8/FP16 publicada por Platoverse que permite ejecutar el modelo sin PyTorch ni codigo remoto en CPU, GPU消费 y WebGPU.
+`pplx-embed-v2-context-0.6b-onnx-int8` es una exportación a ONNX Runtime en precisión mixta (INT8/FP16) del modelo de embeddings contextuales `pplx-embed-v2-context-0.6b` de Perplexity AI, publicada por Platoverse. Se trata de un modelo de extracción de características de 595,4 millones de parámetros que genera un único vector de 1.024 dimensiones por fragmento de texto, calculado teniendo en cuenta el contexto del documento completo que lo rodea, y que además proyecta imágenes de páginas de documentos al mismo espacio vectorial.
 
-La relevancia de esta exportacion reside en que reproduce, en hardware modesto (una GPU de portatil de 6 GiB, una Tesla T4 o una CPU), resultados cercanos a los de servicios gestionados y modelos de 8.000 millones de parametros: 80,44 en ConTEB (frente a 80,4 de `voyage-context-4`), 58,31 en ViDoRe-V3 Markdown (frente a 51,5 de `Qwen3-Embedding-8B`) y 60,28 en ViDoRe-V3 Image con ocho vectores por pagina (frente a 58,3 de `Qwen3-VL-Embedding-8B`), medidos de extremo a extremo sobre ONNX Runtime WebGPU.
+Su relevancia radica en que consigue resultados de recuperación de nivel estado del arte (80,44 en ConTEB, comparable a `voyage-context-4` gestionado con 80,4, y 58,31 en ViDoRe-V3 Markdown, por encima de `Qwen3-Embedding-8B` con 51,5) ejecutándose íntegramente en local sobre hardware modesto: una GPU de portátil con 6 GiB, una Tesla T4 o incluso CPU, sin necesidad de PyTorch, servidores de modelos ni cuentas de API.
 
-El indice resultante es compacto: 1 KiB por fragmento de texto y 8 KiB por imagen de pagina con ocho bandas, con busqueda coseno estandar en `sqlite-vec`, `usearch` o FAISS. Todo el paquete (pesos de Perplexity y exportacion, cargador y suite de verificacion de Platoverse) se distribuye bajo licencia MIT.
+La arquitectura subyacente es `pplx_contextual_qwen3_5`, con mecanismos de atención lineal y completa combinados, y una torre de visión que solo se carga cuando se indexan imágenes de páginas. El paquete ocupa 0,9 GB en el repositorio y se distribuye bajo licencia MIT, lo que facilita su uso en investigación y producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion lineal y atencion completa, mas torre de vision (`pplx_contextual_qwen3_5`) |
-| Parametros totales | 595,4 M |
-| Parametros activos | No aplica (no es MoE); aproximadamente 240 M en computo por token de texto y 340 M por imagen de pagina |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mixta: INT8 en la tabla de embeddings de vocabulario y proyecciones de atencion lineal; FP16 en atencion completa, capas MLP y capas de vision |
-| Idiomas soportados | Multilingue (sin listado de idiomas en la informacion disponible) |
+| Arquitectura | `pplx_contextual_qwen3_5` (transformador con atención lineal y atención completa, más torre de visión) |
+| Parámetros totales | 595,4 M |
+| Parámetros activos | No aplica (no es MoE). Desglose aproximado: ~254 M en la tabla de vocabulario multilingüe, ~100 M en la torre de visión, ~240 M de cómputo efectivo para texto y ~340 M para imagen de página |
+| Longitud de contexto | No disponible (la model card describe ventanas contextuales por documento, sin cifra explícita) |
+| Tipos de cuantización | Mixta: INT8 para proyecciones de vocabulario y atención lineal, FP16 para atención completa, MLP y capas de visión; salida en vectores `int8` de 1.024 dimensiones |
+| Idiomas soportados | Multilingüe (sin listado explícito de idiomas) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (paquete de 0,9 GB; sin PyTorch ni codigo remoto) |
-| Dimension de salida | 1.024 dimensiones, vectores `int8` |
-| Modelo base | `perplexity-ai/pplx-embed-v2-context-0.6b` (revision `91073e9a1fa6f797033647ee7acc6ff27aad77fb`) |
-| Tarea | `feature-extraction` / similitud de frases / recuperacion visual de documentos |
+| Formato de pesos | ONNX (ejecutable con ONNX Runtime 1.32.0; sin PyTorch ni código remoto) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, identificado en la model card como `pplx_contextual_qwen3_5`, combina capas de atencion lineal con capas de atencion completa y una torre de vision que se carga unicamente cuando se indexan imagenes de paginas. La distribucion de parametros es irregular: unos 254 M residen en la tabla de embeddings multilingue del vocabulario (consulta en tiempo constante, sin aritmetica por token), unos 100 M en la torre de vision y el resto en la pila transformer. En la exportacion ONNX, el pooling y la proyeccion estan integrados en el grafo, de modo que la salida es directamente el vector de 1.024 dimensiones.
+El modelo base es un codificador de tipo transformador híbrido que combina capas de atención lineal con capas de atención completa. La tabla de embeddings de vocabulario, de aproximadamente 254 millones de parámetros, domina el recuento total pero no implica coste aritmético por token al tratarse de una búsqueda O(1). La torre de visión añade unos 100 millones de parámetros que solo se activan al procesar imágenes de páginas.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del corpus ni si se emplearon tecnicas de RLHF o DPO. Si se documenta el proceso de cuantizacion y verificacion de Platoverse: sobre la suite de paridad PyTorch FP64/FP32 (texto, torre de vision e imagenes encadenadas de pagina con ocho bandas), los embeddings coinciden con una similitud coseno de al menos 0,999955, y los resultados de extremo a extremo en ONNX Runtime WebGPU se mantienen dentro de 0,04 (ConTEB), 0,025 (ViDoRe-V3 Markdown) y 0,015 (ViDoRe-V3 Image) puntos de nDCG@10 respecto a las ejecuciones PyTorch FP32.
+La exportación de Platoverse utiliza precisión mixta: INT8 para las proyecciones de vocabulario y de atención lineal, y FP16 para atención completa, MLP y visión. El pooling y la proyección están integrados en el propio grafo ONNX. Los pesos originales son de Perplexity AI bajo licencia MIT y la exportación, el cargador de fichero único y la batería de verificación son de Platoverse, también bajo MIT. No se han detallado en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de embeddings de fragmentos de texto condicionados por la ventana de documento circundante (embeddings contextuales), no solo por el fragmento aislado.
-- Proyeccion de imagenes de paginas de documentos al mismo espacio vectorial de 1.024 dimensiones, lo que habilita recuperacion visual de documentos.
-- Similitud semantica e indexacion para busqueda de frases y recuperacion de informacion.
-- Soporte multilingue segun la etiqueta `language: multilingual` de la model card (sin listado cerrado de idiomas).
-- Inferencia offline completa en CPU, WebGPU y Direct3D 12, Vulkan y Metal, sin servidor de modelos ni dependencia de PyTorch.
-- Consulta en tiempo constante de la tabla de vocabulario y bajo coste aritmetico por token, adecuado para entornos sin GPU dedicada.
-- No es un modelo generativo: no produce texto, codigo ni razonamiento conversacional, y no documenta tool calling ni uso como agente.
+- Generación de embeddings de texto por fragmento, donde cada vector se calcula teniendo en cuenta el contexto del documento circundante.
+- Embeddings de imágenes de páginas de documentos en el mismo espacio vectorial de 1.024 dimensiones, lo que habilita recuperación visual de documentos.
+- Búsqueda de similitud semántica mediante búsqueda coseno estándar (compatible con `sqlite-vec`, `usearch` y `FAISS`).
+- Soporte multilingüe declarado en las etiquetas del repositorio.
+- Ejecución en ONNX Runtime sobre CPU, WebGPU (Windows Direct3D 12, Linux Vulkan, macOS Metal) sin dependencia de PyTorch.
+- Indexación compacta: 1 KiB por fragmento de texto y 8 KiB por imagen de página con 8 bandas (1 KiB con 1 banda).
+- No se han documentado en la información disponible capacidades de tool calling, agentes o modos de razonamiento extendido, al tratarse de un modelo puramente de extracción de características.
 
 ## Casos de uso
 
-- Recuperacion aumentada por generacion (RAG) en correlos academicos: indexar documentos con un vector por fragmento de 1 KiB y reindexar el corpus cada vez que se cambie la estrategia de troceado, gracias a que la inferencia es local y sin coste por token.
-- Busqueda visual de documentos escaneados: proyectar paginas con la torre de vision y almacenar ocho vectores por pagina (8 KiB) para recuperar paginas por contenido visual y texto en el mismo indice coseno.
-- Trabajo con material no publicado o sensible: manuscritos en revision, escaneos de archivo y correlos de laboratorio se procesan en la maquina local, sin enviar datos a una API externa.
-- Prototipado en portatil o estacion de escritorio con GPU de consumo: ejecutar la recuperacion sobre una GPU de portatil de 6 GiB o una Tesla T4 con el paquete ONNX y `onnxruntime`, sin instalar PyTorch ni codigo remoto.
-- Aplicaciones en navegador o cliente ligero: la exportacion esta preparada para ONNX Runtime WebGPU, lo que permite integrar la generacion de embeddings en una interfaz web con Direct3D 12, Vulkan o Metal.
-- Experimentos de ablacion en recuperacion: repetir barridos de parametros (tamano de ventana, numero de bandas, chunking) sobre el mismo indice y hardware tantas veces como requiera el estudio, con registro de resultados por tarea en `benchmarks/`.
-- Indexacion a escala media con herramientas estandar: cargar los vectores en `sqlite-vec`, `usearch` o FAISS y usar busqueda coseno convencional, con una huella por pagina muy inferior a la de alternativas como `granite-embedding-748m-vision-r2` (unos 147 KiB por pagina con MaxSim).
-- Verificacion reproducible de despliegues: comprobar la integridad de los pesos con `SHA256SUMS` y repetir la verificacion del cargador con `verify_release.py` antes de fijar una version en produccion.
+- Recuperación aumentada en corpus académicos: un investigador o estudiante de doctorado puede indexar tesis, manuscritos no publicados y artículos propios y reindexar el corpus tras cada cambio de fragmentación sin coste por token, aprovechando los embeddings contextuales para que cada fragmento se represente junto a su documento de origen.
+- Recuperación visual de documentos escaneados: digitalizaciones de archivo y documentos administrativos se indexan como imágenes de página en el mismo espacio que el texto, lo que permite búsquedas por consulta textual sobre documentos que nunca pasaron por OCR.
+- Búsqueda semántica en entornos con requisitos de privacidad: al ejecutarse íntegramente en local sobre una GPU de 6 GiB o una CPU, los corpus confidenciales de laboratorio o clínica no abandonan la máquina y no requieren cuenta de proveedor ni conexión externa.
+- Evaluación de sistemas RAG en iteración rápida: los equipos pueden ejecutar ablaciones de recuperación tantas veces como necesiten sobre hardware propio, con registros de benchmark incluidos en el repositorio y verificación de integridad mediante `SHA256SUMS` y `verify_release.py`.
+- Búsqueda de similitud en aplicaciones web cliente: la ejecución con ONNX Runtime WebGPU permite incrustar la extracción de embeddings directamente en el navegador para búsqueda local sobre colecciones pequeñas o medianas sin servidor.
+- Sistemas de soporte con base de conocimiento: un servicio de atención puede indexar manuales y documentación técnica en un índice ANN estándar (FAISS o sqlite-vec) con 1 KiB por fragmento, reduciendo el almacenamiento en aproximadamente dos órdenes de magnitud frente a esquemas de múltiples vectores por página.
+- Sistemas de recomendación de contenido documental: similitud entre consultas y páginas indexadas a coste de 8 KiB por página, adecuado para catálogos de bibliotecas, repositorios de patentes o portales de normativa.
 
 ## Benchmarks y rendimiento
 
-Resultados de extremo a extremo ejecutados a traves de los grafos ONNX en ONNX Runtime WebGPU, comparados con servicios y modelos de referencia:
-
-| Benchmark | Resultado (ONNX) | Referencia | Observacion |
+| Benchmark | Resultado (ONNX Runtime WebGPU) | Referencia | Resultado de la referencia |
 |---|---|---|---|
-| ConTEB (8 tareas, 19.974 consultas) | 80,44 | `voyage-context-4`: 80,4 | Igualado con el servicio gestionado |
-| ViDoRe-V3 Markdown (8 particiones, 6 idiomas, 14.514 consultas) | 58,31 | `Qwen3-Embedding-8B`: 51,5 | Superior con un modelo 13 veces menor |
-| ViDoRe-V3 Image (8 particiones, 6 idiomas, 19.252 imagenes de pagina) | 60,28 (8 vectores por pagina) | `Qwen3-VL-Embedding-8B`: 58,3 | Coincide con la ejecucion PyTorch FP32 |
+| ConTEB (8 tareas, 19.974 consultas) | 80,44 | `voyage-context-4` (gestionado) | 80,4 |
+| ViDoRe-V3 Markdown (8 particiones × 6 idiomas, 14.514 consultas) | 58,31 | `Qwen3-Embedding-8B` | 51,5 |
+| ViDoRe-V3 Image (8 particiones × 6 idiomas, 19.252 imágenes de página, 8 bandas) | 60,28 | `Qwen3-VL-Embedding-8B` | 58,3 |
 
-Fidelidad numerica de la cuantizacion frente a PyTorch FP64/FP32:
-
-| Prueba | Metrica | Valor |
-|---|---|---|
-| Paridad texto | Similitud coseno | >= 0,999967 |
-| Paridad vision (8 bandas) | Similitud coseno | >= 0,999955 |
-| ConTEB | Diferencia nDCG@10 vs. FP32 | <= 0,04 |
-| ViDoRe-V3 Markdown | Diferencia nDCG@10 vs. FP32 | <= 0,025 |
-| ViDoRe-V3 Image | Diferencia nDCG@10 vs. FP32 | <= 0,015 |
-
-En CPU, la model card indica un rendimiento 2,1 veces mas rapido que `pplx-embed-context-v1-0.6b`. No se publican resultados de MMLU, HumanEval ni GSM8K, ya que no es un modelo generativo.
+Fidelidad numérica frente a PyTorch FP32: similitud coseno ≥ 0,999955 en texto, torre de visión e imágenes de página encadenadas de 8 bandas; diferencias de nDCG@10 de 0,04 (ConTEB), 0,025 (ViDoRe-V3 Markdown) y 0,015 (ViDoRe-V3 Image) en ventanas idénticas. En CPU, el modelo es 2,1 veces más rápido que `pplx-embed-context-v1-0.6b`.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete de pesos ocupa 0,9 GB; la model card indica ejecucion en una GPU de portatil de 6 GiB y en una Tesla T4 (16 GiB). El consumo activo por token es de aproximadamente 240 M de parametros para texto y 340 M para imagen de pagina.
-- GPU recomendadas: Tesla T4 para servidor modesto y GPU de consumo de 6 GiB o mas; la model card no lista modelos concretos como RTX 4090 o H100 porque el modelo cabe en gamas muy inferiores.
-- GPU de consumo: si, en GPU de portatil con 6 GiB, segun la informacion disponible.
-- CPU: soportada, con inferencia 2,1 veces mas rapida que `pplx-embed-context-v1-0.6b` y sin GPU.
-- Opciones de despliegue: ONNX Runtime 1.32.0 (un unico paquete para Windows Direct3D 12, Linux Vulkan, macOS Metal y CPU), con pooling y proyeccion integrados en el grafo; indice en `sqlite-vec`, `usearch` o FAISS. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; la model card senala que otros ports en el Hub son solo de texto en GGUF o exclusivos de Apple Silicon (MLX, Core ML).
-- Latencia y throughput: no disponible en cifras absolutas; solo la mejora relativa de 2,1 veces en CPU respecto a la version anterior.
+- VRAM mínima estimada: cabe en una GPU de portátil con 6 GiB; también se ejecuta en una Tesla T4.
+- Cómputo activo: aproximadamente 240 M de parámetros para la ruta de texto y 340 M para las imágenes de página, excluyendo la tabla de vocabulario y la torre no cargada.
+- Cabe en GPU de consumo: sí, en GPUs de portátil con 6 GiB o superiores; el modelo funciona también en CPU.
+- Opciones de despliegue: ONNX Runtime 1.32.0 con ejecución en WebGPU (Direct3D 12 en Windows, Vulkan en Linux, Metal en macOS) o CPU; el pooling y la proyección están dentro del grafo.
+- Latencia y throughput: no disponibles cifras absolutas; se conoce el 2,1× de mejora en CPU frente a `pplx-embed-context-v1-0.6b`.
+- No requiere PyTorch ni servidor de modelos, lo que reduce el tamaño del despliegue.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Representación por página | Resultado en ViDoRe-V3 Image | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pplx-embed-v2-context-0.6b` (esta exportacion) | 595,4 M | No disponible | ConTEB 80,44; ViDoRe-V3 Markdown 58,31; ViDoRe-V3 Image 60,28 | MIT | ONNX INT8/FP16 en el Hub |
-| `voyage-context-4` | No disponible | No disponible | ConTEB 80,4 | Servicio gestionado | Solo via API |
-| `Qwen3-Embedding-8B` | 8 B | No disponible | ViDoRe-V3 Markdown 51,5 | No disponible en la informacion | No disponible |
-| `Qwen3-VL-Embedding-8B` | 8 B | No disponible | ViDoRe-V3 Image 58,3 | No disponible en la informacion | No disponible |
-| `granite-embedding-748m-vision-r2` | 748 M | No disponible | No disponible | No disponible en la informacion | No disponible; referencia de tamano de indice (~147 KiB por pagina) |
-| `pplx-embed-context-v1-0.6b` | 0,6 B | No disponible | Superado en calidad; 2,1 veces mas lento en CPU | No disponible en la informacion | No disponible |
+| `pplx-embed-v2-context-0.6b-onnx-int8` | 595,4 M | 8 KiB (8 bandas) o 1 KiB (1 banda) | 60,28 | MIT | ONNX multi-plataforma (CPU, WebGPU) |
+| `Qwen3-Embedding-8B` | ~8 B | — | — (51,5 en ViDoRe-V3 Markdown) | No disponible en la información | ONNX GGUF de solo texto o MLX/Core ML en Apple Silicon según la model card |
+| `Qwen3-VL-Embedding-8B` | ~8 B | — | 58,3 | No disponible en la información | No disponible en la información |
+| `voyage-context-4` | No disponible (gestionado) | No disponible | No disponible | Servicio de pago | API |
+
+Observaciones: este export iguala o supera a modelos hasta diez veces mayores con un coste de almacenamiento del índice notablemente menor. El tamaño del repo es de 0,9 GB.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no mantiene conversaciones, no genera codigo ni responde preguntas directamente; su calidad depende de un indice externo de busqueda coseno.
-- Riesgo de alucinacion en sentido estricto no aplica, pero los errores de recuperacion pueden propagarse al sistema que consume los embeddings; la model card no documenta tasas de error por dominio.
-- La model card no lista los idiomas concretos mas alla de la etiqueta `multilingual`; conviene validar el rendimiento en los idiomas objetivo antes de produccion.
-- La longitud de contexto y el tamano de ventana recomendado no estan publicados; los resultados comparativos dependen de "ventanas identicas" entre ejecuciones, por lo que el tamano de ventana elegido afecta a los puntajes.
-- La cuantizacion INT8 introduce diferencias de hasta 0,04 puntos de nDCG@10 frente a FP32 segun la tarea; para investigacion que exija precision numerica maxima puede ser necesario usar los pesos originales.
-- La arquitectura requiere `custom_code` en el modelo base; la exportacion ONNX elimina esa dependencia en inferencia, pero el repositorio declara la etiqueta `custom_code`, por lo que conviene usar el cargador suministrado.
-- El despliegue fuera de CPU exige ONNX Runtime 1.32.0 con soporte de WebGPU/Direct3D 12/Vulkan/Metal; los ports de terceros existentes son de texto o exclusivos de Apple Silicon.
-- La reparabilidad a largo plazo depende de conservar los pesos y los wheels de runtime fijados, segun advierte el propio autor.
-- Licencia MIT tanto para los pesos como para la exportacion: el uso comercial esta permitido, sin restricciones adicionales documentadas.
+- Al ser un modelo de embeddings, no genera texto ni responde instrucciones; cualquier caso de uso requiere un modelo generativo adicional.
+- La model card no documenta la longitud máxima efectiva de contexto ni la lista explícita de idiomas, por lo que en documentos muy largos conviene medir el comportamiento real de la ventana contextual.
+- Los resultados de benchmark se han medido con ventanas y protocolos específicos; variaciones en el tamaño de fragmento o en el número de bandas pueden alterar los valores de nDCG@10.
+- La cuantización mixta INT8/FP16 introduce diferencias medibles (hasta 0,04 puntos de nDCG@10 en ConTEB); aplicaciones sensibles a la igualdad exacta de vectores deben verificar con la batería de pruebas incluida.
+- La tabla de vocabulario concentra ~254 M de parámetros; en clasificaciones con vocabularios reducidos, pese a la búsqueda O(1), puede existir coste de memoria residente.
+- La torre de visión (~100 M de parámetros) solo se carga para imágenes; desactivarla en flujos de solo texto reduce el consumo, pero requiere gestión explícita en el despliegue.
+- No se han registrado riesgos específicos de sesgo ni de alucinación porque la tarea de recuperación no genera contenido; los sesgos del codificador base de Perplexity AI reflejan los datos de entrenamiento no documentados.
+- El modelo depende de ONNX Runtime y de opciones de red como WebGPU; en sistemas sin esos backends, se recurre a ejecución en CPU con mayor latencia.
+- La licencia MIT cubre tanto los pesos como la exportación; no se declaran restricciones adicionales para uso comercial.
 
 ## Enlaces
 
-- Hugging Face (exportacion ONNX INT8): https://huggingface.co/Platoverse/pplx-embed-v2-context-0.6b-onnx-int8
+- Modelo en Hugging Face: https://huggingface.co/Platoverse/pplx-embed-v2-context-0.6b-onnx-int8
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v2-context-0.6b
-- Paper principal: https://arxiv.org/abs/2610.38854
-- Paper adicional (etiqueta `arxiv:2610.29523`): https://arxiv.org/abs/2610.29523
-- Repositorio del paquete: no disponible
-- Demo: no disponible
+- Artículo arXiv:2610.38854: https://arxiv.org/abs/2610.38854
+- Artículo arXiv:2610.29523: https://arxiv.org/abs/2610.29523
+- Ficheros de verificación: `SHA256SUMS`, `verify_release.py` y registros en `benchmarks/` dentro del repositorio

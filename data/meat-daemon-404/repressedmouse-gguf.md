@@ -2,86 +2,101 @@
 
 ## Resumen
 
-RepressedMouse-GGUF es una cuantización en formato GGUF del modelo RepressedMouse, publicada por el usuario meat-daemon-404 en Hugging Face. El repositorio contiene un único artefacto de pesos cuantizados con un tamaño total de 6,3 GB y un recuento de parámetros de pesos completos, según los metadatos del Hub, de 11.907.350.576 (aproximadamente 11,9 mil millones). La model card no aporta información sobre la arquitectura base, el proceso de entrenamiento ni las capacidades del modelo.
+RepressedMouse-GGUF es una coleccion de cuantizaciones GGUF del modelo multimodal Eas00000n/RepressedMouse, un ajuste fino de google/gemma-4-12B-it con 11.907.350.576 parametros y licencia Apache 2.0. Lo publica el usuario meat-daemon-404 el 28 de diciembre de 2026 y esta pensado para ejecutarse en llama.cpp con soporte de Gemma 4 (gemma4uv), incluyendo el proyector visual mmproj en BF16.
 
-La relevancia del repositorio es limitada: se trata de una subida reciente (creada y actualizada el 28 de diciembre de 2026) con cero descargas y cero «likes», sin pipeline declarado y sin idiomas especificados. Los únicos indicios técnicos disponibles son las etiquetas del Hub, que señalan formato GGUF, uso conversacional, cuantización con calibración imatrix y compatibilidad con endpoints. La licencia declarada es Apache 2.0.
+El problema que resuelve es concreto: la cuantizacion Q4_K_M original ocupa 6,87 GiB de pesos y alcanza 8,58 GiB de pico de VRAM con contexto de 8192 tokens y KV cache en q8_0, lo que desborda cualquier GPU de 8 GB. Este repositorio ofrece variantes con cuantizacion dinamica por capas y una matriz de calibracion imatrix orientada a vocabulario chino de personajes y ropa de estilo anime, consiguiendo picos de 6,91 GiB (Q3_K_S-dyn) y 7,39 GiB (Q3_K_M-dyn) sin degradar la calidad de reconocimiento visual segun las mediciones del autor.
 
-Para evaluar este modelo en producción sería necesario localizar el modelo original del que deriva esta cuantización, ya que la información pública del repositorio es insuficiente para caracterizar su calidad, entrenamiento o rendimiento.
+Es relevante porque demuestra una tecnica practica de cuantizacion selectiva (capas de atencion y embeddings en precision superior, primeras y ultimas capas protegidas) que permite llevar un VLM de ~12B a GPU de consumo de 8 GB con perdida de perplejidad inferior al 5-7 % y calidad visual intacta en la evaluacion del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 11.907.350.576 (metadatos del Hub; se desconoce si corresponde a pesos completos del modelo original) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF; la etiqueta «imatrix» indica calibración mediante importance matrix. No se detallan los niveles concretos (Q4_K_M, Q8_0, etc.) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal de tipo unificado (gemma4_unified), vision-language model |
+| Parametros totales | 11.907.350.576 (~11,9B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 8192 tokens en Q3_K_M-dyn y Q3_K_S-dyn; 4096 tokens en Q2_K-dyn (configuracion recomendada por el autor) |
+| Tipos de cuantizacion | Q3_K_M-dyn, Q3_K_S-dyn, Q2_K-dyn (dinamica por capas) y Q4_K_M de referencia; proyector visual mmproj en BF16 (0,16 GiB) |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 6,3 GB |
-| Pipeline | no disponible |
-| Etiquetas del Hub | gguf, license:apache-2.0, endpoints_compatible, region:us, imatrix, conversational |
+| Formato de pesos | GGUF (llama.cpp); safetensors BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No hay información disponible sobre la arquitectura del modelo base. Los metadatos del Hub reflejan un total de 11.907.350.576 parámetros en pesos completos, lo que sugiere un modelo de la familia de aproximadamente 12 mil millones de parámetros, pero no se especifica si emplea atención estándar, atención lineal, mezcla de expertos u otra variante. La etiqueta «conversational» indica que está orientado a diálogo.
+El modelo base hereda la arquitectura de google/gemma-4-12B-it: un transformer multimodal unificado con proyector de vision que se mantiene obligatoriamente en BF16 (el autor advierte de no convertirlo a F16). El ajuste fino Eas00000n/RepressedMouse anade un personaje conversacional en chino con vocabulario especifico de ropa y estetica anime. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF, DPO u otras tecnicas de alineacion.
 
-Tampoco se documenta el proceso de entrenamiento: no consta el número de tokens, la composición del corpus, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La única información técnica sobre el proceso de cuantización es el uso de imatrix, un método que calibra los errores de cuantización ponderando por la importancia de cada peso según datos de calibración, lo que habitualmente mejora la calidad frente a cuantizaciones sin calibrar a niveles bajos de bits. No se indica qué dataset se usó para la calibración ni el nivel de cuantización final.
+La aportacion tecnica del repositorio es la cuantizacion dinamica: se parte directamente de los pesos BF16 originales (sin recuantizar sobre GGUF ya cuantizado) y se aplica un imatrix de 80 chunks calibrado sobre un corpus en chino de personajes, ropa, conversacion cotidiana y contenido tecnico, con una perplejidad de calibracion de 6,705. Cada variante aplica tipos de cuantizacion diferenciados: Q3_K_M-dyn usa embeddings en Q6_K y Q4_K en attn_v, attn_output y en ffn_down/attn_q/attn_k de los bloques 0, 1, 46 y 47; Q3_K_S-dyn baja los embeddings a Q5_K y protege solo ffn_down de esos cuatro bloques; Q2_K-dyn usa Q4_K en embeddings y Q3_K en attn_v, attn_output y ffn_down de los bloques extremos.
 
 ## Capacidades
 
-- Generación de texto en formato conversacional, según la etiqueta «conversational» del Hub.
-- Compatibilidad con endpoints, según la etiqueta «endpoints_compatible», lo que indica que el repositorio sigue el formato esperado por los endpoints de inferencia de Hugging Face.
-- No hay información disponible sobre razonamiento, generación de código, matemáticas, visión, audio u otras modalidades.
-- No hay información disponible sobre soporte de tool calling o function calling.
-- No hay información disponible sobre capacidades de agente o razonamiento multi-paso.
-- No hay información disponible sobre multilingüismo ni sobre el uso de etiquetas think.
+- Generacion de texto conversacional multi-turno en chino e ingles, con mantenimiento de personaje.
+- Comprension de imagen y texto (pipeline image-text-to-text): descripcion de escenas, identificacion de objetos, colores y posiciones relativas.
+- Razonamiento visual fino: el autor reporta aciertos en preguntas de color, objetos, izquierda/derecha y agujas de reloj.
+- Soporte de plantilla Jinja y modo razonamiento configurable mediante `--reasoning-budget` (en las pruebas del autor se fija a 0).
+- Capacidad multimodal con control del presupuesto de tokens de imagen (`--image-max-tokens 560`).
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Especializacion en estetica anime y vocabulario de ropa en chino.
 
 ## Casos de uso
 
-- Inferencia local en equipos con memoria limitada: al estar empaquetado en GGUF, el modelo puede cargarse con llama.cpp u Ollama en una máquina de escritorio; con un repositorio de 6,3 GB, entra en GPU de consumo con 8-12 GB de VRAM si el nivel de cuantización es el que sugiere ese tamaño.
-- Prototipado de chatbots conversacionales: la etiqueta «conversational» permite usar el modelo como base para pruebas de diálogo multi-turno mediante endpoints compatibles, siempre que se valide previamente la calidad, no documentada.
-- Despliegue en el ecosistema Hugging Face Endpoints: la etiqueta «endpoints_compatible» sugiere que el repositorio se ajusta al formato aceptado por la infraestructura de inferencia gestionada de Hugging Face.
-- Evaluación comparativa de cuantizaciones: al ser una cuantización con imatrix de un modelo de ~11,9 mil millones de parámetros, puede emplearse en estudios internos que midan la degradación de calidad entre pesos completos y GGUF calibrados.
-- Integración en pipelines de CI/CD para comprobar compatibilidad de herramientas: útil para verificar que un cliente GGUF (llama.cpp, Ollama) carga correctamente el artefacto antes de desplegarlo en producción.
-- Experimentación docente o de investigación: el tamaño moderado (6,3 GB) y la licencia Apache 2.0 facilitan su uso en laboratorios con recursos de GPU limitados, aunque la falta de documentación exige validación propia.
+- Asistente conversacional de personaje en chino: el modelo mantiene un personaje fijo con vocabulario anime y responde con contexto de 8192 tokens, adecuado para sesiones largas de dialogo en un consumer GPU de 8 GB.
+- Descripcion y etiquetado de imagenes de anime: reconocimiento de prendas, colores y composicion, util para catalogar ilustraciones o construir datasets anotados.
+- Generacion de dialogos para proyectos de rol o videojuego narrativo: al estar entrenado con corpus de personaje y ropa, produce respuestas coherentes dentro de una ficha de personaje dada.
+- Preguntas visuales sobre capturas cotidianas: lectura de relojes, posicion de objetos y detalles finos con el presupuesto de 560 tokens de imagen.
+- Prototipado local de pipelines VLM en llama.cpp: el repositorio sirve como ejemplo de cuantizacion dinamica con imatrix aplicada a un VLM, replicable con modelos propios.
+- Despliegue en servidores de baja VRAM: el comando de `llama-server` documentado por el autor levanta una API HTTP compatible, util para integrar el modelo en una aplicacion web o un bot domestico.
+- Evaluacion comparativa de tecnicas de cuantizacion: las tablas de PPL y de aciertos en tareas visuales permiten medir el coste de bajar precision segun el presupuesto de VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Mediciones del autor con llama.cpp b13743, `--mmproj mmproj-RepressedMouse-bf16.gguf --image-max-tokens 560 -ctk q8_0 -ctv q8_0 -ngl 99`. La perplejidad se mide en un conjunto de evalucion independiente de chino de personaje, ropa y contenido tecnico; la verificacion visual consta de 10 preguntas exactas de color, objeto, posicion izquierda/derecha y agujas de reloj.
+
+| Version | Tamano (GiB) | Contexto | PPL de evalucion | VRAM en reposo | Pico de VRAM | Velocidad visual | Aciertos visuales | Recomendacion |
+|---|---|---|---|---|---|---|---|---|
+| Q4_K_M original | 6,87 | 8192 | 15,00 | 8,46 GiB | 8,58 GiB | 18,1 t/s | 9/10 | GPU de 12 GB; desborda en 8 GB |
+| Q3_K_M-dyn | 5,68 | 8192 | 15,64 (+4,2 %) | 7,26 GiB | 7,39 GiB | 16,2 t/s | 10/10 | Opcion de mas calidad para GPU de 8 GB |
+| Q3_K_S-dyn | 5,20 | 8192 | 15,96 (+6,4 %) | 6,78 GiB | 6,91 GiB | 15,0 t/s | 9/10 | Opcion mas segura en Windows con 8 GB |
+| Q2_K-dyn | 4,26 | 4096 | 27,41 (+82,7 %) | 5,63 GiB | 5,76 GiB | 17,5 t/s | 7/10 | Solo experimental para 6 GB |
+| mmproj BF16 | 0,16 | no aplica | no aplica | no aplica | no aplica | no aplica | no aplica | Obligatorio para vision |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta, porque no se especifica el nivel de cuantización. Con un repositorio de 6,3 GB, una carga completa en memoria requiere al menos aproximadamente 7-8 GB de VRAM sumando overhead de contexto y compute buffers.
-- GPU recomendadas: no disponibles, al no constar el modelo base ni la cuantización. Por tamaño, cabría en GPUs de consumo como RTX 4070 (12 GB) o RTX 4090 (24 GB) y en GPUs de centro de datos como A100 o H100, aunque no hay datos que confirmen requisitos concretos.
-- Cabe en GPU de consumo: probablemente en tarjetas con 8 GB o más de VRAM, condicionado al nivel de cuantización y a la longitud de contexto; no hay confirmación.
-- Opciones de despliegue: llama.cpp, Ollama y servidores GGUF compatibles; los metadatos indican compatibilidad con endpoints de Hugging Face. No se confirma soporte en vLLM ni TGI, que requieren formatos distintos de GGUF salvo conversión.
-- Latencia y throughput estimados: no disponibles.
+- Q3_K_M-dyn: pico de ~7,39 GiB con contexto 8192 y KV cache q8_0; cabe en GPU de 8 GB si no hay escritorio ocupando mas de ~0,6 GiB.
+- Q3_K_S-dyn: pico de ~6,91 GiB con contexto 8192; la opcion recomendada en Windows con 8 GB, deja ~1 GiB libre para el escritorio.
+- Q2_K-dyn: pico de ~5,76 GiB con contexto 4096; cabe en GPU de 6 GB, con calidad de vision degradada.
+- Q4_K_M original: pico de ~8,58 GiB; requiere 12 GB o descargar capas FFN de los bloques 18-29 a CPU con `-ot`, con lo que el pico baja a 7,43 GiB (contexto 8192) o 6,05 GiB (contexto 4096, descargando 24 capas FFN).
+- Reducir `-c 8192` a `-c 4096` ahorra entre 0,3 y 0,5 GiB adicionales.
+- Opciones de despliegue: llama.cpp (build con soporte gemma4uv), `llama-server` con `--jinja`, `--image-max-tokens 560`, `-ctk q8_0 -ctv q8_0`, `-ngl 99`. No se documentan despliegues con vLLM, Ollama ni TGI en la informacion disponible.
+- Throughput medido por el autor: 15,0-18,1 t/s en generacion visual segun la variante.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para identificar modelos comparables, puesto que no se especifica la arquitectura, el entrenamiento ni el rendimiento del modelo base. La tabla siguiente recoge únicamente los datos conocidos del propio repositorio.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| RepressedMouse-GGUF | 11.907.350.576 (metadatos Hub) | no disponible | GGUF | Apache 2.0 | Publicado, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RepressedMouse-GGUF (Q3_K_M-dyn) | 11,9B | 8192 | Apache 2.0 | GGUF | PPL de evalucion 15,64; pico 7,39 GiB; 16,2 t/s |
+| RepressedMouse-GGUF (Q4_K_M original) | 11,9B | 8192 | Apache 2.0 | GGUF | PPL 15,00; pico 8,58 GiB; 18,1 t/s |
+| Eas00000n/RepressedMouse (base) | ~11,9B | no disponible | Apache 2.0 | safetensors BF16 | Modelo de origen; sin cuantizar |
+| google/gemma-4-12B-it (base del ajuste) | ~12B | no disponible | Apache 2.0 | safetensors | Modelo generalista sin el personaje chino |
+
+No se han identificado en la informacion disponible otros modelos comparables de terceros con datos de rendimiento equivalentes.
 
 ## Limitaciones y advertencias
 
-- Ausencia casi total de documentación: la model card no describe arquitectura, datos de entrenamiento, contexto ni capacidades, lo que impide evaluar su idoneidad en producción sin pruebas propias.
-- Sesgos conocidos: no disponibles; al no conocerse el corpus de entrenamiento no se puede inferir el sesgo esperado.
-- Riesgo de alucinación: no evaluado; no hay benchmarks ni evaluaciones publicadas.
-- Limitaciones de contexto e idioma: desconocidas; el Hub no lista idiomas y no se indica la ventana de contexto.
-- Cuantización: al tratarse de un GGUF calibrado con imatrix, puede haber pérdida de calidad respecto al modelo original en tareas sensibles; no se especifica el nivel de bits ni el dataset de calibración.
-- Licencia: Apache 2.0 permite uso comercial y modificación con atribución, pero debe verificarse que la licencia del modelo original (no identificado) sea compatible y que la cuantización no introduzca restricciones adicionales.
-- Reputación del repositorio: cero descargas y cero «likes» en el momento de redactar la ficha; no hay evidencia de uso ni de validación por parte de la comunidad.
-- Trazabilidad: no se enlaza el modelo base, por lo que no es posible reproducir el proceso de cuantización ni auditar su procedencia.
+- Idiomas limitados a chino e ingles; no hay informacion sobre rendimiento en castellano.
+- Q2_K-dyn presenta una degradacion severa de perplejidad (+82,7 %) y errores visuales documentados (lectura de relojes y objetos), por lo que no se recomienda como modelo principal.
+- El modelo se descentra hacia un personaje concreto y vocabulario de ropa anime; puede introducir ese registro en respuestas fuera de contexto.
+- Riesgo de alucinacion en preguntas tecnicas cuando se usa Q2_K-dyn; el autor reporta pseudopalabras.
+- El proyector mmproj debe mantenerse en BF16; convertirlo a F16 se desaconseja explicitamente.
+- El modo razonamiento se desactiva en los comandos recomendados (`--reasoning-budget 0`), por lo que las capacidades de razonamiento profundo no se exercised en esa configuracion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del modelo base sobre el que se ajusto; verificar los terminos de google/gemma-4-12B-it antes de produccion.
+- Con 8 GB de VRAM, el margen es minimo: aplicaciones de escritorio o navegador con aceleracion por hardware pueden provocar desbordamiento a memoria del sistema y caida de latencia.
+- No hay benchmarks estandar publicados, por lo que la comparacion con modelos de la misma categoria es solo cualitativa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/meat-daemon-404/RepressedMouse-GGUF
-- Modelo base: no disponible (la model card no lo enlaza)
-- Papers, blogs, repositorios y demos adicionales: no disponibles en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/meat-daemon-404/RepressedMouse-GGUF
+- Modelo base del ajuste: https://huggingface.co/Eas00000n/RepressedMouse
+- Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it
+- llama.cpp (builds): https://github.com/ggml-org/llama.cpp/releases

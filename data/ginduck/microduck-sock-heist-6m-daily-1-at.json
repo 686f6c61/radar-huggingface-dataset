@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "GinDuck/microduck-sock-heist-6m-daily-1-at",
+  "slug": "ginduck-microduck-sock-heist-6m-daily-1-at",
+  "author": "GinDuck",
+  "url": "https://huggingface.co/GinDuck/microduck-sock-heist-6m-daily-1-at",
+  "created_at": "2026-12-31T05:40:14.000Z",
+  "updated_at": "2026-12-31T05:40:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "robotics",
+    "reinforcement-learning",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5674229,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What’s Happening in Crypto Today? Daily Crypto News Digest",
+      "url": "https://cryptonews.com/news/whats-happening-in-crypto-today-daily-crypto-news-digest/",
+      "snippet": "Jun 25, 2025 · Explore the latest crypto news impacting the Bitcoin price, altcoin market movements and DeFi ups and downs in this …"
+    }
+  ]
+}

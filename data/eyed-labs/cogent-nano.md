@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Cogent-Nano es un modelo encoder de tipo ModernBERT disenado especificamente para resolver decisiones de multiples preguntas con tipado. Lo desarrolla eyed-labs (con pesos publicados tambien bajo el espacio glim-oss) y su proposito no es la generacion de texto libre, sino tomar un estado (texto plano o JSON) y un conjunto de preguntas tipadas sobre ese estado, devolviendo una distribucion de probabilidad sobre las opciones de cada pregunta. El modelo codifica el estado una sola vez y lo comparte entre todas las preguntas, lo que reduce el coste computacional en escenarios con muchas consultas sobre el mismo contexto.
+Cogent-Nano es el modelo más pequeño de la familia Cogent, desarrollada por eyed-labs, orientada a la toma de decisiones tipadas y multi-pregunta sobre un estado textual o JSON. En lugar de generar texto libre, el modelo recibe un estado y una lista de preguntas tipadas (`choice`, `score` o `noul`) y devuelve, para cada pregunta, una distribución de probabilidad sobre sus opciones. El estado se codifica una sola vez y se comparte entre todas las preguntas del request.
 
-Con 31,9 millones de parametros en el backbone y un cabezal lector de menos de 1 millon, Cogent-Nano es la variante mas pequena de una familia de cuatro modelos (Nano, Small, Base, Large). Su interes practico radica en que esta pensado para ejecutarse en CPU, con un formato bf16 por defecto y una copia fp32 para CPUs sin soporte nativo de bfloat16, lo que lo hace adecuado para entornos de produccion sin GPU.
+Arquitectura de tipo encoder ModernBERT (10 capas, dimensión oculta 384, 6 cabezas de atención) con una cabeza lectora pequeña que agrupa los tokens de cada opción y aplica dos capas de cross-attention sobre el estado agrupado. Tiene 32,6 millones de parámetros (31,9M en el backbone y menos de 1M en la cabeza lectora) y está diseñado para ejecutarse en CPU.
 
-La arquitectura emplea una mascara de atencion en arbol que garantiza una propiedad notable: una pregunta formulada de forma aislada recibe la misma respuesta que si se formula junto a otras, en cualquier orden, salvo por redondeo numerico. Esta invariancia es estructural, no aprendida, lo que aporta previsibilidad en pipelines de decision automatizada.
+Su relevancia actual radica en que ofrece decisiones estructuradas y deterministas por construcción, con independencia entre opciones garantizada por la máscara de atención en árbol, en un formato lo suficientemente ligero (63,8 MB en bf16) como para desplegarse en entornos sin GPU. Se publica bajo licencia GPL-3.0 y solo soporta inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder estilo ModernBERT (10 capas, hidden size 384, 6 cabezas de atencion) con mascara de atencion en arbol y cabezal lector con cross-attention |
-| Parametros totales | 31.883.136 (backbone 31,9M; cabezal lector <1M) |
+| Arquitectura | Encoder estilo ModernBERT con máscara de atención en árbol y cabeza lectora con cross-attention |
+| Parametros totales | 32,6M (backbone 31,9M; cabeza lectora <1M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Estado: 2.048 tokens (incluyendo `[CLS]` y `[SEP]`); pregunta: 512 tokens; opcion: 128 tokens. Sin limite en numero de preguntas u opciones |
-| Tipos de cuantizacion | bf16 (por defecto) y fp32; no se documentan otros formatos como GGUF o int8 |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | Estado: 2.048 tokens (incluyendo `[CLS]` y `[SEP]`); pregunta: 512 tokens; opción: 128 tokens. Requests de más de 1.024 tokens se dividen en varias secuencias |
+| Tipos de cuantizacion | No disponible (se distribuye en bf16 y fp32) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | GPL-3.0 (el backbone deriva de un encoder Apache-2.0) |
-| Formato de pesos | safetensors (backbone en `model.safetensors`; cabezal en `head.safetensors` en float32 en todos los formatos) |
+| Formato de pesos | safetensors (bf16 por defecto; copia fp32 en `fp32/`) |
 
 ## Arquitectura y entrenamiento
 
-Cogent-Nano es un encoder ModernBERT de 10 capas con tamano oculto 384 y 6 cabezas de atencion, ejecutado bajo una mascara de atencion en arbol. Una peticion se representa como una unica secuencia de tokens: primero el estado, despues cada pregunta seguida de sus opciones. El estado solo se atiende a si mismo, por lo que se codifica una vez y se comparte entre todas las preguntas de la peticion. Cada pregunta lee el estado y a si misma; cada opcion lee el estado, su propia pregunta y a si misma, nunca otras opciones ni otras preguntas. El cabezal lector agrupa los tokens de cada opcion en un vector, lo hace leer el estado agrupado mediante dos capas de cross-attention y emite un logit por opcion; un softmax sobre las opciones de cada pregunta produce las probabilidades.
+Cogent-Nano es un encoder ModernBERT de 10 capas, dimensión oculta 384 y 6 cabezas de atención, ejecutado bajo una máscara de atención en árbol. El backbone desciende del encoder reranker público `cross-encoder/ettin-reranker-32m-v1`; el método de entrenamiento se describe en el paper de la familia Cogent (preprint de noviembre de 2026). Un request se serializa como una única secuencia de tokens: primero el estado y después cada pregunta seguida de sus opciones. El estado solo se atiende a sí mismo, por lo que se codifica una vez y se comparte entre todas las preguntas. Cada pregunta atiende al estado y a sí misma, y cada opción atiende al estado, a su propia pregunta y a sí misma, nunca a otras opciones ni a otras preguntas.
 
-El backbone desciende del encoder publico de reranking Ettin de este tamano (`cross-encoder/ettin-reranker-32m-v1`), de licencia Apache-2.0. La model card indica que el metodo de entrenamiento se describe en un paper pendiente de publicacion, por lo que no se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La invariancia respecto al orden y agrupacion de preguntas es una propiedad de la arquitectura, exacta en aritmetica exacta; en fp32 la mayor distancia de variacion total medida en la familia es de 2,5e-6.
+La cabeza lectora agrupa los tokens de cada opción en un vector, lo hace leer el estado agrupado mediante dos capas de cross-attention y emite un logit por opción; un softmax sobre las opciones de cada pregunta produce las probabilidades. La independencia entre opciones es una propiedad arquitectónica, no de los pesos: en aritmética exacta una pregunta formulada sola obtiene la misma respuesta que formulada junto a otras, en cualquier orden. En fp32 la mayor distancia de variación total medida en la familia es de 2,5e-6. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de texto con tipado de decisiones: devuelve una distribucion de probabilidad sobre las opciones de cada pregunta.
-- Tres tipos de pregunta: `choice` (elegir entre opciones con ids arbitrarios), `score` (valorar en una escala ordenada) y `noul` (afirmacion si/no con opciones `false`/`true`).
-- Procesamiento de estado en texto plano o JSON: cualquier valor JSON se serializa a texto y es lo que lee el modelo.
-- Multiples preguntas por peticion con estado compartido, sin limite en el numero de preguntas ni de opciones.
-- Descripciones opcionales por opcion: el id y la descripcion de una opcion son todo lo que el modelo lee sobre ella.
-- Invariancia exacta al orden y a la agrupacion de preguntas (propiedad arquitectonica).
-- Ejecucion en CPU, sin necesidad de GPU.
-- No soporta generacion de texto libre, tool calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (thinking mode).
+- Clasificación de texto con salida probabilística: devuelve una probabilidad por cada opción de cada pregunta.
+- Tres tipos de pregunta: `choice` (elegir entre opciones con ids arbitrarios), `score` (escala ordenada de niveles) y `noul` (afirmación sí/no con opciones `["false", "true"]`).
+- Decisión multi-pregunta en un solo request: sin límite en el número de preguntas ni de opciones.
+- Entrada de estado en texto libre o JSON (cualquier valor JSON se serializa a texto).
+- Descripciones opcionales por opción, que el modelo lee junto con el id.
+- Independencia entre opciones por construcción: el orden y la presencia de otras preguntas no alteran la respuesta.
+- Ejecución en CPU como objetivo principal, con soporte de bf16 nativo en CPUs con `avx512_bf16`.
+- No soporta tool calling, ni generación de texto libre, ni agentes multi-paso, ni visión, ni audio.
+- Idiomas: únicamente inglés.
 
 ## Casos de uso
 
-- Enrutamiento de trazas de agentes: dado un estado JSON con la tarea y la ultima accion, decidir entre `continue`, `human_review` o `stop` mediante una pregunta `choice`, tal como muestra el ejemplo de la model card.
-- Moderacion y revision de contenido: formular varias preguntas `noul` sobre un texto (por ejemplo, si requiere revision humana o si contiene datos sensibles) y usar las probabilidades como umbral de escalado.
-- Clasificacion de tickets de soporte: combinar preguntas `choice` sobre categoria y `score` sobre urgencia en una sola peticion, aprovechando que el estado se codifica una vez.
-- Evaluacion de calidad en pipelines de datos: puntuar muestras generadas con preguntas `score` ordenadas para filtrar por umbral antes de entrenar o publicar.
-- Decisiones de negocio automatizadas: dado un estado con metricas o un registro de transaccion, obtener probabilidades sobre acciones posibles y derivar reglas de actuacion.
-- Anotacion asistida para humanos: generar probabilidades por opcion que un revisor humano confirme, reduciendo el coste de etiquetado en tareas de clasificacion multiple.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU con un modelo de 32M de parametros, encaja en servicios de baja latencia y bajo coste donde no hay aceleradores disponibles.
+- Enrutamiento de trazas de agentes: el modelo evalúa un estado JSON con la tarea y la última acción ejecutada y decide si la traza continúa, pasa a revisión humana o se detiene, devolviendo probabilidades calibradas por opción para aplicar umbrales.
+- Moderación y clasificación de contenido: enviar el texto como estado y una pregunta `choice` con las categorías de política; el softmax permite fijar umbrales de confianza y marcar casos dudosos para revisión.
+- Etiquetado masivo en pipelines de datos: al ser un encoder de 32,6M ejecutable en CPU y con estado compartido entre preguntas, permite anotar grandes volúmenes con múltiples criterios por documento en una sola pasada, reduciendo coste frente a modelos generativos.
+- Encuestas y puntuación con escalas ordenadas: el tipo `score` devuelve una distribución sobre los niveles de una escala, útil para evaluar satisfacción, calidad o severidad sin generar texto.
+- Verificación de afirmaciones y control de calidad: preguntas `noul` sobre un estado (por ejemplo, "¿este contenido requiere revisión humana?") que devuelven probabilidad de verdadero y falso, integrables en pipelines de QA.
+- Guardarraíles en flujos automatizados: comprobar con preguntas binarias o de elección si una acción cumple políticas antes de permitir que un sistema continúe, aprovechando la independencia entre preguntas para auditar varios criterios a la vez.
+- Sistemas de bajo recurso o embebidos: despliegue en servidores sin GPU o en entornos con restricciones de memoria, con 63,8 MB en bf16 y 127,5 MB en fp32 de pesos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta disenado para CPU. El backbone en bf16 ocupa 63,8 MB y la carpeta completa 70,3 MB; en fp32 el backbone ocupa 127,5 MB y la carpeta 134,1 MB.
-- GPU: no se documentan requisitos ni recomendaciones de GPU; el modelo no esta pensado para aceleracion grafica.
-- CPU: el formato bf16 requiere una CPU con `avx512_bf16`. En CPUs sin esa extension las respuestas difieren ligeramente y la ejecucion es lenta; en ese caso debe usarse la carpeta `fp32`. La funcion `cogent.cpu_has_bf16()` indica si la CPU soporta bf16, y `dtype="auto"` carga automaticamente la copia fp32 con un aviso.
-- Despliegue: paquete `cogent` (repositorio `glim-oss/cogent-infer`), que requiere Python 3.10 o superior, `torch`, `transformers>=5.22`, `safetensors` y `numpy`. El modelo no funciona solo con `transformers`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Es un modelo de 32,6M de parámetros pensado para CPU. Tamaño de pesos: 63,8 MB en bf16 y 127,5 MB en fp32 (más la cabeza lectora, siempre en float32).
+- No requiere GPU; puede ejecutarse en CPU exclusivamente. En GPUs consumer (por ejemplo, RTX 4090) cabría con holgura, pero no es el objetivo de diseño.
+- El formato bf16 requiere una CPU con `avx512_bf16`; en otras CPU el resultado difiere ligeramente y la ejecución es lenta, por lo que debe usarse la carpeta `fp32/` (con `dtype="auto"` se carga automáticamente esa copia con un aviso).
+- Requisitos de software: Python 3.10 o superior, `torch`, `transformers>=5.22`, `safetensors` y `numpy`, más el paquete de inferencia `cogent` (el modelo no funciona con `transformers` por sí solo).
+- Opciones de despliegue: paquete `cogent` desde https://github.com/eyed-labs/cogent-infer, que incluye una interfaz de línea de comandos. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cogent-Nano | 31,9M | Estado 2.048, pregunta 512, opcion 128 | Decisiones multi-pregunta tipadas | GPL-3.0 | Hugging Face + paquete `cogent` |
-| Cogent-Small | no disponible | no disponible | Decisiones multi-pregunta tipadas | no disponible | `glim-oss/cogent-small` |
-| Cogent-Base | no disponible | no disponible | Decisiones multi-pregunta tipadas | no disponible | `glim-oss/cogent-base` |
-| Cogent-Large | no disponible | no disponible | Decisiones multi-pregunta tipadas | no disponible | `glim-oss/cogent-large` |
-| Ettin reranker 32M v1 | ~32M | no disponible | Reranking de pares | Apache-2.0 | Hugging Face (`cross-encoder/ettin-reranker-32m-v1`) |
+| Cogent-Nano | 32,6M | Estado 2.048 tokens; pregunta 512; opción 128 | Decisiones tipadas multi-pregunta con salida probabilística | GPL-3.0 | Hugging Face + paquete `cogent` |
+| cross-encoder/ettin-reranker-32m-v1 | ~32M (modelo base) | No disponible | Reranking de pasajes | Apache-2.0 (según la model card de Cogent-Nano) | Hugging Face |
+| cogent-small, cogent-base, cogent-large | No disponibles | No disponibles | Misma tarea que Cogent-Nano | GPL-3.0 | Hugging Face |
 
-Las tres variantes mayores de la familia Cogent se mencionan en la model card, pero no se detallan sus especificaciones. El modelo base Ettin es un reranker de proposito general, no un modelo de decisiones tipadas, por lo que la comparacion es solo de tamano y origen del backbone.
+Los tres tamaños superiores de la familia Cogent comparten tarea y licencia, pero no se dispone de sus especificaciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documenta cobertura multilingue.
-- No es un modelo generativo: no produce texto, solo probabilidades sobre opciones predefinidas.
-- Los datos de estado, pregunta y opcion se truncan por la derecha si superan los limites de 2.048, 512 y 128 tokens respectivamente, lo que puede perder informacion relevante.
-- El formato bf16 requiere `avx512_bf16`; en otras CPUs su uso degrada la fidelidad y la velocidad, y debe preferirse fp32.
-- La licencia GPL-3.0 impone obligaciones de copyleft para uso comercial y distribucion; conviene revisar su compatibilidad con el producto antes de integrarlo.
-- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de robustez; al ser un clasificador, el riesgo principal es la calibracion de las probabilidades, no la invencion de contenido.
-- No se dispone de paper publicado ni de resultados de benchmarks, lo que limita la validacion independiente del rendimiento.
-- El modelo no funciona con `transformers` de forma aislada; requiere el paquete `cogent`, lo que anade una dependencia especifica al stack de despliegue.
+- Solo soporta inglés; no hay capacidades multilingües.
+- No genera texto libre: únicamente devuelve distribuciones de probabilidad sobre opciones predefinidas.
+- Las entradas se truncan por la derecha: estado a 2.048 tokens, pregunta a 512 y opción a 128; los requests de más de 1.024 tokens se dividen en varias secuencias, cada una con el estado completo.
+- El modelo no funciona con `transformers` de forma aislada; requiere el paquete `cogent` y sus dependencias (`transformers>=5.22`, Python 3.10 o superior).
+- El bf16 es el formato por defecto, pero exige CPU con `avx512_bf16`; en otras CPU hay que usar fp32 para evitar diferencias de resultado y lentitud.
+- La licencia GPL-3.0 es copyleft: impone obligaciones de licencia para uso comercial y distribución que deben evaluarse antes de integrarlo en productos propietarios. El backbone deriva de un encoder Apache-2.0.
+- No hay información sobre sesgos, alucinación (limitada al formato de opciones fijas) ni datos de entrenamiento; la calibración de las probabilidades debe validarse en el dominio de aplicación.
+- El modelo tiene muy poca adopción publicada (21 descargas, 0 likes en el momento de la consulta), por lo que la madurez operativa en producción no está demostrada.
+- El recuento de parámetros en la plataforma de Hugging Face no está verificado; los datos citados provienen de la model card del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eyed-labs/cogent-nano
-- Codigo de inferencia: https://github.com/glim-oss/cogent-infer
+- Repositorio de inferencia: https://github.com/eyed-labs/cogent-infer
+- Paper (preprint, noviembre de 2026): https://doi.org/10.17613/vq50q-4kz38
 - Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-32m-v1
-- Variantes de la familia: https://huggingface.co/glim-oss/cogent-small, https://huggingface.co/glim-oss/cogent-base, https://huggingface.co/glim-oss/cogent-large
-- Paper: pendiente de publicacion segun la model card (no disponible)
+- Otros tamaños de la familia: https://huggingface.co/eyed-labs/cogent-small, https://huggingface.co/eyed-labs/cogent-base, https://huggingface.co/eyed-labs/cogent-large

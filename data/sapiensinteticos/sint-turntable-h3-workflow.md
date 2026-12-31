@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Sint-Turntable-H3-Workflow es un flujo de trabajo (workflow) para ComfyUI publicado por Sapiensinteticos bajo la etiqueta `minimax-h3`, orientado a la generacion de videos de tipo "turntable" o giro de 360 grados a partir de una unica imagen de entrada (pipeline `image-to-video`). Su proposito concreto es producir rotaciones continuas y rigidas de assets 3D estilizados —cofres de botin, robots, personajes y otros game assets— sobre un fondo de estudio uniforme, lo que lo convierte en una herramienta de soporte al desarrollo de videojuegos y a la creacion de hojas de personaje y fichas de producto.
+Sint-Turntable-H3-Workflow es un repositorio publicado por Sapiensinteticos que contiene un flujo de trabajo (workflow) para ComfyUI orientado a la generacion de videos turntable de 360 grados a partir de una imagen fija, pensado para producir hojas de personaje y assets 3D para videojuegos. El pipeline declarado en Hugging Face es image-to-video y la libreria asociada es minimax-h3, lo que indica que el workflow se construye sobre el modelo MiniMax H3 de generacion de video.
 
-El repositorio tiene un tamano de 0,0 GB, sin descargas ni "likes" registrados en el momento de la consulta, y fue creado el 28 de noviembre de 2026 con ultima actualizacion el 28 de diciembre de 2026. No se trata de un modelo de pesos en el sentido clasico, sino de un paquete de configuracion y ejemplos (la model card incluye prompts de ejemplo detallados con salidas en `media/01.mp4`, `media/02.mp4`, `media/03.mp4` y `media/04.jpeg`) que orquesta capacidades del modelo subyacente MiniMax H3 dentro de ComfyUI.
+No se trata de un modelo de pesos abiertos, sino de un paquete de configuracion y prompts de referencia con ejemplos de salida (videos MP4 y una imagen JPEG) que ilustran el resultado esperado. El repositorio ocupa 0,0 GB, lo que confirma que no incluye pesos del modelo subyacente.
 
-Es relevante ahora porque automatiza una tarea tradicionalmente manual en pipelines de gamedev: la generacion de vistas rotacionales consistentes de un asset a partir de una sola imagen de referencia, con instrucciones de rigidez, velocidad angular constante y camara bloqueada, evitando artefactos de deriva morfologica tipicos de los modelos de imagen-a-video genericos.
+Su relevancia es practica: estandariza prompts muy detallados (descripcion multimodal integrada, camara fija, rotacion constante de 360 grados, fondo gris uniforme, iluminacion de estudio) para que el modelo de video genere rotaciones limpias y rigidas, algo dificil de obtener con prompts genericos. Es util para estudios de videojuegos que necesitan turntables consistentes de assets y personajes sin montar un pipeline propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (workflow para ComfyUI sobre el modelo MiniMax H3, segun tags y libreria `minimax-h3`) |
-| Parametros totales | No disponible (el repositorio no contiene pesos; tamano 0,0 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | `sint-fyi-model-license` (declarada como `license: other` en la model card) |
-| Formato de pesos | No aplica / no disponible: el repositorio contiene un workflow y ficheros de ejemplo, no pesos |
+| Arquitectura | no disponible (workflow para ComfyUI sobre minimax-h3; el modelo subyacente no se detalla en la informacion proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | sint-fyi-model-license (campo `license: other`, enlace a LICENSE.md en el repo) |
+| Formato de pesos | no disponible (el repo contiene 0,0 GB; no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre arquitectura interna, datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion como RLHF o DPO. El proyecto se presenta como un workflow de terceros que envuelve el modelo MiniMax H3 dentro de ComfyUI: la libreria declarada es `minimax-h3` y el pipeline es `image-to-video`, por lo que la generacion real la realiza el modelo subyacente y no un modelo propio del autor.
+La informacion disponible no describe la arquitectura del modelo subyacente. El repositorio es un workflow de ComfyUI etiquetado con `minimax-h3`, `image-to-video`, `turntable` y `360-spin`, y el pipeline declarado en Hugging Face es image-to-video. Los ejemplos de la model card muestran clips de 5 segundos con una unica toma continua.
 
-La innovacion practica del paquete reside en la ingenieria de prompts y en la estructura de control: los ejemplos de la model card describen de forma muy detallada el comportamiento esperado en cada cuarto de vuelta (1,25 s, 2,5 s, 3,75 s y 5 s), exigen velocidad angular constante, indican que solo rota el objeto mientras el resto de la geometria permanece rigida y fijan una camara bloqueada con fondo gris uniforme. El resultado es un esquema reproducible para generar giros de 360 grados coherentes a partir de una unica imagen.
+Los prompts de ejemplo siguen una plantilla muy estructurada: descripcion multimodal integrada con marcas de tiempo (1,25 s perfil izquierdo, 2,5 s espalda, 3,75 s perfil derecho, 5 s frontal), camara bloqueada en tripode, objeto rigido sin deformaciones, fondo gris uniforme, luz de estudio suave y paisaje sonoro de sala silenciosa ("Quiet studio room tone"). Esta plantilla es el principal aporte tecnico del repositorio: codifica en lenguaje natural las restricciones necesarias para obtener una rotacion completa y constante.
+
+No se dispone de datos sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones del modelo base.
 
 ## Capacidades
 
-- Generacion de video image-to-video de tipo turntable o giro de 360 grados sobre el eje vertical.
-- Control explicito de la velocidad de rotacion: el prompt especifica una revolucion completa constante en 5 segundos, sin pausas ni frenados.
-- Mantenimiento de rigidez del objeto: la tapa, paneles, guarnecidos, accesorios y detalles (numero 12, triangulo de aviso, luces indicadoras) permanecen fijos durante toda la rotacion.
-- Camara bloqueada y encuadre estable: distancia, altura y centrado del sujeto constantes sobre fondo de estudio gris uniforme.
-- Capacidad de modelar el contenido de las vistas laterales y traseras (rejillas, correas, capa, mochila propulsora) mediante descripcion textual detallada en el prompt.
-- Descripcion multimodal integrada con secciones de sonido ambiente y musica no diegetica (`overall_soundscape`, `non_diegetic_music`), orientada a salida con audio.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible (no es un modelo conversacional, es un workflow de imagen-a-video).
-- Capacidades multilingues: no disponibles.
+- Generacion de video image-to-video a partir de una imagen fija (primer fotograma).
+- Produccion de turntables de 360 grados en una sola toma continua de 5 segundos.
+- Control fino de la rotacion mediante prompt: velocidad constante, una vuelta completa, sin pausas ni cambios de direccion.
+- Preservacion de rigidez del objeto: tapa cerrada, paneles y accesorios sin deformaciones.
+- Consistencia de camara: encuadre fijo, objeto centrado y del mismo tamano.
+- Fondos de estudio uniformes (gris medio) e iluminacion suave.
+- Soporte de audio descrito en el prompt (sala silenciosa; musica no diegetica desactivada).
+- Casos de ejemplo con assets 3D estilizados (caja de botin, cofre del tesoro, robot companero) y un personaje (mujer exploradora en pose A).
+- Soporte de hoja de personaje (`character-sheet`) y assets de videojuego (`game-asset`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues.
 
 ## Casos de uso
 
-- Generacion de vistas de 360 grados para assets de videojuego: a partir de una unica imagen del asset (por ejemplo, un cofre de botin con candado y mapa) se produce un video rotacional continuo de 5 segundos que sirve como referencia visual para modeladores y artistas.
-- Fichas de producto o turntables de e-commerce: la camara bloqueada, el fondo gris uniforme y la iluminacion de estudio constante permiten obtener clips de producto listos para insertar en fichas o catalogos sin edicion posterior.
-- Hojas de personaje (character sheets) rotacionales: el ejemplo del personaje "ranger woman" en pose A demuestra la generacion de vistas frontal, laterales y trasera con elementos como el carcaj y la capa descritos textualmente, util para previsualizar personajes antes del modelado.
-- Previsualizacion de robots y criaturas estilizadas: el ejemplo del robot blanco y naranja con mochila propulsora y numero 7 en el pecho muestra la generacion de vistas laterales y traseras que revelan detalles no visibles en la imagen inicial.
-- Prototipado rapido en pipelines de gamedev dentro de ComfyUI: al ser un workflow de ComfyUI, se integra en grafos ya existentes de generacion de assets y permite encadenar la generacion de la imagen base con el giro rotacional.
-- Documentacion tecnica y presentaciones: los clips de 5 segundos con rotacion constante funcionan como material de soporte para documentacion de assets, trailers internos o revisones de arte.
-- Creacion de datos sinteticos de entrenamiento para reconstruccion 3D: secuencias multi-vista controladas de un mismo objeto, con vistas intermedias en 1,25 s, 2,5 s, 3,75 s y 5 s, utiles como referencias para pipelines de vision por computador.
+- Turntables de assets para portafolio o catalogo: a partir de un render del asset se genera un video de 360 grados uniforme que sirve para presentar el modelo en tiendas de assets o pitches, gracias a la plantilla de prompt que fija camara y velocidad.
+- Hojas de personaje para produccion: el ejemplo de la mujer exploradora muestra como convertir un render en pose A en una rotacion completa que ensena espalda, carcaj y capa, util para revisiones de arte y documentacion de personajes.
+- Prototipado rapido en gamedev: generar vistas rotatorias de props (cofres, cajas, robots) antes de invertir en modelado o texturizado definitivo, usando el workflow como plantilla reproducible en ComfyUI.
+- Referencia para artistas 3D: los videos de 360 grados sirven como guia de rotacion o para comprobar siluetas y proporciones desde todos los angulos.
+- Material promocional para redes y trailers: clips de 5 segundos con fondo neutro e iluminacion uniforme que se integran facilmente en videos de anuncio o fichas de producto.
+- Validacion de consistencia de assets: el requisito de objeto rigido permite comprobar si un asset mantiene detalles (cerraduras, numeros, rejillas) en todas las vistas antes de exportarlo al motor.
+- Automatizacion en lote dentro de ComfyUI: al ser un workflow, puede encadenarse con nodos de carga de imagenes y exportacion para procesar varios assets por lotes con el mismo prompt base.
 
 ## Benchmarks y rendimiento
 
@@ -54,27 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio no contiene pesos (0,0 GB), por lo que el consumo dependera del modelo MiniMax H3 subyacente y de la configuracion del workflow en ComfyUI.
-- GPU recomendadas: no disponibles. No se especifican modelos como A100, H100 o RTX 4090 en la documentacion facilitada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (el paquete esta etiquetado como `comfyui` y `workflow`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. Las salidas de ejemplo son clips de 5 segundos y una imagen (`media/04.jpeg`), sin datos de tiempos de generacion.
+- No disponible: el repositorio no incluye pesos (0,0 GB) ni especifica requisitos de VRAM.
+- Los requisitos reales dependen del modelo subyacente MiniMax H3 y de la configuracion de ComfyUI, datos no incluidos en la informacion proporcionada.
+- No se puede confirmar si cabe en GPU de consumo (RTX 4090, etc.) ni que GPUs de datacenter (A100, H100) son necesarias.
+- Opciones de despliegue: ComfyUI es el entorno previsto segun las etiquetas del repositorio; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (workflows de image-to-video para turntables 3D) ni datos de rendimiento que permitan establecer una comparativa cuantitativa.
+| Aspecto | Sint-Turntable-H3-Workflow | Modelos de image-to-video genericos | Workflows de turntable hechos a medida |
+|---|---|---|---|
+| Tipo | Workflow de ComfyUI con prompts de referencia | Modelos con pesos (p. ej. pipelines image-to-video) | Configuraciones propias no publicadas |
+| Parametros | no disponible | no disponible en la informacion | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | sin benchmarks publicados | sin datos en la informacion | sin datos en la informacion |
+| Licencia | sint-fyi-model-license | variable | variable |
+| Disponibilidad | Repositorio publico en Hugging Face, 0 descargas, 1 like | amplia | no publica |
+
+No se dispone de datos de benchmarks ni de modelos comparables concretos en la informacion proporcionada; la comparativa se limita a la naturaleza del artefacto (workflow frente a modelo con pesos).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni codigo documentado en la informacion disponible: es un paquete de workflow con ejemplos, por lo que su utilidad depende de disponer del modelo MiniMax H3 y de ComfyUI correctamente configurados.
-- No hay informacion sobre idiomas soportados, sesgos conocidos ni comportamiento fuera de los dominios descritos (assets 3D estilizados sobre fondo de estudio).
-- Riesgo de alucinacion: no evaluable con los datos disponibles; en image-to-video el riesgo se manifiesta como deriva geometrica o cambios no deseados en el objeto, precisamente lo que los prompts de ejemplo intentan mitigar con instrucciones de rigidez extrema.
-- La licencia `sint-fyi-model-license` (declarada como `other` en la model card) no esta detallada en la informacion proporcionada: es imprescindible revisar `LICENSE.md` antes de cualquier uso comercial.
-- Sin descargas ni "likes" registrados: no existe validacion comunitaria del workflow en el momento de la consulta.
-- Los ejemplos de la model card corresponden a prompts muy largos y especificos; resultados fuera de ese patron de prompt no estan documentados.
+- No es un modelo con pesos: no se puede ejecutar por si solo; requiere MiniMax H3 y ComfyUI configurados.
+- La licencia `sint-fyi-model-license` es personalizada (`license: other`) y su texto esta en LICENSE.md; no se ha verificado si permite uso comercial, por lo que debe revisarse antes de produccion.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion del modelo subyacente.
+- Los prompts de ejemplo estan en ingles y muy especializados (duracion fija de 5 segundos, una vuelta completa); desviarse de la plantilla puede degradar la consistencia de la rotacion.
+- El repositorio tiene 0 descargas y 1 like, sin historial de uso ni validacion de la comunidad.
+- Los ejemplos muestran objetos rigidos; no hay evidencia de buen comportamiento con objetos deformables, telas en movimiento o personajes animados.
+- El workflow depende de una version concreta de ComfyUI y del modelo MiniMax H3; cambios de version pueden romper la reproducibilidad.
+- No se documenta el proceso de entrenamiento ni la procedencia de los datos, lo que limita evaluar riesgos de derechos de autor en las salidas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sapiensinteticos/Sint-Turntable-H3-Workflow
-- Licencia: https://huggingface.co/Sapiensinteticos/Sint-Turntable-H3-Workflow/blob/main/LICENSE.md
-- Salidas de ejemplo citadas en la model card: `media/01.mp4`, `media/02.mp4`, `media/03.mp4`, `media/04.jpeg` (rutas relativas al repositorio)
+- Hugging Face: https://huggingface.co/Sapiensinteticos/Sint-Turntable-H3-Workflow
+- Licencia: LICENSE.md en el repositorio (https://huggingface.co/Sapiensinteticos/Sint-Turntable-H3-Workflow/blob/main/LICENSE.md)
+- Ejemplos de salida citados en la model card: media/01.mp4, media/02.mp4, media/03.mp4, media/04.jpeg
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

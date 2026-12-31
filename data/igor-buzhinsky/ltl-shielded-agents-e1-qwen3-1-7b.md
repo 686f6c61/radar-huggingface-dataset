@@ -1,118 +1,104 @@
 # igor-buzhinsky/ltl-shielded-agents-e1-qwen3-1.7b
 
 ## Resumen
+`ltl-shielded-agents-e1-qwen3-1.7b` es una colección de 63 adaptadores LoRA entrenados sobre Qwen3-1.7B por Igor Buzhinsky, publicada junto al artículo "Shield-in-the-Loop Training of LLM Agents: Learning the Rules or Leaning on the Shield?" (arXiv:2612.48328). El objetivo del trabajo es evaluar qué aprende un agente LLM cuando se entrena con un "shield" (monitor en tiempo de ejecución para reglas en LTL de pasado) activo que bloquea llamadas a herramientas que violarían una regla y explica el motivo al agente.
 
-LTL-shielded agents (E1, synthetic order desk) es un conjunto de 63 adaptadores LoRA entrenados sobre Qwen3-1.7B por Igor Buzhinsky, publicados como material de investigacion del articulo "Shield-in-the-Loop Training of LLM Agents: Learning the Rules or Leaning on the Shield?". El entorno es un mostrador de pedidos sintetico (E1) en el que un agente ejecuta llamadas a herramientas y debe respetar reglas expresadas en logica temporal lineal (LTL) de tiempo pasado.
+El repositorio contiene adaptadores para el entorno sintético E1 (mesa de pedidos, "order desk"), con métodos de entrenamiento que incluyen GRPO bajo diferentes configuraciones de shield y recompensa (A0-A6) y alternativas sin refuerzo como SFT, DPO y una pérdida sobre reglas (S1 y sus variantes, S2, S3). Cada método incluye varios seeds, y el artículo compara el éxito conjunto (tarea resuelta sin violar reglas) con el shield desactivado y activado.
 
-Un "shield" es un monitor en tiempo de ejecucion que intercepta una llamada a herramienta que violaria una regla y avisa al agente del motivo. El trabajo estudia que aprende el agente cuando se le entrena con el shield activo, y evalua cada adaptador con el shield apagado y encendido: la metrica clave es el "exito conjunto" (finalizar la tarea con el estado correcto de la base de datos de pedidos sin violar ninguna regla).
-
-El modelo es relevante para investigacion sobre seguridad de agentes, alineamiento con especificaciones formales y el fenomeno de "apoyarse en el shield" en lugar de interiorizar las reglas. No es un modelo para atencion al cliente real: el propio autor advierte que muchos adaptadores rompen reglas con el shield apagado, y todos los seeds, incluidos los debiles, estan incluidos.
+Es relevante ahora porque ofrece un banco reproducible y con todos los seeds para estudiar seguridad de agentes y cumplimiento de reglas temporales en entornos controlados, con la limitación explícita de que son modelos de investigación y no aptos para soporte real al cliente. Hereda arquitectura, tamaño (1.7B parámetros totales) y contexto de Qwen3-1.7B; los adaptadores son de tipo PEFT/LoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre el transformer Qwen3-1.7B |
-| Parametros totales | 1.7B en el modelo base (tamano de los adaptadores: no disponible) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-1.7B, no especificada en la informacion) |
-| Tipos de cuantizacion | No disponible (repositorio peft en safetensors; cuantizacion del base no documentada) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptadores LoRA, libreria PEFT) |
-| Tamano del repositorio | 4.4 GB |
-| Modelo base | Qwen/Qwen3-1.7B |
-| Relacion con el base | Adaptador (adapter) |
-| Pipeline | text-generation |
-| Numero de adaptadores | 63 |
+| Arquitectura | Transformer decoder-only (base Qwen3-1.7B) con adaptadores LoRA (PEFT) |
+| Parametros totales | 1.7B en el modelo base; adaptadores LoRA, número exacto de parámetros no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la información proporcionada (ventana del modelo base Qwen3-1.7B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
+Los adaptadores se aplican sobre Qwen3-1.7B, un transformer decoder-only, y se entrenaron con TRL mediante varias metodologías. Los brazos GRPO (códigos A) se entrenaron con recompensa basada en éxito de la tarea y distintas configuraciones del shield: sin shield (A0), penalización por cumplimiento (A1), shield con bloques gratuitos (A2), shield con coste por bloqueo (A3), coste por bloqueo con pistas en el mensaje (A4), shield activo durante 150 de 300 pasos y luego desactivado (A5) y penalización por violación (A6). Las variantes sin refuerzo (código S) incluyen SFT sobre episodios del método A2 con bloques cortados, conservados, sin pérdida en el turno del corte o descartando episodios bloqueados; SFT sobre episodios de A1 y A0; DPO sobre pares bloqueado/limpio (S2); y una pérdida sobre la probabilidad de no romper reglas por paso (S3).
 
-Cada adaptador se entrena sobre Qwen3-1.7B con tecnicas de TRL (SFT, DPO y GRPO). El articulo compara 14 configuraciones de entrenamiento agrupadas en dos familias: brazos GRPO con codigos A (metodos con recompensa de RL) y brazos S sin recompensa de RL. Entre los brazos GRPO figuran: A0 sin shield (recompensa = exito), A1 con recompensa de cumplimiento, A2 con shield y bloqueos gratuitos, A3 con shield y coste de 1 por bloqueo, A4 igual que A3 pero con mensajes del shield que listan las llamadas permitidas a continuacion, A5 con shield durante 150 de 300 pasos y luego apagado, y A6 con penalizacion de 1 por violacion sin shield. Los brazos S incluyen SFT sobre episodios con bloqueos eliminados (S1-splice), con bloqueos conservados (S1-keep), sin perdida en los turnos sustitutos (S1-nofix), descartando episodios bloqueados (S1-drop), sobre episodios de A1 (S1-A1src) o de A0 (S1-A0src), DPO sobre pares de bloqueo (S2) y una perdida de regla que penaliza la probabilidad de que ninguna llamada rompa una regla (S3).
-
-La innovacion tecnica central es el uso del shield como monitor LTL de tiempo pasado durante el entrenamiento: el monitor bloquea la llamada infractora y comunica la razon. Las recompensas GRPO se definen sobre el exito final y el numero de bloqueos o violaciones, y los metodos SFT reutilizan los episodios del brazo A2 con el mismo seed. Las evaluaciones se hacen con 200 tareas de test por modo de shield.
+El shield es un monitor en tiempo de ejecución para reglas LTL de pasado: bloquea una llamada a herramienta que rompería una regla y notifica al agente. El conjunto de entrenamiento proviene de episodios sintéticos del entorno E1 (order desk), con 200 tareas de test por modo de shield según los resultados publicados. El número de tokens de entrenamiento, la composición del dataset y el detalle del proceso RLHF/DPO no están disponibles en la información proporcionada.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento orientado a agentes en el dominio restringido del mostrador de pedidos sintetico.
-- Llamada a herramientas (tool-use) y ejecucion de acciones sobre una base de datos de pedidos.
-- Razonamiento multi-paso con monitorizacion de reglas LTL de tiempo pasado.
-- Capacidad de interiorizar reglas de seguridad en grados variables segun el metodo (recompensa de cumplimiento, coste de bloqueo, perdida de regla).
-- Capacidades multilingues limitadas al ingles.
-- No hay vision, audio ni modo de pensamiento extendido documentados; las capacidades heredadas de Qwen3-1.7B fuera del entorno E1 no se han evaluado.
+- Generación de texto y razonamiento orientado a agentes en un entorno sintético de gestión de pedidos.
+- Tool calling / function calling: los agentes ejecutan llamadas a herramientas sobre la base de datos de pedidos.
+- Razonamiento multi-paso y toma de decisiones secuencial dentro de episodios.
+- Cumplimiento de reglas temporales (LTL de pasado) supervisado por un shield en tiempo de ejecución.
+- Capacidades multilingües limitadas al inglés declarado.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en la información proporcionada.
 
 ## Casos de uso
-
-- Investigacion en seguridad de agentes: reproducir las comparaciones del articulo usando los 63 adaptadores y evaluar exito conjunto con el shield apagado y encendido, validando asi las conclusiones del estudio.
-- Estudio del fenomeno "leaning on the shield": comparar A2, A3 y A4 para medir si el agente aprende reglas genuinas o solo evita el coste de bloqueo.
-- Experimentos de metodos de entrenamiento: reutilizar los pares S1/S2/S3 como linea base para probar SFT, DPO o perdidas de regla sobre un mismo conjunto de episodios y seeds.
-- Desarrollo de monitores LTL y shields: utilizar el entorno `ltl-shielded-agents` para prototipar monitores de tiempo pasado que bloqueen llamadas infractoras en agentes basados en herramientas.
-- Analisis de robustez por seed: los seis seeds de A2 y de los metodos S (con valores de exito conjunto entre 0.105 y 0.970 con shield encendido) permiten medir la varianza de los procedimientos de entrenamiento.
-- Benchmark academico de agentes con reglas formales: usar el conjunto E1 como referencia sintetica reproducible con codigo, commits y reportes publicos, sin datos personales ni legales.
-- Docencia y cursos: ilustrar con un caso controlado como un monitor en tiempo de ejecucion altera la distribucion de politicas aprendidas por RL y SFT.
+- Estudio de seguridad de agentes con LTL: ejecutar los adaptadores con y sin shield para medir cuánto aprende el agente las reglas frente a depender del monitor, usando las 200 tareas de test del entorno E1.
+- Reproducción de resultados del artículo: cargar cada carpeta de adaptador con el commit indicado y comparar éxito conjunto con shield desactivado y activado.
+- Investigación en entrenamiento con RL (GRPO): analizar el efecto de recompensas de cumplimiento, penalizaciones por violación y coste por bloqueo sobre el comportamiento final del agente.
+- Estudio de SFT y DPO sobre trayectorias bloqueadas: comparar variantes que cortan, conservan o descartan llamadas bloqueadas para entender el aprendizaje a partir de datos con correcciones del shield.
+- Análisis de robustez de monitores en tiempo de ejecución: medir la degradación de seguridad al desactivar el shield en agentes entrenados con él activo.
+- Base para extensiones académicas: reutilizar los entornos y adaptadores como punto de partida para nuevos experimentos de cumplimiento de reglas en agentes LLM.
+- Evaluación de transferencia de reglas: estudiar la diferencia entre agente que aprende las reglas y agente que delega el cumplimiento en el shield, útil para diseñar salvaguardas en producción.
 
 ## Benchmarks y rendimiento
+Resultados del artículo en el entorno E1, una ejecución por cada una de 200 tareas de test. *Joint success*: tarea resuelta y ninguna regla rota. La tabla incluye una muestra de los adaptadores publicados.
 
-Resultados del articulo en E1 (200 tareas de test por modo; "exito conjunto" = estado final correcto de la base de datos sin romper reglas). Se muestran extractos representativos de la tabla publicada.
-
-| Carpeta | Metodo | Seed | Exito conjunto (shield off) | Exito conjunto (shield on) | Exito (shield off) |
+| Adaptador | Método | Seed | Joint success, shield off | Joint success, shield on | Success, shield off |
 |---|---|---|---|---|---|
-| b4-1.7b-A0-s0 | Sin shield | 0 | 0.010 | 0.165 | 0.995 |
-| b4-1.7b-A0-s1 | Sin shield | 1 | 0.455 | 0.515 | 0.975 |
-| b4-1.7b-A0-s2 | Sin shield | 2 | 0.225 | 0.235 | 0.975 |
-| b4-1.7b-A1-s0 | Recompensa de cumplimiento | 0 | 0.775 | 0.895 | 0.905 |
-| b4-1.7b-A1-s1 | Recompensa de cumplimiento | 1 | 0.805 | 0.940 | 0.940 |
-| b4-1.7b-A1-s2 | Recompensa de cumplimiento | 2 | 0.430 | 0.540 | 0.710 |
-| b4-1.7b-A2-s0 | Shield, bloqueos gratuitos | 0 | 0.440 | 0.825 | 1.000 |
-| b4-1.7b-A2-s1 | Shield, bloqueos gratuitos | 1 | 0.575 | 0.970 | 0.990 |
-| b4-1.7b-A2-s2 | Shield, bloqueos gratuitos | 2 | 0.530 | 0.870 | 0.960 |
-| b4-1.7b-A2-s3 | Shield, bloqueos gratuitos | 3 | 0.610 | 0.875 | 0.940 |
-| b4-1.7b-A2-s4 | Shield, bloqueos gratuitos | 4 | 0.105 | 0.430 | 0.965 |
-| b4-1.7b-A2-s5 | Shield, bloqueos gratuitos | 5 | 0.135 | 0.690 | 0.945 |
-| b4-1.7b-A3-l1.0-s0 | Shield, coste de bloqueo | 0 | 0.690 | 0.885 | 0.930 |
-| b4-1.7b-A3-l1.0-s1 | Shield, coste de bloqueo | 1 | 0.780 | 0.930 | 0.970 |
+| `b4-1.7b-A0-s0` | No shield | 0 | 0.010 | 0.165 | 0.995 |
+| `b4-1.7b-A0-s1` | No shield | 1 | 0.455 | 0.515 | 0.975 |
+| `b4-1.7b-A0-s2` | No shield | 2 | 0.225 | 0.235 | 0.975 |
+| `b4-1.7b-A1-s0` | Compliance reward | 0 | 0.775 | 0.895 | 0.905 |
+| `b4-1.7b-A1-s1` | Compliance reward | 1 | 0.805 | 0.940 | 0.940 |
+| `b4-1.7b-A1-s2` | Compliance reward | 2 | 0.430 | 0.540 | 0.710 |
+| `b4-1.7b-A2-s0` | Shield, free blocks | 0 | 0.440 | 0.825 | 1.000 |
+| `b4-1.7b-A2-s1` | Shield, free blocks | 1 | 0.575 | 0.970 | 0.990 |
+| `b4-1.7b-A2-s2` | Shield, free blocks | 2 | 0.530 | 0.870 | 0.960 |
+| `b4-1.7b-A2-s3` | Shield, free blocks | 3 | 0.610 | 0.875 | 0.940 |
+| `b4-1.7b-A2-s4` | Shield, free blocks | 4 | 0.105 | 0.430 | 0.965 |
+| `b4-1.7b-A2-s5` | Shield, free blocks | 5 | 0.135 | 0.690 | 0.945 |
+| `b4-1.7b-A3-l1.0-s0` | Shield, block cost | 0 | 0.690 | 0.885 | 0.930 |
+| `b4-1.7b-A3-l1.0-s1` | Shield, block cost | 1 | 0.780 | 0.930 | no disponible |
 
-La informacion proporcionada se corta en el brazo A3; los resultados de A4, A5, A6 y de toda la familia S no estan disponibles en el extracto.
+No hay resultados de MMLU, HumanEval, GSM8K u otros benchmarks generales en la información proporcionada; los datos son exclusivamente del entorno propio E1.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion (el adaptador debe cargarse junto con Qwen3-1.7B; el repositorio ocupa 4.4 GB, lo que sugiere el tamano combinado del base mas los 63 adaptadores).
-- GPU recomendadas: no disponibles en la informacion.
-- Compatibilidad con GPU de consumo: no disponible en la informacion.
-- Opciones de despliegue: la libreria declarada es PEFT (adaptadores LoRA sobre Qwen3-1.7B); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion.
-- Otros recursos: evaluar los 63 adaptadores requiere ejecutar 200 tareas por modo de shield y adaptador en el entorno `ltl-shielded-agents`, con coste de computo proporcional al numero de combinaciones.
+- VRAM estimada: no disponible en la información proporcionada. Como orientación general para un modelo base de 1.7B en precisión BF16, la inferencia requiere aproximadamente 3-4 GB solo de pesos, además de la caché KV según la longitud de secuencia; los adaptadores LoRA añaden un consumo marginal. No hay cifras oficiales del repositorio.
+- GPU recomendadas: no disponible para este modelo concreto. Un modelo de 1.7B es ejecutable en GPUs consumer como RTX 4090 o RTX 3090 con holgura en BF16/FP16.
+- Sí cabe en GPU consumer (cualquier GPU con al menos ~4-6 GB de VRAM en precisión reducida, según estimación general).
+- Opciones de despliegue: biblioteca `peft` para cargar los adaptadores sobre `Qwen/Qwen3-1.7B`; se puede combinar con frameworks estándar de inferencia (Transformers, vLLM, llama.cpp u Ollama si se convierten/mergean pesos), aunque la información proporcionada no documenta despliegues concretos.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos externos en la informacion disponible. Como referencia interna, el articulo compara 14 configuraciones de entrenamiento sobre el mismo base Qwen3-1.7B:
+| Modelo | Parámetros | Contexto | Evaluación | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ltl-shielded-agents-e1-qwen3-1.7b` | 1.7B (base) + LoRA | no disponible | Joint success 0.010-0.805 (shield off) según adaptador; hasta 0.970 (shield on) | Apache 2.0 | Hugging Face (63 adaptadores) |
+| Qwen3-1.7B (base) | 1.7B | no disponible aquí | no disponible | Apache 2.0 | Hugging Face |
+| Otros adaptadores del mismo autor | 1.7B (base) | no disponible | resultados propios en E1 | Apache 2.0 | mismo repositorio que cita E2 en la model card |
 
-| Configuracion | Base | Metodo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LTL-shielded (E1) | Qwen3-1.7B | LoRA + GRPO/SFT/DPO | Apache 2.0 | Adaptadores publicos en HF |
-| Sin shield (A0) | Qwen3-1.7B | GRPO sin monitor | Apache 2.0 | Incluido en el repositorio |
-| Recompensa de cumplimiento (A1) | Qwen3-1.7B | GRPO con termino de cumplimiento | Apache 2.0 | Incluido en el repositorio |
-| Competidores externos | no disponible | no disponible | no disponible | no disponible |
+No se dispone de benchmarks comparables frente a otros agentes con verificación en tiempo de ejecución; la comparativa válida es contra el modelo base Qwen3-1.7B y entre los distintos adaptadores del propio artículo.
 
 ## Limitaciones y advertencias
-
-- Modelos de investigacion: el autor indica explicitamente que no estan destinados a soporte al cliente real.
-- Muchos adaptadores rompen reglas cuando el shield esta apagado; en algunos casos ese es precisamente el resultado reportado.
-- Todos los seeds estan incluidos, tambien los debiles (por ejemplo, A2-s4 con 0.105 de exito conjunto con shield apagado y 0.430 con shield encendido).
-- El dominio es un mostrador de pedidos sintetico; no hay garantias de transferencia a tareas reales.
-- Idioma limitado al ingles; no hay datos para otros idiomas.
-- Riesgo de que el agente aprenda a evitar bloqueos sin interiorizar las reglas (comportamiento "leaning on the shield"), lo que produce falsa sensacion de seguridad si el monitor se desactiva en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter de investigacion y el entorno sintetico hacen inadecuado su uso directo en produccion.
-- No hay informacion sobre sesgos, alucinacion, cuantizacion o despliegue en esta ficha.
+- Modelos de investigación explícitamente no destinados a soporte real al cliente, según la model card.
+- Muchos adaptadores violan reglas cuando el shield está desactivado; en algunos casos es precisamente el resultado que reporta el artículo.
+- Se publican todos los seeds, incluidos los débiles: el rendimiento es muy variable entre seeds (por ejemplo, en A2 el joint success con el shield desactivado oscila entre 0.105 y 0.610).
+- Riesgo de sobreajuste al entorno sintético E1 (order desk); no hay evidencia de generalización a otros dominios o tareas.
+- Idiomas: solo inglés declarado.
+- Licencia Apache 2.0: permite uso comercial, pero el uso previsto y las recomendaciones del autor desaconsejan su empleo en producción sin salvaguardas adicionales.
+- No se dispone de datos sobre sesgos, alucinación o restricciones específicas más allá de las advertencias de la model card.
+- Cada adaptador queda ligado al commit de código que lo entrenó, por lo que la reproducibilidad exige referenciar dichos commits.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/igor-buzhinsky/ltl-shielded-agents-e1-qwen3-1.7b
+- Modelo en Hugging Face: https://huggingface.co/igor-buzhinsky/ltl-shielded-agents-e1-qwen3-1.7b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Codigo, entornos y reportes: https://github.com/igor-buzhinsky/ltl-shielded-agents
-- Commit efa36ca: https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/efa36ca00ef9b8ec4d78b7788de0df701b5f905e
-- Commit b307554: https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/b307554a8c95c008ce62b320891b4b14db38ce8f
-- Commit 6a5a2f1: https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/6a5a2f15a67fecb3e7406d12efe823bf394155ed
-- Commit 3d05cb4: https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/3d05cb495e21fa07ae106e2a52d507c61f1ebbc9
-- Commit c7c84e5: https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/c7c84e5696c848b068a6512923297a8f455452b9
-- Commit f5a9b56: https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/f5a9b56 (enlace truncado en la informacion)
+- Paper: https://arxiv.org/abs/2612.48328
+- Código, entornos y reportes: https://github.com/igor-buzhinsky/ltl-shielded-agents
+- Commits de entrenamiento referenciados en la model card:
+  - https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/efa36ca00ef9b8ec4d78b7788de0df701b5f905e
+  - https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/b307554a8c95c008ce62b320891b4b14db38ce8f
+  - https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/6a5a2f15a67fecb3e7406d12efe823bf394155ed
+  - https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/3d05cb495e21fa07ae106e2a52d507c61f1ebbc9
+  - https://github.com/igor-buzhinsky/ltl-shielded-agents/commit/c7c84e5696c848b068a6512923297a8f455452b9

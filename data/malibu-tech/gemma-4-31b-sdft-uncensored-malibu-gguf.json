@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "malibu-tech/Gemma-4-31B-SDFT-Uncensored-Malibu-GGUF",
+  "slug": "malibu-tech-gemma-4-31b-sdft-uncensored-malibu-gguf",
+  "author": "malibu-tech",
+  "url": "https://huggingface.co/malibu-tech/Gemma-4-31B-SDFT-Uncensored-Malibu-GGUF",
+  "created_at": "2026-12-31T12:33:33.000Z",
+  "updated_at": "2026-12-31T12:37:57.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "uncensored",
+    "abliterated",
+    "cb-eval",
+    "tool-calling",
+    "malibu-verified",
+    "text-generation",
+    "base_model:bartowski/Ilya626_gemma-4-31B-it-SDFT-Heretic-RP-GGUF",
+    "base_model:quantized:bartowski/Ilya626_gemma-4-31B-it-SDFT-Heretic-RP-GGUF",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30697345596,
+  "parameters_human": "30.70B",
+  "storage_bytes": 19598483616,
+  "storage_human": "19.6 GB",
+  "context_length": 262144,
+  "base_model": "bartowski/Ilya626_gemma-4-31B-it-SDFT-Heretic-RP-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Malibu (alcool) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Malibu_(alcool)",
+      "snippet": "Malibu (communément appelé « Malibu coco ») est une marque commerciale appartenant à Pernod Ricard sous laquelle est …"
+    },
+    {
+      "title": "Malibu Coco – Malibu Drinks",
+      "url": "https://www.malibudrinks.com/fr-fr/products/malibu-original/",
+      "snippet": "Cette liqueur au rhum blanc aromatisée à la noix de coco est un classique pour vos cocktails. Au sein de la distillerie West Indies, le …"
+    },
+    {
+      "title": "Malibu (Californie) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Malibu_(Californie)",
+      "snippet": "Malibu est connue pour ses chaudes plages de sable et pour être la ville où résident de nombreuses stars du cinéma et de la …"
+    },
+    {
+      "title": "Malibu | Pernod Ricard",
+      "url": "https://www.pernod-ricard.com/fr/nos-marques/malibu",
+      "snippet": "L'un des spiritueux aromatisés les plus appréciés au monde, Malibu incarne les saveurs de l'été. Élaborée au sein d'une distillerie …"
+    },
+    {
+      "title": "Malibu Official Site - Malibu Drinks and Products | Malibu Global",
+      "url": "https://www.malibudrinks.com/en/",
+      "snippet": "Malibu is the number one white rum-based coconut spirit in the world. Get to know our products, delicious cocktails in a can and …"
+    }
+  ]
+}

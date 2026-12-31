@@ -1,91 +1,79 @@
 # MelloModels/Mellos_Gopro_Fisheye_Lens_Minimax_H3
 
 ## Resumen
+Mello's GoPro Style Fisheye LoRA (MiniMax H3) es un adaptador LoRA de bajo rango creado por MelloModels para el modelo base de generación de vídeo MiniMaxAI/MiniMax-H3. No es un modelo independiente, sino un "look de cámara": induce en los vídeos generados la estética de una GoPro con lente ojo de pez, ángulos frontales muy abiertos, sujetos pegados a la lente y energía de selfie o POV con vídeo de aspecto VHS ruidoso. El adaptador se publicó en Hugging Face el 28 de diciembre de 2026 y ocupa 0,4 GB en el repositorio.
 
-Mello's GoPro Style Fisheye LoRA es un adaptador LoRA de bajo rango entrenado sobre el modelo base MiniMax-AI/MiniMax-H3, desarrollado por MelloModels y publicado en Hugging Face bajo el identificador MelloModels/Mellos_Gopro_Fisheye_Lens_Minimax_H3. Su proposito es transferir un estilo de camara concreto: angulos frontales amplios con efecto ojo de pez, sujetos inclinandose hacia el objetivo, movimiento de camara en mano y estetica de video VHS ruidoso. No es un modelo de personaje ni un modelo independiente, sino un complemento de estilo que se combina con el modelo base de generacion texto-a-video.
+El problema que resuelve es acotado pero práctico: aplicar un estilo visual concreto sin reentrenar el modelo base. Se activa con la palabra de disparo `F1ish5y5` y el autor recomienda un peso de 0,85, el único valor que dice haber probado. La licencia declarada es la MiniMax-H3 Community License Agreement, heredada del modelo base, y el autor indica que puede combinarse con otros LoRAs suyos. Es relevante para creadores que buscan un look reconocible de cámara deportiva sin montar un pipeline propio: el autor ofrece demos en su propia aplicación web.
 
-El adaptador se ha entrenado con 42 clips de video de entre 3 y 7 segundos, durante 5.000 pasos equivalentes a 58 epocas, con rango 32. La palabra de activacion es `F1ish5y5` y el peso recomendado por el autor es 0,85. Aunque el autor indica que funciona en texto-a-video y en reference-to-video, senala explicitamente que no ha probado el modo imagen-a-video.
+## Especificaciones técnicas
 
-Su relevancia practica es limitada pero util: permite a creadores de video generativo obtener una estetica de camara deportiva muy reconocible sin reentrenar el modelo base, y funciona como complemento de otros LoRA de personaje, ya que no se entreno con rostros distintivos. El repositorio ocupa aproximadamente 0,4 GB, consistente con un adaptador y no con pesos completos.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MiniMax-AI/MiniMax-H3; arquitectura subyacente del base: no disponible |
-| Parametros totales | no disponible (adaptador LoRA; rango 32; el tamano del repo es de 0,4 GB) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones del adaptador; los pesos se distribuyen en formato safetensors) |
-| Idiomas soportados | no disponible (la model card no especifica idiomas) |
-| Licencia | other |
-| Formato de pesos | safetensors (archivo `Mello_GoPro_V1_Public_Release.safetensors`) |
+| Arquitectura | Adaptador LoRA sobre MiniMaxAI/MiniMax-H3 (arquitectura del modelo base no disponible) |
+| Parámetros totales | No disponible (repositorio de 0,4 GB; no se detalla el rango ni el número de parámetros entrenables) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | MiniMax-H3 Community License Agreement (`license: other`) |
+| Formato de pesos | No disponible (no se especifica en la información publicada; el pipeline es `text-to-video`) |
 
 ## Arquitectura y entrenamiento
+Se trata de un LoRA, es decir, un adaptador de bajo rango que se aplica sobre los pesos del modelo de difusión de vídeo MiniMax-H3. El autor indica que "porterizó" este adaptador desde Wan, otro modelo de generación de vídeo, y que lo consideró aceptable. Esto implica que el entrenamiento original se hizo para Wan y luego se transfirió el adaptador a los formatos esperados por MiniMax-H3, aunque la model card no detalla el proceso de transferencia, el rango, los datos de entrenamiento ni la composición del dataset.
 
-El modelo es un LoRA de rango 32 disenado para el modelo de difusion de video MiniMax H3. La model card no detalla la arquitectura completa del modelo base, por lo que se limita la descripcion a los datos del adaptador: 42 clips de video de 3 a 7 segundos de duracion, entrenados durante 5.000 pasos (58 epocas). El conjunto de datos estaba compuesto por tomas con personas muy cercanas a la lente, grupos, fiestas, raves, iluminacion solar intensa o luces de colores en escenarios nocturnos, movimiento de camara en mano y paneos derivados en orientacion POV o selfie.
-
-El adaptador actua como capa de estilo y no codifica identidades faciales, lo que permite combinarlo con otros LoRA de personaje. La model card indica que el entrenamiento se realizo sin audio en los clips y sin clips de deportes de accion (skate, bici, surf o camara de casco), por lo que esas categorias quedan fuera de la distribucion de entrenamiento. No se menciona en la informacion disponible el uso de RLHF, DPO u otras tecnicas de alineacion, ni se documentan innovaciones como decodificacion especulativa o atencion lineal.
+El único hiperparámetro explícito es la palabra de disparo (`F1ish5y5`) y el peso de aplicación recomendado (0,85). No hay información sobre RLHF, DPO, número de pasos, tasa de aprendizaje, ni sobre el tamaño de los vídeos de entrenamiento. El adaptador no modifica la arquitectura del modelo base: solo ajusta los efectos de un estilo visual concreto (ángulo abierto, distorsión de aparición de ojo de pez, estética de vídeo doméstico).
 
 ## Capacidades
-
-- Generacion de video a partir de texto (text-to-video) con el modelo base MiniMax H3, aplicando un estilo de camara tipo GoPro con efecto ojo de pez.
-- Generacion en modo reference-to-video; el autor no ha probado el modo imagen-a-video.
-- Transferencia de estilo de camara: angulos frontales amplios, sujetos acercandose mucho a la lente, grupos y multitudes, movimiento de camara en mano y paneos rapidos.
-- Estetica VHS y ruido de video, controlable mediante palabras clave al final del prompt (granulado, bajo contraste, colores vivos, desenfoque de movimiento, etc.).
-- Encaje con otros LoRA: al no haberse entrenado con rostros distintivos, se puede combinar con LoRA de personaje; el autor indica que funciona con sus LoRA de Zootopia y Kung Fu Panda.
-- No genera audio propio: la model card senala que el audio (voces, musica, ruidos) proviene del modelo base MiniMax y no del LoRA.
-- No se documentan capacidades de razonamiento, codigo, matematicas, tool calling ni agentes; el pipeline es exclusivamente texto-a-video.
+- Generación de vídeo de estilo GoPro con lente ojo de pez: distorsión perimetral, ángulo frontal amplio y sensación de cámara deportiva.
+- Estética VHS con ruido y grano apreciable, además de cámara en mano.
+- Composición de tipo selfie y POV: personas inclinándose hacia la lente, planos cercanos con gran profundidad.
+- Combinabilidad con otros LoRAs del mismo autor, como se ve en los demos con personajes de Zootopia y Kung Fu Panda.
+- Soporte de audio: los demos enlazados incluyen pista de sonido (`-audio.mp4`), lo que indica que el pipeline base de MiniMax-H3 puede generar audio, aunque la ficha del LoRA no documenta el control sobre este.
+- No es un adaptador de personajes: el autor lo describe explícitamente como un "look de cámara", no como un LoRA de personaje.
+- Capacidades de razonamiento, código, matemáticas, tool calling o agentes no aplican: no es un modelo de lenguaje.
 
 ## Casos de uso
-
-- Contenido de estilo camara deportiva: generar clips de fiestas, grupos de amigos o reuniones con estetica GoPro y ojo de pez para videos cortos de redes sociales, aprovechando el movimiento en mano y los angulos amplios del LoRA.
-- Combinacion con LoRA de personaje: al no codificar identidades, se puede integrar con un LoRA de personaje para darle a las escenas un look de camara POV sin interferir con el diseno del personaje, colocando ambas palabras de activacion al inicio del prompt.
-- Produccion de contenido VHS/retro: escenas nocturnas con luces de colores y grano marcado para piezas con estetica de archivo o found footage, ajustando el nivel de ruido con las palabras clave finales.
-- Prototipado rapido de tomas: generar variantes de un mismo plano (gran angular frontal, contrapicado, primer plano POV) para explorar encuadres antes de rodar o animar un plano real, usando prompts de 100 a 200 palabras.
-- Marketing de eventos y festivales: clips de raves o conciertos con niebla, lasers y luces LED, dado que el dataset de entrenamiento incluye explicitamente ese tipo de escenarios.
-- Ilustracion de guiones o storyboards: obtener referencias visuales con angulos ojo de pez y camara en mano para comunicar una intencion de camara a un equipo de rodaje, partiendo de planos unicos antes de intentar cortes.
-- Experimentacion en referencia a video: usar el modo reference-to-video del modelo base para trasladar el look de camara a una referencia visual, con la advertencia de que el autor no ha validado el modo imagen-a-video.
+- Contenido de acción para redes sociales: generar clips de deportes extremos con estética de cámara de casco (enduro, skate, escalada) usando la palabra de disparo `F1ish5y5` en el prompt y el peso recomendado de 0,85.
+- Publicidad con formato selfie/POV: anuncios de productos donde el protagonista se acerca a la cámara y habla al objetivo, con planes amplios y distorsión de ojo de pez que refuerzan la sensación de inmediatez.
+- Vlogs de viaje con look retro: aplicar ruido VHS y grano sobre escenas de viaje para conseguir una estética deliberadamente analógica y amateur.
+- Prototipado de storyboards visuales: equipos de producción pueden generar referencias con la estética exacta que quieren recrear con una GoPro física antes de rodar, ahorrando costes de localización y pruebas de cámara.
+- Contenido de terror o found footage: el ángulo de ojo de pez y el ruido VHS son la combinación clásica del subgénero; el adaptador permite generar pruebas de plano con furgonetas, tormentas o colapsos, como en los demos.
+- Combinación de estilos con LoRAs de personaje: el autor muestra demos de personajes de Zootopia y Kung Fu Panda con el look de cámara GoPro, útil para equipos de marketing que quieren mantener un personaje de marca con un estilo visual concreto.
+- Generación de clips de cocina o manualidades desde el punto de vista del operador: el demo "Stir fry POV" ilustra el encuadre típico de una cámara frontal sobre la encimera, práctico para recetarios en vídeo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor no aporta métricas cuantitativas, comparativas numéricas ni evaluaciones automáticas; solo enlaza demos cualitativos en vídeo y en Civitai.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador ocupa aproximadamente 0,4 GB, pero la VRAM depende del modelo base MiniMax H3 y de la precision de ejecucion, datos que no se documentan.
-- GPU recomendadas: no disponibles. La model card sugiere que los usuarios sin capacidad de computo local generen en el servicio alojado del autor, lo que implica que la ejecucion local exige mas recursos que una configuracion domestica tipica.
-- Compatibilidad con GPU de consumo: no confirmada. La ausencia de especificaciones sobre el modelo base impide afirmar que quepa en una RTX 4090 u otra GPU consumer.
-- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama, TGI ni otros motores). El formato safetensors es compatible con ecosistemas de difusion, pero no se aporta configuracion de carga.
-- Latencia y throughput: no disponibles.
-- Alternativa de despliegue: inferencia alojada en https://app.melloai.art/ y descarga directa del safetensors desde los espejos indicados en la model card.
+- VRAM estimada: no disponible. El adaptador pesa 0,4 GB, pero los requisitos vienen determinados por el modelo base MiniMax-H3, del que no se publican cifras en la información proporcionada.
+- GPUs recomendadas: no disponible. El autor sugiere ejecutar los demos en su servicio web si no se dispone de hardware local.
+- Cabe en GPU de consumo: no disponible, depende del modelo base y de la precisión de ejecución, datos no publicados.
+- Opciones de despliegue: no se documenta en la ficha; la etiqueta de librería es `minimax-h3` y el pipeline `text-to-video`, pero no se listan vLLM, llama.cpp, Ollama, TGI ni ComfyUI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mello's GoPro Style Fisheye LoRA (MiniMax H3) | LoRA text-to-video | no disponible (rango 32) | no disponible | sin benchmarks publicados | other | Hugging Face y espejos del autor |
-| MiniMax-AI/MiniMax-H3 | Modelo base text-to-video | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| LoRA de estetica GoPro para Wan (portado por el autor) | LoRA text-to-video | no disponible | no disponible | no disponible | no disponible | solo referencia en la model card |
-| LoRA de personaje (Zootopia, Kung Fu Panda) del mismo autor | LoRA text-to-video | no disponible | no disponible | no disponible | no disponible | Civitai |
+| Modelo | Tipo | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|
+| Mello's GoPro Style Fisheye LoRA (MiniMax H3) | LoRA sobre MiniMax-H3 | MiniMax-H3 Community License | Hugging Face, 39 descargas, 2 likes | Adaptador de estilo de cámara portado desde Wan |
+| LoRA GoPro original para Wan | LoRA sobre Wan | No disponible | No disponible | El autor indica que este adaptador es un "port" de un LoRA suyo anterior para Wan; no se enlaza en la información proporcionada |
+| Modelo base MiniMaxAI/MiniMax-H3 | Modelo de text-to-video | MiniMax-H3 Community License | Hugging Face | Modelo sobre el que se aplica el adaptador; specs no disponibles en esta ficha |
 
-La informacion disponible no permite una comparativa numerica. Los unicos puntos de comparacion son la compatibilidad con el modelo base MiniMax H3 y la composicion con otros LoRA del mismo autor.
+No se dispone de más comparativas fiables: no se conocen otras LoRAs de lente ojo de pez publicadas para MiniMax-H3 en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible. El dataset de entrenamiento esta sesgado hacia escenas sociales, fiestas, raves y entornos luminosos; el autor indica que no incluye deportes de accion, por lo que esas categorias no estan cubiertas.
-- Riesgo de alucinacion: no se documenta, aunque al tratarse de generacion de video los sujetos, fondos y movimientos pueden divergir de lo solicitado, especialmente si el prompt es demasiado largo. La model card recomienda prompts de 100 a 200 palabras densas en vez de descripciones largas.
-- Limitaciones de contexto o idioma: no se especifican idiomas. El autor recomienda escribir el prompt en ingles con la estructura modular de la guia.
-- Necesidad de coherencia en el prompt: la palabra de activacion `F1ish5y5` debe ser la primera palabra, la palabra "fisheye" debe aparecer en cada plano (tambien tras cada corte) y debe incluirse una de las dos lineas sobre el borde de la lente; de lo contrario, el efecto casi no aparece.
-- Audio: el LoRA no genera audio; el sonido procede del modelo base MiniMax.
-- Cortes y planos multiples: el autor advierte que esta entrenado principalmente con planos unicos y recomienda empezar por un solo plano, aunque los cortes se pueden pedir.
-- Licencia: la licencia es "other" y la informacion disponible no detalla sus condiciones ni si permite uso comercial, por lo que es necesario consultar el termino exacto en el repositorio antes de usarlo en produccion.
-- Ausencia de benchmarks: no hay datos publicados que permitan medir la calidad o la fidelidad del estilo frente a alternativas.
+- Es un adaptador de estilo, no un modelo completo: requiere descargar y ejecutar MiniMax-H3 con los pesos y el formato correctos, algo no documentado aquí.
+- Sesgos conocidos: no documentados; los demos muestran mayoritariamente gatos, escenas de acción y personajes antropomórficos, sin análisis de sesgo.
+- Riesgo de alucinación visual: como todo modelo de difusión de vídeo, puede producir anatomías incorrectas, texto ilegible y continuidad deficiente entre fotogramas; el ruido VHS puede enmascarar parcialmente esos defectos.
+- El peso recomendado (0,85) es el único que el autor declara haber probado; con otros valores el efecto puede degradarse.
+- Licencia: hereda la MiniMax-H3 Community License Agreement, que puede imponer restricciones al uso comercial; conviene revisar el enlace oficial antes de usarla en producción.
+- El autor advierte de que los pesos no están documentados en detalle (no hay formato, rango ni proceso de entrenamiento), lo que dificulta reproducir o auditar el adaptador.
+- El idioma de las instrucciones no está especificado; las capacidades multilingües del modelo base no se detallan.
+- La ficha no incluye el prompt de ejemplo completo ni los parámetros de inferencia (sampler, pasos, resolución), excepto el trigger y el peso.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/MelloModels/Mellos_Gopro_Fisheye_Lens_Minimax_H3
-- Descarga directa del safetensors: https://www.melloai.art/renders/models/gopro_minimax/Mello_GoPro_V1_Public_Release.safetensors
-- Ejemplos y prompts en Civitai: https://civitai.red/models/3096923/
-- Demo y servicio alojado del autor: https://app.melloai.art/
-- Modelo base en Hugging Face: https://huggingface.co/MiniMax-AI/MiniMax-H3
+- Hugging Face del adaptador: https://huggingface.co/MelloModels/Mellos_Gopro_Fisheye_Lens_Minimax_H3
+- Modelo base MiniMaxAI/MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Demos y aplicación del autor: https://app.melloai.art/
+- Prompts de los demos en Civitai: https://civitai.red/models/3096923/

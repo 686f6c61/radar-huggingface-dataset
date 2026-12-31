@@ -1,84 +1,98 @@
 # ambitionmagician/drbrentallenjensen-electrician-study
 
 ## Resumen
-Electrician Study Specialist es un modelo de lenguaje especializado en estudio de electricidad (teoría de circuitos, puesta a tierra y enlace equipotencial, protección contra sobrecorriente, motores y código eléctrico), derivado de HuggingFaceTB/SmolLM3-3B mediante un adaptador especialista fusionado y cuantizado a GGUF Q4_K_M. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador ambitionmagician/drbrentallenjensen-electrician-study.
 
-El modelo resuelve un nicho concreto: servir de apoyo de estudio offline para exámenes y trabajo de campo eléctrico, con preguntas típicas como por qué disparan los interruptores al arrancar un motor, qué mide realmente un GFCI o cómo calcular la caída de tensión en una tirada larga. Al estar empaquetado en GGUF de unos 1,9 GB, puede ejecutarse en hardware convencional sin nube ni cuenta de usuario, lo que lo hace relevante para entornos aislados o con restricciones de conectividad.
+`ambitionmagician/drbrentallenjensen-electrician-study` es un modelo especializado en estudio de instalaciones electricas (dimensionado de conductores, puesta a tierra y enlace equipotencial, proteccion contra sobrecorriente, motores y codigo electrico) publicado por el autor independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se construye a partir de `HuggingFaceTB/SmolLM3-3B` (3.075.098.624 parametros) mediante la fusion de un adaptador especializado y posterior cuantizacion a GGUF Q4_K_M, lo que reduce el repositorio a 1,9 GB.
 
-Su tamaño es compacto (3.075.098.624 parámetros según los metadatos del Hub) y su contexto, cuantizaciones y datos de entrenamiento detallados no están documentados en la información disponible. El autor declara una mejora de F1 en un examen sintético sellado, que debe interpretarse con cautela.
+El modelo resuelve un caso de uso muy acotado: servir como ayuda de estudio y consulta offline para tecnicos electricistas y aspirantes a examen, ejecutandose integramente en hardware convencional sin nube ni cuenta. Su relevancia actual es la de un ejemplo de especializacion por adaptador sobre un modelo pequeno de 3B, cuantizado para distribucion via `llama.cpp` y Ollama.
+
+La model card reporta una mejora de F1 de 0,3291 en el modelo base a 0,9563 en el modelo ajustado sobre un examen sintetico sellado, con la advertencia explicita de que el entrenamiento fue sintetico y plantillado, por lo que la mejora demuestra aprendizaje sobre esa distribucion, no dominio real de la materia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de HuggingFaceTB/SmolLM3-3B; detalles internos no disponibles) |
+| Arquitectura | no disponible (modelo base SmolLM3-3B; el autor no detalla la arquitectura en la model card) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Tipos de cuantizacion | Q4_K_M (unico publicado) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer de aproximadamente 3.075 millones de parámetros, al que se le ha fusionado un adaptador especialista en estudio de electricidad y después se ha cuantizado a GGUF Q4_K_M. No se especifica en la información disponible el número de tokens de entrenamiento del adaptador, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El autor documenta un "recibo" de examen sellado: la F1 media de conjuntos de tokens (token-set F1) pasa de 0,3291 en el modelo base a 0,9563 en el modelo ajustado, con un delta de +0,6272 sobre un examen sintético de estudio de electricidad congelado antes del entrenamiento. El propio autor advierte que el entrenamiento es sintético y con plantillas, de modo que la mejora demuestra aprendizaje sobre esa distribución sintética y no dominio real de la materia.
+El modelo deriva de `HuggingFaceTB/SmolLM3-3B` con un adaptador especializado de dominio electrico fusionado en el modelo base y cuantizado a GGUF Q4_K_M. La model card no documenta la arquitectura interna del base ni el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El autor declara un entrenamiento de tipo "templated synthetic training", es decir, datos sinteticos generados por plantillas para el tema Electrician Study.
+
+El unico dato cuantitativo de entrenamiento publicado es el "sealed exam receipt": un examen de evaluacion sellado y congelado antes del entrenamiento, sobre el que la metrica F1 media de conjuntos de tokens pasa de 0,3291 a 0,9563 (delta +0,6272, con un umbral declarado de delta >= +0,05). No hay informacion sobre la innovacion tecnica concreta del adaptador, su rango, su metodo de fusion ni su regimen de entrenamiento.
 
 ## Capacidades
-- Generación de texto conversacional en inglés orientada a preguntas técnicas de electricidad.
-- Explicación de conceptos de teoría de circuitos, puesta a tierra, enlace equipotencial, protección contra sobrecorriente y motores.
-- Dimensionado de conductores e interruptores a partir de la carga y de tablas de código (según la descripción del autor).
-- Resolución de problemas paso a paso, como la búsqueda ordenada de fallos en un circuito sin tensión.
-- Cálculo explicado de caída de tensión en tiradas largas.
-- Ejecución completamente offline en llama.cpp u Ollama, sin dependencia de la nube.
-- Soporte de tool calling, agentes, visión, audio o etiquetas think: no disponible en la información proporcionada.
+
+- Generacion de texto conversacional en ingles sobre tematica electrica.
+- Dimensionado de conductores y breakers a partir de la carga aplicando tablas de codigo.
+- Explicacion de conceptos de neutro, tierra y enlace equipotencial.
+- Secuencias de diagnostico de circuitos sin corriente ordenadas logicamente.
+- Teoria de circuitos, proteccion contra sobrecorriente, motores y arranque.
+- Ayuda de estudio para examen de electrician y consulta de campo.
+- Ejecucion completamente offline en hardware comun con `llama.cpp` u Ollama.
+- Etiquetas del Hub que indican la etiqueta conversational y endpoints_compatible.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
-- Apoyo de estudio para el examen de electricista: el modelo responde preguntas tipo examen sobre código y teoría, y su empaquetado GGUF permite repasar sin conexión en un portátil.
-- Consulta de campo en instalaciones sin cobertura: técnicos o aprendices pueden lanzar preguntas sobre protección de circuitos o puesta a tierra desde un equipo local sin depender de servicios en la nube.
-- Explicaciones didácticas para principiantes: el modelo está orientado a explicar neutral, tierra y enlace equipotencial "sin confusión", útil como material de repaso introductorio.
-- Depuración lógica de circuitos sin tensión: el modelo plantea una secuencia ordenada de comprobaciones para localizar el fallo antes de medir, como ayuda formativa.
-- Cálculo de caída de tensión en tiradas largas: sirve como calculadora explicada para repasar el procedimiento antes de verificarlo con software o código aplicable.
-- Dimensionado preliminar de conductores e interruptores: útil como primera referencia de estudio para localizar la tabla de código aplicable, siempre con verificación posterior por personal cualificado.
-- Generación de preguntas de repaso: el modelo puede producir enunciados y explicaciones sobre un tema eléctrico concreto para preparar sesiones de práctica.
+
+- Ayuda de estudio para examen: el modelo responde preguntas de teoria y calculo tabulado (por ejemplo, dimensionado de conductores y breakers) permitiendo repeticiones ilimitadas sin conexion.
+- Consulta de campo sin cobertura: un tecnico puede lanzar Ollama en un portatil y consultar secuencias de diagnosticos de circuitos sin corriente sin depender de red ni cuenta en la nube.
+- Explicacion de conceptos propensos a confusion: neutro, tierra y enlace equipotencial se explican en lenguaje conversacional, util para formacion de aprendices.
+- Calculo de caida de tension en tiradas largas: el modelo guia el procedimiento a partir de la pregunta del usuario.
+- Diagnostico guiado de fallos de arranque en motores: describe por que saltan los breakers en el arranque y organiza la comprobacion paso a paso.
+- Material de repaso para instructores: generacion de preguntas y respuestas de estudio sobre proteccion contra sobrecorriente y teoria de circuitos.
+- Prototipado de asistentes de dominio en local: sirve como base para integrar un asistente especializado en un flujo local con `llama.cpp`, sin exponer datos a servicios externos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible más allá del recibo interno del autor sobre un examen sintético propio, que se muestra a continuación:
+
+La unica metrica publicada es el resultado del examen sintetico sellado por el autor:
 
 | Metrica | Modelo base | Modelo ajustado | Delta |
 |---|---|---|---|
-| Token-set F1 medio (examen sintético sellado de Electrician Study) | 0,3291 | 0,9563 | +0,6272 |
+| F1 medio de conjuntos de tokens (examen Electrician Study sellado) | 0,3291 | 0,9563 | +0,6272 |
 
-No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con modelos de referencia en la información disponible. El autor advierte que el delta procede de entrenamiento sintético con plantillas y no debe interpretarse como dominio real de la materia.
+El autor advierte que el examen esta basado en datos sinteticos plantillados y que la mejora no demuestra dominio real de la materia. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa unos 1,9 GB, por lo que la inferencia cabe holgadamente en tarjetas con 4 GB de VRAM; con menos memoria puede ejecutarse parcialmente en CPU.
-- GPU recomendadas: no hay recomendaciones oficiales; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es suficiente. GPU de centro de datos como A100 o H100 no son necesarias.
-- Cabe en consumer GPU: sí, en modelos con al menos 4 GB de VRAM, y en CPU mediante llama.cpp.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-electrician-study`), llama.cpp y cualquier runner compatible con GGUF. No consta soporte probado en vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles. Con este tamaño y cuantización se espera una inferencia fluida en GPU consumer, pero no hay cifras publicadas.
+
+- Repositorio de 1,9 GB en GGUF Q4_K_M, lo que corresponde a la huella en disco y a la VRAM aproximada si se cargan todos los tensores en GPU.
+- Cabe en GPU de consumo con al menos 4 GB de VRAM; con 2 a 3 GB es probable que requiera descarga parcial a CPU mediante `llama.cpp`. No hay mediciones oficiales de VRAM publicadas.
+- GPU recomendadas: no disponible (el autor indica "ordinary hardware" sin especificar modelos).
+- Despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-electrician-study`) o cualquier runner compatible con `llama.cpp` que cargue GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-electrician-study | 3.075.098.624 | no disponible | F1 0,9563 en examen sintético propio | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B (base) | ~3.075 millones | no disponible | F1 0,3291 en el mismo examen sintético | Apache-2.0 (según el modelo base) | Hugging Face |
-| Otros modelos especializados en electricidad de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `ambitionmagician/drbrentallenjensen-electrician-study` | 3.075.098.624 | no disponible | F1 0,9563 en examen sintetico propio (base 0,3291) | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama |
+| `HuggingFaceTB/SmolLM3-3B` (base) | ~3B | no disponible | F1 0,3291 en el mismo examen segun el autor | Apache-2.0 | Pesos completos en Hugging Face |
+| Otros especialistas de dominio basados en modelos de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No hay comparacion con benchmarks estandar ni con alternativas de dominio equivalente en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados; al ser un modelo pequeño entrenado con datos sintéticos con plantillas, puede reflejar los sesgos de ese esquema.
-- Riesgo de alucinación: el propio autor lo señala explícitamente; el modelo puede ser fluido y equivocado, por lo que cualquier dato crítico debe verificarse con fuentes primarias y el código eléctrico adoptado.
-- Entrenamiento sintético: la mejora en F1 se mide sobre una distribución sintética y no demuestra dominio real de la materia.
-- Idioma: solo inglés; no hay soporte multilingüe documentado.
-- Contexto y cuantización: la longitud de contexto no está documentada. La cuantización Q4_K_M introduce pérdida frente a los pesos completos.
-- Uso profesional: es solo una ayuda de estudio; el trabajo eléctrico requiere personal cualificado y autorizado, con desenergización y verificación antes de intervenir.
-- Licencia: Apache-2.0, permite uso comercial sujeto a los términos de dicha licencia; no consta ninguna restricción adicional en la información disponible.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la ficha, sin validación independiente publicada.
+
+- Sesgos conocidos: no disponible; el autor no documenta sesgos especificos.
+- Riesgo de alucinacion: el propio autor advierte que el modelo "puede ser fluido y estar equivocado" y recomienda verificar todo dato critico contra fuentes primarias.
+- Ambito: es una ayuda de estudio, no una fuente normativa; el trabajo electrico requiere personal cualificado y autorizado y el codigo adoptado.
+- Entrenamiento sintetico y plantillado: la mejora de F1 mide aprendizaje sobre esa distribucion sintetica, no dominio real de la materia.
+- Idioma: solo ingles; no hay soporte multilingue documentado, lo que limita su uso con normativa o terminologia en castellano.
+- Contexto: la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo.
+- Cuantizacion unica: solo se publica Q4_K_M, sin variantes superiores (Q5, Q6, Q8) ni FP16 para evaluar el efecto de la cuantizacion.
+- Licencia: Apache-2.0 permite uso comercial, pero al tratarse de contenido tecnico de seguridad electrica debe revisarse la responsabilidad legal antes de integrarlo en un producto.
+- Trazabilidad de la evaluacion: el examen sellado es propiedad del autor y no hay tercera parte que lo verifique.
+- Repositorio con cero likes y 190 descargas: no hay senales externas de validacion de la comunidad.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-electrician-study
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-electrician-study
-- Pro kits del autor: https://drbrentallenjensen.gumroad.com
+- Kits de pago del autor: https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

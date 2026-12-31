@@ -1,116 +1,109 @@
 # kakusanjain/versal-9b-cafe-transfer
 
 ## Resumen
+`kakusanjain/versal-9b-cafe-transfer` es un repositorio de Hugging Face de 2,0 GB publicado bajo el modelo base `LatentVerseTech/versal9b` y etiquetado como benchmark de manipulacion robotica (robotics, mujoco, simulation, evaluation, imitation-learning). El repositorio no contiene una model card tecnica al uso: el README describe un estudio experimental de agarre y transferencia de objetos (tazas y botellas) en simulacion MuJoCo/LitchiCore, comparando controladores locales programados con politicas ajustadas a partir de 301 demostraciones publicas y de ejemplos extraidos de modelos grandes (Versal-9B, Versal-16B, π0.5). Los resultados reportados (72/100 transferencias verificadas en Phase 10) corresponden a un controlador local pequeno con realimentacion por camara, no a inferencia del modelo base de 9B.
 
-Versal-9B café transfer es un adaptador LoRA publicado por el usuario kakusanjain sobre el modelo base LatentVerseTech/versal9b, orientado a robótica y evaluación en simulación (MuJoCo, LIBERO). El repositorio no contiene pesos completos: según la model card, incluye únicamente el adaptador LoRA y los scripts del experimento, con un tamaño de repositorio de 0,0 GB. Su pipeline declarado en Hugging Face es "robotics" y las etiquetas incluyen robotics, mujoco, simulation y evaluation.
-
-El propósito declarado es evaluar si un planificador externo (GPT-6.3 Astra) mejora la ejecución de tareas robóticas de manipulación (mover una tapa, un cajón, una botella de vino, una botella tapada y una taza) cuando se combina con Versal-9B o con π0.5-LIBERO. Los resultados publicados en la model card muestran 0/3 éxitos para Versal-9B, tanto en modo autónomo como con Astra, frente a 3/3 de π0.5-LIBERO en las tareas de cajón y botella de vino, y 3/3 de una rutina local programada en las tareas de café.
-
-Es relevante ahora porque documenta de forma reproducible (73 registros en benchmarks.csv, vídeos comparativos y código) un resultado negativo: la adición del planificador Astra no cambió los resultados de finalización en 18 arranques emparejados, aunque sí alteró las trayectorias (por ejemplo, 24, 17 y 33 comandos adicionales en la tarea de la botella de vino). Para desarrolladores e investigadores, sirve como referencia metodológica sobre evaluación de políticas robóticas y sobre cómo separar el efecto de un planificador del de la política base.
+Es relevante porque documenta una metodologia reproducible de evaluacion de habilidades de manipulacion (agarre, elevacion, transporte, liberacion y retirada) con criterios estrictos y verificables (clean landing y verified release), y porque separa explicitamente los ejemplos de entrenamiento tomados de VLAs grandes de la ejecucion real de dichos modelos. Toda la evidencia es de simulacion y no se publican pesos, arquitectura, contexto ni licencia del modelo `versal9b` en la informacion disponible.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre el modelo base LatentVerseTech/versal9b; la arquitectura del base no se detalla en la información proporcionada) |
-| Parametros totales | no disponible (el repositorio solo contiene el adaptador LoRA; 0,0 GB) |
+| Arquitectura | no disponible (el repositorio describe un benchmark de manipulacion, no la arquitectura del modelo base `LatentVerseTech/versal9b`) |
+| Parametros totales | no disponible (nombre del repo "versal-9b", pero sin ficha tecnica que lo confirme) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en Hugging Face; la model card remite a la licencia upstream de Versal y a CC BY-NC 4.0 |
-| Formato de pesos | no disponible (el repositorio contiene el adaptador LoRA y scripts, no los pesos base) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (tamano del repo: 2,0 GB; el README referencia videos MP4, CSV y scripts, no pesos en safetensors/GGUF) |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion sobre la arquitectura del modelo `versal9b` (tipo de transformer, atencion, MoE o hibrido) ni sobre su dataset de preentrenamiento, numero de tokens o tecnicas de alineacion (RLHF/DPO). Lo unico documentado en el README es un procedimiento de evaluacion y ajuste ligero: un controlador programado que rastrea el objeto, elige el punto de agarre, eleva, transporta, posa y se retira, mas 24 numeros ajustados a partir de 301 demostraciones publicas ("Public Skills") que deciden cuando esperar antes de cerrar la mano, a que velocidad transportar y cuando iniciar el descenso del objeto.
 
-La información disponible no describe la arquitectura interna del modelo base Versal-9B ni su proceso de entrenamiento. Lo que sí se documenta es que este repositorio es un adaptador LoRA que modifica las capas de acción ("action layers") de Versal-9B, según la sección de reutilización y atribución de la model card. El adaptador se ha entrenado para tareas concretas de manipulación en simulación: las filas "Versal-9B · café", "Versal-9B · bowl v1" y "Versal-9B · bowl v2" de la tabla de resultados indican adaptadores afinados distintos para cada conjunto de tareas.
-
-El protocolo de evaluación descrito incluye 42 ensayos en vivo nuevos (24 en LIBERO Goal y 18 en café), 36 de ellos organizados en 18 pares solo-versus-Astra, más 6 ejecuciones de la rutina local, 6 repeticiones (replay) de comandos publicados de Inkling C1, 15 ensayos previos de la tarea del cuenco y 4 ensayos piloto de café con un arranque centrado por objeto. En total, 23 pares en vivo emparejados produjeron 6 éxitos compartidos y 17 fallos compartidos; la model card advierte que los pares reutilizan algunas escenas y no son 23 tareas independientes. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento descrito es de imitacion sobre trayectorias de demostracion, con variantes que incorporan ejemplos de modelos VLA grandes (π0.5, Versal-9B, Versal-16B) etiquetados por procedencia. El README afirma explicitamente que "no live Astra or large VLA ran" en las fases 9 y 10 y que no se actualizaron pesos de ningun VLA, por lo que estos ejemplos actuan como datos de referencia archivados y no como politicas en ejecucion.
 
 ## Capacidades
-
-- Control robótico de manipulación en simulación MuJoCo, evaluado en tareas de LIBERO Spatial (cuenco), LIBERO Goal (cajón, botella de vino) y tareas personalizadas de café (botella tapada, taza).
-- Ejecución de políticas de acción en bucle cerrado con observaciones de cámara; en el protocolo descrito, los modelos reciben imágenes y emiten comandos de brazo y pinza.
-- Operación en modo autónomo ("Solo") y en modo asistido por un planificador externo ("Astra"), que aporta instrucciones en vivo y guiado de la pinza.
-- Integración con un planificador de lenguaje externo (GPT-6.3 Astra) mediante instrucciones en vivo; la model card no detalla el mecanismo de integración.
-- Reproducción de secuencias de acción publicadas (replay de Inkling C1) para validar el entorno de evaluación.
-- No se documentan capacidades de generación de texto general, visión, audio, tool calling, razonamiento multi-paso ni multilingüismo para este adaptador.
+- Ejecucion de tareas de manipulacion robotica en simulacion (MuJoCo / LitchiCore): agarre, elevacion, transporte, posicionamiento, liberacion deliberada y retirada de la mano.
+- Evaluacion estandarizada de politicas con 100 escenas de inicio y criterios separados: clean landing (el objeto queda de pie en la mesa sin caida ni volcado) y verified release (la mano se abre, despeja el objeto y permanece fuera).
+- Control con realimentacion de camara para localizar el objeto y calcular el punto de alcance.
+- Ajuste de parametros de habilidades ("Public Skills": 24 numeros aprendidos de 301 demostraciones publicas).
+- Comparacion de politicas locales usando ejemplos de demostraciones extraidos de VLAs grandes (Versal-9B, Versal-16B, π0.5) como referencia de datos.
+- Prueba de vertido aproximada con 28 cuentas moviles dentro de la taza.
+- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, capacidades de agente y multilingues: no disponibles para este modelo.
 
 ## Casos de uso
-
-- Evaluación reproducible de políticas robóticas: el repositorio incluye benchmarks.csv con 73 registros y vídeos comparativos que permiten reproducir los resultados de Versal-9B frente a π0.5-LIBERO, Inkling C1 y una rutina local en tareas LIBERO y de café.
-- Estudio del efecto de un planificador externo: los 18 pares emparejados solo-versus-Astra permiten medir si un planificador de lenguaje cambia la tasa de éxito o solo las trayectorias (en la botella de vino añadió 24, 17 y 33 comandos sin cambiar el resultado).
-- Línea base negativa para nuevas políticas: los 0/3 de Versal-9B en las cinco tareas (cuenco, cajón, botella de vino, botella tapada y taza) sirven como referencia inferior contra la que comparar adaptadores o modelos nuevos.
-- Investigación en adaptación LoRA para robótica: el adaptador modifica las capas de acción de Versal-9B y se acompaña de scripts, lo que permite estudiar cómo el ajuste fino de bajo rango afecta al control de manipulación.
-- Validación de entornos de simulación: la reproducción de los comandos de Inkling C1 (3/3 en cuenco, cajón y botella de vino, con recuentos de pasos idénticos a los registrados) valida el pipeline LIBERO/robosuite/MuJoCo antes de probar políticas nuevas.
-- Referencia metodológica para experimentos de planificación + control: la rutina local de café (regresión lineal sobre la posición inicial del píxel, 12 demostraciones por objeto, 6/6 arranques nuevos resueltos) muestra cómo separar la capacidad del brazo de la comprensión semántica del modelo.
+- Validacion de controladores de agarre en simulacion: sirve para medir, con 100 escenas fijas y criterios verificables, cuanto mejora una politica al anadir parametros aprendidos de demostraciones (53 a 72 transferencias verificadas en Phase 10 con el controlador local).
+- Diseno de protocolos de evaluacion de manipulacion: el repositorio aporta scripts, CSV de resultados por fase y criterios de veredicto (lifted, clean, verified) reutilizables para comparar politicas de forma homogenea.
+- Registro de datos de demostracion para imitacion: 301 demostraciones publicas y ejemplos derivados de VLAs permiten entrenar ajustes ligeros de fase (espera antes de cerrar, velocidad de transporte, inicio del descenso) sin entrenar el modelo completo.
+- Auditoria de resultados de simulacion: los enlaces a videos, resultados por fase (`phases.csv`, `results.csv`) y credenciales permiten reproducir y revisar los veredictos en local, sin computo en la nube (Phase 9 ejecutada en un Mac de 16 GB con 0 USD de coste).
+- Estudio de generalizacion en posiciones nuevas: el test con 20 posiciones de taza nuevas (de 5 a 18 transferencias verificadas) sirve como protocolo de evaluacion fuera de distribucion.
+- Analisis comparativo de fuentes de datos de imitacion: permite comparar el efecto de usar ejemplos de π0.5 frente a Versal-9B o Versal-16B (70, 70 y 74 transferencias verificadas sobre los mismos 100 arranques).
+- Verificacion de seguridad de liberacion en entornos de laboratorio: al comprobar que la mano se retira y no vuelve a tocar el objeto, es aplicable a pruebas previas de secuencias de descarga antes de llevar el sistema a un brazo real.
 
 ## Benchmarks y rendimiento
+Resultados reportados en el README para Phase 10 sobre las mismas 100 escenas de LitchiCore (100 arranques por fila):
 
-Resultados publicados en la model card (número de intentos exitosos sobre tres posiciones de inicio por celda; "—" indica combinación no ejecutada):
+| Politica local | P9 verificadas | P10 verificadas | Botellas / 50 | Tazas / 50 | P10 clean | Ganadas | Perdidas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Local | 53 | 72 | 39 | 33 | 93 | 24 | 5 |
+| Public skills | 48 | 75 | 39 | 36 | 95 | 31 | 4 |
+| Public + π0.5 examples | 48 | 70 | 37 | 33 | 94 | 28 | 6 |
+| Public + Versal-9B examples | 49 | 70 | 31 | 39 | 95 | 27 | 6 |
+| Public + Versal-16B examples | 49 | 74 | 36 | 38 | 96 | 30 | 5 |
 
-| Controlador | Modo | Cuenco | Cajón | Botella de vino | Botella tapada | Taza |
-|---|---|---|---|---|---|---|
-| Versal-9B | Solo | 0/3 | 0/3 | 0/3 | 0/3 | 0/3 |
-| Versal-9B | Astra | — | 0/3 | 0/3 | — | — |
-| π0.5-LIBERO | Solo | — | 3/3 | 3/3 | — | — |
-| π0.5-LIBERO | Astra | — | 3/3 | 3/3 | — | — |
-| Versal-9B · café | Solo | — | — | — | 0/3 | 0/3 |
-| Versal-9B · café | Astra | — | — | — | 0/3 | — |
-| Versal-9B · bowl v1 | Solo | 0/3 | — | — | — | — |
-| Versal-9B · bowl v2 | Solo | 0/3 | — | — | — | — |
-| Versal-9B · bowl v2 | Astra | 0/3 | — | — | — | — |
-| Inkling C1 | Replay | 3/3 | 3/3 | 3/3 | — | — |
-| Rutina de café | Rutina | — | — | — | 3/3 | 3/3 |
-| π1 | No probado | — | — | — | — | — |
-| Versal-16B | No probado | — | — | — | — | — |
-| GPT-6.3 Astra solo | No probado | — | — | — | — | — |
+Resultados de Phase 9 (controlador congelado frente a variantes aprendidas, 100 escenas):
 
-Datos adicionales del protocolo: 23 pares en vivo emparejados con 6 éxitos compartidos y 17 fallos compartidos; en la tarea de la botella de vino, π0.5 con Astra necesitó 24, 17 y 33 comandos adicionales respecto a solo, sin cambio en la finalización. En el piloto de café con un arranque centrado por objeto, Versal-9B con y sin Astra obtuvieron 0/2. Solo se probaron seis de los 500 arranques de LIBERO Goal por configuración en vivo. Nota de la model card: π0.5-LIBERO ya había entrenado en este benchmark.
+| Controlador local | Botellas / 50 | Tazas / 50 | Elevados / 100 | Clean / 100 | Verificadas / 100 |
+|---|---:|---:|---:|---:|---:|
+| Controlador Phase 8 congelado | 19 | 38 | 100 | 70 | 57 |
+| Public skills | 14 | 33 | 100 | 66 | 47 |
+| Public + π0.5 examples | 14 | 36 | 100 | 67 | 50 |
+| Public + Versal-9B examples | 10 | 36 | 100 | 68 | 46 |
+| Public + Versal-16B examples | 14 | 35 | 100 | 66 | 49 |
+
+Notas de lectura: las cifras de las filas con nombres de modelos identifican de que sistema proceden los ejemplos de demostracion, no una ejecucion del VLA. El test de agarre de taza programado paso de 5/20 a 18/20 en posiciones nuevas al modificarlo. No se han publicado benchmarks de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene pesos (0,0 GB) y la model card no publica requisitos de memoria; el adaptador LoRA modifica las capas de acción de Versal-9B, por lo que la inferencia requiere cargar los pesos base, cuyo tamaño y arquitectura no se detallan.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible; no se puede estimar sin datos del modelo base.
-- Opciones de despliegue: no se mencionan frameworks de inferencia (vLLM, llama.cpp, Ollama, TGI). El experimento se ejecuta en simulación con LIBERO, robosuite y MuJoCo, y el repositorio incluye scripts y archivos de entrenamiento (skill.py, skill-check/fit.json, skill-check/test.json). Para π0.5 se cita OpenPI.
-- Latencia y throughput: no disponibles. La model card informa de recuentos de comandos (por ejemplo, 24, 17 y 33 comandos adicionales con Astra en la botella de vino; 8 comandos por actualización en la versión stock y bowl v1, y 4 en bowl v2), pero no de tiempos.
+- Vram estimada para inferencia: no disponible (el repositorio no publica pesos del modelo `versal9b` ni pesos de las politicas).
+- GPU recomendadas: no disponible. El README indica que todos los ajustes y pruebas de Phase 9 se ejecutaron en un Mac de 16 GB con 0 USD de computo en la nube, lo que corresponde a la simulacion y al controlador local, no a inferencia de un modelo de 9B.
+- Aptitud para GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Latencia y throughput: no disponible; el README menciona un video comparativo de 48 segundos y 590 simulaciones puntuadas en total (100 escenas por controlador mas una repeticion de 18 escenas), sin cifras de latencia por paso.
 
 ## Comparativa con modelos similares
+| Elemento | `kakusanjain/versal-9b-cafe-transfer` | `LatentVerseTech/versal9b` (modelo base declarado) | `Versal-16B` (referenciado en el README) |
+|---|---|---|---|
+| Tipo | Benchmark y scripts de manipulacion | Modelo base, sin ficha en la informacion | Ejemplos de demostracion citados |
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento citado | 70/100 transferencias verificadas como fuente de ejemplos | no disponible | 74/100 transferencias verificadas como fuente de ejemplos |
+| Licencia | no disponible | no disponible | no disponible |
+| Disponibilidad | Repo publico de 2,0 GB | no disponible | no disponible |
 
-| Modelo | Tipo | Tareas evaluadas | Resultado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Versal-9B café transfer (este adaptador) | Adaptación LoRA sobre Versal-9B | Cuenco, cajón, botella de vino, botella tapada, taza | 0/3 en todas las celdas probadas, con y sin Astra | No disponible en HF; remite a licencia upstream y CC BY-NC 4.0 | Repositorio HF solo con adaptador y scripts |
-| Versal-9B (stock) | Modelo base | Mismas tareas | 0/3 en todas | Upstream de LatentVerseTech (no detallada) | Pesos en LatentVerseTech/versal9b |
-| π0.5-LIBERO | Política robótica (OpenPI) | Cajón, botella de vino | 3/3 en ambas, con y sin Astra | No disponible en la información | Repositorio Physical-Intelligence/openpi |
-| Inkling C1 | Política robótica (replay) | Cuenco, cajón, botella de vino | 3/3 en las tres (replay, sin decisiones nuevas) | No disponible en la información | Datasets kratikl/Inkling-MuJoCo |
-| Rutina de café local | Control programado | Botella tapada, taza | 3/3 en ambas; 6/6 en arranques nuevos | No disponible (código en skill.py) | Incluida en el repositorio |
-
-Advertencias de comparabilidad: π0.5-LIBERO ya había entrenado en LIBERO; los replays de Inkling C1 no implican decisiones en vivo; las filas de café y cuenco usan adaptadores afinados distintos; π1, Versal-16B y GPT-6.3 Astra en solitario no se probaron.
+Para el modelo base no se dispone de parametros, contexto ni licencia en la informacion proporcionada, por lo que la comparativa queda limitada a la funcion de cada elemento dentro del estudio.
 
 ## Limitaciones y advertencias
-
-- Resultado principal negativo: Versal-9B y este adaptador obtuvieron 0/3 en todas las tareas probadas, tanto en modo autónomo como con el planificador Astra.
-- El repositorio no contiene la política base: solo el adaptador LoRA y los scripts; es necesario descargar y aceptar los términos de LatentVerseTech/versal9b por separado.
-- Licencia: no disponible en la ficha de Hugging Face; la model card indica que el adaptador se rige por los términos CC BY-NC 4.0 y que los pesos base quedan sujetos a la licencia upstream, lo que en la práctica restringe el uso comercial salvo comprobación de la licencia de Versal.
-- Alcance de la evaluación muy limitado: solo 6 de los 500 arranques de LIBERO Goal por configuración en vivo, y los 23 pares emparejados reutilizan escenas, por lo que no son 23 tareas independientes.
-- Comparaciones no equivalentes: π0.5-LIBERO entrenó previamente en LIBERO; los replays de Inkling C1 no incluyen decisiones nuevas; las rutinas de café usan reglas programadas sin comprensión semántica.
-- La rutina local de café no tiene recuperación de deslizamientos, estimación de peso ni nueva observación del objeto; si el objeto se mueve tras la primera imagen, falla.
-- Sesgos, riesgo de alucinación y multilingüismo: no evaluados ni documentados para este adaptador.
-- Proyecto educativo e independiente según la model card; sin código de producción, pruebas de robustez ni métricas de latencia publicadas.
+- Los resultados son exclusivamente de simulacion (MuJoCo / LitchiCore) y no establecen seguridad real de vertido: el propio README indica que la prueba de agua siguio trayectorias grabadas y no puede demostrar ausencia de derrames.
+- La card advierte de que el controlador congelado de Phase 8 es preferible para esta tarea, ya que las variantes con aprendizaje obtuvieron menos transferencias verificadas en Phase 9 (47, 50, 46 y 49 frente a 57).
+- El desplazamiento de 23 mm depende del gripper concreto; la altura del borde medida aplica solo a las tazas evaluadas y debe medirse de nuevo para otros objetos.
+- Riesgo de confusion en la nomenclatura: los nombres "Versal-9B", "Versal-16B" y "π0.5" designan el origen de los ejemplos de demostracion; no hubo ejecucion en vivo ni actualizacion de pesos de esos modelos.
+- No se publican licencia, idiomas, arquitectura, parametros, cuantizaciones ni formato de pesos, lo que impide evaluar uso comercial, requisitos de atribucion o viabilidad de despliegue.
+- El numero de descargas y de likes es 0, y el repositorio no presenta evidencias de validacion externa ni de replicacion independiente.
+- La metrica "clean landing" puede sobreestimar el exito real: el README subraya que 95 posadas limpias se tradujeron en 75 transferencias verificadas, por lo que conviene usar siempre la metrica verificada como criterio principal.
+- No se dispone de informacion sobre sesgos, alucinacion o comportamiento en contextos de texto, al no haber ficha de modelo linguistico en el repositorio.
 
 ## Enlaces
-
-- https://huggingface.co/kakusanjain/versal-9b-cafe-transfer
-- https://huggingface.co/LatentVerseTech/versal9b/tree/ddce17e3543c4ed3877619afc312e7bdc8b34474
-- https://github.com/LatentVerseTech/Versal/blob/44f5aa877339f0c2ee2d52819af3cdaae50f8e04/LICENSE
-- https://creativecommons.org/licenses/by-nc/4.0/
-- https://github.com/kaku-san/physical-ai-field-guide
-- https://github.com/kaku-san/physical-ai-field-guide/blob/main/lessons/bowl-lab.md
-- https://github.com/Physical-Intelligence/openpi/tree/215abfb217dbac7d5f1273282331b9b1866c0479
-- https://github.com/Lifelong-Robot-Learning/LIBERO
-- https://github.com/ARISE-Initiative/robosuite
-- https://github.com/google-deepmind/mujoco
-- https://huggingface.co/datasets/kratikl/Inkling-MuJoCo
-- https://huggingface.co/datasets/kratikl/Inkling-MuJoCo/tree/26348aa682bbb4405d0c9ea7b0a214d162774ceb/evaluation/official
-- Recursos locales citados en la model card: libero-results/five-way.mp4, series/comparison.mp4, benchmarks.csv, skill.py, skill-check/fit.json, skill-check/test.json
+- Repositorio en Hugging Face: https://huggingface.co/kakusanjain/versal-9b-cafe-transfer
+- Modelo base declarado: https://huggingface.co/LatentVerseTech/versal9b
+- Repositorio del benchmark (pubilcado por el autor): https://huggingface.co/kakusanjain/robot-manipulation-bench
+- Video comparativo (48 s): https://huggingface.co/kakusanjain/robot-manipulation-bench/blob/main/ten/comparison.mp4
+- Todos los registros en video: https://github.com/kaku-san/robot-manipulation-bench-guide/blob/main/lessons/ten-videos.md
+- Hallazgos completos: https://github.com/kaku-san/robot-manipulation-bench-guide/blob/main/lessons/ten.md
+- Datos de Phase 10: https://huggingface.co/kakusanjain/robot-manipulation-bench/tree/main/ten/results
+- Creditos: https://huggingface.co/kakusanjain/robot-manipulation-bench/blob/main/ten/CREDITS.md
+- Grafica por fase y modelo: https://huggingface.co/kakusanjain/robot-manipulation-bench/resolve/main/ten/results/phase-by-model.png
+- Descripcion de Public Skills: https://huggingface.co/kakusanjain/robot-manipulation-bench/blob/main/ten/PUBLIC_SKILLS.md
+- Puntuaciones de todas las fases (CSV): https://huggingface.co/kakusanjain/robot-manipulation-bench/resolve/main/ten/results/phases.csv
+- Controles de liquido: https://huggingface.co/kakusanjain/robot-manipulation-bench/blob/main/ten/water/README.md
+- Grafica de fases 1 a 8 y 9: https://huggingface.co/kakusanjain/robot-manipulation-bench/blob/main/charts/README.md
+- Numeros de fases anteriores (CSV): https://huggingface.co/kakusanjain/robot-manipulation-bench/resolve/main/charts/results.csv

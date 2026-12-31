@@ -2,96 +2,93 @@
 
 ## Resumen
 
-OWMI (Open-Weight Masked Introspection) no es un modelo de lenguaje, sino un repositorio de software y resultados experimentales para medir la introspeccion de modelos open-weight: la capacidad de un modelo de informar sobre alteraciones en su propia computacion interna. Lo desarrolla Emilio Ferrara y se publica como preprint en arXiv (2608.20569), version 2 de diciembre de 2026. El repositorio contiene la libreria de medicion `owmi/`, todos los scripts de los experimentos de la version 2 y los resultados almacenados de cada ejecucion, ademas de los numeros y figuras del articulo generados de forma reproducible.
+OWMI (Open-Weight Masked Introspection) es un marco de evaluacion e investigacion sobre interpretabilidad e introspeccion en modelos de lenguaje de pesos abiertos, publicado por Emilio Ferrara. No es un modelo generativo nuevo, sino un repositorio de software, experimentos y resultados que mide una pregunta concreta: si un modelo de pesos abiertos puede informar de forma fiable sobre si su propia computacion interna ha sido alterada.
 
-El problema que aborda es central para la seguridad y la supervision de IA: si un modelo puede reportar de forma fiable que se ha manipulado su computacion, sus autoinformes podrian servir como senal de oversight. El diseno experimental impone una alteracion conocida (inyeccion de un vector de concepto en el flujo residual, en cabezas de atencion o en caracteristicas de un autoencoder disperso) y compara el autoinforme del modelo contra un control de direccion aleatoria calibrado para desplazar la distribucion del siguiente token tanto como la intervencion real (divergencia Jensen-Shannon en el primer token de respuesta).
+El metodo modifica las activaciones internas del modelo de una forma conocida por el experimentador y le pide que describa lo ocurrido. Como la intervencion la impone el investigador, la verdad de referencia es exacta. El informe del modelo se puntua frente a un control central: una direccion aleatoria emparejada por impacto, calibrada para desplazar la distribucion del siguiente token (divergencia Jensen-Shannon en el primer token de respuesta) tanto como la intervencion real. Un informe que supera ese control aporta informacion sobre *que* se hizo, no solo sobre *que* algo se hizo.
 
-Se evaluan ocho modelos de siete laboratorios, de 0,5B a 15B parametros, mas Qwen3-235B-A22B en pesos de 4 bits. La conclusion principal es que los autoinformes detectan que algo ha cambiado y donde, pero no que se ha hecho: la ventaja de un vector de concepto sobre su control impact-matched queda por debajo de 0,05 AUROC en 14 de 16 pruebas de redaccion, mientras que las sondas lineales sobre activaciones separan concepto y control con precision de hasta 0,97.
+El repositorio recoge la revision v2 del preprint arXiv:2608.20569 (agosto de 2026, revisada en diciembre de 2026). Incluye la libreria de medida `owmi/`, todos los scripts de experimentos de v2, los resultados almacenados a nivel de ensayo (JSONL, calibraciones, activaciones `.npz` y vectores de concepto) y el codigo que regenera byte a byte todas las cifras del articulo. Es relevante ahora porque propone controles de impacto emparejado que cambian las conclusiones de la version v1 sobre la fiabilidad de la autoobservacion en modelos de pesos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: repositorio de evaluacion e interpretabilidad (libreria `owmi`), no un modelo entrenado |
-| Parametros totales | No disponible (el paquete no tiene pesos de modelo propios) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No aplica al repositorio; los experimentos usan Qwen3-235B-A22B-GPTQ-Int4 en 4 bits |
-| Idiomas soportados | No disponible (los modelos evaluados son multilingues, pero el repositorio no declara idiomas) |
-| Licencia | MIT (codigo); los outputs almacenados heredan las licencias de los modelos de origen (Apache-2.0, Llama 3.1 Community License, Gemma Terms of Use, MIT) |
-| Formato de pesos | No aplica; resultados en JSONL, `.npz` (activaciones de sondas) y vectores de concepto |
+| Arquitectura | no disponible (repositorio de evaluacion e interpretabilidad; no define una arquitectura de modelo) |
+| Parametros totales | no disponible (el repositorio evalua modelos de 0.5B a 15B y Qwen3-235B-A22B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible como modelo; en los experimentos se usa Qwen3-235B-A22B-GPTQ-Int4 (pesos de 4 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | no aplica (resultados en JSONL y `.npz`; el repositorio ocupa 0.8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo base. Su componente tecnico es una libreria de medicion (intervenciones, sondas y estimadores) y un conjunto de scripts experimentales. Las intervenciones se aplican en tres tipos de sitios: el flujo residual, cabezas de atencion y caracteristicas de autoencoders dispersos (SAE). Las caracteristicas SAE de Qwen proceden de `andyrdt/saes-qwen2.5-7b-instruct` (Apache-2.0) y las de Gemma de Gemma Scope.
+OWMI no entrena un modelo base propio: es un protocolo experimental. La intervencion inyecta un vector de concepto o una perturbacion en las activaciones de un modelo de pesos abiertos y compara el informe del modelo con un control aleatorio de impacto emparejado, calibrado por divergencia Jensen-Shannon en el primer token de respuesta. Se complementa con sondas lineales entrenadas sobre activaciones, baselines de pesos aleatorios, transferencia desde SAE y reporteros ajustados por fine-tuning para describir una intervencion concreta.
 
-La innovacion metodologica de la version 2 es el control de direccion aleatoria impact-matched: una perturbacion aleatoria calibrada para igualar el desplazamiento de la distribucion del siguiente token que produce la intervencion real, medida como divergencia Jensen-Shannon en el primer token de respuesta. Ademas se incorpora un observador de la salida verbatim del modelo, sondas lineales sobre activaciones, baselines de pesos aleatorios (copias de las mismas redes con pesos aleatorios) y reporteros entrenados por fine-tuning con transferencia desde SAE. Los experimentos se ejecutaron en GPUs NVIDIA A100, A40, L40S y L4 para los modelos de 0,5B a 15B, y en dos A100-80GB para Qwen3-235B-A22B-GPTQ-Int4.
+Los experimentos cubren 8 modelos de siete laboratorios (de 0.5B a 15B parametros) y Qwen3-235B-A22B. En ese ultimo caso se realizaron 1.750 ensayos con pesos de 4 bits. El conjunto de 159 prompts de los barridos de estabilidad y formato proviene de HellaSwag, MMLU, MMLU-Pro, GSM8K, WinoGrande, ARC-Challenge, GPQA, HumanEval, IFEval, MATH y MBPP, cada uno bajo su propia licencia. Las caracteristicas SAE de Qwen proceden de `andyrdt/saes-qwen2.5-7b-instruct` (Apache-2.0) y las de Gemma de Gemma Scope.
 
 ## Capacidades
 
-- Medir la introspeccion de modelos open-weight: inyeccion de conceptos, localizacion de perturbaciones y evaluacion de autoinformes con control estadistico.
-- Intervenir en el flujo residual, en cabezas de atencion y en caracteristicas SAE de modelos de 0,5B a 235B parametros.
-- Comparar autoinformes contra un control impact-matched mediante divergencia Jensen-Shannon y AUROC.
-- Entrenar sondas lineales que separan concepto y control (precision hasta 0,97 frente a 0,46-0,55 de sondas con etiquetas barajadas).
-- Entrenar reporteros por fine-tuning que describen una intervencion concreta (100% de deteccion en el sitio entrenado frente a 0% en sham).
-- Reproducir todos los numeros del articulo sin ejecutar ningun modelo: `make_numbers.py` regenera `numbers.tex` byte a byte.
-- Incluye 159 prompts de benchmark (HellaSwag, MMLU, MMLU-Pro, GSM8K, WinoGrande, ARC-Challenge, GPQA, HumanEval, IFEval, MATH, MBPP) para barridos de estabilidad y formato.
+- Medicion de autoinformes de introspeccion bajo intervenciones conocidas en activaciones.
+- Localizacion de perturbaciones: identificar la frase disturbada dentro del prompt.
+- Inyeccion de conceptos y evaluacion de su reporte frente a un control de impacto emparejado.
+- Sondas lineales para separar conceptos de sus controles a partir de activaciones.
+- Baselines de pesos aleatorios y transferencia desde diccionarios de caracteristicas dispersas (SAE).
+- Reporteros entrenados por fine-tuning para validar que la puntuacion detecta senales reales.
+- Barridos de formulacion y formato de las preguntas de evaluacion.
+- Reproduccion offline de todas las cifras del articulo sin ejecutar modelos.
+- No es un modelo de proposito general: no se documentan generacion, razonamiento, codigo ni vision como capacidades del repositorio.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: aplicar las intervenciones de `owmi/` sobre activaciones residuales o caracteristicas SAE para estudiar que informacion codifica un modelo y si es capaz de verbalizarla.
-- Auditoria de seguridad de modelos open-weight: usar el protocolo de control impact-matched para comprobar si un autoinforme aporta informacion sobre la causa de una perturbacion o solo sobre su presencia y localizacion.
-- Validacion de senales de oversight: evaluar si las activaciones contienen informacion que los autoinformes no recogen, mediante sondas lineales con precision conocida (hasta 0,97) frente a baselines de etiquetas barajadas.
-- Reproducibilidad de resultados publicados: regenerar las tablas y figuras del preprint desde `v2/results/` sin GPU, util para revision por pares y replicacion independiente.
-- Desarrollo de reporteros entrenados: fine-tuning de un modelo para que describa una intervencion concreta y verificacion de que el pipeline de scoring detecta senal genuina (100% frente a 0% en sham).
-- Estudio de escalado: replicar el protocolo en modelos de mayor tamano, como el experimento con Qwen3-235B-A22B en 4 bits (1.750 ensayos), para comprobar si el escalado cambia la fidelidad de los autoinformes.
-- Docencia y formacion en evaluacion de IA: usar la libreria y los resultados almacenados como material practico sobre diseno de controles y riesgo de conclusiones espurias en estudios de introspeccion.
+- Auditoria de fiabilidad de autoinformes: aplicar el protocolo de impacto emparejado a un modelo candidato para determinar si sus afirmaciones sobre cambios internos superan lo que explica una perturbacion aleatoria equivalente.
+- Investigacion en seguridad de IA: usar los resultados almacenados y los scripts de v2 para replicar los hallazgos sobre localizacion y conceptos inyectados antes de disenar nuevos experimentos.
+- Validacion de sondas de interpretabilidad: entrenar sondas lineales sobre activaciones `.npz` y compararlas con baselines de pesos aleatorios y etiquetas permutadas, tal como hace `e3b_randinit.py`.
+- Diseno de evaluaciones con controles: reutilizar la calibracion por divergencia Jensen-Shannon en el primer token para construir controles de impacto emparejado en otros estudios de interpretabilidad.
+- Transferencia de SAE: emplear `e1_transfer.py` para comprobar si caracteristicas de SAE de Qwen2.5-7B-Instruct o de Gemma Scope conservan senal bajo el protocolo OWMI.
+- Verificacion de articulos: ejecutar `make_numbers.py` y comprobar que `numbers.tex` se regenera byte a byte, util para revision por pares o replicacion.
+- Formacion y metodologia: usar el conjunto de 159 prompts y sus scripts de barrido de formato como material docente sobre sesgos de evaluacion en introspeccion.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card son los siguientes:
+No se han publicado resultados de benchmarks de modelos de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible. Los resultados experimentales propios del repositorio son:
 
-| Metrica | Resultado |
+| Experimento | Resultado |
 |---|---|
-| Localizacion de la frase perturbada | 96% de acierto del modelo; el observador de la salida verbatim queda en azar; la direccion aleatoria impact-matched se localiza con la misma precision en 15 de 18 configuraciones |
-| Ventaja de concepto sobre control (AUROC) | Por debajo de 0,05 en 14 de 16 pruebas de redaccion modelo-formato |
-| Qwen3-235B, deteccion (1.750 ensayos, 4 bits) | Control impact-matched 21,4% frente a concepto 16,0%; IC de la diferencia pareada de -10,2 a -0,8 puntos |
-| Qwen3-235B, nombrado estricto del concepto inyectado | 2,0% de los ensayos de concepto |
-| Sondas lineales sobre activaciones | Precision hasta 0,97; sondas con etiquetas barajadas 0,46-0,55 |
-| Reportero entrenado | 100% de deteccion en el sitio entrenado frente a 0% en sham |
+| Localizacion (tarea publicada) | El modelo nombra la frase disturbada en el 96% de los ensayos; un observador de su salida literal queda en azar |
+| Localizacion frente a control | La direccion aleatoria emparejada se localiza igual de bien en todos salvo 3 de 18 ajustes |
+| Concepto inyectado frente a control | Ventaja menor de 0.05 AUROC en 14 de 16 pruebas de formulacion |
+| Qwen3-235B-A22B (1.750 ensayos, 4 bits) | El control emparejado genera mas afirmaciones de deteccion que el concepto (21,4% frente a 16,0%; IC de la diferencia emparejada de -10,2 a -0,8 puntos) |
+| Qwen3-235B, evaluacion estricta | Nombra el concepto inyectado en el 2,0% de los ensayos con concepto |
+| Sondas lineales | Exactitud de hasta 0.97 separando concepto y control, frente a 0.46-0.55 con etiquetas permutadas |
+| Reportero ajustado por fine-tuning | Informa en el 100% de ensayos en el sitio entrenado, frente al 0% en sham |
 
 ## Requisitos de hardware
 
-- El repositorio no requiere GPU para reproducir los numeros del articulo: basta con `numpy`, `scipy`, `scikit-learn`, `matplotlib` y `safetensors`.
-- Para reejecutar experimentos con modelos de 0,5B a 15B: una sola GPU NVIDIA A100, A40, L40S o L4.
-- Para Qwen3-235B-A22B-GPTQ-Int4: dos A100-80GB.
-- No se especifican requisitos de VRAM por cuantizacion ni latencias o throughput, ya que el paquete no es un motor de inferencia.
-- Opciones de despliegue: instalacion local con `pip install -e .` sobre la libreria `owmi/`; los scripts de lanzamiento para Slurm y Colab estan en `v2/code/owmi_v2/carc/` y `colab/`.
+- Los experimentos de 0.5B a 15B se ejecutaron en una unica GPU NVIDIA A100, A40, L40S o L4.
+- Qwen3-235B-A22B-GPTQ-Int4 se ejecuto en cuatro GPU L40S.
+- La reproduccion de cifras (`make_numbers.py`, `appendix_tables.py`, `figures_v2.py`) no requiere GPU ni ejecutar ningun modelo.
+- Dependencias de reproduccion: `numpy`, `scipy`, `scikit-learn`, `matplotlib` y `safetensors`.
+- No se dispone de estimaciones de VRAM por cuantizacion, latencia ni throughput en la informacion proporcionada.
+- El repositorio ocupa 0.8 GB.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Modelos evaluados | Control estadistico | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OWMI v2 | Repositorio de evaluacion e interpretabilidad | 8 modelos (0,5B-15B) + Qwen3-235B-A22B | Direccion aleatoria impact-matched, observador de salida, sondas, baselines de pesos aleatorios | MIT | Hugging Face, arXiv |
-| SAE de Qwen2.5-7B-Instruct (`andyrdt`) | Caracteristicas SAE preentrenadas | Qwen2.5-7B-Instruct | No aplica | Apache-2.0 | Hugging Face |
-| Gemma Scope | Caracteristicas SAE preentrenadas | Familia Gemma | No aplica | No disponible en la informacion | Publico |
-
-No se dispone de datos de benchmarks comparativos con otras herramientas de evaluacion de introspeccion en la informacion proporcionada.
+No disponible. OWMI no es un modelo de lenguaje, sino un marco de evaluacion; no se identifican en la informacion proporcionada marcos comparables con los mismos experimentos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni puede usarse como tal; es software de medicion y un conjunto de resultados.
-- Los resultados de la version 1 quedan superados por la version 2, que anade los controles; no deben citarse las conclusiones de v1 de forma aislada.
-- La conclusion central es negativa: los autoinformes no superan al control impact-matched en la identificacion de la causa de la perturbacion, por lo que no deben usarse como senal fiable de oversight sin controles adicionales.
-- El experimento con Qwen3-235B usa pesos en 4 bits (GPTQ-Int4), lo que puede afectar a la fidelidad de las activaciones y a la generalizacion de los resultados.
-- La pregunta de GPQA se retiene por peticion de sus autores y se sustituye por un puntero y un hash SHA-256; su reconstruccion depende del split principal de GPQA.
-- Los outputs almacenados en `v2/results/` estan sujetos a las licencias de los modelos de origen (Apache-2.0, Llama 3.1 Community License, Gemma Terms of Use, MIT), no solo a la MIT del codigo.
-- El repositorio tiene un tamano de 0,8 GB y 37 descargas, con una unica valoracion positiva; no hay evidencia de adopcion amplia ni de revision independiente mas alla del preprint.
-- No se declaran idiomas soportados ni se han publicado resultados de benchmarks de capacidad general, porque el proyecto no entrena modelos.
+- El propio estudio concluye que los autoinformes rastrean una perturbacion y su ubicacion, pero no su causa; no deben tratarse como evidencia de conocimiento interno.
+- La version v1 queda superada por la v2, que anade controles de impacto emparejado, observador de salida, sondas posteriores y baselines de pesos aleatorios.
+- Los resultados de v2 son negativos en amplias areas: ventaja de concepto inferior a 0.05 AUROC en 14 de 16 pruebas y reporte estricto del 2,0% en el modelo de 235B.
+- El codigo es MIT, pero las salidas de modelos en `v2/results/` siguen sujetas a las licencias de los modelos de origen (Apache-2.0, Llama 3.1 Community License, Gemma Terms of Use, MIT).
+- El conjunto de 159 prompts proviene de benchmarks con licencias individuales; la unica pregunta de GPQA se omite y se sustituye por un puntero y un hash SHA-256, reconstruible desde el split principal de GPQA.
+- No se documentan sesgos, cobertura de idiomas ni longitudes de contexto, porque el repositorio no es un modelo desplegable.
+- Los scripts de lanzamiento de Slurm y Colab requieren configurar la cuenta propia del usuario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/emilioferrara/owmi
-- Preprint arXiv: https://arxiv.org/abs/2608.20569
-- SAE de Qwen2.5-7B-Instruct: https://huggingface.co/andyrdt/saes-qwen2.5-7b-instruct
-- Pagina de trabajo reciente de Emilio Ferrara: http://go/v1/AZTLz0GE-xdMaxprAAES9RiBZzOY4jwRqWLfb4L9gUvqf_VOYXbrAC8vF62gyUsR5wVgyHFr8f25IP3f1dFkpV1yXdN3NfEKsRb8D5vLFBO2Gc6tGXQrVVH3Nr5G3Uutrq6vQZExJAYiM_Q43X9i4kmMQz4PRV9EDoXX8xCM-7nh1--wg02vY15hCimYwterJZSPt3l5CN2s1s7nWSkL
+- Hugging Face: https://huggingface.co/emilioferrara/owmi
+- Preprint: https://arxiv.org/abs/2608.20569
+- Caracteristicas SAE de Qwen: https://huggingface.co/andyrdt/saes-qwen2.5-7b-instruct
+- Gemma Scope (caracteristicas de Gemma): no disponible como enlace en la informacion proporcionada

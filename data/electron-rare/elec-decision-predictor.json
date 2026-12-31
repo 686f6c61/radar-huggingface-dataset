@@ -5,7 +5,7 @@
   "author": "electron-rare",
   "url": "https://huggingface.co/electron-rare/elec-decision-predictor",
   "created_at": "2026-12-30T12:41:53.000Z",
-  "updated_at": "2026-12-30T12:42:30.000Z",
+  "updated_at": "2026-12-30T13:34:58.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "tabular-classification",
@@ -23,7 +23,7 @@
     "dataset:electron-rare/elec-decision-trajectories",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 518480,

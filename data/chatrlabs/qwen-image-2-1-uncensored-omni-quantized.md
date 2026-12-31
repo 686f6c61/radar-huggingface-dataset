@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Uncensored-Omni-Quantized es un paquete de pesos cuantizados del modelo de difusion Qwen/Qwen-Image-2.1, publicado por chatrlabs, en el que se ha fusionado un adaptador LoRA de rango 128 (denominado Omni) a fuerza 1.0 y se ha cuantizado en multiples formatos. El resultado es un modelo de generacion de imagen a partir de texto y de edicion de imagen con un ajuste orientado a eliminar las restricciones de contenido del modelo base (etiqueta "uncensored").
+Qwen-Image-2.1-Uncensored-Omni-Quantized es una familia de pesos cuantizados del modelo de difusión Qwen/Qwen-Image-2.1, publicada por ChatR Labs (chatrlabs). El repositorio no contiene un entrenamiento desde cero: distribuye únicamente el transformer cuantizado resultante de fusionar un adaptador LoRA de rango 128 ("Omni") sobre el modelo base con fuerza 1.0 y, a continuación, aplicar cuantización en varios formatos. El text encoder, el processor y el VAE no están incluidos y deben tomarse del repositorio base.
 
-El repositorio no incluye el text encoder, el processor ni el VAE: solo distribuye los pesos del transformer cuantizados, por lo que el usuario debe obtener esos componentes del repositorio base Qwen/Qwen-Image-2.1. Se ofrecen variantes para ComfyUI (GGUF desde BF16 hasta Q4_0, FP8, INT8 ConvRot y NVFP4) y para Diffusers (FP8 con torchao, NF4 e INT8 con bitsandbytes), ademas de carpetas BF16 y una version Omni v0.2 con LoRAs Turbo de 4 y 8 pasos.
+El objetivo es doble: generación texto-a-imagen y edición de imagen en un mismo transformer, con un adaptador que elimina los mecanismos de rechazo (uncensored) y que, según el autor, mejora la adherencia a palabras clave y la naturalidad de la anatomía en la versión Omni v0.2. La relevancia práctica está en que ofrece 13 builds cuantizados (GGUF desde BF16 hasta Q4_0, FP8, INT8 ConvRot, NVFP4 y variantes para Diffusers con torchao, NF4 y bitsandbytes) junto con LoRAs Turbo de 8 y 4 pasos que reducen el coste de inferencia frente a los 35 pasos con CFG 5.0.
 
-Su relevancia actual radica en el volumen de adopcion (mas de 1,7 millones de descargas y 2.078 likes), en la disponibilidad de compilaciones cuantizadas que reducen el peso del transformer de 14,23 GB en BF16 a aproximadamente 5 GB en Q4_K_M, y en la publicacion de codigo de evaluacion y metodologia de benchmark por parte del autor.
+El repo ocupa 187,0 GB y acumula 2.060.608 descargas y 2.689 likes en el momento de la consulta. La información disponible no detalla el número de parámetros del transformer, la arquitectura interna, la longitud de prompt ni los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (pipeline text-to-image de Qwen-Image-2.1; pesos del transformer unicamente) |
-| Parametros totales | No disponible (el recuento de parametros del repo esta sin verificar; el autor indica no inferir tamano de los pesos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, hasta Q4_0), FP8 (torchao y ComfyUI), INT8 ConvRot, NVFP4, NF4 (bitsandbytes), INT8 (bitsandbytes), BF16 |
-| Idiomas soportados | No disponibles |
-| Licencia | qwen-research (campo `license: other` con `license_name: qwen-research`) |
-| Formato de pesos | safetensors y GGUF |
-
-Datos adicionales del repositorio: tamano total de 187,0 GB, libreria `diffusers`, pipeline `text-to-image`, modelo base Qwen/Qwen-Image-2.1, creado el 2026-11-03 y actualizado el 2026-12-21.
+| Arquitectura | Transformer de difusion para texto-a-imagen y edicion de imagen (detalle interno no disponible) |
+| Parametros totales | no disponible (el recuento de parametros del repo esta sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (desde BF16 hasta Q4_0), FP8, INT8 ConvRot, NVFP4, y en Diffusers FP8 (torchao), NF4 e INT8 (bitsandbytes) |
+| Idiomas soportados | no disponible |
+| Licencia | other (qwen-research) |
+| Formato de pesos | safetensors, GGUF |
+| Modelo base | Qwen/Qwen-Image-2.1 |
+| Relacion con el base | quantized (adaptador Omni rank 128 fusionado a fuerza 1.0 y cuantizado) |
+| Libreria | diffusers |
+| Pipeline | text-to-image |
+| Tamano del repo | 187,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante del modelo de difusion Qwen-Image-2.1. Sobre el modelo base se ha fusionado un adaptador LoRA de rango 128 (Omni) con fuerza 1.0, y el transformer resultante se ha cuantizado en los formatos listados. No se distribuyen el text encoder, el processor ni el VAE, que deben tomarse del repositorio Qwen/Qwen-Image-2.1.
+La arquitectura subyacente es la de Qwen-Image-2.1, un modelo de difusion para generacion de imagen, con un transformer que actua como denoiser y que recibe embeddings de texto procedentes de un text encoder independiente (no incluido en este repositorio). Sobre ese transformer se ha fusionado un adaptador LoRA de rango 128 denominado Omni, aplicado a fuerza 1.0, lo que produce un unico juego de pesos que cubre tanto texto-a-imagen como edicion de imagen. Los pesos fusionados se han cuantizado posteriormente en los formatos anteriormente indicados.
 
-El autor publica dos versiones del adaptador: v0.1 (en la raiz del repositorio) y Omni v0.2 (carpeta `omni_v0.2`), esta ultima con 13 compilaciones fusionadas y cuantizadas y con LoRAs Turbo de 4 y 8 pasos incluidos en la misma carpeta. Segun la model card, v0.2 se centra en una anatomia mas natural y en una mayor adherencia a las palabras clave del prompt. Se mencionan resultados de benchmark para los pasos de entrenamiento 32.000 y 90.000. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
-
-Como innovaciones operativas, el repositorio incluye LoRAs Turbo que permiten generar en 8 pasos con CFG 1.0 (aproximadamente 6-7 veces mas rapido que 35 pasos con CFG 5.0) o en 4 pasos con CFG 1.0. Los flujos de ComfyUI de v0.2 emplean el sampler `er_sde` con el scheduler `simple`.
+El autor publica resultados de evaluacion para los pasos de entrenamiento 32.000 y 90.000, y menciona la disponibilidad de LoRAs Turbo de 8 pasos y 4 pasos (CFG 1.0) que complementan los pesos base. No hay informacion sobre el numero de tokens de imagen, la composicion del dataset, si se emplearon tecnicas de RLHF, DPO o preferencia, ni sobre innovaciones tecnicas concretas mas alla de la fusion del adaptador y las variantes de cuantizacion. La licencia declarada por el modelo base es qwen-research, heredada por esta derivacion.
 
 ## Capacidades
 
-- Generacion de texto a imagen (text-to-image) mediante pipeline de difusion.
-- Edicion de imagen (image-editing), segun las etiquetas y los flujos de ComfyUI publicados.
-- Generacion en pocos pasos mediante LoRAs Turbo: 8 pasos con CFG 1.0 o 4 pasos con CFG 1.0, frente a los 35 pasos con CFG 5.0 del modo estandar.
-- Ajuste "uncensored" orientado a reducir las restricciones de contenido del modelo base.
-- Compatibilidad con ComfyUI (flujos para Turbo de 8 pasos y para text-to-image y edicion de 35 pasos) y con Diffusers.
-- Multiples niveles de cuantizacion para ajustar el consumo de memoria a la GPU disponible.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
+- Generacion de imagenes a partir de descripciones textuales (text-to-image) en un unico transformer cuantizado.
+- Edicion de imagenes usando el mismo conjunto de pesos, segun el autor.
+- Version "uncensored": el adaptador omite el entrenamiento de rechazo del modelo base, lo que cambia el comportamiento ante determinadas peticiones.
+- Compatibilidad con ComfyUI mediante workflows proporcionados (text-to-image BF16, edicion de imagen, Turbo de 8 pasos y una version de 35 pasos).
+- Compatibilidad con Diffusers mediante cuantizacion FP8 con torchao, NF4 e INT8 con bitsandbytes.
+- Inferencia acelerada con LoRAs Turbo: 8 pasos con CFG 1.0 (el autor indica aproximadamente 6-7x mas rapido que 35 pasos con CFG 5.0) y 4 pasos con CFG 1.0.
+- Distribucion en varios formatos de peso (safetensors y GGUF), lo que facilita ejecucion en backend llama.cpp/ComfyUI para GGUF y en pipelines Diffusers para safetensors.
+- No se indica soporte de tool calling, function calling, agentes, razonamiento multi-paso ni entrada de audio o video; al tratarse de un modelo de difusion, esas capacidades no aplican.
 
 ## Casos de uso
 
-- Generacion de ilustraciones y conceptos visuales en estaciones de trabajo con GPU de consumo: usando la variante GGUF Q4_K_M (5,21 GB) o Q5_K_M (5,21 GB) el transformer cabe en GPUs de 8-12 GB de VRAM, lo que permite iterar sobre prompts sin infraestructura de datacenter.
-- Edicion de imagen en flujos de trabajo de ComfyUI: el repositorio incluye flujos especificos de edicion de 35 pasos y de Turbo de 8 pasos, lo que facilita integrar el modelo en pipelines de retoque o variacion de imagenes existentes.
-- Prototipado rapido con LoRA Turbo de 4 pasos y CFG 1.0: al eliminar la necesidad de classifier-free guidance y reducir a 4 pasos, el coste por imagen baja lo suficiente para explorar decenas de variaciones de prompt en una sola sesion.
-- Produccion de imagen a escala con cuantizacion FP8 o NVFP4 en GPUs de nueva generacion: estas variantes reducen el peso del transformer respecto a BF16 (14,23 GB) y aprovechan unidades de calculo de baja precision para aumentar el throughput.
-- Evaluacion y comparacion de modelos de difusion: el autor ha publicado codigo de evaluacion y un estandar de benchmark en github.com/chatrlabs/omni-eval, de modo que el modelo puede usarse como referencia reproducible en pruebas de generacion y edicion.
-- Despliegue en entornos con VRAM limitada mediante NF4 o INT8 de bitsandbytes en Diffusers, cuando no se dispone de ComfyUI o de soporte GGUF.
-- Investigacion sobre ajuste de contenido y mitigacion de filtros en modelos de difusion, dado el caracter "uncensored" del adaptador.
+- Generacion de ilustraciones y conceptos en pipelines creativos: los pesos cuantizados en FP8 o INT8 permiten ejecutar el transformer en GPUs de gama alta sin mantener el coste de memoria del BF16, especialmente con los LoRAs Turbo de 8 pasos para iteracion rapida.
+- Edicion de imagenes en produccion editorial: al combinar generacion y edicion en un mismo transformer, el mismo modelo puede retocar una imagen existente sin cambiar de pipeline ni de pesos.
+- Prototipado en ComfyUI: los workflows incluidos permiten a disenadores y desarrolladores probar el modelo sin escribir codigo, usando los builds GGUF en caso de disponer de menos VRAM.
+- Investigacion sobre robustez y seguridad de modelos de difusion: la variante "uncensored" permite estudiar el efecto de eliminar el rechazo a nivel de adaptador en un modelo base conocido, comparando con los pesos originales de Qwen-Image-2.1.
+- Despliegue en entornos con presupuesto de memoria limitado: la disponibilidad de NF4 e INT8 con bitsandbytes y de GGUF hasta Q4_0 permite servir el modelo en GPUs consumer, a costa de la perdida de calidad asociada a la cuantizacion.
+- Generacion de material visual a partir de descripciones controladas en investigacion de generacion de imagen: la adherencia a palabras clave se ha trabajado en Omni v0.2, lo que resulta util en estudios de fidelidad al prompt.
+- Integracion en productos de creacion de contenido de terceros: el modelo se puede cargar con la libreria diffusers y sustituir los pesos del transformer en un pipeline existente de text-to-image.
 
 ## Benchmarks y rendimiento
 
-El autor indica que ha publicado resultados de benchmark para los pasos de entrenamiento 32.000 y 90.000, una tabla comparativa (LEADERBOARD.md) frente a otros modelos abiertos que hacen text-to-image y edicion de imagen, y una descripcion del metodo (BENCHMARK_METHOD.md), ademas de codigo de evaluacion para las puntuaciones General SFW, GEdit-Bench de edicion e identidad. Sin embargo, las cifras concretas no aparecen en la informacion proporcionada.
-
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona una evaluacion (General SFW, GEdit-Bench de edicion y una medida de identidad) y un leaderboard comparando una version de 8 pasos con otros modelos abiertos que hacen texto-a-imagen y edicion, pero los valores numericos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el autor advierte explicitamente de que no se infiera el tamano de pesos ni la VRAM a partir del recuento de parametros sin verificar. Como referencia de peso del transformer, el repositorio lista 14,23 GB en GGUF BF16, 7,69 GB en Q8_0, 6,00 GB en Q6_K y 5,21 GB en Q5_K_M y Q4_K_M. A estos hay que sumar el text encoder, el processor y el VAE, que no se incluyen y deben descargarse del modelo base.
-- GPU recomendadas: no disponible en la informacion proporcionada. Las variantes NVFP4 y FP8 estan pensadas para GPUs con soporte de esos formatos, y las GGUF para ComfyUI o Diffusers en GPUs de consumo.
-- Cabe en GPU de consumo: si, en funcion de la cuantizacion elegida; las variantes GGUF Q4_K_M y Q5_K_M (5,21 GB) son las mas ligeras listadas para el transformer.
-- Opciones de despliegue: ComfyUI (flujos incluidos en `ComfyUI_workflows` y en `omni_v0.2/ComfyUI_workflows`), Diffusers (FP8 con torchao, NF4 e INT8 con bitsandbytes), y GGUF mediante los runtimes compatibles con ComfyUI y Diffusers.
-- Latencia y throughput estimados: el autor indica que el LoRA Turbo de 8 pasos con CFG 1.0 es aproximadamente 6-7 veces mas rapido que 35 pasos con CFG 5.0. No se proporcionan cifras absolutas de latencia ni de imagenes por segundo.
+- VRAM estimada: no disponible de forma directa. El repositorio ocupa 187,0 GB en total, pero el autor advierte que el recuento de parametros del repo no esta verificado y no debe inferirse el tamano de los pesos ni la VRAM a partir de esa cifra. Los builds cuantizados individuales (GGUF Q4_0, FP8, INT8, NVFP4) tienen requisitos distintos y no se detallan.
+- GPU recomendadas: no disponibles. Por el tipo de cuantizaciones (FP8, INT8, NVFP4) y por la mencion de ComfyUI, se espera compatibilidad con GPUs de datacenter y consumer modernas, pero la informacion no especifica modelos concretos.
+- Cabe en GPU consumer: no confirmado en la informacion. Se recomienda consultar los tamanos de cada build en la carpeta correspondiente antes de planificar despliegues.
+- Opciones de despliegue: ComfyUI (workflows incluidos para texto-a-imagen BF16, edicion, Turbo de 8 y 35 pasos), Diffusers con torchao (FP8) y bitsandbytes (NF4, INT8), y GGUF para los builds compatibles.
+- Latencia y throughput: el autor indica que la inferencia con Turbo de 8 pasos, CFG 1.0 es aproximadamente 6-7x mas rapida que 35 pasos con CFG 5.0. No se publican valores absolutos de latencia ni de imagenes por segundo.
 
 ## Comparativa con modelos similares
 
-La model card menciona una tabla comparativa propia (LEADERBOARD.md) frente a otros modelos abiertos que realizan text-to-image y edicion de imagen, pero los datos de esa comparativa no estan incluidos en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen-Image-2.1-Uncensored-Omni-Quantized (chatrlabs) | No disponible | No disponible | No disponible (benchmark publicado por el autor, cifras no incluidas) | qwen-research | Hugging Face, 1.710.430 descargas, 2078 likes |
-| Qwen/Qwen-Image-2.1 (modelo base) | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face |
-| Alternativas de text-to-image y edicion de imagen | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone en la informacion proporcionada de datos cuantitativos de modelos comparables (parame tros, contexto, benchmarks o licencias de terceros) que permitan construir una tabla fiable. El autor referencia enlaces a su propio leaderboard de modelos abiertos que hacen texto-a-imagen y edicion de imagen y a Qwen/Qwen-Image-2.1 como base, pero no se incluyen los resultados. Cualquier comparacion detallada requeriria consultar esas fuentes.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene unicamente los pesos cuantizados del transformer; sin el text encoder, el processor y el VAE del modelo base Qwen/Qwen-Image-2.1 el modelo no es funcional.
-- La licencia es `qwen-research` (campo `license: other`), lo que implica restricciones de uso; debe revisarse el archivo LICENSE antes de cualquier uso comercial.
-- El ajuste "uncensored" reduce las restricciones de contenido del modelo base, lo que traslada al operador la responsabilidad sobre el contenido generado y puede incumplir politicas de plataformas o normativa aplicable.
-- No hay informacion sobre sesgos conocidos, tasa de alucinacion visual ni idiomas soportados; el campo de idiomas figura como no disponible.
-- El autor advierte de que el recuento de parametros del repositorio esta sin verificar y no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
-- El repositorio ocupa 187,0 GB en total, por lo que la descarga completa es costosa; conviene descargar solo la variante de cuantizacion necesaria.
-- Los flujos de ComfyUI de v0.2 dependen del sampler `er_sde` con scheduler `simple`; usar otros ajustes puede alterar los resultados respecto a los publicados.
-- No se documentan capacidades de tool calling, agentes ni entrada multimodal, por lo que no debe asumirse su uso en pipelines de ese tipo.
-- Las cifras de rendimiento del modo Turbo (6-7 veces mas rapido) son relativas y no se acompanan de latencias absolutas ni de evaluaciones de calidad comparativas en la informacion disponible.
+- Licencia qwen-research (licencia "other"): es una licencia de investigacion, no una licencia comercial permisiva; conviene revisar el archivo LICENSE del repositorio antes de cualquier uso en produccion o comercial.
+- El repositorio contiene solo los pesos cuantizados del transformer: el text encoder, el processor y el VAE deben obtenerse del repositorio base Qwen/Qwen-Image-2.1, cuyas condiciones licencia tambien aplican.
+- Se trata de una derivacion "uncensored": el adaptador elimina el comportamiento de rechazo del modelo base, por lo que la generacion puede producir contenidos que el modelo original bloquearia. En entornos de produccion esto exige moderacion adicional y criterios claros de uso.
+- La cuantizacion (incluidos Q4_0 en GGUF, NF4 e INT8) introduce perdida de calidad frente al BF16, especialmente con los formatos mas agresivos.
+- Los LoRAs Turbo de 4 y 8 pasos priorizan velocidad y pueden afectar a la fidelidad creativa frente al pipeline de 35 pasos con CFG 5.0.
+- El recuento de parametros del repositorio esta sin verificar, por lo que no debe usarse para dimensionar requisitos de inferencia; hay que consultar los tamanos reales de cada build.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni sobre el conjunto de entrenamiento del adaptador LoRA, lo que dificulta evaluar sus efectos fuera de los casos que el autor ha probado.
+- El tamaño total de 187,0 GB indica que los descargados individuales pueden ser grandes; planificar el almacenamiento antes de lanzar una descarga completa.
+- No se ha verificado rendimiento en todos los backends; los resultados en ComfyUI, Diffusers y GGUF pueden diferir en velocidad y calidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized
-- Carpeta Omni v0.2: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/tree/main/omni_v0.2
-- Repositorio complementario de LoRA: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/tree/main/omni_v0.2
+- Modelo en Hugging Face: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Carpeta Omni v0.2: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/tree/main/omni_v0.2
+- Repositorio companion (LoRA Omni v0.1): https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/tree/main/omni_v0.2
 - Playground: https://thechatr.ai/playground
-- Sitio del patrocinador: https://thechatr.ai
-- Codigo de evaluacion: https://github.com/chatrlabs/omni-eval
-- Estandar de benchmark: https://github.com/chatrlabs/omni-eval/blob/main/STANDARD.md
-- Leaderboard (referenciado en la model card): LEADERBOARD.md
-- Metodo de benchmark (referenciado en la model card): BENCHMARK_METHOD.md
-- LoRA Turbo de 8 pasos: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/blob/main/chatrlabs-omni-turbo-8step-fp32.safetensors
-- LoRA Turbo v0.2 de 4 pasos: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/main/omni_v0.2/chatrlabs-omni-turbo-v0.2-4step-fp32.safetensors
-- LoRA Turbo v0.2 de 8 pasos: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/main/omni_v0.2/chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors
+- Sitio de Chatr AI: https://thechatr.ai
+- Codigo de evaluacion y estandar de benchmark: https://github.com/chatrlabs/omni-eval
+- Metodologia de benchmark: https://github.com/chatrlabs/omni-eval/blob/main/STANDARD.md
+- Leaderboard: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/blob/main/LEADERBOARD.md
+- Metodo de benchmark del autor: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/blob/main/BENCHMARK_METHOD.md
+- Turbo LoRA de 8 pasos: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/blob/main/chatrlabs-omni-turbo-8step-fp32.safetensors
+- Turbo LoRA de 4 pasos: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/blob/main/chatrlabs-omni-turbo-4step-fp32.safetensors
+- Modelo companion LLM: https://huggingface.co/chatrlabs/Qwen4-35B-A3B-Uncensored-GGUF
+- Segundo modelo companion LLM: https://huggingface.co/chatrlabs/Muse-Glimmer-1.5-30B-Uncensored-GGUF

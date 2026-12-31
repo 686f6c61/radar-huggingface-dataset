@@ -2,91 +2,97 @@
 
 ## Resumen
 
-tsumugi-gemma4-12b-gguf es una redistribución sin modificaciones (espejo) de los archivos GGUF del modelo TrevorJS/gemma-4-12B-it-uncensored, que a su vez deriva de google/gemma-4-12B-it. El repositorio lo mantiene kabe0515 y su propósito es reunir en un único lugar los dos ficheros que necesita el sistema de memoria a largo plazo «TSUMUGI» (紡), una aplicación de código abierto.
+`kabe0515/tsumugi-gemma4-12b-gguf` es un espejo sin modificar de los pesos en formato GGUF del modelo `TrevorJS/gemma-4-12B-it-uncensored`, que a su vez deriva de `google/gemma-4-12B-it` (familia Gemma 4 de Google). Lo publica el usuario kabe0515 con el objetivo de reunir en un único repositorio los dos ficheros (cuantización Q8_0 y proyector multimodal `mmproj`) que necesita el sistema de memoria a largo plazo TSUMUGI, construido sobre llama.cpp.
 
-El modelo base tiene 11.907.350.576 parámetros según los metadatos del Hub y se distribuye en cuantización Q8_0 (12,67 GB) junto con un proyector multimodal mmproj en F16 de 122 MB, lo que indica soporte de entrada de imágenes. Está orientado a conversación y funciona en llama.cpp, con etiquetas de idioma japonés e inglés. Por ser un espejo, las capacidades y limitaciones son exactamente las del modelo base y no las del redistribuidor.
+El modelo es multimodal de tipo image-text-to-text con 11.907.350.576 parámetros (aproximadamente 11,9 mil millones), conversacional y con soporte declarado para japonés e inglés. El repositorio ocupa 12,8 GB y las descargas registradas en el momento de la consulta son 788.
 
-La relevancia es fundamentalmente práctica: ofrece pesos en GGUF cuantizados Q8_0 listos para ejecutar en local con llama.cpp, con hashes SHA-256 publicados, y separa explícitamente la licencia de los pesos (Apache 2.0) de la del código de la aplicación TSUMUGI (PolyForm Noncommercial 1.0.0). El repositorio no registra descargas ni «likes» en el momento de la consulta.
+Su relevancia es acotada pero práctica: ofrece una cuantización Q8_0 lista para usar con llama.cpp y un `mmproj` en F16 que habilita la entrada de imágenes, con hashes SHA-256 publicados para verificar la integridad. No aporta cambios de pesos ni entrenamiento adicional, por lo que sus capacidades son las del modelo base derivado. La licencia del repositorio es Apache 2.0, mientras que el código y los gates del proyecto TSUMUGI en GitHub usan PolyForm Noncommercial 1.0.0 (no comercial), una distinción importante para uso en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4 12B, transformer; el repositorio no detalla variantes) |
-| Parametros totales | 11.907.350.576 |
-| Parametros activos | no disponible (no consta que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (fichero de pesos) y F16 (proyector mmproj) |
-| Idiomas soportados | japonés (ja), inglés (en) |
-| Licencia | Apache 2.0 (pesos) |
-| Formato de pesos | GGUF (llama.cpp) + mmproj GGUF F16 para visión |
-| Tamano del repositorio | 12,8 GB |
-| Fichero principal | trevorjs-gemma4-12b-q8_0.gguf (12.669.645.792 bytes) |
-| Proyector multimodal | trevorjs-gemma4-12b-mmproj-f16.gguf (122.031.488 bytes) |
-| Pipeline | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), arquitectura Gemma 4; detalles internos (capas, atención, tipo de atención) no disponibles |
+| Parametros totales | 11.907.350.576 (aproximadamente 11,9 mil millones) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (fichero principal); proyector multimodal `mmproj` en F16 |
+| Idiomas soportados | Japonés (ja), inglés (en) |
+| Licencia | Apache 2.0 (pesos); PolyForm Noncommercial 1.0.0 para el código y gates de TSUMUGI en GitHub |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
+
+Ficheros publicados:
+
+| Fichero | Tamano (bytes) | SHA-256 |
+|---|---|---|
+| `trevorjs-gemma4-12b-q8_0.gguf` | 12.669.645.792 | `0c7d49686a027a4951ca9155a79af59cb927a12e2b06e9a5c6b3fdfcf6a28dcb` |
+| `trevorjs-gemma4-12b-mmproj-f16.gguf` | 122.031.488 | `4e6b41dc645ecf1109464d592e7269030e737bcffaaeba51c8e8d5c17c842d49` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no aporta información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Lo único documentado es que los pesos proceden de TrevorJS/gemma-4-12B-it-uncensored, un ajuste «uncensored» de google/gemma-4-12B-it, y que el autor declara explícitamente que no ha modificado los pesos: la operación consiste en rehostear dos ficheros concretos (Q8_0 y mmproj F16) necesarios para TSUMUGI.
+Se trata de un modelo de la familia Gemma 4 de Google, en su variante instruct (`gemma-4-12B-it`), según indica la model card. La información disponible no detalla el número de capas, el mecanismo de atención, la dimensión del estado oculto ni si la arquitectura incorpora atención lineal o alguna innovación concreta de la familia. El pipeline declarado es image-text-to-text, es decir, el modelo acepta texto e imágenes como entrada y genera texto; el proyector multimodal `trevorjs-gemma4-12b-mmproj-f16.gguf` es la pieza que integra la codificación visual con el decodificador de lenguaje en llama.cpp.
 
-La cuantización Q8_0 es de 8 bits por peso con escala por bloque, lo que para 11,9 mil millones de parámetros explica los 12,67 GB del fichero. La presencia de un proyector mmproj F16 indica que el modelo base incorpora un encoder visual y que llama.cpp puede procesar imágenes con el soporte multimodal correspondiente. No hay innovaciones técnicas propias del redistribuidor.
+Este repositorio es un espejo sin cambios en los pesos: no hubo entrenamiento adicional, ajuste fino, RLHF ni DPO por parte de kabe0515. El modelo intermedio `TrevorJS/gemma-4-12B-it-uncensored` sí implica una modificación respecto a `google/gemma-4-12B-it`, descrita como "uncensored" en su nombre, pero los datos sobre el método empleado para esa modificación (datasets, número de tokens, técnica de alineación) no están disponibles en la información proporcionada. Tampoco se dispone de datos sobre la composición del dataset de entrenamiento del modelo original ni sobre el número total de tokens utilizados.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés (etiqueta «conversational»).
-- Procesamiento de imágenes mediante el proyector mmproj en formato GGUF F16.
-- Ejecución local con llama.cpp y compatibilidad con endpoints compatibles en el Hub.
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta modo thinking ni etiquetas think.
-- No se documenta soporte de audio.
-- El modelo base se describe como «uncensored», lo que implica filtros de seguridad reducidos respecto al modelo original de Google.
+- Generación de texto conversacional multi-turno (etiqueta `conversational` en los metadatos del Hub).
+- Entrada de imágenes junto con texto (pipeline image-text-to-text, con proyector `mmproj` en F16).
+- Comprensión y generación en japonés e inglés declarados en los metadatos.
+- Capacidad de seguir instrucciones propias de variante instruct.
+- Razonamiento, generación de código, matemáticas y otras habilidades específicas: no se documentan en la información disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Capacidad de agentes, razonamiento multi-paso o modo de pensamiento: no disponible.
+- Capacidades de audio, vídeo o visión de vídeo: no disponible (solo image-text-to-text).
 
 ## Casos de uso
 
-- Memoria a largo plazo en TSUMUGI: es el uso previsto y documentado del repositorio; los ficheros Q8_0 y mmproj están seleccionados para encajar en la aplicación de memoria del proyecto.
-- Inferencia local en llama.cpp: ejecución de un modelo de 12B cuantizado a 8 bits sin depender de un servicio en la nube, con ficheros de tamaño conocido y hash verificable.
-- Asistente conversacional en japonés: el modelo está etiquetado para ja y en, por lo que sirve para atención conversacional en ambos idiomas.
-- Descripción de imágenes en entornos aislados: con el mmproj F16 se puede hacer analysis visual de documentos o capturas sin salida de datos.
-- Entornos corporativos con requisito de licencia permisiva: al distribuirse bajo Apache 2.0, los pesos pueden desplegarse comercialmente, siempre que no se reutilice el código de TSUMUGI (PolyForm Noncommercial).
-- Evaluación con peticiones sin filtros: útil en investigación sobre modelos de seguridad y sesgos, dado que el modelo base es la variante «uncensored».
-- Base para cuantizaciones adicionales: al estar en GGUF, se pueden generar versiones Q4, Q5 o Q6 a partir del modelo original para reducir memoria.
+- Asistente conversacional en japonés e inglés con memoria a largo plazo en local: el proyecto TSUMUGI está diseñado para este escenario y este repositorio reúne los dos ficheros requeridos (Q8_0 y `mmproj`), de modo que la integración en llama.cpp es directa y verificable mediante SHA-256.
+- Atención de clientes con entrada mixta de texto e imágenes: al ser un modelo multimodal image-text-to-text, puede recibir capturas de pantalla, fotos de producto o documentos escaneados junto con preguntas; es adecuado para entornos donde los datos no pueden salir de la máquina.
+- Procesamiento de documentos escaneados en japonés con salida en inglés o viceversa: el soporte declarado para ambos idiomas es útil para traducir o resumir contenidos a partir de imágenes.
+- Despliegue local con llama.cpp en infraestructura sin GPU de gama alta o con GPU de insuficiente VRAM para FP16: la cuantización Q8_0 reduce el peso a unos 12,67 GB, viable en GPUs de 16 GB o superiores.
+- Laboratorios de investigación que necesitan reproducibilidad: los SHA-256 publicados permiten validar que el fichero descargado es el exacto redistribuido, sin modificaciones en los pesos.
+- Experimentación con una variante "uncensored" de Gemma 4 en entornos no comerciales: para documentar diferencias de comportamiento frente al modelo instruct original; a tener en cuenta que el código en GitHub es no comercial.
+- Evaluación rápida de un modelo de 12 mil millones de parámetros multimodal como base para asistentes con contexto conversacional en un portátil con GPU de 16 a 24 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 13-14 GB con Q8_0 (fichero de 12,67 GB más overhead de contexto y KV cache), aproximadamente 13 GB adicionales en F16 equivalente completo; con cuantizaciones menores del modelo base (Q4_K_M) bajaría a unos 7-8 GB.
-- GPU recomendadas: A100, H100 o L40S para servicio concurrente; RTX 4090 y RTX 3090 (24 GB) para Q8_0 en una sola tarjeta.
-- GPU de consumo: Q8_0 no cabe en tarjetas de 8-12 GB; en RTX 4070 Ti o 4080 (16 GB) encaja justo, con riesgo de offload al host. Para 8-12 GB sería necesario re-cuantizar a Q4 o Q5.
-- Opciones de despliegue: llama.cpp, server de llama.cpp con soporte mmproj, y cualquier runner compatible con GGUF; Ollama o vLLM no aparecen documentados para este repositorio.
-- Latencia y throughput: no disponible. No hay mediciones publicadas en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 12,7 GB para el fichero Q8_0; a ello se suman el `mmproj` en F16 (122 MB) y el espacio de caché KV, que depende de la longitud de contexto y de la arquitectura interna (no disponible).
+- GPU recomendadas: GPUs con al menos 16 GB de VRAM para Q8_0 con margen (RTX 4080 Super, RTX 4090, RTX 5080, RTX A6000, L40S, A100, H100). Con GPUs de 12 GB la cuantización Q8_0 no cabe íntegramente y habría que recurrir a cuantizaciones menores no publicadas en este repositorio.
+- Compatibilidad con GPU de consumo: sí, con modelos de 16 GB o más. En 8 GB o 12 GB no cabe en Q8_0, y este repositorio no ofrece alternativas Q4 o Q5.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con llama.cpp (por ejemplo llama-server) y endpoints compatibles según la etiqueta `endpoints_compatible`. No se indica que se hayan probado vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kabe0515/tsumugi-gemma4-12b-gguf | 11,9B | no disponible | Apache 2.0 | GGUF Q8_0 + mmproj F16 | Espejo sin cambios de Gemma 4 12B |
-| TrevorJS/gemma-4-12B-it-uncensored | no disponible | no disponible | no disponible | no disponible | Modelo base directo; versión sin filtros |
-| google/gemma-4-12B-it | 12B | no disponible | Apache 2.0 (según la model card) | no disponible | Modelo original de Google, con filtros |
+| `kabe0515/tsumugi-gemma4-12b-gguf` (este) | 11,9 B | No disponible | Si (image-text-to-text) | Apache 2.0 (codigo TSUMUGI: PolyForm Noncommercial) | GGUF Q8_0 + mmproj en Hugging Face |
+| `TrevorJS/gemma-4-12B-it-uncensored` | 11,9 B | No disponible | Si | No disponible | Hugging Face (modelo base de este espejo) |
+| `google/gemma-4-12B-it` | 11,9 B | No disponible | Si | Apache 2.0 | Hugging Face (modelo original) |
+| Otros modelos de 12 B con GGUF | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Las comparaciones de rendimiento con alternativas no están disponibles porque no hay benchmarks publicados.
+La única diferencia verificable entre los tres primeros es el empaquetado (el espejo redistribuye la cuantización Q8_0 y el `mmproj` sin cambios) y la licencia declarada del proyecto TSUMUGI del que forma parte. No se dispone de comparativas con otros modelos de tamaño o tarea similares en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser una variante «uncensored», el modelo base puede producir contenido que el modelo original de Google rechazaría; requiere filtros propios en producción.
-- Riesgo de alucinación: no hay evaluaciones publicadas que cuantifiquen la tasa de errores factuales.
-- Idiomas: solo japonés e inglés documentados; el rendimiento en castellano no está verificado.
-- Longitud de contexto: no disponible; no se garantiza el manejo de ventanas largas.
-- Licencias: los pesos son Apache 2.0, pero el código y los «gates» de TSUMUGI en https://github.com/kabedayo/tsumugi-llamacpp se publican bajo PolyForm Noncommercial 1.0.0, lo que impide uso comercial de esa parte.
-- El repositorio se limita a dos ficheros; no incluye cuantizaciones menores, tokens de chat ni configuración de prompt, por lo que hay que obtener esos datos del modelo base.
-- El repositorio tiene 0 descargas y 0 «likes» en el momento de la consulta; no hay evidencia de la comunidad de que los ficheros hayan sido verificados por terceros, más allá de los SHA-256 publicados.
+- Sesgos conocidos: no documentados en la información disponible. Al derivar de un modelo etiquetado como "uncensored", el filtrado de contenido sensible puede ser menor que en la versión instruct original; conviene auditar salidas antes de exponer el modelo a usuarios finales.
+- Riesgo de alucinación: al ser un modelo de lenguaje de 11,9 B parámetros sin datos de evaluación publicados en este repositorio, no se dispone de mediciones de fidelidad; en uso productivo se recomienda validación humana en tareas factuales.
+- Restricción de licencia: la model card indica expresamente que el código y los gates de TSUMUGI en GitHub se publican bajo PolyForm Noncommercial 1.0.0, que prohíbe el uso comercial; los pesos en este repositorio son Apache 2.0, pero si se integra el proyecto TSUMUGI completo debe revisarse la licencia del código antes de desplegar en producción comercial.
+- Contexto y longitud máxima: no disponibles, así que no se puede garantizar ningún uso con ventanas largas sin medirlo previamente.
+- Idiomas: solo japonés e inglés declarados; los resultados en castellano u otros idiomas no están verificados.
+- Formato: este repositorio solo publica Q8_0 y `mmproj` en F16. Si el entorno tiene menos de 16 GB de VRAM, no es posible cuantizar a partir de este repositorio sin obtener antes los pesos base en safetensors.
+- Fichero de modelo "uncensored": el proceso de modificación del modelo base no está documentado aquí, por lo que se desconoce qué capacidades o alineación se hayan podido degradar.
+- El firmware de inferencia (llama.cpp) determina el soporte real de la modalidad imagen; conviene verificar que la versión instalada soporta `mmproj` de Gemma 4.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kabe0515/tsumugi-gemma4-12b-gguf
-- Modelo base «uncensored»: https://huggingface.co/TrevorJS/gemma-4-12B-it-uncensored
-- Modelo original: https://huggingface.co/google/gemma-4-12B-it
-- Código y gates de TSUMUGI (PolyForm Noncommercial): https://github.com/kabedayo/tsumugi-llamacpp
-- Texto de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base intermedio: https://huggingface.co/TrevorJS/gemma-4-12B-it-uncensored
+- Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Codigo y gates de TSUMUGI (PolyForm Noncommercial 1.0.0): https://github.com/kabedayo/tsumugi-llamacpp

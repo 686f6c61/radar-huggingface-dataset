@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "IteraCompute/Muse-Glimmer-1.5-30B-Thinkingless-MXFP4",
+  "slug": "iteracompute-muse-glimmer-1-5-30b-thinkingless-mxfp4",
+  "author": "IteraCompute",
+  "url": "https://huggingface.co/IteraCompute/Muse-Glimmer-1.5-30B-Thinkingless-MXFP4",
+  "created_at": "2026-12-31T04:31:14.000Z",
+  "updated_at": "2026-12-31T04:31:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh",
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "muse_glimmer",
+    "image-text-to-text",
+    "IteraCompute",
+    "muse-glimmer",
+    "thinkingless",
+    "mxfp4",
+    "compressed-tensors",
+    "vllm",
+    "fp4",
+    "multimodal",
+    "conversational",
+    "en",
+    "zh",
+    "multilingual",
+    "base_model:Ash-Eriga/Muse-Glimmer-1.5-30B-Thinkingless",
+    "base_model:quantized:Ash-Eriga/Muse-Glimmer-1.5-30B-Thinkingless",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29776626688,
+  "parameters_human": "29.78B",
+  "storage_bytes": 22623764937,
+  "storage_human": "22.6 GB",
+  "context_length": null,
+  "base_model": "Ash-Eriga/Muse-Glimmer-1.5-30B-Thinkingless, meta-models/Muse-Glimmer-1.5-30B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Claude 5.6 & GPT-6.3 API: 2x–3.33x Plans | IteraCompute",
+      "url": "https://iteracompute.com/",
+      "snippet": "IteraCompute: Unified OpenAI, Anthropic & Google-compatible LLM API gateway for 77+ official models (Claude 5.6, GPT-6.3 Astra, …"
+    },
+    {
+      "title": "Free LLM API Trial: 3 Auto Tests (No Card) | IteraCompute",
+      "url": "https://iteracompute.com/free/",
+      "snippet": "Try IteraCompute Free with 3 Live Auto Tests New accounts include 3 free live streaming Auto test calls inside Console before …"
+    },
+    {
+      "title": "IteraCompute (IteraCompute) - Hugging Face",
+      "url": "https://huggingface.co/IteraCompute",
+      "snippet": "Oct 14, 2026 · Open-weight model inference, reproducible NVFP4 quantization, efficient LLM deployment on NVIDIA Blackwell, and …"
+    },
+    {
+      "title": "IteraBot : téléchargement et installation gratuits sous Windows ...",
+      "url": "https://apps.microsoft.com/detail/9mt45w3lqc6n?hl=fr-FR&gl=FR",
+      "snippet": "• Modèles flexibles et applications connectées : Connectez votre compte IteraCompute ou vos propres clés API (OpenAI, Anthropic, …"
+    },
+    {
+      "title": "Subprocessors | IteraCompute",
+      "url": "https://platform.iteracompute.com/subprocessors/",
+      "snippet": "Categories of IteraCompute subprocessors for official third-party model inference APIs, accounts, authentication, billing, monitoring …"
+    }
+  ]
+}

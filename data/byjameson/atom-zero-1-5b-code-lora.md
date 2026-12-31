@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Atom Zero 1.5B Code LoRA (4.3.0) es un adaptador LoRA de tipo PEFT publicado por el usuario byjameson sobre el modelo base `byjameson/atom-zero-1.5b`, un modelo de la familia Qwen2 con 1.500 millones de parametros. El adaptador especializa el modelo base en generacion y reparacion de codigo Python, con un formato de prompt orientado a tareas de tipo "file-fix" (arreglar un fichero Python a partir de una descripcion del fallo y de la salida de un test).
+Atom Zero 1.5B Code LoRA (version 4.3.0) es un adaptador LoRA de codigo, desarrollado por el usuario byjameson, que se aplica sobre el modelo base byjameson/atom-zero-1.5b, un transformer de la familia Qwen2 con 1.500 millones de parametros aproximados. El adaptador esta especializado en tareas de generacion y reparacion de codigo Python: recibe prompts con la forma de un arreglo de archivo ("Fix this Python file... Test failure: ...") y escribe el archivo completo corregido. No es un modelo de codigo de proposito general: el propio autor lo califica de candidato de investigacion y producto.
 
-El entrenamiento se realizo con 9.949 filas: 8.532 filas de codigo e instrucciones en Python (CodeFeedback y MBPP) y 1.417 filas de tareas MBPP y de reparacion. El adaptador usa rango 16, alpha 32, 600 pasos, secuencia de 512 tokens y batch 1 con acumulacion de gradiente 8, y se publica la semilla 13 de tres semillas entrenadas (13, 17 y 23).
+La relevancia del modelo esta en la metodologia de evaluacion: todos los resultados se miden ejecutando `python -m pytest` en un sandbox determinista sobre un split OOD de MBPP (IDs 11-40) y seis tareas de agente retenidas, con tres semillas de entrenamiento (13, 17 y 23) para comprobar replicacion. El adaptador publicado alcanza 9/30 en MBPP OOD (semilla 13) y 4/6 en tareas frescas, frente a 0-1/30 de la linea SFT de 287M y 8/30 del control de 1.5B especializado en codigo.
 
-Es relevante ahora porque el autor presenta una evaluacion determinista con ejecucion real de tests (pytest en sandbox) y una comprobacion de generalizacion fuera de distribucion (MBPP 41-70) realizada despues del lanzamiento, con resultados modestos pero replicados en tres semillas. El propio autor lo describe como un candidato de investigacion y producto, no como un modelo general de programacion.
+El adaptador es ligero: repo de 0,1 GB, LoRA de rango 16 y alpha 32, con licencia Apache 2.0. Se distribuye como pesos PEFT y requiere cargar el modelo base, que no se incluye en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2-family 1.5B (modelo base); adaptador LoRA (PEFT) |
-| Parametros totales | 1.500 millones (modelo base); adaptador LoRA con rango 16 y alpha 32 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | tokenizer de 8k/32k segun el modelo base; generacion entrenada con secuencia de 512 tokens |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base no especifica cuantizaciones en la informacion disponible) |
-| Idiomas soportados | no disponible (el entrenamiento es en Python e instrucciones en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT, subcarpeta `adapter`) |
+| Arquitectura | Transformer, familia Qwen2 (adaptador LoRA sobre byjameson/atom-zero-1.5b) |
+| Parametros totales | 1,5B aproximadamente (modelo base); adaptador LoRA de rango 16 y alpha 32 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Tokenizador de 8k/32k tokens segun el modelo base; entrenamiento con secuencia de 512 tokens |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (PEFT / LoRA, subcarpeta `adapter`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es de la familia Qwen2 con 1.5B de parametros y un tokenizer de 8k/32k tokens. El adaptador es un LoRA de rango 16 y alpha 32, entrenado durante 600 pasos con tasa de aprendizaje 1e-4, secuencia de 512 tokens, batch 1 y acumulacion de gradiente 8. Se entrenaron tres semillas (13, 17 y 23) con ajustes identicos; la publicada es la semilla 13, y las semillas 17 y 23 se evaluaron como checkpoints fusionados para comprobar replicabilidad.
+El adaptador se aplica sobre byjameson/atom-zero-1.5b, un transformer de la familia Qwen2 de 1,5B parametros con tokenizador de 8k/32k tokens. El LoRA tiene rango 16 y alpha 32, se entrena durante 600 pasos con learning rate 1e-4, secuencia de 512, batch size 1, grad-accum 8, y se replica con tres semillas (13, 17 y 23). El adaptador publicado corresponde a la semilla 13.
 
-Los datos de entrenamiento suman 9.949 filas: 8.532 filas de codigo e instrucciones en Python procedentes de CodeFeedback y MBPP, mas 1.417 filas de MBPP y de reparacion. El formato de prompt combina pares instruccion-codigo con prompts de tipo "file-fix" (`Fix this Python file ... File: buggy.py ... Test failure: ...`). No se uso la tarea OOD MBPP 11-40 durante el entrenamiento. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El dataset de entrenamiento comprende 9.949 filas: 8.532 filas de codigo e instrucciones en Python (CodeFeedback y MBPP) mas 1.417 filas de reparacion MBPP. El formato incluye prompts de arreglo de archivo (`Fix this Python file ... File: buggy.py ... Test failure: ...`) y pares instruccion-codigo. El split OOD MBPP 11-40 se excluyo explicitamente del entrenamiento. La evaluacion se hizo de forma determinista: el modelo lee la prueba y escribe el archivo completo, y despues se ejecuta `python -m pytest test_buggy.py -q` en sandbox. Como control, la linea SFT de 287M con preentrenamiento de 6B obtiene 0-1/30 en el mismo split, mientras que un control de 1.5B especializado en codigo obtiene 8/30.
 
 ## Capacidades
 
-- Generacion de codigo Python a partir de instrucciones en lenguaje natural.
-- Reparacion de ficheros Python a partir de un prompt de tipo "file-fix" con descripcion del bug y salida de test.
-- Generacion de parches y ficheros completos validados mediante ejecucion de tests (pytest en sandbox).
-- Razonamiento de un solo paso orientado a tareas de programacion; no se documenta razonamiento multi-paso ni modo de pensamiento.
-- Soporte de tool calling: el autor indica que el modelo pasa una "tool gate" en las tres semillas, aunque no se detalla el mecanismo.
-- Capacidades multilingues: no disponibles; el entrenamiento es en Python e instrucciones en ingles.
-- Capacidades de vision y audio: no disponibles.
+- Generacion de codigo Python a partir de instrucciones.
+- Reparacion de archivos buggy completos a partir de una descripcion de fallo de test (formato file-fix prompt).
+- Produccion de archivos completos validos: 30/30 validos, limpios y con patch en los tres seeds evaluados.
+- Cumplimiento de tool gate en la evaluacion determinista (pass en los tres seeds).
+- Generacion de texto segun el pipeline `text-generation` del modelo base.
+- No hay informacion sobre soporte de function calling, agentes multi-paso, capacidades multilingues, vision o audio.
 
 ## Casos de uso
 
-- Reparacion automatica de ficheros Python en pipelines de CI: el modelo recibe el fichero con el bug y la salida de pytest, y devuelve el fichero corregido; encaja porque el entrenamiento uso exactamente ese formato de prompt y la evaluacion ejecuta los tests en sandbox.
-- Generacion de parches para tareas tipo MBPP en entornos de investigacion: util para comparar recetas de fine-tuning sobre un modelo base de 1.5B con una metrica determinista (tests ejecutados).
-- Asistente de correccion de ejercicios de programacion en Python: el modelo produce codigo a partir de instrucciones y puede validarse con tests unitarios antes de mostrarlo al usuario.
-- Prototipado de agentes de codigo de bajo coste: al ser un adaptador LoRA sobre un modelo de 1.5B, se puede desplegar en una GPU consumer para tareas acotadas de generacion de codigo y ejecucion de tests.
-- Evaluacion de tecnicas de replicabilidad en fine-tuning: las tres semillas publicadas permiten estudiar la varianza de resultados en tareas OOD de MBPP.
-- Filtrado previo de candidatos en pipelines de generacion de codigo: el modelo genera una primera solucion que luego se valida con tests, reduciendo el coste frente a modelos mayores en la fase de cribado.
+- Reparacion automatizada de archivos Python en pipelines de CI: dado un fallo de pytest, el modelo genera un archivo completo corregido que se valida ejecutando la suite; la salida 30/30 valida/limpia/patch lo hace apto para un paso de verificacion automatica.
+- Evaluacion interna de LoRA sobre modelos base Qwen2: el repositorio sirve como caso reproducible de entrenamiento y evaluacion con tres semillas y split OOD, util para investigar replicacion de ganancias en tareas de codigo.
+- Prototipado de asistentes de arreglo de errores acotados: en prompts del tipo "File: buggy.py" con una descripcion del fallo, el adaptador escribe el archivo corregido, aunque siempre debe ejecutarse el codigo antes de aceptarlo.
+- Investigacion sobre generalizacion OOD: el split MBPP 41-70, nunca usado en entrenamiento ni seleccion de receta, obtuvo 10/30 con la semilla 13, lo que permite estudiar la transferencia del adaptador a tareas nuevas.
+- Benchmarking de adaptadores PEFT de bajo coste: con 0,1 GB y 600 pasos, es un punto de comparacion para experimentos de LoRA en modelos de 1,5B.
+- Educacion y revision de codigo asistida en entornos controlados: para explicar o proponer correcciones a funciones Python cortas, integrandolo tras un verificador que ejecute los tests.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden a una evaluacion determinista con ejecucion de pytest en sandbox. La particion OOD es MBPP 11-40 (excluida del entrenamiento) y "Fresh" son seis tareas de agente reservadas.
+Resultados publicados por el autor en la model card (evaluacion determinista con pytest en sandbox):
 
-| Semilla | OOD MBPP 11-40 | Fresh | valid/clean/patch | Tool gate |
-|---|---|---|---|---|
-| 13 (publicada) | 9/30 | 4/6 | 30/30, 30/30, 30/30 | pass |
-| 17 | 11/30 | 4/6 | 30/30, 30/30, 30/30 | pass |
-| 23 | 5/30 | 5/6 | 30/30, 30/30, 30/30 | pass |
+| Metrica | Semilla 13 (publicada) | Semilla 17 | Semilla 23 |
+|---|---|---|---|
+| OOD MBPP 11-40 | 9/30 | 11/30 | 5/30 |
+| Fresh (6 tareas de agente) | 4/6 | 4/6 | 5/6 |
+| Valid / clean / patch | 30/30, 30/30, 30/30 | 30/30, 30/30, 30/30 | 30/30, 30/30, 30/30 |
+| Tool gate | pass | pass | pass |
 
-Comprobacion de generalizacion posterior al lanzamiento sobre MBPP 41-70 (nunca usada en entrenamiento ni en seleccion de receta): la semilla 13 obtiene 10/30 (tareas mbpp_43, 44, 51, 52, 53, 58, 62, 64, 65 y 66) con clean/patch 30/30.
+Comprobacion posterior a la distribucion sobre MBPP 41-70 (nunca usado en entrenamiento ni receta): semilla 13 obtiene 10/30 (tareas 43, 44, 51, 52, 53, 58, 62, 64, 65, 66), con mbpp clean/patch 30/30.
 
-Como referencia, el autor indica que la linea SFT de 287M con preentrenamiento de 6B obtiene 0-1/30 en la misma particion OOD, y que un control de 1.5B especializado en codigo obtiene 8/30. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+Controles indicados en la model card: la linea SFT de 287M con preentrenamiento de 6B obtiene 0-1/30 en el mismo split OOD; el control de 1.5B especializado en codigo obtiene 8/30.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 1.5B de parametros; en float16 requiere aproximadamente 3 GB de pesos mas overhead de activaciones y KV cache, por lo que cabe en GPUs consumer con 6-8 GB de VRAM. El adaptador LoRA anade un coste minimo (rango 16).
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4070, RTX 4090) es suficiente para el modelo base en float16; para mayor throughput, A100 o H100.
-- Cabe en GPU consumer: si, con 6-8 GB de VRAM en float16 y menos si se cuantiza el modelo base.
-- Opciones de despliegue: el autor muestra uso con `transformers` y `peft` (`PeftModel.from_pretrained` sobre el modelo base). No se documentan en la informacion disponible opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en inferencia: el modelo base tiene aproximadamente 1,5B parametros; en float16 se situa alrededor de 3-4 GB de pesos mas overhead de activaciones y KV cache. La model card no publica cifras de VRAM.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, una GPU consumer de 8 GB o superior deberia ser suficiente en float16, y una de 4 GB con cuantizacion, pero no es un dato confirmado por el autor.
+- Cabe en GPU consumer: previsiblemente si por el tamano de 1,5B, aunque no hay confirmacion oficial.
+- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained` con la subcarpeta `adapter`), tal como indica la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota: la carga requiere `trust_remote_code=True` segun el ejemplo del autor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento OOD MBPP 11-40 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atom Zero 1.5B Code LoRA (semilla 13) | 1.5B + LoRA r16 | 8k/32k (tokenizer base) | 9/30 (semilla 17: 11/30; semilla 23: 5/30) | apache-2.0 | Hugging Face, PyPI, GitHub, ModelScope |
-| Control 1.5B especializado en codigo | 1.5B | no disponible | 8/30 | no disponible | no disponible |
-| Linea SFT 287M (preentrenamiento 6B) | 287M | no disponible | 0-1/30 | no disponible | no disponible |
+| byjameson/atom-zero-1.5b-code-lora | Adaptador LoRA sobre base Qwen2 1,5B (rango 16, alpha 32) | Tokenizador 8k/32k del base; entrenamiento a 512 tokens | 9/30 (seed 13), 11/30 (seed 17), 5/30 (seed 23) | Apache-2.0 | Hugging Face, ModelScope, PyPI y GitHub |
+| Linea SFT de 287M con preentrenamiento de 6B (byjameson) | 287M | No disponible | 0-1/30 | No disponible | No disponible |
+| Control 1.5B especializado en codigo (byjameson) | 1,5B | No disponible | 8/30 | No disponible | No disponible |
 
-La comparativa se limita a los controles citados por el autor en la model card; no se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se han facilitado comparativas frente a modelos de codigo publicos (por ejemplo, de la familia Qwen2.5-Coder); los unicos controles disponibles son los internos del propio autor.
 
 ## Limitaciones y advertencias
 
-- El propio autor califica el resultado como una mejora pequena y especifica de benchmark: 5-11 de 30 tareas OOD MBPP segun la semilla.
-- Capacidad limitada por el tamano de 1.5B y por la generacion de 512 tokens; los programas largos o de varios ficheros quedan fuera del alcance.
-- Entrenado sobre codigo e instrucciones publicos en Python; aplican las licencias y la procedencia del modelo base y de los datos (CodeFeedback y MBPP).
-- No hay declaracion de capacidades de auto-mejora recursiva ni de ASI; el autor lo niega explicitamente.
-- El modelo no es un modelo general de programacion: esta orientado a tareas de reparacion y generacion de codigo Python con formato de prompt especifico.
-- Riesgo de alucinacion en codigo generado: el autor recomienda ejecutar los tests y no confiar en el codigo sin ejecutarlo.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y de los datos de entrenamiento.
+- Ganancia pequena y especifica de benchmark: 5-11 de 30 tareas OOD MBPP segun el seed, segun el propio autor.
+- Capacidad de 1,5B y generacion limitada a 512 tokens: programas largos o interaccion sobre multiples archivos quedan fuera de alcance.
+- El autor indica explicitamente que no es un modelo de codigo general ni una afirmacion de ASI/RSI; no hay evidencia de mejora recursiva.
+- El codigo generado no debe usarse sin ejecutarlo: el propio autor recomienda ejecutar los tests y no confiar a ciegas.
+- Entrenado con codigo e instrucciones publicos de Python; se aplican las licencias y procedencia del modelo base y de los datos.
+- Numero de descargas y likes cero en el momento de la consulta: proyecto poco contrastado, sin validacion externa independiente.
+- Idiomas y sesgos: no disponibles.
+- Para uso comercial, la licencia Apache-2.0 del adaptador no cubre necesariamente el modelo base; hay que revisar la licencia del base byjameson/atom-zero-1.5b y de los datos de entrenamiento.
+- El repositorio solo contiene el adaptador (0,1 GB); es obligatorio descargar y cargar el modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/byjameson/atom-zero-1.5b-code-lora
+- Hugging Face del adaptador: https://huggingface.co/byjameson/atom-zero-1.5b-code-lora
 - Modelo base: https://huggingface.co/byjameson/atom-zero-1.5b
-- PyPI: https://pypi.org/project/atomzero/4.3.0/
+- PyPI (version 4.3.0): https://pypi.org/project/atomzero/4.3.0/
 - GitHub (release v4.3.0): https://github.com/byjameson/atom-zero/releases/tag/v4.3.0
-- dev.to: https://dev.to/mycute_97b39c4e34027570f9/atom-zero-430-the-first-coding-gain-that-survived-three-seeds-2n1m
+- Blog en dev.to: https://dev.to/mycute_97b39c4e34027570f9/atom-zero-430-the-first-coding-gain-that-survived-three-seeds-2n1m
 - ModelScope: https://modelscope.cn/models/byjameson/atom-zero-1.5b-code-lora
+- Compute supporters: https://www.hessian.ai/ y https://lium.io/

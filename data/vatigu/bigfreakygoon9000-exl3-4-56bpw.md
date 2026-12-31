@@ -2,89 +2,90 @@
 
 ## Resumen
 
-BigFreakyGoon9000-EXL3-4.56bpw es una cuantización EXL3 (4,56 bits por peso) de un finetune experimental de Qwen/Qwen3.8-Flash-Next realizado por UltimateIntent. El modelo está orientado a generación creativa, roleplay y conversación (ERP), con etiquetas explícitas de contenido para adultos, abliteración y fine-tuning sobre un modelo base multimodal de texto e imagen. La cuantización y el empaquetado los firma el usuario Vatigu, que no es el autor del finetune ni de la abliteración.
+BigFreakyGoon9000-EXL3-4.56bpw es una cuantizacion en formato EXL3 (4,56 bits por peso) del ajuste fino BigFreakyGoon-9000 publicado por UltimateIntent, que a su vez deriva de Qwen/Qwen3.8-Flash-Next. La prepara y empaqueta el usuario Vatigu en Hugging Face y esta pensada para su uso con la libreria exllamav3 y servidores compatibles como TabbyAPI.
 
-El repositorio ocupa 127,8 GB repartidos en diez shards safetensors, e incluye una tabla de embeddings n-grama de 48,3 GiB que el motor EXL3 necesita al cargar. El modelo pertenece a la familia exllamav3 y se ejecuta con exllamav3 o TabbyAPI; no es un formato portable a llama.cpp ni a Ollama.
+El modelo esta orientado a generacion de texto creativo, roleplay, storytelling y contenido ERP/NSFW, con el ajuste fino y la abliteracion realizados por UltimateIntent. El repositorio pesa 127,8 GB repartidos en diez shards safetensors mas una tabla de embeddings n-gram de 48,3 GiB que forma parte del modelo y debe cargarse junto con los pesos cuantizados. La pipeline declarada es image-text-to-text, aunque la model card no detalla capacidades de vision.
 
-Es relevante para quien quiera evaluar modelos conversacionales experimentales y sin filtros de seguridad en formato EXL3, pero conviene tratarlo como una release de laboratorio: el autor declara que no se han ejecutado benchmarks, evaluaciones de capacidades ni de rehusado sobre esta cuantización.
+Su relevancia practica es acotada: es una cuantizacion experimental, sin benchmarks medidos en exllamav3 y sin evaluaciones de rechazo ni de capacidad. La licencia es Qwen Community License 1.0, con condiciones de redistribucion y uso derivado que deben revisarse antes de producir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con tabla de embeddings n-grama parametrizada (detalles del backbone no disponibles); formato de motor EXL3 |
-| Parametros totales | No disponible (el recuento del hub está sin verificar y el autor no da el dato) |
+| Arquitectura | No disponible en la informacion proporcionada (deriva de Qwen/Qwen3.8-Flash-Next; la card no describe la arquitectura) |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el ejemplo de uso configura `max_num_tokens=8192`, pero no es una especificación del modelo) |
-| Tipos de cuantizacion | EXL3 a 4,56 bpw; pesos en safetensors cuantizados con tablas de cuantización EXL3 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Qwen Community License 1.0 (campo `license: other` con nombre de licencia personalizado) |
-| Formato de pesos | safetensors (10 shards) más `ngram_embedding.safetensors` (48,3 GiB) y `quantization_config.json` |
+| Longitud de contexto | No disponible (la card solo muestra una cache de ejemplo de 8192 tokens en exllamav3) |
+| Tipos de cuantizacion | EXL3 a 4,56 bpw (bits por peso); tabla n-gram en safetensors sin cuantizar indicada como 48,3 GiB |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Qwen Community License 1.0 (`license: other`, `license_name: qwen-community-1.0`) |
+| Formato de pesos | Safetensors (EXL3, diez shards `model-0000N-of-00010.safetensors`) + `ngram_embedding.safetensors` + `quantization_config.json` |
 
 ## Arquitectura y entrenamiento
 
-La ficha no describe la arquitectura interna del backbone. Los datos disponibles indican que el modelo deriva de Qwen/Qwen3.8-Flash-Next, que en el repositorio aparece con el identificador de pipeline `image-text-to-text`, es decir, texto con entrada de imagen. El assert `qwen4_exp` apunta a una variante experimental de la familia Qwen, aunque no hay documentación pública que detalle su diseño en esta información.
+No hay informacion en la card sobre el numero de parametros, la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion. Lo que si se documenta es la cadena de derivacion: el modelo base es Qwen/Qwen3.8-Flash-Next, sobre el que UltimateIntent aplico un ajuste fino y una abliteracion; a partir del repositorio UltimateIntent/BigFreakyGoon9000-GGUF, Vatigu genero esta cuantizacion EXL3 a 4,56 bpw.
 
-El entrenamiento visible es un fine-tune con LoRA y abliteración aplicados por UltimateIntent sobre el modelo base, heredado de su repositorio BigFreakyGoon9000-GGUF. No se especifican número de tokens de entrenamiento, composición del dataset, uso de RLHF o DPO, ni hiperparámetros del LoRA. Esta cuantización añade una tabla de lookup n-grama de 48,3 GiB, que actúa como memoria de recuperación de secuencias durante la generación; su impacto en latencia y calidad no ha sido evaluado por el autor.
+Un elemento tecnico destacable es la inclusion explicita de `ngram_embedding.safetensors`, una tabla de lookup parametrica n-gram de unas 48 GiB que forma parte del modelo y que exllamav3 puede transmitir desde disco mediante la variable de entorno `EXL3_NGRAM_STREAM=1` si la RAM del host es limitada. El modelo no carga sin `quantization_config.json`, que contiene las tablas de cuantizacion EXL3.
 
 ## Capacidades
 
-- Generación de texto conversacional y de formato largo (storytelling, escritura creativa, roleplay).
-- Procesamiento de entrada de imagen y texto, según el pipeline declarado (`image-text-to-text`), aunque no hay evaluación publicada que lo confirme.
-- Abliteración: el finetune se describe como abliterado, por lo que se espera una reducción de mecanismos de rechazo. No existe evaluación de rehusado.
-- Conversación multi-turno en inglés, con soporte del chat template incluido (`chat_template.jinja`).
-- No hay evidencia publicada de tool calling, function calling, uso como agente ni razonamiento multi-paso.
-- Capacidades multilingües: solo inglés declarado.
-- No se documentan modos de pensamiento ni etiquetas think.
+- Generacion de texto conversacional en ingles.
+- Roleplay y escritura creativa, incluyendo storytelling y contenido ERP/NSFW segun las etiquetas del autor.
+- Soporte de etiquetas think segun la plantilla de chat incluida (`chat_template.jinja`), aunque la model card no describe el modo pensamiento.
+- Capacidad multimodal declarada a nivel de pipeline (`image-text-to-text`), sin detalle sobre el tipo de entrada de imagen ni su comportamiento.
+- No se documenta tool calling, function calling, uso como agente ni razonamiento multi-paso.
+- No se documenta soporte multilingue mas alla del ingles.
 
 ## Casos de uso
 
-- Roleplay conversacional de larga duración: el modelo está etiquetado `roleplay` y `conversational`, y el chat template incluido permite mantener una persona consistente a lo largo de varios turnos. Uso propio de entusiastas y pruebas de reflectores de personaje.
-- Escritura creativa y narrativa: la etiqueta `storytelling` y el ajuste sobre el modelo base lo orientan a generar ficción y prosa larga; el usuario controla el estilo mediante el prompt de sistema.
-- Investigación sobre abliteración: sirve para estudiar el efecto de quitar mecanismos de rechazo sobre un modelo fino, comparando su tasa de cumplimiento con el modelo base. Requiere evaluaciones posteriores que el autor no ha hecho.
-- Evaluación de motores EXL3: como artefacto para medir throughput, uso de VRAM y comportamiento de la tabla n-grama en exllamav3 y TabbyAPI frente a otras cuantizaciones del mismo finetune.
-- Pruebas de robustez y seguros: útil como ejemplo de modelo sin alineamiento para testear filtros, clasificadores de contenido y pipelines de moderación en aplicaciones de terceros.
-- Experimento de multimodalidad: el pipeline declara entrada de imagen, por lo que puede probarse en tareas de descripción o diálogo con imagen en entornos de investigación, siempre que se valide su comportamiento real.
+- Escritura creativa asistida: generacion de narrativa y relatos en ingles con el modelo servido en exllamav3 o TabbyAPI, aprovechando que el ajuste fino esta orientado a storytelling.
+- Roleplay conversacional: interacciones multi-turno con plantilla de chat propia (`chat_template.jinja`) para personajes o escenarios ficticios.
+- Generacion de guiones o dialogos para prototipos de ficcion interactiva, siempre que el contenido encaje con la licencia y la politica de uso del proyecto.
+- Investigacion sobre abliteracion y cuantizacion: analisis de como un ajuste fino sin rechazo se comporta tras cuantizacion EXL3 a 4,56 bpw, comparandolo con el repositorio GGUF de origen.
+- Pruebas de despliegue con EXL3: validacion de integracion de modelos EXL3 en TabbyAPI, incluida la carga de la tabla n-gram y el streaming desde disco con `EXL3_NGRAM_STREAM=1`.
+- Experimentos de evaluacion interna de seguridad y sesgos: uso controlado en laboratorio para medir alucinacion, deriva tematica y contenido inapropiado antes de cualquier despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutó ningún benchmark en exllamav3 para esta cuantización, que no se realizó ninguna evaluación de rehusado, suavizado ni capacidades, y que las cifras de velocidad existentes corresponden a un paquete en formato basalt de los mismos pesos que no son transferibles entre motores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ejecuto ningun benchmark en exllamav3 para esta cuantizacion y que no se realizo ninguna evaluacion de rechazo, suavizado ni capacidades sobre el modelo.
 
 ## Requisitos de hardware
 
-- VRAM: no determinable con precisión a partir de la ficha; el repo pesa 127,8 GB en disco, con 48,3 GiB solo de la tabla n-grama. Como referencia de mínimos, no cabe en GPU de consumo con el repo completo.
-- GPU recomendadas: no hay compatibilidad probada publicada; por tamaño del artefacto se apunta a GPUs de datacenter (A100 80 GB, H100 80 GB) o a múltiples GPUs, sin datos de soporte confirmados.
-- GPU de consumo: el ejemplo de la ficha no indica una GPU objetivo; no se puede confirmar que quepa en RTX 4090 sin dividir la carga.
-- Opciones de despliegue: exllamav3 y TabbyAPI, apuntando al directorio del repo. No hay soporte de llama.cpp u Ollama por el formato EXL3. La tabla n-grama admite streaming desde disco con la variable `EXL3_NGRAM_STREAM=1` para reducir presión de RAM del host.
-- Latencia y throughput: no disponibles para esta cuantización. La ficha remite a las cifras del repo hermano `-Basalt`, que no aplican al motor exllamav3.
+- El repositorio ocupa 127,8 GB e incluye diez shards de pesos EXL3 mas una tabla n-gram de aproximadamente 48,3 GiB.
+- La card menciona un total de 119 GiB para los pesos cuantizados y diez shards; el tamaño del repo en Hugging Face es de 127,8 GB, probablemente por los ficheros adicionales.
+- VRAM estimada: no disponible con precision porque no se publican parametros totales; el propio repositorio y la tabla n-gram implican requisitos muy superiores a los de una GPU de consumo.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB, etc.) dado el volumen de pesos y de la tabla n-gram.
+- GPU recomendadas: no disponibles en la informacion; por volumen de memoria serian necesarios sistemas multi-GPU de gama alta tipo A100/H100 o superiores, sin que el autor lo confirme.
+- Opciones de despliegue: exllamav3 y TabbyAPI (la unica via documentada). El repositorio es incompatible con llama.cpp u Ollama, que usan GGUF; el modelo GGUF original esta en UltimateIntent/BigFreakyGoon9000-GGUF.
+- Latencia y throughput: no disponibles para EXL3. Existen cifras de velocidad para el pack en formato basalt del mismo modelo en el repositorio hermano, pero la card advierte que no son transferibles entre motores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
-|---|---|---|---|---|---|
-| BigFreakyGoon9000-EXL3-4.56bpw (este) | No disponible | No disponible | Qwen Community License 1.0 | safetensors EXL3 / exllamav3 | Cuantización del finetune de UltimateIntent |
-| UltimateIntent/BigFreakyGoon9000-GGUF | No disponible | No disponible | Qwen Community License 1.0 | GGUF / llama.cpp | Autor del finetune y la abliteración |
-| Vatigu/BigFreakyGoon9000-EXL3-4.56bpw-Basalt | No disponible | No disponible | Qwen Community License 1.0 | Paquete basalt | Mismos pesos en formato basalt; tiene cifras de velocidad propias |
-| Qwen/Qwen3.8-Flash-Next | No disponible | No disponible | Qwen Community License 1.0 | safetensors | Modelo base original; entrada texto e imagen |
+No se ha proporcionado informacion sobre modelos comparables en la busqueda. Se puede comparar solo con el repositorio del que deriva:
 
-No se han identificado en la información disponible otros modelos de la misma familia con datos comparables de parámetros, contexto y rendimiento.
+| Modelo | Formato | Tamano | Licencia | Notas |
+|---|---|---|---|---|
+| Vatigu/BigFreakyGoon9000-EXL3-4.56bpw | EXL3 4,56 bpw, safetensors | 127,8 GB de repo, tabla n-gram de 48,3 GiB | Qwen Community License 1.0 | Cuantizacion EXL3, motor exllamav3/TabbyAPI, sin benchmarks |
+| UltimateIntent/BigFreakyGoon9000-GGUF | GGUF | No disponible | Qwen Community License 1.0 | Ajuste fino y abliteracion originales; compatible con llama.cpp |
+| Vatigu/BigFreakyGoon9000-EXL3-4.56bpw-Basalt | Pack basalt | No disponible | Qwen Community License 1.0 | Mismos pesos en formato basalt, con cifras de velocidad medidas |
+| Qwen/Qwen3.8-Flash-Next | No disponible | No disponible | Qwen Community License 1.0 | Modelo base sin ajuste fino |
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el modelo está etiquetado `not-for-all-audiences`, `nsfw` y `erp`. Los usuarios deben cumplir la legislación aplicable y proteger a los usuarios finales.
-- Sin evaluaciones de seguridad ni de capacidades: el autor no midió rehusado, degradación de capacidades ni alucinación. No debe asumirse un comportamiento concreto.
-- Idiomas: solo inglés; no hay respaldo para castellano ni otros idiomas.
-- Contexto y calidad en contextos largos: no documentados; la ventana de 8192 tokens del ejemplo es una decisión del usuario, no una especificación.
-- Herramientas y agentes: sin soporte documentado de tool calling ni razonamiento multi-paso.
-- Licencia: Qwen Community License 1.0 (no MIT ni Apache). La redistribución y los derivados están condicionados; el texto completo está en el fichero `LICENSE` del repo.
-- Formatos: los pesos EXL3 no cargan sin `quantization_config.json` y dependen del motor exllamav3; no son portables a otras runtimes.
-- Tabla n-grama de 48,3 GiB: necesita RAM del host o streaming desde disco; puede degradar el rendimiento si la máquina no tiene recursos.
-- Estado experimental: el modelo base está etiquetado `experimental`; no se recomienda su uso en producción sin evaluaciones previas.
+- El modelo esta etiquetado como `experimental`, `erp` y `not-for-all-audiences`; produce contenido NSFW y debe usarse de forma legal.
+- Es una cuantizacion, no el modelo original; el autor advierte de que no se ejecuto ninguna evaluacion de rechazo, suavizado ni de capacidades.
+- Riesgo de alucinacion y deriva no medido; no hay datos de fiabilidad.
+- Solo ingles documentado.
+- La licencia es Qwen Community License 1.0, no MIT; la redistribucion y las obras derivadas tienen condiciones que deben revisarse en el fichero `LICENSE` incluido.
+- El modelo no carga sin `quantization_config.json` y la tabla n-gram es imprescindible; con RAM de host limitada hay que activar el streaming desde disco.
+- Los parametros reales, la longitud de contexto y la arquitectura interna no estan documentados en la card.
+- No hay soporte documentado de tool calling, agentes ni vision real, a pesar de la etiqueta de pipeline `image-text-to-text`.
+- El modelo base es un nombre de Qwen que no se ha podido verificar fuera del repositorio; conviene comprobar su disponibilidad y condiciones en Hugging Face.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Vatigu/BigFreakyGoon9000-EXL3-4.56bpw
-- Repo del finetune original: https://huggingface.co/UltimateIntent/BigFreakyGoon9000-GGUF
-- Repo hermano en formato basalt: https://huggingface.co/Vatigu/BigFreakyGoon9000-EXL3-4.56bpw-Basalt
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia (Qwen Community License 1.0): https://huggingface.co/UltimateIntent/BigFreakyGoon9000-GGUF/blob/main/LICENSE
+- Repositorio EXL3: https://huggingface.co/Vatigu/BigFreakyGoon9000-EXL3-4.56bpw
+- Modelo GGUF original: https://huggingface.co/UltimateIntent/BigFreakyGoon9000-GGUF
+- Licencia: https://huggingface.co/UltimateIntent/BigFreakyGoon9000-GGUF/blob/main/LICENSE
+- Repositorio hermano en formato basalt: https://huggingface.co/Vatigu/BigFreakyGoon9000-EXL3-4.56bpw-Basalt
+- Modelo base de Qwen (referenciado por el autor): https://huggingface.co/Qwen/Qwen3.8-Flash-Next

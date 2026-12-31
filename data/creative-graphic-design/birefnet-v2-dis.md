@@ -2,97 +2,113 @@
 
 ## Resumen
 
-BiRefNet-V2 es un modelo de segmentación de imágenes de primer plano (dichotomous image segmentation) desarrollado por Zheng Peng y contribuidores, y redistribuido en Hugging Face por la organización creative-graphic-design. Combina un backbone DINOv3 con un módulo de refinamiento bilateral de referencia para separar sujetos complejos de fondos intricados y producir máscaras de alta resolución.
+BiRefNet-V2 es una familia de modelos de segmentación de imagen que, dada una fotografía RGB, predice una máscara de alta resolución que separa el primer plano del fondo, incluyendo formas finas y detalladas. El modelo lo desarrollan Zheng Peng y colaboradores, y el paquete de pesos lo publica la organización creative-graphic-design en Hugging Face. La versión descrita aquí (`birefnet-v2-dis`) es el checkpoint `dis5k_l`, entrenado sobre el conjunto DIS5K para tareas de "dichotomous image segmentation" (objetos con detalle fino).
 
-El repositorio publicado agrupa nueve checkpoints convertidos al formato `transformers` (safetensors), cubriendo tareas DIS5K, COD y HRSOD, con backbones DINOv3 de distintos tamaños (S+, B, L, H+ y 7B). El checkpoint DIS5K con backbone DINOv3-L es el que cuenta con verificación de paridad numérica frente a la implementación de referencia.
+La arquitectura combina un backbone DINOv3-L (vision transformer preentrenado por Meta) con un módulo de refinado de detalles locales: el backbone localiza el objeto y el refinador ajusta los bordes. La imagen se redimensiona a 1024x1024 en la entrada y la salida es una probabilidad de primer plano por píxel, reescalable al tamaño solicitado. El repositorio incluye nueve checkpoints con backbones desde DINOv3-S+ hasta DINOv3-7B, cubriendo DIS, objetos camuflados (COD) y objetos destacados en alta resolución (HRSOD).
 
-Su relevancia actual radica en que ofrece una alternativa de código abierto (con matices de licencia por el backbone DINOv3) para tareas de recorte y máscara de primer plano de alta precisión, un problema clásico en pipelines de diseño gráfico, edición de imagen y generación de assets.
+Es relevante porque los pesos se distribuyen en formato `safetensors` compatible con `transformers`, lo que facilita integrarlos en pipelines de edición de imagen y diseño gráfico sin depender de código de terceros. El repo ocupa 37,1 GB porque agrupa los nueve checkpoints, y se ha verificado la paridad numérica del checkpoint frente a la implementación del autor mediante una prueba de tolerancia con tres imágenes fijas de 1024x1024 en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone DINOv3 (vision transformer) con refinamiento bilateral de referencia (BiRefNet-V2) |
-| Parametros totales | No disponible de forma explícita; el checkpoint `dis5k_7b` con backbone DINOv3-7B implica del orden de 7B parámetros en el backbone. El repo completo ocupa 37.1 GB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada por defecto 1024×1024 RGB) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, presumiblemente fp32/fp16; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | No aplica (modelo de imagen); la metadata declara `en` |
-| Licencia | `dinov3-license` (el código upstream es MIT; los pesos derivan de DINOv3 y su redistribución queda sujeta a la DINOv3 License, sección 1(b)(i)) |
-| Formato de pesos | safetensors (un único `model.safetensors` de 26,950,951,068 bytes para el checkpoint 7B) |
+| Arquitectura | Vision transformer DINOv3 (backbone) + refinador de detalles locales, orientada a segmentación |
+| Parametros totales | No disponibles de forma explícita; el checkpoint `dis5k_7b` pesa 27 GB en 32 bits, el resto de tamaños no se detalla |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica; resolución de entrada fija de 1024x1024 px |
+| Tipos de cuantizacion | No disponible; los pesos se publican en `safetensors` (se menciona precisión de 32 bits para el checkpoint de 7B) |
+| Idiomas soportados | No aplica (modelo de imagen); la model card figura con `en` |
+| Licencia | `dinov3-license` (código del autor bajo MIT; pesos derivados de DINOv3 con la DINOv3 License) |
+| Formato de pesos | `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet-V2 empareja un backbone DINOv3 (vision transformer preentrenado por Meta) con un módulo de refinamiento bilateral de referencia que combina características semánticas globales con detalles locales finos. El procesador normaliza las imágenes RGB, las redimensiona por defecto a 1024×1024 y convierte los logits de salida en máscaras de probabilidad a resolución completa. La tarea objetivo es la segmentación dicotómica de imagen (DIS), orientada a separar un sujeto de primer plano de un fondo complejo.
+BiRefNet-V2 utiliza un backbone DINOv3 para localizar el objeto de interés y una rama de refinado de detalles locales que corrige los bordes de la máscara. El processor redimensiona la imagen a 1024x1024 antes de pasar por el modelo, y la salida es un mapa de probabilidad de primer plano por píxel que se reescala al tamaño original o al solicitado. El checkpoint `dis5k_l` emplea el backbone DINOv3-L; el repositorio incluye variantes con DINOv3-S+, DINOv3-B, DINOv3-H+ y DINOv3-7B.
 
-El repositorio publica nueve checkpoints convertidos: `dis5k_l`, `cod_l`, `hrsod_duts_l`, `hrsod_hu_l`, `hrsod_dhu_l` (todos con DINOv3-L), `dis5k_s_plus` (DINOv3-S+), `dis5k_b` (DINOv3-B), `dis5k_h_plus` (DINOv3-H+) y `dis5k_7b` (DINOv3-7B). El conjunto de datos declarado es DIS5K. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de segmentación). La innovación técnica destacable es el refinamiento bilateral de referencia sobre características DINOv3 para preservar bordes finos en máscaras de alta resolución.
+Cada checkpoint se entrena para una tarea concreta: los `dis5k_*` usan el conjunto DIS5K (segmentación de objetos con detalle fino); `cod_l` usa COD10K-TR y CAMO-TR (objetos camuflados); y los `hrsod_*` usan DUTS-TR, HRSOD-TR y UHRSD-TR (objeto más destacado en imágenes de alta resolución). La model card no detalla el número de tokens, el esquema de aumento de datos, el proceso de optimización ni si hubo fases de ajuste fino con RLHF o DPO, que no tienen sentido directo en una tarea de segmentación supervisada.
+
+La innovación destacable es la separación explícita entre localización (backbone DINOv3, preentrenado con métodos auto-supervisados de última generación) y refinado de bordes, junto con la distribución de los pesos en un formato estándar de `transformers`. La model card declara que la paridad numérica con la implementación del autor se ha verificado con una tolerancia sobre tres imágenes fijas.
 
 ## Capacidades
 
-- Segmentación de primer plano (foreground-mask segmentation) de alta resolución sobre imágenes RGB.
-- Generación de máscaras de probabilidad a resolución completa a partir de logits.
-- Recorte de imagen (image cutout) y separación sujeto-fondo en escenas complejas.
-- Soporte de múltiples tareas según checkpoint: DIS5K (segmentación dicotómica), COD (camouflaged object detection) y HRSOD (high-resolution salient object detection, variantes DUTS, HU y DHU).
-- Entrada configurable mediante procesador (redimensionado por defecto a 1024×1024).
-- No dispone de generación de texto, tool calling, capacidades de agente ni multilingüismo (es un modelo de visión puro).
+- Segmentación binaria de primer plano y fondo sobre imágenes RGB.
+- Resolución de salida configurable: el modelo produce una máscara por píxel y se reescala al tamaño pedido.
+- Manejo de formas finas y detalladas, pensado específicamente para objetos con contornos complejos (tarea DIS).
+- Variantes especializadas: objetos camuflados (`cod_l`), objetos destacados en alta resolución (`hrsod_*`), y cinco tamaños de backbone para elegir coste/calidad.
+- Uso de la máscara como canal alfa para sustituir el fondo en diseño gráfico o composición.
+- Compatible con `transformers` y con los `pipeline` de Hugging Face (`endpoints_compatible` en los tags).
+- No hace clasificación de objetos, etiquetado semántico por instancia ni separación de varios objetos del primer plano.
+- No dispone de capacidades de texto, tool calling, agentes ni razonamiento; es un modelo puramente visual.
 
 ## Casos de uso
 
-- Recorte automático de producto en e-commerce: el modelo genera una máscara de primer plano que se usa para eliminar el fondo de fotografías de producto antes de publicarlas en catálogo, aprovechando su capacidad de separar sujetos de fondos complejos.
-- Edición gráfica y composición: en un pipeline de diseño, la máscara predicha se revisa y se usa como canal alfa para componer el sujeto sobre nuevos fondos, gracias a la resolución de salida completa.
-- Detección de objetos camuflados: el checkpoint `cod_l` permite localizar objetos ocultos o mimetizados en escenas naturales, útil en aplicaciones de inspección visual y análisis de imagen.
-- Segmentación de objetos salientes en alta resolución: los checkpoints `hrsod_*` sirven para extraer el sujeto más prominente en imágenes de gran tamaño, aplicable a pipelines de curaduría de imágenes y thumbnails automáticos.
-- Preprocesado para modelos generativos: la máscara de primer plano puede alimentar pipelines de inpainting o edición condicionada, delimitando la región a modificar.
-- Automatización de flujos de diseño gráfico: integrado vía `transformers` `from_pretrained`, el modelo puede ejecutarse en lote sobre carpetas de imágenes para generar assets recortados de forma consistente.
+- Eliminación de fondo en flujos de diseño gráfico: el modelo separa el sujeto principal con bordes finos y devuelve una máscara que se usa como alfa en la composición; es adecuado porque el refinador de bordes está diseñado para preservar detalles finos.
+- Recorte automático en catálogos de e-commerce: procesar lotes de fotografías de producto, generar máscaras y sustituir el fondo por blanco o por escenas de marca; se usa `dis5k_l` por defecto o `dis5k_s_plus` si la GPU es limitada.
+- Preparación de assets para edición y motion graphics: generar alfas sobre objetos con pelo, redes o tejidos, donde los modelos clásicos de segmentación suelen degradar los bordes.
+- Segmentación de objetos camuflados: usar `cod_l` en aplicaciones de análisis visual o juegos en los que el objeto comparte color y textura con el fondo.
+- Extracción del sujeto principal en fotografías de alta resolución: usar los checkpoints `hrsod_*` para fotografías publicitarias o de paisaje en las que hay un único objeto destacado y se necesita un recorte limpio.
+- Investigación académica en segmentación dicotómica: emplear los checkpoints como línea base reproducible en DIS5K, COD10K y HRSOD en experimentos comparativos, aprovechando la verificación de paridad con la implementación del autor.
+- Pipeline de composición automática a partir de imágenes de usuario: integrando el modelo como paso de preprocesado dentro de un generador de layouts; el repositorio de referencia expone un paquete `laygen` que agrupa la dependencia `birefnet`.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados declarados por el autor en el `model-index` son de paridad numérica frente a la implementación de referencia, no de calidad de segmentación:
+Los resultados declarados en el `model-index` de la model card son escasos y no incluyen métricas de precisión sobre DIS5K, COD10K ni HRSOD.
 
-| Modelo | Tarea | Dataset / fixture | Metrica | Valor | Verificado |
-|---|---|---|---|---|---|
-| BiRefNet-V2 DIS5K DINOv3-L | Foreground-mask segmentation | Tres imágenes RGB fijas 1024×1024 (fixture de paridad CPU High-RAM) | Vendor parity | tolerance-verified | No |
+| Benchmark | Conjunto / protocolo | Metrica | Valor |
+|---|---|---|---|
+| BiRefNet-V2 DIS5K DINOv3-L | Tres imágenes RGB fijas de 1024x1024 (CPU High-RAM parity fixture) | Vendor parity | tolerance-verified (verified: false) |
 
-No se han publicado resultados de benchmarks de calidad (por ejemplo mIoU, F-measure o MAE sobre DIS5K) en la información disponible.
+No se han publicado en la informacion disponible resultados numericos de MMLU, HumanEval, GSM8K ni equivalentes; tampoco de métricas habituales de segmentación como mIoU, S-measure, F-measure o E-measure sobre DIS5K, aunque la model card remite a la lista de modelos del repositorio del autor para consultar la precisión de cada checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia de memoria del proceso de conversión y paridad en CPU High-RAM, se midió un total de 54.750.392.320 bytes (unos 51,0 GiB) de RAM total, con pico residente de aproximadamente 40,2 GB para la conversión del checkpoint 7B y 40,3 GB para la paridad.
-- GPU recomendadas: no disponibles en la información. Por el tamaño del repo (37,1 GB) y del checkpoint 7B (26,95 GB en un único safetensors), se requiere hardware con memoria abundante para los checkpoints grandes; los checkpoints con backbone DINOv3-S+ y DINOv3-B son las opciones ligeras del conjunto.
-- Cabe en GPU de consumo: no confirmado en la información disponible; los checkpoints pequeños (S+, B) son los candidatos plausibles, pero no se documenta VRAM exacta.
-- Opciones de despliegue: carga mediante `transformers` con `from_pretrained` desde el Hub; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje, no aplicables directamente).
-- Latencia y throughput: no disponibles. Se documentan tiempos de proceso en CPU: conversión 6:42 (incluyendo descarga de 13.475.749.713 bytes), smoke test round-trip 5:49 y paridad 1:58:12 sobre 8 CPUs.
+- No hay una tabla de VRAM por checkpoint en la model card. El único dato directo es que `dis5k_7b` pesa 27 GB en 32 bits, lo que implica que necesita al menos una GPU con esa capacidad o cuantización adicional; el resto de checkpoints no publica tamaño.
+- Backbones disponibles: DINOv3-S+, DINOv3-B, DINOv3-L, DINOv3-H+ y DINOv3-7B. Cuanto mayor el backbone, más VRAM y menor probabilidad de caber en GPUs de consumo. Se recomienda empezar por `dis5k_s_plus` o `dis5k_b` en equipos modestos.
+- El checkpoint `dis5k_l` es el recomendado por los autores para extracción de objetos con detalle fino; su huella de VRAM no se reporta, pero un backbone L suele requerir GPUs profesionales (A100, H100, L40S) o una RTX 4090 en la práctica si se cuantiza.
+- Para `dis5k_7b` se recomienda como mínimo una GPU con 40-80 GB (A100 80GB o H100) en precisión de 32 bits; no se documentan recetas de cuantización (int8, fp16, bf16) en la model card.
+- El autor ha verificado la ejecución en CPU con configuración "High-RAM" sobre tres imágenes de 1024x1024, así que es posible la inferencia en CPU a costa de latencia.
+- Opciones de despliegue: `transformers` (los pesos están en `safetensors` y los tags incluyen `endpoints_compatible`). No se menciona soporte de vLLM, llama.cpp, Ollama o TGI, que además no aplican a un modelo de segmentación de imagen.
+- El paquete de referencia del autor (`laygen` + `birefnet`) se instala desde GitHub; la model card no publica latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de rendimiento en la información proporcionada. Como referencia estructural, el propio repositorio incluye variantes del mismo modelo con distintos backbones DINOv3:
+La model card no incluye una tabla comparativa con otros modelos de segmentación. A continuacion se comparan los checkpoints de la propia familia, que son las alternativas directas disponibles en el repositorio:
 
-| Variante | Backbone | Tarea | Estado |
-|---|---|---|---|
-| `dis5k_s_plus` | DINOv3-S+ | DIS5K | published-weights |
-| `dis5k_b` | DINOv3-B | DIS5K | published-weights |
-| `dis5k_l` | DINOv3-L | DIS5K | published-weights |
-| `dis5k_h_plus` | DINOv3-H+ | DIS5K | published-weights |
-| `dis5k_7b` | DINOv3-7B | DIS5K | published-weights |
+| Checkpoint | Backbone | Entrenamiento | Uso previsto | Paridad verificada |
+|---|---|---|---|---|
+| `dis5k_s_plus` | DINOv3-S+ | DIS5K | Mayor ligereza, calidad menor | No indicado |
+| `dis5k_b` | DINOv3-B | DIS5K | Compromiso tamaño/calidad | No indicado |
+| `dis5k_l` | DINOv3-L | DIS5K | Opción por defecto del autor para DIS | Sí (fixture de paridad, no verificado) |
+| `dis5k_h_plus` | DINOv3-H+ | DIS5K | Mayor capacidad, más coste | No indicado |
+| `dis5k_7b` | DINOv3-7B | DIS5K | Máxima capacidad, 27 GB en 32 bits | No indicado |
+| `cod_l` | DINOv3-L | COD10K-TR, CAMO-TR | Objetos camuflados | No indicado |
+| `hrsod_duts_l` | DINOv3-L | DUTS-TR | Objeto destacado en alta resolución | No indicado |
+| `hrsod_hu_l` | DINOv3-L | HRSOD-TR, UHRSD-TR | Fotografía publicitaria o editorial | No indicado |
+| `hrsod_dhu_l` | DINOv3-L | DUTS-TR + HRSOD-TR + UHRSD-TR | Variante combinada | No indicado |
 
-No se conocen en la información disponible modelos alternativos comparables (por ejemplo de la familia SAM u otros segmentadores) con datos de rendimiento para contrastar.
+Frente a otros modelos de segmentación publicados (por ejemplo, los propios BiRefNet originales o modelos basados en SAM), la model card no proporciona comparación cuantitativa; por tanto, no disponible.
 
 ## Limitaciones y advertencias
 
-- La salida no es una anotación ground-truth ni garantiza rendimiento fuera de la tarea DIS5K.
-- La licencia de los pesos es `dinov3-license`, no MIT: el código upstream es MIT, pero los pesos contienen componentes derivados de DINOv3 y su redistribución solo se permite bajo la DINOv3 License con copia del acuerdo. Revisar implicaciones para uso comercial antes de producción.
-- El resultado de paridad declarado no está verificado (`verified: false`) y se obtuvo sobre tres imágenes sintéticas fijas, no sobre un conjunto representativo.
-- No se documentan sesgos específicos, pero al ser un modelo de visión entrenado sobre DIS5K, su comportamiento en dominios fuera de esa distribución no está caracterizado.
-- Riesgo de alucinación en el sentido de máscaras incorrectas en escenas ambiguas o con sujetos múltiples; se recomienda revisión humana de la máscara antes de composición o edición.
-- El checkpoint 7B requiere del orden de 40 GB de memoria en el proceso de conversión/paridad, lo que limita su despliegue en hardware de consumo.
-- No se documentan tipos de cuantización ni formatos alternativos (GGUF), lo que puede dificultar el despliegue en entornos con poca memoria.
+- `dis5k_7b` ocupa 27 GB en precisión de 32 bits; su descarga e inferencia requieren hardware muy superior al de consumo habitual.
+- Cada checkpoint está entrenado para una tarea concreta. Aplicar `cod_l` a fotografías generales, o `hrsod_*` a objetos camuflados, degrada el resultado de forma previsible.
+- El modelo solo separa primer plano de fondo: no etiqueta objetos ni distingue varios objetos del primer plano, así que no es válido para tareas de segmentación semántica o por instancia.
+- La licencia de los pesos es la DINOv3 License, no MIT: el código del autor sí es MIT, pero la redistribución de pesos obliga por la sección 1(b)(i) a mantener los mismos términos e incluir una copia de la licencia.
+- La model card advierte de que los términos de los conjuntos de datos de entrenamiento (DIS5K, COD10K, CAMO, DUTS, HRSOD, UHRSD) no han sido revisados por el proyecto; hace falta verificarlos antes de uso comercial.
+- No se documentan sesgos demográficos ni de otro tipo, pero la segmentación se nutre de los datasets citados y puede heredar su sesgo hacia ciertos tipos de escena y objeto.
+- La paridad declarada con la implementación del autor está marcada como `verified: false` en el `model-index`, y se prueba solo con tres imágenes fijas; no cubre entradas reales arbitrarias.
+- El modelo consume imágenes de 1024x1024, por lo que perderá detalle en fotografías muy grandes que no se remuestreen previamente.
+- Los datos de benchmark son insuficientes: no hay métricas numéricas de segmentación publicadas en esta ficha, por lo que no se puede evaluar el rendimiento real frente a versiones anteriores sin consultar el repositorio del autor.
+- El repositorio ocupa 37,1 GB en total; descargarlo completo no es necesario si solo se va a usar un checkpoint.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/creative-graphic-design/birefnet-v2-dis
-- Paper (arXiv): https://arxiv.org/abs/2611.11272
-- Repositorio upstream: https://github.com/ZhengPeng7/BiRefNet-V2/tree/48156c6d3e6966f61755604aa681a423e2e68d49
-- Pesos originales DIS5K: https://huggingface.co/ZhengPeng7/BiRefNet-V2-DIS5K
+- Modelo en Hugging Face: https://huggingface.co/creative-graphic-design/birefnet-v2-dis
+- Checkpoints originales del autor: https://huggingface.co/ZhengPeng7/BiRefNet-V2-DIS5K
+- Repositorio de código: https://github.com/ZhengPeng7/BiRefNet-V2/tree/48156c6d3e6966f61755604aa681a423e2e68d49
+- Lista de modelos y precisiones del autor: https://github.com/ZhengPeng7/BiRefNet-V2/blob/48156c6d3e6966f61755604aa681a423e2e68d49/README.md#L170-L206
+- Paper: https://arxiv.org/abs/2611.11272
 - Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
-- Licencia upstream (MIT): https://github.com/ZhengPeng7/BiRefNet-V2/blob/48156c6d3e6966f61755604aa681a423e2e68d49/LICENSE
-- Notas de reproducción y limitaciones: https://github.com/creative-graphic-design/design-generators/blob/main/models/birefnet-v2/REPRODUCING.md#results-and-limitations
+- Licencia MIT del código del autor: https://github.com/ZhengPeng7/BiRefNet-V2/blob/48156c6d3e6966f61755604aa681a423e2e68d49/LICENSE
+- Paquete `laygen` del autor: https://github.com/creative-graphic-design/design-generators
+- Documentacion de `transformers`: https://huggingface.co/docs/transformers/index

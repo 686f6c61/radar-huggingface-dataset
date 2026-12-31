@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFP4-STRIX_LEAN-GGUF",
   "created_at": "2026-08-26T11:26:30.000Z",
-  "updated_at": "2026-12-27T05:31:04.000Z",
+  "updated_at": "2026-12-30T14:03:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 328,
+  "downloads_30d": 329,
   "trending_score": 0,
   "parameters": 29276770304,
   "parameters_human": "29.28B",

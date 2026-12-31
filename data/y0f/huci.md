@@ -2,90 +2,98 @@
 
 ## Resumen
 
-huci es un fine-tune de HuggingFaceTB/SmolLM2-135M-Instruct, publicado por el usuario y0f, orientado a mantener una sola persona en conversaciones cortas. El modelo tiene 134,5 millones de parametros y una arquitectura decoder de tipo Llama con 30 capas, tamano oculto de 576 y 9 cabezas de atencion (3 de key/value), segun los metadatos de la model card.
+`y0f/huci` es un ajuste fino (fine-tune completo) de SmolLM2-135M-Instruct realizado por el usuario y0f, orientado a mantener una única persona conversacional en turnos cortos de chat. El modelo tiene 134,5 millones de parámetros y emplea la arquitectura decoder de estilo Llama que hereda del modelo base, con 30 capas, dimensión oculta de 576 y atención agrupada en 9 cabezas de consulta y 3 de clave/valor.
 
-Su rasgo diferencial no es el rendimiento, sino el entorno de ejecucion para el que se distribuye: el repositorio incluye una carpeta `shader/` con los pesos en float16 little-endian y un `model.json` con desplazamientos, formas y puntuaciones de referencia, pensados para un runtime que evalua el modelo integramente en fragment shaders (WebGL). Es relevante ahora como ejemplo de inferencia de un LLM pequeno dentro de la GPU del navegador, sin backend de servidor, y como caso de estudio de fine-tuning completo de un modelo de 135M con datos sinteticos.
+Su rasgo diferencial no es la capacidad conversacional general, sino la de ejecutarse íntegramente dentro de fragment shaders en WebGL. Para ello el repositorio publica una carpeta `shader/` con los pesos convertidos a `float16` little-endian, un `model.json` con offsets y formas de los tensores y una disposición de tensores distinta a la de transformers (ganancias de normalización plegadas en las matrices posteriores y matriz QKV unificada).
 
-El modelo esta entrenado solo en ingles, con respuestas de una o dos frases, y no ofrece datos sobre licencia ni resultados de benchmarks en la informacion disponible.
+Se trata de un modelo experimental de nicho, con 109 descargas y 1 "like" en el Hub, publicado el 28 de diciembre de 2026. Es relevante para quien investigue inferencia de modelos de lenguaje en GPU desde el navegador sin dependencias nativas, o para quien necesite un prototipo de chat minimalista con una persona fija y respuestas de una o dos frases.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder de tipo Llama, 30 capas, hidden size 576, 9 cabezas de atencion (3 cabezas key/value) |
-| Parametros totales | 134.515.008 (134,5M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Decoder de estilo Llama, 30 capas, dimension oculta 576, 9 cabezas de consulta y 3 de clave/valor (GQA) |
+| Parametros totales | 134.515.008 (134,5 M) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; los pesos del runtime shader se distribuyen en float16 |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (se publican pesos en bfloat16/float16; en `shader/` los tensores se empaquetan como float16 little-endian) |
+| Idiomas soportados | Ingles unicamente (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors (libreria transformers) y float16 little-endian en `shader/weights-0.bin` a `weights-2.bin` |
-
-Datos adicionales: tokenizador byte-level BPE con 49.152 piezas, sin cambios respecto al modelo base; tamano del repositorio de 0,5 GB; pipeline de text-generation; etiquetas del Hub: shader, webgl, persona, conversational; compatible con text-generation-inference y endpoints_compatible.
+| Formato de pesos | safetensors (repositorio de transformers) y binarios `weights-0.bin` a `weights-2.bin` en float16 para el runtime de shaders |
+| Tokenizador | BPE a nivel de byte, 49.152 piezas, sin cambios respecto al modelo base |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Region | us |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de SmolLM2-135M-Instruct: un transformer decoder de tipo Llama con 30 capas, dimension oculta de 576, 9 cabezas de atencion agrupadas en 3 cabezas key/value (GQA) y tokenizador byte-level BPE de 49.152 piezas. Se realizo un fine-tune completo (no LoRA) durante 3 epocas, con batch de 32, optimizador AdamW, learning rate 1e-4 con decaimiento coseno y precision bfloat16.
+El modelo es un transformer decoder de estilo Llama con 30 capas, anchura de 576, 9 cabezas de query y 3 de key/value, sin cambios estructurales respecto a SmolLM2-135M-Instruct. El tokenizador también se mantiene idéntico, con 49.152 piezas BPE a nivel de byte. La innovación relevante no está en la arquitectura del modelo, sino en el formato de exportación para el runtime de fragment shaders: las ganancias de las normalizaciones se pliegan en las matrices que leen su salida y los tensores de query, key y value se fusionan en una única matriz, por lo que los tensores publicados en `shader/` no se corresponden uno a uno con los de transformers.
 
-Los datos de entrenamiento son 6.558 conversaciones sinteticas, de las cuales 218 quedaron reservadas como conjunto de evaluacion. No se indica el numero de tokens totales, la composicion del dataset ni si hubo etapas de RLHF o DPO. El formato de chat es ChatML (etiquetas im_start y im_end) sin mensaje de sistema. La innovacion practica del proyecto es la distribucion de pesos en `shader/`: tensores en float16 con un `model.json` que documenta tamanos, offsets, formas y puntuaciones de referencia para validar una implementacion del runtime en fragment shaders, lo que permite ejecutar la inferencia dentro de la GPU del navegador via WebGL.
+El entrenamiento consistió en un ajuste fino completo durante 4 épocas, tamaño de lote 32, optimizador AdamW con tasa de aprendizaje de 1e-4 y planificador coseno, en precisión bfloat16, calculando la pérdida únicamente sobre las respuestas. El conjunto de datos es `y0f/huci-conversations`, con 6.409 conversaciones tras el filtrado y 250 reservadas para evaluación mediante agrupación por línea de apertura. No se indica el número de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO; al partir de SmolLM2-135M-Instruct, las alineaciones previas del modelo base forman parte de su punto de partida, pero no del ajuste descrito.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turnos cortos, con respuestas tipicas de una o dos frases.
-- Mantenimiento de una persona fija definida en el fine-tune (etiqueta persona), sin mensaje de sistema.
-- Formato de chat ChatML con etiquetas im_start e im_end.
-- Inferencia integra en fragment shaders mediante los pesos en float16 y el `model.json` del directorio `shader/`.
-- Uso con la libreria transformers, con text-generation-inference y con endpoints compatibles.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- No se documenta capacidad multilingue: el modelo esta entrenado solo en ingles.
+- Generación de texto conversacional en inglés con una persona fija (Huci, un gato negro pequeño hecho de luz).
+- Mantenimiento de persona mediante una única línea de sistema en formato ChatML.
+- Retención de hechos de turnos anteriores en casos sencillos: 9 de 12 pruebas superadas.
+- Autopresentación: acierta el nombre en 22 de 25 pruebas.
+- Control de longitud: 40 de 40 respuestas terminan dentro de 60 tokens y 40 de 40 no superan los 110 caracteres.
+- Uso de primera persona en 38 de 40 respuestas.
+- No tiene capacidades de razonamiento, código, matemáticas, visión, audio ni tool calling documentadas. El modelo base 135M no incluye función de llamada a herramientas y la model card no declara soporte de agentes ni de etiquetas think.
 
 ## Casos de uso
 
-- Demo conversacional en navegador: el modelo puede cargarse en un runtime WebGL de fragment shaders sin servidor ni API externa, usando los binarios float16 de `shader/`, para prototipos de chatbot que corren integramente en el cliente.
-- Personaje o asistente con personalidad fija: al estar ajustado con una persona unica y sin mensaje de sistema, encaja en widgets de chat con respuestas breves donde no se requiere configuracion de prompt de sistema.
-- Pruebas de infraestructura de inferencia en GPU de cliente: sirve para validar pipelines de carga de pesos, tokenizacion BPE y decodificacion en entornos WebGL, comparando las salidas con las puntuaciones de referencia de `model.json`.
-- Educacion e investigacion sobre fine-tuning: con 135M de parametros y un fine-tune completo reproducible (3 epocas, batch 32, AdamW), es un caso practico para estudiar el efecto de datos sinteticos en un modelo pequeno.
-- Generacion de respuestas cortas en entornos con recursos minimos: su tamano permite ejecutarlo en CPU o en GPU de gama baja para tareas de texto de una o dos frases, como etiquetado breve o respuestas plantilla.
-- Base para experimentos de destilacion o ajuste posterior: al ser un modelo de 134,5M con tokenizador estandar de SmolLM2, puede servir como punto de partida de nuevos fine-tunes en ingles.
+- Prototipo de chat en navegador con imagen de marca fija: el modelo está pensado para cargarse en fragment shaders WebGL (`shader/weights-*.bin` + `model.json`), lo que permite ofrecer un asistente conversacional de persona fija sin backend y sin instalar dependencias nativas.
+- Demostraciones de inferencia en GPU sin servidor: para explicar pipelines de inferencia completa (tokenización BPE, capas, muestreo con temperatura 0.3 y top_k 0) dentro de un shader, el repo aporta `model.txt` con puntuaciones de referencia útiles para validar implementaciones.
+- Arte interactivo y experiencias web breves: el límite de 110 caracteres por respuesta y de 60 tokens encaja con burbujas de chat de tamaño restringido, como instalaciones web o extensiones de navegador con una mascota virtual.
+- Tests de regresión para runtimes de shaders: las tablas de "Behaviour checks" del autor (estado del nombre, memoria de turnos, longitud) permiten comprobar que una implementación en GLSL/WebGL reproduce el comportamiento del modelo en transformers.
+- Evaluación académica de ajuste fino de modelos diminutos: con datos y código de entrenamiento en el repo y 250 conversaciones reservadas, sirve como caso de estudio reproducible de fine-tuning completo sobre 134,5 M de parámetros con 6.409 diálogos.
+- Filtrado y moderación de respuestas generadas: consultar el modelo para saber si un texto de entrada mantiene la persona y el registro del chat (primera persona, tono, longitud) mediante comprobaciones simples, aprovechando su naturaleza determinista al templo bajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona 218 conversaciones sinteticas reservadas como conjunto de evaluacion y puntuaciones de referencia en `model.json` para comprobar implementaciones del runtime, sin valores numericos publicados.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta las comprobaciones de comportamiento de la tabla siguiente, evaluadas con prompts fijos que no aparecen literalmente en los datos de entrenamiento, con muestreo a temperatura 0,3 (`train/eval.py` del repositorio):
+
+| Comprobacion | Superadas |
+|---|---|
+| Dice su nombre cuando se le pregunta | 22 de 25 |
+| Usa un hecho de un turno anterior | 9 de 12 |
+| Termina dentro de 60 tokens | 40 de 40 |
+| Como maximo 110 caracteres | 40 de 40 |
+| Primera persona | 38 de 40 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 270 MB para los pesos (134,5M parametros x 2 bytes), mas la memoria del contexto y del runtime; el peso del repositorio es de 0,5 GB.
-- En cuantizacion de 8 bits o 4 bits el modelo ocuparia del orden de 135 MB o 70 MB respectivamente, aunque no se distribuyen pesos cuantizados en la informacion disponible.
-- GPU recomendadas: cualquier GPU con soporte WebGL para el runtime de fragment shaders; no se especifican modelos concretos como A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo y en iGPU con soporte WebGL, dado el tamano de 135M de parametros.
-- Opciones de despliegue: transformers, text-generation-inference, endpoints compatibles con la API de Hugging Face y el runtime propio de fragment shaders del repositorio github.com/y0f/huci.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo tiene 134,5 M de parámetros, lo que equivale a unos 269 MB en bfloat16 y a unos 135 MB en int8. No se publican datos de cuantización cuantizada oficiales.
+- Cabe en cualquier GPU de consumo actual, incluidas integradas; la model card está orientada a ejecutarlo incluso en el shader de fragmentos de un navegador WebGL.
+- GPU recomendadas: no se especifican en la documentación; por tamaño, cualquier solución que ejecute una GPU de consumo, A100 o H100 es sobrada y el cuello de botella será el de despliegue, no el de memoria.
+- Opciones de despliegue: librería transformers (ejemplo de la model card), text-generation-inference (tag de endpoint) y el runtime propio de fragment shaders del repositorio `github.com/y0f/huci`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| y0f/huci | 134,5M | No disponible | Ingles | No disponible | Hugging Face y runtime shader |
-| HuggingFaceTB/SmolLM2-135M-Instruct (base) | 135M | No disponible en la informacion | Ingles | No disponible en la informacion | Hugging Face |
-| Alternativas de ~135M (p. ej. Qwen2.5-0.5B o Llama-3.2-1B) | Mayores (0,5B y 1B) | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | Hugging Face |
+| y0f/huci | 134,5 M | No disponible | Comprobaciones de persona 22/25, memoria 9/12, longitud 40/40 | No disponible | Hugging Face (109 descargas) |
+| HuggingFaceTB/SmolLM2-135M-Instruct (modelo base) | 135 M | No disponible | Base del ajuste; comprobaciones de persona propias no disponibles | No disponible | Hugging Face |
+| Otros SmolLM2 (360M, 1.7B) | 360 M / 1,7 B | No disponible | No disponibles en esta informacion | No disponible | Hugging Face |
 
-La unica comparacion directa documentada es con su modelo base SmolLM2-135M-Instruct: misma arquitectura y tokenizador, con la diferencia del fine-tune de persona y la distribucion de pesos para fragment shaders. No hay datos de rendimiento comparado en la informacion disponible.
+La comparativa se limita al modelo base, porque el modelo es un fine-tune directo de `SmolLM2-135M-Instruct`; los datos de contexto y licencias del base no vienen en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Una sola persona: el modelo esta ajustado para un unico personaje y no admite configuracion de personalidad mediante mensaje de sistema.
-- Respuestas de una o dos frases: no es adecuado para generacion larga ni documentos extensos.
-- Solo ingles: no hay soporte multilingue documentado.
-- Fiabilidad baja en hechos y aritmetica, segun la propia model card.
-- Debil seguimiento de turnos anteriores: el contexto conversacional multiple es poco fiable.
-- Riesgo de alucinacion alto por el tamano del modelo (135M) y por el entrenamiento con datos sinteticos.
-- Licencia no disponible: antes de un uso comercial es necesario confirmar los terminos en el repositorio, ya que el Hub no declara licencia.
-- Longitud de contexto no documentada: no se puede planificar el truncado de conversaciones sin verificarla en la configuracion del modelo.
-- Modelo orientado a un runtime WebGL concreto; fuera de ese entorno o del uso con transformers, el formato de pesos de `shader/` requiere una implementacion propia.
-- Sin datos publicados de benchmarks ni de evaluacion cuantitativa.
+- Una sola persona y solo en inglés; no está pensado para otras identidades ni para idiomas distintos del inglés.
+- Respuestas de una o dos frases; no sirve para conversaciones largas ni para análisis complejos.
+- Poco fiable en hechos y en aritmética, como declara el propio autor.
+- La memoria entre turnos solo funciona en casos sencillos; 9 de 12 pruebas superadas frente a 22 de 25 de autopresentación.
+- Algunas respuestas pueden ser vacías de contenido.
+- Licencia no disponible en la información de Hugging Face: no se puede confirmar si el uso comercial está permitido; conviene verificar la licencia del modelo base antes de producción.
+- El repo pesa 1,3 GB, por lo que incluye artefactos adicionales (`shader/` y tokenizador) más allá de los pesos en safetensors.
+- La disposición de tensores en `shader/` es distinta a la de transformers; no se pueden intercambiar directamente sin conversión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/y0f/huci
-- Repositorio del runtime de fragment shaders: https://github.com/y0f/huci
+- Repositorio del autor: https://github.com/y0f/huci
+- Dataset de conversaciones: https://huggingface.co/datasets/y0f/huci-conversations
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct

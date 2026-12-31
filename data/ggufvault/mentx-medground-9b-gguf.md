@@ -2,110 +2,120 @@
 
 ## Resumen
 
-MentX-MedGround-9B-GGUF es la edición cuantizada en formato GGUF del modelo multimodal MentX-MedGround-9B, desarrollado por MentX-MedAI y convertida por ggufvault. Se trata de un modelo de visión y lenguaje (VLM) especializado en imagen médica, con capacidades de grounding visual (localización de lesiones), OCR de documentos clínicos y seguimiento longitudinal de estudios por imagen. Su linaje parte de Qwen3.5-9B, sobre el que se ha realizado un ajuste específico para el dominio médico.
+MentX-MedGround-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal MentX-MedGround-9B, desarrollado por MentX-MedAI y convertida por ggufvault mediante llama.cpp. Se trata de un modelo de imagen-a-texto especializado en el ambito medico, con enfasis en localizacion visual de lesiones (visual grounding), seguimiento longitudinal de pacientes, OCR de documentos clinicos y radiologia. La arquitectura subyacente es Qwen3_5ForConditionalGeneration, derivada de Qwen/Qwen3.5-9B, con 9.197.093.888 parametros (9,65B segun la model card).
 
-El modelo resuelve un problema concreto: la interpretación y localización de hallazgos en imágenes diagnósticas con salida de texto estructurada, algo que los VLM generalistas de su tamaño abordan con mucha menor precisión (según los datos del autor, la puntuación en grounding de lesiones pasa de 8,1 en Qwen3.5-9B a 38,9). La publicación en GGUF Q4_K_M lo hace desplegable en hardware de consumo mediante llama.cpp, Ollama, LM Studio o Jan, sin necesidad de GPU de datacenter.
+El modelo resuelve un problema concreto: los modelos generalistas rinden mal cuando se les pide localizar y describir hallazgos medicos en imagenes (grounding de lesiones), mientras que este ajuste mejora esa dimension de forma sustancial respecto a su base (MedDetect pasa de 8,1 a 38,9 en la autoevaluacion del autor). Es relevante ahora porque permite desplegar esa capacidad en local con llama.cpp, Ollama, LM Studio o Jan, sin depender de APIs externas, algo critico para datos clinicos sujetos a confidencialidad.
 
-Es relevante ahora porque combina tres factores poco habituales en un solo paquete: un VLM de ~9,65 mil millones de parámetros, cuantización lista para ejecución local y licencia Apache 2.0, lo que facilita su evaluación en entornos hospitalarios o de investigación con restricciones de infraestructura. El repositorio se creó el 28 de diciembre de 2026 y no registra descargas ni "likes" en el momento de redactar esta ficha.
+Esta ficha cubre la edicion GGUF de quantizacion estatica K-Quants (Q6_K, Q5_K_M, Q4_K_M), orientada a inferencia CPU/GPU de consumo, con licencia Apache 2.0. El repo ocupa 22,6 GB e incluye ficheros mmproj para el proyector de vision.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con torre de visión) |
-| Parámetros totales | 9.197.093.888 (metadatos del Hub); la model card indica 9,65B |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF static K-Quants: Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con plantilla de chat ChatML embebida y archivo mmproj para la torre de visión) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de vision) |
+| Parametros totales | 9.197.093.888 (9,65B segun model card) |
+| Parametros activos | no disponible (no se indica si es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (edicion estatica K-Quants); Q8_0 mencionado como base de conversion; variantes IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
+| Idiomas soportados | zh, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con ficheros mmproj para vision) |
+| Modelo base | MentX-MedAI/MentX-MedGround-9B (linaje: Qwen/Qwen3.5-9B) |
+| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 7.756 caracteres, compatible con --jinja |
+| Pipeline | image-text-to-text |
+| Temperatura por defecto | temperature=0.0 (generation_config.json) |
+| Tamano del repositorio | 22,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Qwen3.5ForConditionalGeneration, un transformer multimodal con torre de visión que procesa imágenes mediante tokens especiales (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) intercalados en la secuencia de texto. La plantilla Jinja2 embebida soporta además entradas de vídeo, aunque no se documenta el entrenamiento ni el uso real de esa modalidad. El modelo base pertenece a la familia Qwen3.5-9B de Alibaba, sobre la que MentX-MedAI realizó el ajuste de dominio médico.
+El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que combina un codificador de vision con un LLM de ~9B parametros y un proyector multimodal (mmproj en los ficheros GGUF). El modelo base fue ajustado por MentX-MedAI sobre Qwen/Qwen3.5-9B con datos orientados a tareas medicas: localizacion de lesiones, OCR clinico, clasificacion de enfermedades, razonamiento cross-modal y soporte a decisiones clinicas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset médico, ni si se aplicaron etapas de RLHF o DPO. Sí se conoce que el ajuste se orientó a tareas de percepción visual médica y razonamiento clínico, y que el modelo admite modo "thinking" mediante etiquetas think, con decodificación configurada a temperatura 0,0 y hasta 16.384 tokens de salida en las evaluaciones del autor. La cuantización GGUF fue realizada por ggufvault con la herramienta llama.cpp mediante conversión static K-Quant.
+La cuantizacion la realiza ggufvault mediante conversion estatica K-Quants con llama.cpp. El corpus de calibracion es bartowski_v6 (GGUFVault v6 Hybrid), con mezcla de chat multi-turno, tool calling, chain-of-thought matematico y codigo, compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. La plantilla de chat es ChatML con soporte de etiquetas think (modo thinking), tool calling con etiquetas tool_call y manejo de imagenes via content items tipo image o image_url. Los tokens EOS/stop son `<|im_end|>` y `<|im_start|>`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes médicas (radiología, documentos clínicos).
-- Grounding visual y localización de lesiones (tarea MedDetect), con salida de coordenadas o regiones sobre la imagen.
-- OCR de documentos médicos (MedOCR), con una puntuación reportada de 91,6.
-- Clasificación de enfermedades a partir de imagen (MedClass).
-- Razonamiento entre modalidades (cross-modal reasoning) en cinco tareas evaluadas.
-- Soporte de decisiones clínicas en cuatro tareas evaluadas, aunque con rendimiento inferior al modelo base.
-- Modo "thinking" con etiquetas think, activable mediante la plantilla ChatML (formato "Thinking-Ready").
-- Soporte de tool calling / function calling con el formato `<tool_call>` y bloque `<tools>` en el prompt de sistema.
-- Seguimiento longitudinal de estudios (tag `longitudinal-followup`), orientado a comparar imágenes de un mismo paciente en distintos momentos.
-- Capacidad conversacional multi-turno con formato ChatML y tokens de parada `<|im_end|>` y `<|im_start|>`.
-- Idiomas: chino e inglés únicamente.
+- Generacion de texto con condicionamiento visual (image-text-to-text): el modelo procesa imagenes medicas junto con instrucciones textuales.
+- Localizacion visual de lesiones (visual grounding / lesion localization), su capacidad diferenciada respecto al base.
+- OCR de documentos medicos y extraccion de informacion de informes.
+- Clasificacion de enfermedades y razonamiento cross-modal sobre 5 tareas segun la evaluacion del autor.
+- Soporte a decisiones clinicas en 4 tareas evaluadas por el autor.
+- Seguimiento longitudinal de pacientes (longitudinal followup), segun los tags del modelo.
+- Soporte de tool calling / function calling con formato JSON en etiquetas tool_call.
+- Modo thinking (etiquetas think) para razonamiento en cadena, con plantilla ChatML Thinking-Ready.
+- Capacidades conversacionales multi-turno.
+- Multilingue limitado a chino (zh) e ingles (en).
+- Despliegue local via llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- Localización y marcado de lesiones en radiología de investigación: el modelo devuelve grounding visual sobre la imagen (MedDetect 38,9 frente a 8,1 del base), útil para preanotar hallazgos en datasets de entrenamiento o para asistir en revisión preliminar.
-- Digitalización de informes y documentos médicos: con MedOCR en 91,6, puede extraer texto estructurado de volantes, recetas o informes escaneados antes de pasarlos a un sistema de historia clínica electrónica.
-- Seguimiento longitudinal de pacientes: el tag `longitudinal-followup` indica que el modelo está pensado para comparar estudios seriados del mismo paciente, por ejemplo evolución de una lesión entre dos tomografías.
-- Clasificación preliminar de patologías en entornos de triaje: MedClass obtiene 72,4, por lo que puede apoyar una primera categorización de imágenes antes de la revisión humana.
-- Asistente clínico de apoyo con tool calling: la plantilla soporta `<tool_call>`, de modo que puede invocar funciones para consultar bases de códigos diagnósticos, historiales o sistemas de gestión de estudios.
-- Despliegue local en hospitales o centros con GPU modesta: al estar en GGUF Q4_K_M y con licencia Apache 2.0, es viable ejecutarlo en un equipo con una RTX 4090 o similar usando Ollama o llama.cpp, sin salida de datos a la nube.
-- Evaluación comparativa de modelos médicos: sirve como referencia de código abierto para reproducir los resultados publicados por el autor (12 tareas, 441 preguntas) en laboratorios de IA médica.
+- Localizacion de lesiones en radiologia: el modelo recibe una imagen y devuelve la descripcion y ubicacion del hallazgo. Es el uso para el que fue disenado (MedDetect sube de 8,1 a 38,9 en la autoevaluacion), y puede desplegarse en local para no exponer imagenes clinicas.
+- OCR de informes medicos y digitalizacion: con MedOCR autoevaluado en 91,6, el modelo puede extraer texto estructurado de documentos escaneados en un pipeline de digitalizacion de historiales, con ficheros GGUF ejecutables en CPU o GPU modesta.
+- Asistente clinico de apoyo con tool calling: mediante la plantilla ChatML y el formato de llamadas a herramientas, puede orquestar consultas a bases de datos de pacientes o sistemas de historia clinica, encadenando varios pasos con el modo thinking.
+- Seguimiento longitudinal de pacientes: comparando imagenes o informes de distintos momentos, el modelo puede ayudar a redactar notas de evolucion; requiere contexto suficiente y verificado por un clinico.
+- Clasificacion preliminar de patologias en triaje: pese a la ligera caida en MedClass (72,4 frente a 75,9 del base), puede usarse como segunda opinion automatica en entornos donde el volumen impide revision humana exhaustiva.
+- Formacion e investigacion medica: ejecutable en LM Studio o Ollama sobre hardware de consumo, permite experimentar con grounding medico y evaluar prompts sin coste de API.
+- Integracion en entornos con requisitos de privacidad: al ser Apache 2.0 y ejecutable offline con llama.cpp, encaja en hospitales o laboratorios que no pueden enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Datos copiados de la model card del modelo base (evaluación propia del autor, "Self-Test", sin cuantizar):
+Los datos disponibles son autoevaluacion del autor del modelo base (pre-cuantizacion) sobre 12 tareas / 441 preguntas, en modo thinking con vLLM 0.30.0, temperature=0.0, max_tokens=16384.
 
-| Dimensión / sub-tarea | Qwen3.5-9B (base) | MentX-MedGround-9B | Delta |
+| Dimension / Subtarea | Qwen3.5-9B (base, auto-test) | MentX-MedGround-9B (auto-test) | Delta |
 |---|---:|---:|---:|
-| MedDetect (grounding de lesiones) | 8,1 | 38,9 | +30,8 (4,80×) |
-| MedOCR (OCR de documentos médicos) | 61,2 | 91,6 | +30,4 |
-| MedClass (clasificación de enfermedades) | 75,9 | 72,4 | -3,5 |
-| Percepción visual (media de categoría) | 48,4 | 67,6 | +19,2 |
+| MedDetect (lesion grounding) | 8,1 | 38,9 | +30,8 (4,80x) |
+| MedOCR (OCR de documentos medicos) | 61,2 | 91,6 | +30,4 |
+| MedClass (clasificacion de enfermedades) | 75,9 | 72,4 | -3,5 |
+| Percepcion visual (media) | 48,4 | 67,6 | +19,2 |
 | Razonamiento cross-modal (5 tareas) | 29,8 | 30,8 | +1,0 |
-| Apoyo a decisión clínica (4 tareas) | 66,6 | 61,4 | -5,2 |
-| Total (12 tareas / 441 preguntas) | 48,3 | 53,3 | +5,0 |
+| Soporte a decisiones clinicas (4 tareas) | 66,6 | 61,4 | -5,2 |
+| Global (12 tareas / 441q) | 48,3 | 53,3 | +5,0 |
 
-Configuración de decodificación usada por el autor: modo thinking, vLLM 0.30.0, temperatura 0,0, max_tokens 16.384. Los modelos comparados en el informe son Kimi-K3.1-Pro, LingSante-3.1-air-VL, Sage-Med-Preview, Qwen3.5-397B-A17B, Qwen3.5-35B-A3B y Qwen3.5-9B, aunque la información disponible no incluye la tabla completa de resultados por modelo. Advertencia: los benchmarks corresponden al modelo sin cuantizar; no hay datos publicados sobre degradación por la cuantización Q4_K_M.
+La model card tambien enumera la configuracion de comparacion usada: MentX-MedGround-9B con vLLM 0.30.0 en modo thinking; Kimi-K3.1-Pro con SGLang (dev); LingSante-3.1-air-VL, Sage-Med-Preview y Qwen3.5-9B con vLLM 0.30.0 en modo thinking; Qwen3.5-35B-A3B en modo non-thinking (max_tokens 2048/4096) y Qwen3.5-397B-A17B en modo thinking. No se muestran en la informacion disponible los resultados numericos de esos modelos comparados.
+
+No hay benchmarks especificos de la version GGUF cuantizada (rendimiento tras Q6_K/Q5_K_M/Q4_K_M), solo las cifras del base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en Q4_K_M de un modelo de ~9,2-9,65B ocupan alrededor de 5-6 GB; con el archivo mmproj de la torre de visión y la caché KV, el total razonable ronda los 7-9 GB para contextos moderados.
-- El tamaño del repositorio completo es de 7,2 GB e incluye varias cuantizaciones (Q8_0, Q6_K, Q5_K_M, Q4_K_M).
-- GPU recomendadas: cualquier GPU con 8-12 GB de VRAM para Q4_K_M (RTX 3060 12GB, RTX 4070, RTX 4090); A100/H100 solo si se busca alto throughput o contextos muy largos.
-- Cabe en GPU de consumo: sí, con RTX 3060 12GB o superior en Q4_K_M. Para Q8_0 harían falta unos 10-12 GB adicionales sobre lo anterior.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI para GGUF; vLLM 0.30.0 fue el motor usado en la evaluación del modelo base (peso sin cuantizar).
-- Latencia y throughput estimados: no disponibles. No se han publicado cifras de tokens/s para esta cuantización.
-- La tokenización con imágenes exige cargar también el archivo `mmproj` del repositorio; sin él, el modelo funciona solo como LLM de texto.
+- VRAM estimada: con ~9,2-9,65B parametros, las cuantizaciones rondan aproximadamente 10 GB (Q6_K), 8 GB (Q5_K_M) y 6-7 GB (Q4_K_M) para los pesos, mas el proyector mmproj (varios cientos de MB) y el margen para KV cache. El repo completo ocupa 22,6 GB, asi que solo se descarga el fichero de la cuantizacion elegida.
+- GPU recomendadas: A100 40/80 GB, H100 para vectorizacion de lotes o contexto amplio; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia comoda.
+- GPU de consumo: cabe en RTX 4080/4070 Ti (16 GB) con Q5_K_M o Q6_K; Q4_K_M cabe en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB). En 8 GB estrictos, Q4_K_M con contexto reducido. Tambien es viable en CPU con llama.cpp, aunque la vision penaliza la latencia.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. El modelo base usa vLLM 0.30.0, pero esta edicion GGUF no es directamente compatible con vLLM sin conversion.
+- Latencia y throughput: no disponible. No se publican mediciones de tokens/segundo ni latencia especificas para las cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MentX-MedGround-9B-GGUF | 9,2B (Hub) / 9,65B (card) | No disponible | VLM médico con grounding | Apache 2.0 | GGUF en HF |
-| Qwen3.5-9B | ~9B | No disponible | VLM generalista | No disponible en esta información | HF (referenciado) |
-| Qwen3.5-35B-A3B | MoE 35B (A3B activos) | No disponible | VLM generalista | No disponible | HF (referenciado) |
-| Sage-Med-Preview | No disponible | No disponible | VLM médico con thinking | No disponible | No disponible |
-| LingSante-3.1-air-VL | No disponible | No disponible | VLM médico con thinking | No disponible | No disponible |
+| MentX-MedGround-9B-GGUF | 9,65B | no disponible | Multimodal medico, grounding, GGUF | apache-2.0 | Este repo (GGUF) |
+| MentX-MedGround-9B (base) | 9,65B | no disponible | Multimodal medico | apache-2.0 | Hugging Face (pesos completos) |
+| Qwen3.5-9B | ~9B | no disponible | Multimodal generalista | no disponible en la informacion | Hugging Face |
+| Qwen3.5-35B-A3B | MoE, 3B activos | no disponible | Multimodal generalista | no disponible en la informacion | Hugging Face |
+| Qwen3.5-397B-A17B | MoE, 17B activos | no disponible | Multimodal generalista | no disponible en la informacion | Hugging Face |
+| Kimi-K3.1-Pro | no disponible | no disponible | Multimodal/medico | no disponible en la informacion | no disponible |
+| Sage-Med-Preview | no disponible | no disponible | Medico | no disponible en la informacion | no disponible |
+| LingSante-3.1-air-VL | no disponible | no disponible | Medico/VL | no disponible en la informacion | no disponible |
 
-Los tres modelos comparados aparecen en el informe de evaluación del autor con modo thinking activado, pero no se dispone de sus resultados numéricos por tarea ni de sus fichas en la información proporcionada.
+La info de la model card no aporta cifras de contexto ni licencias de los modelos comparados; los resultados numericos comparativos de esos modelos tampoco aparecen.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible. Al ser un modelo entrenado sobre datos médicos de origen presumiblemente hospitalario, es esperable sesgo de dominio y posible infrarrepresentación de poblaciones, equipos de imagen y patologías poco frecuentes.
-- Riesgo de alucinación: presente por naturaleza en modelos de lenguaje; en dominio médico puede generar descripciones plausibles pero incorrectas. El dato de clasificación de enfermedades (MedClass, 72,4 frente a 75,9 del base) muestra que el ajuste puede empeorar tareas de clasificación, por lo que no debe usarse como diagnóstico autónomo.
-- Rendimiento clínico inferior al base: el modelo pierde 5,2 puntos en apoyo a decisión clínica respecto a Qwen3.5-9B, lo que sugiere que la especialización en percepción visual se hace a costa del razonamiento clínico general.
-- Idiomas: solo chino e inglés; el castellano no está soportado explícitamente.
-- Licencia: Apache 2.0 permite uso comercial y modificación sin restricciones significativas, pero el uso clínico real está sujeto a regulación sanitaria (MDR/FDA), y no se dispone de información sobre evaluaciones clínicas regulatorias.
-- La cuantización Q4_K_M introduce pérdida de precisión; no hay benchmarks publicados de la versión cuantizada para cuantificar el impacto.
-- El repositorio tiene 0 descargas y 0 "likes" y se creó el 28 de diciembre de 2026; no hay evidencia de uso comunitario ni de mantenimiento continuado.
-- El autor de la cuantización es ggufvault y el modelo base es MentX-MedAI; cualquier problema de datos o entrenamiento del original afecta a esta edición.
+- Los benchmarks son autoevaluacion del autor (12 tareas, 441 preguntas); no hay evaluacion independiente. El modelo empeora respecto al base en clasificacion de enfermedades (-3,5) y en soporte a decisiones clinicas (-5,2): no esta pensado para esas tareas.
+- Riesgo de alucinacion en imagenes medicas: no hay evaluacion publicada de tasas de falsos positivos en grounding, y los numeros absolutos de MedDetect (38,9) siguen siendo bajos.
+- Idioma: solo chino e ingles. El castellano no aparece como idioma soportado, por lo que el rendimiento en espanol es impredecible.
+- Licencia Apache 2.0 permite uso comercial, pero no hay garantias ni validacion regulatoria para uso clinico; no debe usarse como diagnostico sin supervision medica.
+- Las cuantizaciones K-Quants introducen perdida de precision; no hay comparativa de calidad entre Q6_K/Q5_K_M/Q4_K_M publicada para este modelo, y la evaluacion de vision puede degradarse mas que el texto.
+- La implementacion de calibracion incluye chain-of-thought y codigo, no datos medicos, lo que podria sesgar ligeramente la distribucion de calibracion hacia dominios no clinicos.
+- Requiere ficheros mmproj para procesar imagenes; el repo pesa 22,6 GB, sobre todo por la cantidad de quantizaciones, no por un unico fichero ejecutable.
+- No se informa de los datos de entrenamiento del base (ni composicion, ni origen etico de imagenes medicas, ni deidentificacion), lo que complica evaluar sesgos.
+- Modo thinking: consume mas tokens por defecto (max_tokens de referencia 16384); en hardware de consumo hay que limitarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/MentX-MedGround-9B-GGUF
-- Modelo base (sin cuantizar): https://huggingface.co/MentX-MedAI/MentX-MedGround-9B
+- Repositorio GGUF: https://huggingface.co/ggufvault/MentX-MedGround-9B-GGUF
+- Autor ggufvault: https://huggingface.co/ggufvault
+- Modelo base MentX-MedGround-9B: https://huggingface.co/MentX-MedAI/MentX-MedGround-9B
 - Linaje Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Logo/brand assets: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png
-- Gráfica de evaluación del modelo base: https://huggingface.co/MentX-MedAI/MentX-MedGround-9B/resolve/main/assets/eval_overview.png
-- Herramienta de cuantización: https://github.com/ggml-org/llama.cpp
+- Repositorio de iQuants GGUF: https://huggingface.co/ggufvault/MentX-MedGround-9B-i1-GGUF
+- Imagen de evaluacion del base: https://huggingface.co/MentX-MedAI/MentX-MedGround-9B/resolve/main/assets/eval_overview.png
+- Assets de marca: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,135 +2,115 @@
 
 ## Resumen
 
-sim2rim-omni-edge es un modelo de percepción visual multitarea para baloncesto desarrollado por el usuario nyamkhuu, construido sobre un único backbone compartido DINOv3 ConvNeXt-Tiny (zeromodels/dinov3-convnext-tiny-pretrain-lvd1689m) con un stem de alta resolución de 640×384. En una sola pasada hacia delante predice conjuntamente 57 keypoints de pista y aro en 3D, detección de cajas sin NMS (jugador, árbitro, aro y balón) y seguimiento temporal de balón en ventanas de 3 fotogramas.
+Sim2Rim-Omni v2 (identificador `nyamkhuu/sim2rim-omni-edge`) es un modelo de percepción visual multitarea y en tiempo real para baloncesto, desarrollado por el usuario nyamkhuu. Combina una columna vertebral compartida DINOv3 ConvNeXt-Tiny a resolución 512×288 con un tallo de movimiento de alta resolución (640×384) y una memoria recurrente ConvGRU para el seguimiento temporal del balón.
 
-Su rasgo diferencial es que se entrenó exclusivamente con vídeo sintético (dataset nyamkhuu/sim2rim-hoops-10h-720p, 85.230 tripletes de entrenamiento y 11.340 de validación, cero imágenes reales) y, aun así, generaliza en zero-shot a retransmisiones reales de la NBA. Con 32,7 millones de parámetros y un repositorio de 0,3 GB, está orientado a inferencia en el borde (edge) y despliegue en navegador mediante ONNX Runtime WebGPU.
+Su rasgo diferencial es que se ha entrenado íntegramente con datos sintéticos (10 horas de renders de Blender del conjunto Sim2Rim), sin anotaciones reales de baloncesto, y se evalúa en modo zero-shot sobre retransmisiones reales de la NBA. En una sola pasada de streaming predice simultáneamente 57 puntos clave de pista y aro, detección libre de NMS de jugadores, árbitros, aro y balón (64 consultas tipo DETR) y el portador del balón, además de un seguimiento temporal del balón con memoria espacial.
 
-Es relevante ahora porque demuestra que el entrenamiento 100 % sintético con un backbone de visión moderno (DINOv3) puede superar a modelos YOLO preentrenados en COCO en detección de jugadores en emisión real, además de resolver calibración de cámara, detección y tracking en una arquitectura unificada y ligera.
+Es relevante porque demuestra que el sim-to-real funciona en analítica deportiva con un modelo compacto (32,7 millones de parámetros, 125 MB en safetensors) que alcanza 33,5 FPS en BF16 sobre una NVIDIA L4 y más de 30 FPS en WebGPU en navegador, lo que abre la puerta a despliegues en edge y en cliente sin infraestructura pesada.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone DINOv3 ConvNeXt-Tiny compartido + stem de alta resolución 640×384 + FPN con adaptadores residuales conmutados por canal; cabezas: keypoints (57), Box-DETR sin NMS (64 queries), tracker temporal de balón |
-| Parámetros totales | 32.729.577 (metadatos del Hub) |
+| Arquitectura | DINOv3 ConvNeXt-Tiny (backbone compartido) + tallo de movimiento de alta resolución + cabezas multitarea (heatmap de puntos clave, Box-DETR sin NMS con 64 consultas, cabeza de portador) + ConvGRU recurrente para memoria temporal del balón |
+| Parámetros totales | 32.742.444 |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión; ventana temporal de 3 fotogramas en el tracker) |
-| Tipos de cuantización | FP32 (ONNX); BF16 en inferencia PyTorch; no se documentan GGUF ni INT8 |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | dinov3-license (etiqueta `license: other`) |
-| Formato de pesos | safetensors (model.safetensors) y ONNX estático opset 17 puro FP32 (model.onnx) |
+| Longitud de contexto | No aplica (modelo de visión en streaming; ventana temporal de 3 fotogramas a 30 FPS más memoria ConvGRU actualizada a 3 Hz con BPTT de T=8, es decir, 2,67 s) |
+| Tipos de cuantización | FP32 (ONNX), Safe-FP16 (ONNX para WebGPU), BF16 (PyTorch); no se documentan cuantizaciones de menor precisión (INT8/INT4) |
+| Idiomas soportados | No disponible (modelo de visión, sin capacidades de texto) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PyTorch/Transformers), ONNX FP32, ONNX Safe-FP16, subgrafo ONNX `ball_step_fp16.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone DINOv3 ConvNeXt-Tiny preentrenado y le añade un stem de alta resolución de 640×384 para preservar detalle espacial en la pista. Sobre el FPN compartido cuelgan tres cabezas desacopladas mediante adaptadores residuales conmutados por canal: una cabeza de 57 keypoints (47 puntos planos de pista más 10 esquinas 3D de aro y tablero, que permiten calibración de cámara K, R, t y homografía H, e incluyen el subconjunto exacto Roboflow-33), una cabeza Box-DETR con 64 queries y emparejamiento uno-a-uno (sin NMS) entrenada con queries de denoising contrastivo (CDN) de forma estática, y una cabeza temporal de seguimiento de balón inspirada en TrackNetV4/TOTNet que opera sobre un buffer circular de características de 32 canales a 96×160 con ventana [F_{t-2}, F_{t-1}, F_t], sin ejecuciones extra del backbone.
+El modelo parte de un backbone DINOv3 ConvNeXt-Tiny que opera a 512×288 píxeles y alimenta tres cabezas especializadas. La primera produce un heatmap de 72×128 con 57 puntos clave de pista y aro, destilado de un especialista de pista de 512×288, orientado a calibración de cámara y homografía 3D. La segunda es un Box-DETR sin NMS con 64 consultas sobre tokens multiescala de 18×32 y 9×16, que detecta jugador, árbitro, aro y balón, e incorpora una cabeza por consulta de confianza de portador del balón (`det_holder_scores`). La tercera es un rastreador temporal del balón que combina señales de movimiento de TrackNetV4/TOTNet en 3 fotogramas a 30 FPS con una memoria espacial ConvGRU condicionada por la visibilidad (`mem_h` de forma [1, 32, 48, 80]) y por un `holder_map`.
 
-El entrenamiento se realizó íntegramente sobre el dataset sintético sim2rim-hoops-10h-720p (85.230 tripletes de entrenamiento, 11.340 de validación), sin imágenes reales. El balanceo multitarea se gestiona con FAMO (Fast Adaptive Multitask Optimization) en tiempo O(1). La topología de keypoints es compartida entre NBA, WNBA, NCAA y FIBA. No se documenta uso de RLHF/DPO ni datos adicionales de entrenamiento.
+El entrenamiento se realizó al 100 % con renders sintéticos de Sim2Rim (10 horas de Blender), sin anotaciones reales. La fase B añade entrenamiento temporal con BPTT de T=8 (2,67 s) y aumento de datos con apagones del balón de varios segundos a prueba de atajos, lo que mejora la recuperación tras oclusiones prolongadas. No se documenta el uso de RLHF o DPO, algo esperable en un modelo de percepción.
 
 ## Capacidades
 
-- Detección de objetos multitarea en una sola pasada: jugador, árbitro, aro y balón.
-- Detección end-to-end sin NMS mediante Box-DETR de 64 queries.
-- Detección de 57 keypoints de pista y aro 3D (47 planos + 10 elevados), con subconjunto Roboflow-33 configurable.
-- Calibración de cámara en un solo fotograma (K, R, t) y homografía de pista H.
-- Seguimiento temporal de balón en streaming sobre 3 fotogramas, con salida subpíxel (x, y) y visibilidad de 4 clases (out_of_frame, clear, hard_blur, occluded).
-- Rechazo de planos cortos y cutaways mediante la tasa de bloqueo de pista.
-- Generalización zero-shot de vídeo sintético a retransmisión real de la NBA.
-- Compatible con ONNX Runtime WebGPU GraphCapture (buffer circular solo en GPU).
-- No incluye capacidades de lenguaje, visión-lenguaje ni tool calling.
+- Extracción de características de imagen y percepción visual multitarea en una sola pasada de streaming.
+- Detección de 57 puntos clave de pista y aro con heatmap de 72×128 para calibración de cámara y homografía 3D.
+- Detección de objetos sin NMS (jugador, árbitro, aro y balón) con 64 consultas DETR y puntuaciones por clase.
+- Identificación del portador del balón mediante `det_holder_scores` por consulta.
+- Seguimiento temporal del balón de largo alcance con señales de movimiento de 3 fotogramas y memoria ConvGRU actualizada a 3 Hz.
+- Estimación de visibilidad del balón con cuatro estados: fuera de cuadro, visible nítido, borroso y ocluido.
+- Procesamiento en tiempo real: 29,8 ms (33,5 FPS) en BF16 sobre NVIDIA L4 y más de 30 FPS en WebGPU en navegador.
+- Ejecución en cliente web mediante ONNX Safe-FP16 y el subgrafo ligero `ball_step_fp16.onnx` de 0,57 MB.
+- No dispone de capacidades de texto, tool calling, agentes, audio ni visión genérica más allá de la tarea de percepción deportiva.
 
 ## Casos de uso
 
-- Analítica deportiva en retransmisiones en directo: detección simultánea de jugadores, árbitros, aro y balón en una única pasada a 86 FPS permite procesar emisiones 720p en tiempo real sin postprocesado NMS.
-- Calibración automática de cámara para estadísticas espaciales: los 57 keypoints permiten estimar K, R, t y la homografía H por fotograma, habilitando proyección de trayectorias al plano de pista para métricas de tiro y posicionamiento.
-- Seguimiento de balón en vídeo con oclusiones: la cabeza temporal de 3 fotogramas con clases de visibilidad mantiene el tracking con 74-81 % de recall en clips reales de la NBA y hasta 96,2 % en la unión con la cabeza de detección.
-- Detección de jugadores y árbitros para análisis táctico: separar árbitros de jugadores (AP@50 de 54,3 %/50,7 % en validación/test real) evita contaminar métricas de ocupación y clustering de equipos.
-- Despliegue en navegador o dispositivos de borde: el ONNX FP32 estático de 125 MB con diferencia máxima de 5,1e-5 frente a PyTorch y soporte WebGPU permite ejecutar el pipeline completo en cliente sin servidor GPU.
-- Filtrado automático de contenido en la ingesta de vídeo: la tasa de bloqueo de pista (0,8 % en cutaways frente a 99,7 % en juego en vivo) sirve para descartar planos que no son de juego antes de alimentar pipelines de análisis.
-- Generación de datos etiquetados a bajo coste: al entrenar 100 % en sintético y transferir a real, el modelo puede usarse como anotador automático para construir datasets reales de baloncesto.
+- Analítica de retransmisiones NBA en directo: el modelo procesa el vídeo a más de 30 FPS y devuelve cajas de jugadores, árbitros, aro y balón, además del portador, lo que permite generar estadísticas en tiempo real sin anotadores humanos.
+- Calibración automática de cámara y homografía: los 57 puntos clave de pista permiten estimar la transformación entre la imagen y el plano del campo para proyectar posiciones a coordenadas reales y calcular distancias o zonas.
+- Seguimiento del balón en streaming con oclusiones: la memoria ConvGRU y las señales de movimiento mantienen el balón localizado tras apagones controlados de 1,33 s, útil para resúmenes automáticos y detección de posesiones.
+- Detección de eventos y posesión: la cabeza de portador y las cajas detectadas permiten segmentar posesiones, tiros y pérdidas sin modelos adicionales, simplificando el pipeline.
+- Aplicaciones web interactivas en navegador: el ONNX Safe-FP16 y el subgrafo de 0,57 MB permiten ejecutar el rastreo del balón en WebGPU a 30+ FPS en el cliente, por ejemplo en visores de vídeo con superposiciones.
+- Entrenamiento y evaluación de sistemas sim-to-real: el modelo sirve como referencia para pipelines que sustituyen anotaciones reales por renders sintéticos, replicable en otras ligas o deportes.
+- Control y arbitraje asistido en edge: al caber en GPU de consumo y en L4, se puede desplegar en instalaciones locales con latencia de 29,8 ms por fotograma para asistencia en pista.
 
 ## Benchmarks y rendimiento
 
-### Detección zero-shot en NBA real (Roboflow basketball-player-detection-2 v20)
+Resultados zero-shot sobre vídeo real de NBA y baloncesto profesional, entrenados solo con renders sintéticos:
 
-| Modelo (zero-shot en NBA real) | Datos de entrenamiento | Jugador AP@50 valid (186 img) | Jugador AP@50 test (169 img) | Árbitro AP@50 valid/test | Aro AP@50 valid/test |
-|---|---|---:|---:|---:|---:|
-| Sim2Rim-Omni Edge | 100 % sintético Sim2Rim | 80,3 % | 85,7 % | 54,3 % / 50,7 % | 42,7 % / 42,2 % |
-| YOLO26-L-seg | COCO (real) | 76,2 % | 83,0 % | — | — |
-| YOLO26n-seg | COCO (real) | 36,9 % | 43,4 % | — | — |
-| YOLO11n-seg | COCO (real) | 34,9 % | 44,0 % | — | — |
+| Benchmark (zero-shot real) | Omni v1 (384×224) | Omni v2 (512×288 + ConvGRU) | Delta |
+|---|---:|---:|---:|
+| Roboflow-33 NBA Court (valid) error mediano | 5,85 px | 4,42 px | -1,43 px (-24,4 %) |
+| Roboflow-33 NBA Court (valid) PCK@5px / PCK@10px | 42,9 % / 73,1 % | 55,4 % / 81,1 % | +12,5 % / +8,0 % |
+| Roboflow-33 NBA Court (test) error mediano | ~6,1 px | 4,76 px (PCK@10 80,1 %, PCK@20 92,7 %) | — |
+| Roboflow Real NBA Player AP@50 (valid / test) | 80,3 % / 85,7 % | 82,5 % / 86,5 % | +2,2 % / +0,8 % |
+| Roboflow Real NBA Referee AP@50 (valid) | 54,3 % | 57,4 % | +3,1 % |
+| Roboflow Real NBA Rim AP@50 (valid / test) | 42,7 % / 42,2 % | 73,1 % / 68,7 % | +30,4 % / +26,5 % |
+| Real NBA Streaming `suns_mavs_18s` (540 fotogramas) | 100 % lock · 87 % ball | 100 % lock · 98,2 % ball · 72,6 % holder | +11,2 % ball recall |
+| Real NBA Streaming `celtics_knicks_720p` (238 fotogramas) | — | 100 % lock · 96,2 % ball · 78,2 % holder | — |
+| Real NBA Streaming `tvdl-x-media-1080p` (540 fotogramas) | — | 93,7 % lock · 94,5 % ball · 95,7 % holder | — |
 
-Nota del autor: en imagen fija sin movimiento temporal (F_{t-2}=F_{t-1}=F_t), la cabeza 3 localiza el balón al 24,6 % @ 20px y 28,1 % @ 40px (317 fotogramas con balón), y la cabeza 2 obtiene AP50 de caja de 1,4 % / 4,9 % frente a 1,3 % / 1,0 % de YOLO26-L-seg. En vídeo en vivo el recall temporal sube a 74-81 % (85-96 % en unión).
+Validación sintética y ablación de oclusión prolongada:
 
-### Calibración zero-shot en NBA real (Roboflow basketball-court-detection-2 v22)
+| Métrica | Fase A (paso único) | Fase A+B (v2 + ConvGRU BPTT) |
+|---|---:|---:|
+| Sim Val Court RF-33 PCK@5px (mediana) | 93,7 % (1,6 px) | 93,7 % (1,6 px), congelado |
+| Sim Val Detection mAP@50 (P / R / Rim / Ball) | 91,6 % (96,8 / 95,5 / 93,4 / 80,6) | 91,6 %, congelado |
+| Sim Val Ball-Holder Top-1 Accuracy | 90,5 % | 90,5 %, congelado |
+| Sim Val Visible Ball Acc@10px (mediana) | 97,9 % (0,9 px) | 97,7 % (0,9 px) |
+| Sim Val Natural Occluded Ball Acc@20px | 80,9 % | 83,3 % (+2,4 %) |
+| Apagón controlado de 1,33 s (130×150 px, offset aleatorio + distractor) | 6,4 % (64,4 px mediana) | 42,3 % (26,4 px mediana, +12,6 % sobre sin memoria) |
 
-| Split (NBA real) | Imágenes | Error mediano RF-33 (720p) | PCK@5px | PCK@10px | PCK@20px | Presence F1 |
-|---|---:|---:|---:|---:|---:|---:|
-| valid | 124 | 5,85 px | 44,2 % | 74,7 % | 92,3 % | 0,923 |
-| test | 116 | 6,04 px | 42,3 % | 72,8 % | 92,0 % | 0,927 |
-
-### Evaluación en streaming sobre vídeo real de la NBA
-
-| Clip | Fotogramas | Tasa de bloqueo de pista | Recall temporal de balón (cabeza 3) | Recall unión (H2 ∪ H3) | Media jugadores / árbitros (bloqueado) |
-|---|---:|---:|---:|---:|---:|
-| Suns vs Mavericks (en directo) | 600 | 99,7 % | 80,6 % | 90,8 % (vs 15,9 % de YOLO26-L COCO) | 13,7 / 2,5 |
-| Celtics vs Knicks (playoffs 720p) | 238 | 100,0 % | 74,0 % | 96,2 % | 13,8 / 5,2 |
-| Clip NBA 1080p | 600 | 90,0 % | 78,2 % | 84,8 % | 22,9 / 3,6 |
-| Suns vs Mavericks intro (cutaways) | 600 | 0,8 % (rechazo limpio) | — | — | — |
-
-### Validación sintética retenida (11.340 tripletes)
-
-| Cabeza | Métricas clave |
-|---|---|
-| Keypoints de pista 57 (ext57 / rf33) | Error mediano 1,85 px, PCK@5px 89,9 % / 90,0 %, PCK@10px 95,8 %, PCK@20px 99,2 %, Presence F1 0,998 |
-| Box-DETR sin NMS (mAP@50 88,0 %) | Jugador 95,9 %, árbitro 94,6 %, aro 91,8 %, caja de balón 69,7 % |
-| Tracker temporal de balón | Error mediano 0,96 px, Acc@5px 95,3 %, Acc@10px 97,2 %, Acc@20px ocluido 76,5 %, precisión de visibilidad 4 clases 83,8 % |
-
-### Latencia de inferencia (pasada única, 640×384)
-
-| Runtime | Precisión | Latencia (bs=1) | Throughput |
-|---|---|---:|---:|
-| NVIDIA L4 (PyTorch torch.compile) | BF16 | 11,63 ms | 86,0 FPS |
-| NVIDIA L4 (PyTorch eager) | FP32 | 24,0 ms | 41,7 FPS |
+Latencia medida: 29,8 ms por fotograma (33,5 FPS) en BF16 sobre NVIDIA L4. No se han publicado resultados de benchmarks en la información disponible para otras tareas (MMLU, HumanEval, GSM8K no aplican a este modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 32,7 millones de parámetros y pesos de 125 MB, la huella en memoria es reducida (del orden de cientos de MB contando activaciones a 640×384), apta para GPUs de gama media y para ejecución en navegador vía WebGPU.
-- GPU recomendadas: NVIDIA L4 (medición oficial de 11,63 ms a BF16); por tamaño, también cabe holgadamente en RTX 4090, A100, H100 y GPUs consumer como RTX 3060 en adelante.
-- Cabe en GPU consumer: sí, dado el tamaño del modelo (125 MB en FP32).
-- Opciones de despliegue: PyTorch (torch.compile o eager), Transformers (AutoImageProcessor / AutoModel con custom_code), ONNX Runtime con WebGPU GraphCapture; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput: 86,0 FPS (11,63 ms) en BF16 con torch.compile en L4; 41,7 FPS (24,0 ms) en FP32 eager en L4.
-- Se necesita un buffer circular temporal de 3 fotogramas de características de 32 canales a 96×160.
+- VRAM estimada para inferencia: alrededor de 0,5-1 GB en FP32/BF16 dado el tamaño de 125 MB de pesos más activaciones; el ONNX Safe-FP16 ocupa 62,7 MB y el subgrafo de rastreo 0,57 MB.
+- GPU recomendadas: NVIDIA L4 (33,5 FPS en BF16, dato publicado), H100, A100 o RTX 4090 para mayor margen; también puede ejecutarse en GPU de consumo como RTX 3060 o superior.
+- Cabe en GPU de consumo y en clientes web con WebGPU (30+ FPS en navegador con Safe-FP16 y `ball_step_fp16.onnx`), así como en CPU con latencia mayor no documentada.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` en PyTorch, ONNX Runtime (FP32 o Safe-FP16) y WebGPU en navegador; no se documentan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: 29,8 ms por fotograma y 33,5 FPS en BF16 sobre L4; más de 30 FPS en WebGPU. La actualización de memoria ConvGRU se realiza cada 10 fotogramas a 30 FPS (3 Hz).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / ventana | Rendimiento zero-shot real | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sim2Rim-Omni Edge | 32,7 M | 3 fotogramas temporales | Jugador AP@50 80,3 % / 85,7 % zero-shot; 57 keypoints; tracking 74-81 % | dinov3-license (other) | Hugging Face (nyamkhuu/sim2rim-omni-edge) |
-| YOLO26-L-seg | No disponible | Imagen estática | Jugador AP@50 76,2 % / 83,0 % | No disponible | COCO baseline |
-| YOLO26n-seg | No disponible | Imagen estática | Jugador AP@50 36,9 % / 43,4 % | No disponible | COCO baseline |
-| YOLO11n-seg | No disponible | Imagen estática | Jugador AP@50 34,9 % / 44,0 % | No disponible | COCO baseline |
+| Sim2Rim-Omni v2 (`nyamkhuu/sim2rim-omni-edge`) | 32,7 M | 3 fotogramas + memoria ConvGRU (T=8, 2,67 s) | Court 4,42 px mediano (valid), Player AP@50 82,5 %, Rim AP@50 73,1 % | Apache-2.0 | Hugging Face, ONNX + WebGPU |
+| Sim2Rim-Omni v1 | No disponible | No disponible (sin ConvGRU) | Court 5,85 px mediano, Player AP@50 80,3 %, Rim AP@50 42,7 % | No disponible | No disponible en esta ficha |
+| Modelos de rastreo de balón tipo TrackNet/TOTNet | No disponible | Ventana de fotogramas variable | No disponible | No disponible | No disponible |
+| Detectores y estimadores de pose genéricos (YOLO, DINO) | No disponible | No aplica (sin memoria temporal) | No disponible para las métricas NBA de esta ficha | No disponible | No disponible |
 
-Los tres modelos YOLO citados no ofrecen keypoints de pista, calibración de cámara ni tracking temporal de balón; sim2rim-omni-edge los incorpora en un único modelo ligero.
+No se dispone en la información proporcionada de comparativas con otros modelos de analítica deportiva de la misma categoría más allá de la evolución v1 frente a v2.
 
 ## Limitaciones y advertencias
 
-- Datos de entrenamiento 100 % sintéticos: aunque la transferencia zero-shot a NBA real es sólida en jugadores y pista, el rendimiento en detección de balón en imagen fija es bajo (caja AP50 de 1,4 % / 4,9 %) y depende del contexto temporal (ventana de 3 fotogramas).
-- El recall del balón en streaming real oscila entre 74 % y 81 %; el 96,2 % solo se alcanza al unir las cabezas 2 y 3, con un pico de rendimiento en escenas de playoffs concretas y caída a 84,8 % en 1080p.
-- No hay capacidades de lenguaje, tool calling ni agentes; el modelo solo genera detecciones y coordenadas.
-- Sesgos conocidos: no se documentan análisis de sesgo; los entrenamientos sintéticos pueden no cubrir todas las ligas, condiciones de iluminación o ángulos de cámara reales (se observó un 90 % de bloqueo de pista en 1080p frente a 99,7-100 % en 720p).
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las cabezas pueden producir detecciones o keypoints espurios en planos que no son de juego; se mitiga con la tasa de bloqueo de pista.
-- Restricción de licencia: dinov3-license (etiqueta `license: other`); conviene revisar las condiciones de uso comercial antes de producción, ya que no es una licencia permisiva estándar tipo Apache o MIT.
-- El modelo aparece con 0 descargas y 0 likes y fue creado y actualizado el mismo día (2026-12-28); es un lanzamiento muy reciente sin validación comunitaria.
-- La model card está truncada en la sección de quickstart; la API exacta de uso en Transformers no está completamente disponible en la información proporcionada.
-- Aunque la model card no menciona etiquetas think, si aparece contenido de razonamiento en futuras versiones conviene tratarlo con cautela; aquí no aplica.
+- Entrenado exclusivamente con renders sintéticos: el rendimiento zero-shot real depende de la similitud entre el render y la retransmisión; el propio modelo reporta diferencias entre escenas (94,5 % a 98,2 % de balón según el partido).
+- Sesgo de dominio: los datos sintéticos de Sim2Rim y los benchmarks de Roboflow-33 pueden no cubrir todas las ligas, cámaras, iluminaciones o formatos de plano que se encuentren en producción.
+- Riesgo de alucinación en detección: las cajas y puntuaciones del DETR pueden producir falsos positivos en escenas con oclusiones densas o fuera del dominio de entrenamiento.
+- Limitación temporal: la memoria ConvGRU se actualiza a 3 Hz, de modo que movimientos rápidos o apagones muy prolongados pueden degradar el seguimiento; el rendimiento en apagón controlado de 1,33 s es del 42,3 %, no completo.
+- Dependencia de `trust_remote_code=True` con código personalizado (`modeling_sim2rim_omni.py`, `configuration_sim2rim_omni.py`): habría que revisar su calidad y mantenimiento antes de desplegar en producción.
+- Modelo de un solo autor con 67 descargas y 1 like: no hay evidencia de comunidad amplia ni de mantenimiento continuado.
+- Sin capacidades de texto ni multilingües: no sirve para otras tareas más allá de la percepción deportiva.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y conservación del aviso de licencia; conviene verificar la licencia de los datos sintéticos Sim2Rim y de los benchmarks utilizados.
+- Los requisitos de hardware en GPU de consumo y CPU no están medidos en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nyamkhuu/sim2rim-omni-edge
-- Backbone DINOv3 ConvNeXt-Tiny: https://huggingface.co/zeromodels/dinov3-convnext-tiny-pretrain-lvd1689m
-- Dataset de entrenamiento: https://huggingface.co/datasets/nyamkhuu/sim2rim-hoops-10h-720p
-- Dataset de evaluación de jugadores: Roboflow basketball-player-detection-2 v20 (no se proporciona URL directa)
-- Dataset de evaluación de pista: Roboflow basketball-court-detection-2 v22 (no se proporciona URL directa)
-- Imágenes de resultados zero-shot: assets/sheet_celtics_knicks_720p.jpg y assets/sheet_suns_mavs_live35s.jpg en el repositorio (rutas relativas)
-- No se proporcionan enlaces a papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/nyamkhuu/sim2rim-omni-edge
+- Repositorio y assets del modelo (contact sheets, archivos ONNX y safetensors): incluidos en el repositorio de Hugging Face del modelo
+- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios o demos.

@@ -2,110 +2,120 @@
 
 ## Resumen
 
-foliokestrel/haarlem-1675-line-ocr es un modelo de OCR de líneas especializado en el periodico historico *Oprechte Haerlemsche courant* de 1675. Lo publica el usuario foliokestrel sobre el modelo base foliokestrel/folio-dutch-newspaper-ocr, una adaptacion centrada en neerlandes de un lector de lineas de periodico. Su tarea es concreta: recibe una linea horizontal recortada de un escaneo y devuelve la transcripcion, preservando la ortografia historica, mayusculas y puntuacion, y normalizando la s larga y las ligaduras habituales para facilitar la busqueda.
+Haarlem 1675 line OCR es un modelo de reconocimiento optico de caracteres (OCR) especializado en lineas de texto historico recortadas de escaneos del periodico neerlandes *Oprechte Haerlemsche courant* de 1675. Lo desarrolla el autor foliokestrel y se distribuye desde Hugging Face con el identificador `foliokestrel/haarlem-1675-line-ocr`. Resuelve la transcripcion de tipografia impresa del siglo XVII preservando la ortografia historica, las mayusculas y la puntuacion, y normalizando la s larga y las ligaduras habituales para facilitar la busqueda.
 
-El modelo es pequeno: los metadatos del Hub indican 1.315.513 parametros en los pesos completos y un repositorio de aproximadamente 0,1 GB. Se distribuye en ONNX y safetensors, pensado para ejecutarse en CPU sin conexion con onnxruntime. Incluye scripts de inferencia para leer lineas recortadas (read_line.py) y paginas con cajas ALTO existentes (read_alto.py), junto con una variante cuantizada a int8 en el directorio cpu-int8.
+El modelo deriva de `foliokestrel/folio-dutch-newspaper-ocr` mediante cuantizacion, con un total de 1.315.513 parametros, y se publica en formato ONNX (ademas de safetensors), pensado para ejecutarse en CPU sin conexion a red a traves de ONNX Runtime. Su ventana de entrada es una imagen de una linea horizontal recortada y su salida es texto.
 
-Su relevancia practica esta en la digitalizacion de prensa del siglo XVII: permite transcribir lineas individuales de forma offline, automatizar el procesamiento de cajas ALTO de archivos como los de la Koninklijke Bibliotheek, y apoyar tareas de correccion y busqueda visual en escaneos donde el OCR convencional falla por tipografia y ortografia antiguas.
+Es relevante ahora porque aborda un cuello de botella concreto en humanidades digitales y archivistica: transcribir prensa historica neerlandesa a bajo coste y de forma reproducible, con utilidades asociadas como extension de cajas ALTO cortas, busqueda visual de palabras y hojas de revision offline. El repositorio ocupa aproximadamente 0.1 GB y el lector por defecto pesa 5,34 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red de transcripcion de lineas de imagen a texto; no se detalla en la informacion) |
+| Arquitectura | No disponible (OCR de lineas imagen-a-texto en ONNX Runtime; arquitectura interna no detallada) |
 | Parametros totales | 1.315.513 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | linea impresa; ventana de caracteres no disponible |
-| Tipos de cuantizacion | ONNX int8 (directorio cpu-int8); pesos originales en safetensors/ONNX |
-| Idiomas soportados | neerlandes (nl) |
-| Licencia | CC BY-SA 4.0 (el repositorio incluye LICENSE-CODE y avisos adicionales) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (entrada: imagen de una linea horizontal; no se especifica ventana de tokens) |
+| Tipos de cuantizacion | Version cuantizada int8 para CPU (`cpu-int8`); el modelo base declarado es una cuantizacion de `folio-dutch-newspaper-ocr` |
+| Idiomas soportados | Neerlandes (`nl`) historicamente impreso |
+| Licencia | CC-BY-SA-4.0 |
 | Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo ni el numero de capas, atencion o componentes del codificador visual. Lo que si se conoce es el flujo de trabajo: trabaja sobre recortes de linea horizontal y devuelve texto; admite lectura de lineas sueltas y de paginas completas cuando se le proporcionan las cajas de linea en formato ALTO XML de una pagina.
+La informacion disponible no detalla la arquitectura interna del modelo (tipo de red, capas, atencion o codificador visual). Se sabe que es un modelo de imagen-a-texto que toma una linea horizontal recortada de un escaneo y produce una transcripcion de texto. Se publica en ONNX y safetensors, con una variante compacta `cpu-int8` de descarga reducida y ejecucion en CPU mediante ONNX Runtime sin conexion.
 
-Sobre datos y entrenamiento: el modelo se deriva de foliokestrel/folio-dutch-newspaper-ocr (referenciado tambien como cuantizado en los tags como base_model:quantized) y esta asociado al dataset foliokestrel/haarlem-1675-newspaper-ocr. La evaluacion publicada usa 4.757 lineas elegibles de 14 numeros de 1675 separados por numero (held-out por issue), con 293.187 caracteres de referencia, y da igual peso a cada numero en el promedio de error de caracter por Issue. No se especifica numero de tokens de entrenamiento, composicion del dataset, ni si se uso RLHF, DPO o alguna fase de ajuste por preferencias; estos datos son no disponibles.
+El modelo deriva de `foliokestrel/folio-dutch-newspaper-ocr` y se ha ajustado o evaluado sobre el dataset `foliokestrel/haarlem-1675-newspaper-ocr`, con 4.757 lineas retenidas de 1675. Se documenta un error medio de caracteres del 10,49% en esas 14 ediciones retenidas. La extension automatica de cajas ALTO cortas reduce ese error al 9,24% en el mismo conjunto (143 cajas modificadas de 4.757). La model card no indica numero de tokens de entrenamiento, composicion del dataset, ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de lineas horizontales recortadas de escaneos de periodico historico en neerlandes.
+- Transcripcion de lineas horizontales recortadas de escaneos de prensa historica neerlandesa (1675).
 - Preservacion de ortografia historica, mayusculas y puntuacion.
-- Normalizacion de la s larga y de ligaduras habituales para hacer el texto buscable.
-- Lectura por lotes de lineas recortadas en orden de lectura en un mismo proceso.
-- Lectura de paginas completas con cajas de linea ALTO XML, devolviendo un registro JSON por linea con ID original, rectangulo, texto de archivo y nueva prediccion.
-- Gestion de rectangulos rotados o invalidos: se omiten y se informa de su estado en la salida.
-- Extension de cajas ALTO cortas (--extend-short-lines) estimando el borde derecho a partir de lineas vecinas y devolviendo ambos rectangulos.
-- Ejecucion offline en CPU mediante onnxruntime.
-- Utilidades complementarias en el repositorio: busqueda visual de palabras, busqueda de palabra exacta completa, busqueda de palabras divididas entre dos lineas y busqueda de citas de tres palabras.
-- Edicion y correccion en hoja de revisión offline para comparar recortes impresos con dos lecturas de CPU.
+- Normalizacion de la s larga y ligaduras comunes para hacer el texto buscable.
+- Procesamiento por lotes de multiples lineas en orden de lectura en un solo proceso.
+- Lectura de paginas completas con cajas ALTO XML existentes, generando un registro JSON por linea con ID, rectangulo, texto de archivo y prediccion.
+- Extension de lineas (flag `--extend-short-lines`) para recuperar texto que queda fuera de una caja corta, devolviendo ambas cajas.
+- Omision de rectangulos rotados o invalidos, informando de su estado.
+- Ejecucion offline en CPU, con variante int8 mas ligera.
+- Busqueda visual de palabras para recuperar terminos que el OCR no detecto (por ejemplo, localizar *Vennip* en el numero del 31 de mayo de 1672, con posicion 5 frente a 141 de la busqueda textual aproximada).
+- Hojas de revision offline para comparar recortes impresos con ambas lecturas de CPU y exportar las lineas revisadas.
 
 ## Casos de uso
 
-- Digitalizacion de prensa historica: procesar las cajas ALTO de un numero completo (por ejemplo, las 152 cajas de la primera pagina del numero del 8 de febrero de 1674 de The National Archives, Kew) y generar un JSONL con una prediccion por linea para volcar a un buscador o a un sistema de catalogo.
-- Transcripcion offline en entornos sin GPU ni red: el lector de CPU funciona con onnxruntime y un paquete de 5,34 MB de ficheros de repositorio, adecuado para investigacion documental en portatiles o puestos de archivo.
-- Recuperacion de palabras que el OCR fallo: usar los scripts de busqueda visual sobre el escaneo y sus cajas ALTO; en el ejemplo V ennip del numero del 31 de mayo de 1672, la busqueda visual situa la linea fuente en el puesto 5 de 319, frente al puesto 141 en busqueda por palabra aproximada sobre el texto OCR.
-- Revision de calidad por muestreo: abrir la hoja de correccion offline y comparar dos lecturas de CPU; en la evaluacion, revisar 957 de 4.757 lineas permitio encontrar 177 de las 610 lineas con al menos 20 % de error de caracter, frente a unas 118 que se esperarian con un muestreo aleatorio.
-- Reconstruccion de lineas mal encuadradas: en un lote de 4.757 lineas de 1675, --extend-short-lines corrigio 143 cajas y redujo el error medio por numero del 10,49 % al 9,24 %, con solo cuatro lineas empeoradas.
-- Busqueda de palabras divididas por salto de linea: localizar conjuntamente el final y el principio de una palabra (ejemplo con och- y tend en lineas sucesivas) para enlazar las dos mitades en un indice.
-- Busqueda de citas concretas: localizar una cita de tres palabras en una linea impresa ejecutando la consulta contra el lector neerlandes general y la adaptacion de Haarlem, con enlace al escaneo, rectangulo de linea y ambas lecturas.
+- Digitalizacion masiva de prensa neerlandesa del siglo XVII: se procesan paginas con sus cajas ALTO para obtener transcripciones buscables de forma local y sin coste de GPU. Es adecuado porque el modelo corre en CPU y maneja lotes de lineas.
+- Creacion de corpus de investigacion en humanidades digitales: la preservacion de ortografia historica y la normalizacion de la s larga y ligaduras permiten construir indices de busqueda fiables sobre el texto original.
+- Revision de cajas ALTO defectuosas: la opcion de extension corrige rectangulos que cortan palabras (el ejemplo de *Armee* en una linea de febrero), reduciendo errores editoriales en cadenas de digitalizacion.
+- Flujos de transcripcion asistida con verificacion humana: las hojas de revision offline comparan el recorte impreso con dos lecturas de CPU; en 957 lineas revisadas de 4.757 se encontraron 177 de las 610 lineas con al menos un 20% de error de caracteres.
+- Recuperacion de terminos perdidos por el OCR: los scripts de busqueda visual localizan palabras concretas en el escaneo y en sus cajas ALTO, utiles para archiveros que buscan nombres propios o toponimos mal transcritos.
+- Automatizacion de pipelines de bibliotecas y archivos: el ejemplo con la primera pagina del numero del 8 de febrero de 1674 produce 152 registros JSONL a partir de imagen JPEG 2000 y ALTO XML, integrable en procesos sin conexion.
+- Evaluacion comparativa de lectores OCR historicos: permite medir en las propias lineas el error frente al lector general de neerlandes o al lector de 1677-1683, que reduce el error medio del 10,49% al 8,52% en las mismas 14 ediciones retenidas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados se refieren al error de caracter por numero en el conjunto de prueba de 4.757 lineas de 14 numeros de 1675 (293.187 caracteres de referencia). No se reportan valores de MMLU, HumanEval, GSM8K ni otros benchmarks generales.
+Datos publicados en la informacion disponible (error medio de caracteres en las 14 ediciones retenidas de 1675, 4.757 lineas):
 
-| Experimento | Metrica | Resultado |
-|---|---|---|
-| Lote completo de 1675, cajas ALTO originales | Error de caracter medio por numero | 10,49 % |
-| Lote completo de 1675, con --extend-short-lines | Error de caracter medio por numero | 9,24 % |
-| Lote completo de 1675, con --extend-short-lines | Lineas con cajas modificadas | 143 de 4.757 (4 lineas con mas errores) |
-| Revision de 957 lineas | Lineas con >= 20 % de error encontradas | 177 de 610 |
+| Metrica / configuracion | Resultado |
+|---|---|
+| Error medio de caracteres (lector Haarlem 1675) | 10,49% |
+| Error medio con extension de cajas cortas (`--extend-short-lines`) | 9,24% |
+| Cajas modificadas por extension en 4.757 lineas | 143 |
+| Lineas con mas errores de caracteres tras extension | 4 |
+| Cajas cortas extendidas en 354 numeros posteriores (124.022 lineas) | Reduccion de ediciones en 275 numeros; aumento en 27 |
+| Lector Haarlem 1677-1683 sobre las mismas 14 ediciones | 8,52% de error medio de caracteres |
+| Revision manual de 957 lineas retenidas | 177 de las 610 lineas con >=20% de error de caracteres detectadas |
+| Busqueda visual de *Vennip* (31-05-1672, 319 lineas) | Posicion 5; busqueda textual aproximada: posicion 141 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que se trata de un modelo OCR. Los timings de CPU se remiten a la documentacion de `evaluation/cpu-int8/README.md`, sin cifras concretas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- CPU suficiente: el modelo esta disenado para inferencia offline en CPU con onnxruntime; no requiere GPU.
-- VRAM estimada: no aplica para la ejecucion CPU; no se proporcionan requisitos de VRAM para despliegue en GPU.
-- GPU recomendadas: no disponible (no se documenta uso de GPU para este modelo).
-- Consumer GPU: el modelo cabe en cualquier equipo, incluso sin GPU, dado su tamano de 1,3 millones de parametros.
-- Opciones de despliegue: onnxruntime (variable cpu-int8 para la version cuantizada int8), scripts read_line.py y read_alto.py sobre ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un OCR de este tipo.
-- Latencia y throughput: se mencionan tiempos de CPU en evaluation/cpu-int8/README.md, pero sus valores no estan disponibles en la informacion proporcionada.
+- Inferencia en CPU: requisito principal del modelo; el lector por defecto se ejecuta con ONNX Runtime sin GPU.
+- Descarga y huella en disco: repositorio completo de aproximadamente 0,1 GB; el lector CPU por defecto y el ejemplo suman 5,34 MB de archivos; existe variante `cpu-int8` de descarga reducida.
+- VRAM estimada: no disponible; no se documenta ejecucion en GPU.
+- GPU recomendadas: no disponible.
+- Compatibilidad con consumer GPU: no aplica segun la documentacion (orientado a CPU).
+- Opciones de despliegue: ONNX Runtime en local con Python; scripts `read_line.py` (lineas recortadas) y `read_alto.py` (paginas con cajas ALTO); hojas de revision y scripts de busqueda visual offline. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en cifras; la model card remite a una evaluacion de tiempos de CPU.
+- Dependencias: `requirements.txt` del repositorio; la entrada JPEG 2000 requiere Pillow con soporte OpenJPEG.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. La comparativa relevante en el propio repositorio se limita al lector general neerlandes y a esta adaptacion de Haarlem, que leen las mismas 4.757 lineas y se evaluan con el mismo criterio de error de caracter por numero; las cifras concretas de cada uno no estan disponibles.
+| Modelo | Parametros | Contexto / entrada | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Haarlem 1675 line OCR | 1.315.513 | Imagen de linea horizontal; cajas ALTO | 10,49% CER en 14 ediciones retenidas de 1675 (9,24% con extension) | CC-BY-SA-4.0 | Hugging Face, ONNX y safetensors, lector CPU |
+| Haarlem 1677-1683 line OCR | No disponible | Imagen de linea horizontal | 8,52% CER en las mismas 14 ediciones de 1675 | No disponible en la informacion | Hugging Face (`foliokestrel/haarlem-1677-1683-line-ocr`) |
+| Lector general de neerlandes (`folio-dutch-newspaper-ocr`) | No disponible | Imagen de linea horizontal | Menos errores en cinco titulos de periodico distintos frente a ambos lectores de Haarlem | No disponible en la informacion | Hugging Face (`foliokestrel/folio-dutch-newspaper-ocr`) |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| foliokestrel/haarlem-1675-line-ocr | 1.315.513 | linea impresa (ventana en caracteres no disponible) | CC BY-SA 4.0 | Hugging Face |
-| foliokestrel/folio-dutch-newspaper-ocr (base) | no disponible | no disponible | no disponible | Hugging Face |
-| Otros OCR de prensa historica | no disponible | no disponible | no disponible | no disponible |
+La comparacion con otros modelos OCR genericos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que, para trabajos que dependan de un nombre, un numero o una cita, la transcripcion debe verificarse contra el escaneo.
-- Error de caracter medio por numero de alrededor del 9,24 % tras la extension de cajas; existe riesgo real de errores de caracter y de palabra, y en la revision manual se encontraron 610 lineas con al menos 20 % de error entre 4.757.
-- La caja ALTO original puede cortar el texto (ejemplo documentado con la palabra *Armee*); hay que usar la opcion de extension o revisar manualmente en esos casos.
-- Sesgo y cobertura limitados al dominio: neerlandes de 1675, una publicacion concreta y tipografia de la epoca; no hay datos sobre su generalizacion a otros periodicos, siglos o idiomas.
-- Riesgo de alucinacion de texto plausible en tipografia degradada o lineas incompletas: la evaluacion indica que la mejor lectura puede fallar aunque el modelo devuelva una transcripcion fluida.
-- Licencia CC BY-SA 4.0: la reatribucion y la puesta a disposicion bajo la misma licencia son condiciones a tener en cuenta en produccion; el repositorio incluye avisos adicionales (NOTICE.md, INITIALIZER-NOTICE.md, DUTCH-INITIALIZER-NOTICE.md) que deben revisarse antes del uso comercial.
-- El repositorio contiene codigo (LICENSE-CODE) con una licencia distinta de la del modelo; conviene separar ambas condiciones.
-- Determinadas funciones requieren dependencias adicionales: la entrada JPEG 2000 necesita Pillow compilado con soporte OpenJPEG.
-- No se documentan limitaciones especificas sobre el numero de lineas por proceso, memoria maxima ni requisitos minimos de CPU.
+- Riesgo de transcripcion incorrecta: el modelo presenta un 10,49% de error medio de caracteres en el conjunto retenido; para nombres, numeros o citas conviene verificar contra el escaneo.
+- La model card recomienda comprobar cualquier dato sensible directamente en la imagen del escaneo.
+- Ambito restringido: especializado en el *Oprechte Haerlemsche courant* de 1675; sobre cinco titulos de otros periodicos, el lector general de neerlandes obtiene menos errores que ambos lectores de Haarlem.
+- La extension de cajas cortas puede introducir errores: en 27 de 354 numeros posteriores aumento el numero de ediciones de caracteres, y en un ejemplo de enero de 1677 la caja ampliada capturo la linea siguiente.
+- Rectangulos rotados o invalidos se omiten; su estado se informa en la salida, pero las lineas correspondientes no se transcriben.
+- Soporte linguo restringido al neerlandes historico; no hay soporte declarado de otros idiomas.
+- Licencia CC-BY-SA-4.0: uso comercial permitido con atribucion y compartir-igual; los derivados deben distribuirse bajo la misma licencia. Existen archivos adicionales `LICENSE-CODE`, `NOTICE.md`, `INITIALIZER-NOTICE.md` y `DUTCH-INITIALIZER-NOTICE.md` que deben revisarse por separado.
+- La model card no detalla sesgos del modelo ni composicion del dataset de entrenamiento mas alla del nombre del dataset.
+- No se documentan requisitos ni rendimiento en GPU; cualquier despliegue distinto de CPU carece de cifras disponibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr
-- Dataset de escaneos y cajas de linea: https://huggingface.co/datasets/foliokestrel/haarlem-1675-newspaper-ocr
-- Modelo base: https://huggingface.co/foliokestrel/folio-dutch-newspaper-ocr
-- Lector compacto ONNX en CPU: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/cpu-int8/README.md
+- Dataset: https://huggingface.co/datasets/foliokestrel/haarlem-1675-newspaper-ocr
+- Lector posterior (1677-1683): https://huggingface.co/foliokestrel/haarlem-1677-1683-line-ocr
+- Comparacion de los tres modelos: https://huggingface.co/foliokestrel/haarlem-1677-1683-line-ocr/blob/main/evaluation/scope/README.md
+- Lector compacto ONNX int8: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/cpu-int8/README.md
 - Evaluacion CPU int8: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/cpu-int8/README.md
 - Evaluacion de anchura de linea: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/line-width/README.md
-- Hoja de correccion offline: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/proofreading/README.md
+- Revision de extensiones en numeros posteriores: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/short-lines-later/README.md
+- Ejemplo de extension peor (enero 1677): https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/resolve/main/evaluation/short-lines-later/worse.html?download=true
+- Hoja de revision (proofreading): https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/proofreading/README.md
 - Busqueda de palabras: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/word-search/README.md
-- Busqueda de palabra completa: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/whole-word/README.md
-- Busqueda de palabras divididas: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/split-word-search/README.md
-- Busqueda de citas: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/quotation-search/README.md
-- Pasajes devueltos en primer lugar: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/evaluation/quotation-search/returned-passages/README.md
-- Resultado de busqueda de octubre de 1675: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/haarlem-1675/index.html#q=versch&month=1675-10&body=1&haarlem=1&line=010927556%2F1%2FP1_TL00140
-- Ejemplo de linea de febrero en el navegador: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/read-line/index.html?reader=haarlem&example=1675
-- Busqueda de V ennip en el numero de 1672: https://foliokestrel-folio-find.static.hf.space/word-search/haarlem-1672/index.html?q=Vennip
+- Hoja de revision de *Vennip*: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/resolve/main/evaluation/word-search/vennip-review.html?download=true
+- Busqueda interactiva de *Vennip*: https://foliokestrel-folio-find.static.hf.space/word-search/haarlem-1672/index.html?q=Vennip
+- Resultado de octubre de 1675 para *versch*: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/haarlem-1675/index.html#q=versch&month=1675-10&body=1&haarlem=1&line=010927556%2F1%2FP1_TL00140
+- Demostracion de linea de febrero: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/read-line/index.html?reader=haarlem&example=1675
+- Registro de ejemplo: https://huggingface.co/foliokestrel/haarlem-1675-line-ocr/blob/main/example.json
+- Resolver de la Biblioteca Nacional de los Paises Bajos (ejemplo de imagen y ALTO): https://resolver.kb.nl/resolve?urn=ddd:010927313:mpeg21:p001:image y https://resolver.kb.nl/resolve?urn=ddd:010927313:mpeg21:p001:alto

@@ -2,121 +2,128 @@
 
 ## Resumen
 
-Strelka-V3 es un adaptador LoRA INT8 de decisión y grounding desarrollado por wolframko sobre el modelo base meta-models/Muse-Glimmer-1.5-30B. Se presenta como un modelo "system-one" de prefill causal único: resuelve tareas estructuradas de decisión (`noul`, `choice`, `ranking`, `score`), grounding espacial 2D con puntero de 128 bins y abstención negativa, y turn-taking full-duplex bilingüe en una sola pasada de prefill con `output_tokens = 0`.
+Strelka-V3 es un adaptador unificado de tipo system-one desarrollado por wolframko sobre el modelo base meta-models/Muse-Glimmer-1.5-30B. Su proposito es resolver en un unico prefill causal (sin generar tokens de salida) tareas estructuradas de decision: clasificacion (`noul`, `choice`), rankings, puntuaciones, grounding espacial 2D con puntero de caja en rejilla de 128 bins con opcion de abstencion negativa, y gestion de turnos full-duplex bilingue (ingles y ruso). El adaptador se presenta como sustituto de los anteriores Strelka-V2 y Strelka-V2-Box-60M en una sola ranura.
 
-El adaptador se entrenó directamente sobre los pesos dequantizados exactos de la variante cuantizada IQ2_XS de Muse-Glimmer-1.5-30B, con invarianza frente a la dirección de rechazo (`cvec`) y soporte de visión mediante el proyector mmproj INT4. Sustituye a Strelka-V2 y Strelka-V2-Box-60M en un único slot de 286,3 MiB, lo que permite ejecutar decisión, grounding y visión sobre una sola RTX 3090 con el runtime `glimmer-v4`.
+Tecnicamente se compone de LoRA INT8 por canal en las 52 capas del backbone (416 sitios, con rangos `r_attn=48` y `r_mlp=32`), 209 deltas FP32 de RMSNorm 1D, y una cabeza unificada que incluye un puntero espacial 2D con atencion sobre parches y un cabezal `present` para abstencion. Todo ello entrenado sobre pesos cuantizados GGUF IQ2_XS exactos de Muse-Glimmer-1.5-30B, con destilacion desde Cloudflare/clef-2. El peso total del adaptador en formato `.sv3` es de 378,15 MiB y el repositorio ocupa 27,1 GB.
 
-Su relevancia actual reside en que demuestra que un adaptador de bajo rango y bajo coste de memoria puede cubrir tareas de computer-use, seguridad A2UI y NLU multilingüe sin añadir latencia al chat normal cuando está desactivado, con paridad verificada entre la inferencia PyTorch exacta y la inferencia CUDA nativa.
+Su relevancia para desarrolladores radica en que demuestra un patron de decision de baja latencia (un solo prefill, 0 tokens generados) acoplado a un LLM cuantizado de 30B, con coste nulo en modo desactivado, lo que habilita agentes de computer-use y control de interfaces con latencias compatibles con aplicaciones interactivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA INT8 por canal sobre transformer Muse-Glimmer-1.5-30B (52 capas, 8 sitios por capa, r=16, 416 sitios) |
-| Parametros totales | No disponible (el adaptador ocupa 286,3 MiB en INT8; el modelo base es de 30B) |
+| Arquitectura | Adaptador LoRA INT8 sobre transformer Muse-Glimmer-1.5-30B (52 capas, atencion con ventana deslizante en capas locales y NoPE en globales) mas cabeza unificada de decision y puntero espacial 2D |
+| Parametros totales | Modelo base: 30B (denominacion Muse-Glimmer-1.5-30B). Adaptador: 378,15 MiB en INT8 (416 sitios LoRA + cabeza + puntero 2D) mas 209 deltas RMSNorm FP32 (5,31 MiB) |
 | Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 por canal (adaptador); modelo base en IQ2_XS (GSQ-RCO); proyector de visión INT4 |
-| Idiomas soportados | Ingles y ruso (turn-taking full-duplex EN+RU); resto no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.sv3` (binario INT8 alineado a 64 bytes para C++/CUDA), `.pt` (bundle PyTorch INT8), GGUF para el modelo base |
+| Tipos de cuantizacion | Backbone en GGUF GSQ-RCO-IQ2_XS (2,35 bits); adaptador en INT8 por canal (`.sv3`, `.pt`) y GGUF; vision en `mmproj-...-INT4.gguf` |
+| Idiomas soportados | Ingles y ruso (full-duplex bilingue); no se enumeran otros |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.sv3` (binario plano INT8 alineado a 64 bytes para C++/CUDA `glimmer-v4`), `.pt` (bundle PyTorch INT8 por canal), GGUF (backbone base y proyector de vision) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA causal INT8 sobre 52 capas y 8 sitios por capa (`q_proj`, `k_proj`, `v_proj`, `gate_proj`, `o_proj`, `mlp.gate_proj`, `mlp.up_proj`, `mlp.down_proj`) con rango 16, sumando 416 sitios. El entrenamiento se realizó sobre los pesos dequantizados bit-exactos de la variante GSQ-RCO-IQ2_XS, con `cvec` muestreado aleatoriamente entre 1.0 y 0.0 para que el modo de producción (`cvec=1.0`) y el modo estándar (`cvec=0.0`) se comporten de forma equivalente. La permutación de filas NORM-RoPE de GGUF queda incorporada en el fichero `.sv3` para las capas SWA, mientras que las capas globales conservan NoPE.
+Strelka-V3 es un adaptador superpuesto a un backbone cuantizado: se entrena sobre los pesos de `ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf` de forma bit-exacta tras de-cuantizacion, con el vector de cuantizacion (`cvec`) muestreado aleatoriamente entre 1,0 y 0,0 para robustecer frente a la variabilidad de la cuantizacion. Se anaden 209 deltas entrenables de RMSNorm 1D en FP32 (5,31 MiB) para corregir la deriva de escala de activacion de 2,35 bits en las 52 capas, y la permutacion de filas NORM-RoPE del GGUF queda absorbida en el `.sv3` para capas SWA, preservando NoPE en las capas globales.
 
-La fusión de taps multi-capa reutiliza los slots DFlash-2 existentes de `glimmer-v4` en las capas L26, L38 y L50 más `final_norm`, con puertas residuales por canal aprendidas. La cabeza de decisión lee el estado oculto fusionado completo de 6.656 dimensiones (`0.5 * (mean + last_token)`) junto a una JointSchemaHead de 6 capas, evitando el cuello de botella 6656 → 1024. Para el grounding espacial se inyecta un patch PE de Fourier 2D de 32 dimensiones con coordenadas `(x, y)` y se aplica atención de parches 2D diferenciable con puntero de borde gaussiano, refinamiento residual de 128 bins y una cabeza de abstención `present`. La calibración se hizo únicamente sobre splits de validación con cinco temperaturas por tipo (`noul`, `choice`, `score`, `box_edge`, `box_present`) y model soup.
+La parte LoRA cubre los 8 sitios por capa (`q_proj`, `k_proj`, `v_proj`, `gate_proj`, `o_proj`, `mlp.gate_proj`, `mlp.up_proj`, `mlp.down_proj`) con rangos 48 y 32, sumando 416 sitios en INT8. La fusion de taps multi-capa usa las capas `[L26, L38, L50]` mas `final_norm`, reutilizando las ranuras DFlash-2 de `glimmer-v4` con puertas residuales por canal aprendidas, por lo que el adaptador consume 0,000 ms cuando esta desactivado. La cabeza de decision integra un `JointSchemaHead` de 6 capas, un puntero bilineal directo de 6656 a 512 dimensiones y un puntero espacial con PE de parches 2D (32 dimensiones, multifrecuencia) y atencion sobre rejilla 2D con refinamiento residual de 128 bins y cabezal `present` de abstencion.
+
+El entrenamiento usa destilacion de conocimiento de un profesor de arquitectura distinta (`Cloudflare/clef-2`) con temperatura 2,0 y normalizacion de gradientes por modalidad con presupuesto `55/25/20` para texto, multimodal y espacial, sobre el corpus `wolframko/Strelka-V3-Corpus v3.3` sin fugas, con mas de 130.000 filas de texto y multimodal. Se aplica model soup y cinco temperaturas de calibracion (`noul`, `choice`, `score`, `box_edge`, `box_present`) ajustadas solo en validacion. Se menciona una direccion de rechazo (`refusal-direction` GGUF) como vector de invarianza `cvec`.
 
 ## Capacidades
 
-- Decisión estructurada en cuatro esquemas: `noul`, `choice`, `ranking` y `score`.
-- Grounding espacial 2D con puntero de 128 bins y refinamiento de borde, más abstención negativa cuando el objetivo no está presente.
-- Turn-taking full-duplex bilingüe inglés-ruso en una sola pasada de prefill.
-- Computer-use y grounding de interfaz gráfica (navegador, VS Code, Thunderbird, VLC).
-- Razonamiento tipo system-one con `output_tokens = 0`, sin generación autoregresiva.
-- Soporte de visión a través del proyector mmproj INT4 del modelo base (gráficos, dashboards, facturas).
-- Invarianza frente a la dirección de rechazo (`cvec`) y paridad entre modo estándar y modo de producción.
-- Empaquetado multi-Q en un único prefill (4,0 Q por prefill) con aceleración de 2,06×.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Decision estructurada en un solo prefill causal (`output_tokens = 0`): clasificacion de etiqueta unica (`noul`), eleccion entre opciones (`choice`), ranking y puntuacion (`score`).
+- Grounding espacial 2D: puntero de caja con rejilla de 128 bins, refinamiento residual y atencion sobre parches 2D mediante gaussianas diferenciables.
+- Abstencion negativa: cabezal `present` que decide si el objetivo localizado existe, con AUROC de 0,9867 a 0,9889 y bloqueo de negativos del 76,67% a 83,33% al umbral 0,5.
+- Control de turnos full-duplex bilingue ingles-ruso incluido en el mismo prefill.
+- Capacidades de razonamiento y conocimiento evaluadas en MMLU-Pro, BoolQ, HellaSwag, BANKING77 y un conjunto `ru_enterprise` de ruso empresarial.
+- Computer use y agentes de interfaz: clasificacion de acciones sobre VS Code, Thunderbird y VLC, y tareas de navegador y triaje.
+- Vision multimodal heredada del proyector INT4 de Muse-Glimmer (graficos, paneles, facturas).
+- Multi-q empaquetado en un solo prefill: 4,0 consultas por prefill con 2,19x de aceleracion (442,4 ms a 202,2 ms).
+- Modo estandar con `cvec=0.0` como alternativa de paridad.
 
 ## Casos de uso
 
-- Automatización de interfaces gráficas: el modelo devuelve coordenadas de clic con IoU@50 del 94,80% en COCO val + Enterprise UI y 35,00% en ScreenSpot v2, lo que permite integrarlo en agentes de computer-use que localizan controles en capturas de pantalla.
-- Triage y navegación web: en `eval_cu_octopus` (navegador + triage) alcanza un 100,00% de precisión macro, adecuado para flujos de atención donde hay que decidir entre acciones sin generar texto.
-- Moderación y seguridad de asistentes A2UI: con un 86,94% de precisión macro en `eval_a2ui_safety`, sirve como filtro de decisión previo a la respuesta del modelo generativo.
-- Clasificación de intenciones en atención al cliente: BANKING77 con 95,00% de precisión y HellaSwag con 96,67% permiten enrutar consultas entrantes a departamentos o herramientas concretas.
-- NLU empresarial en ruso: `eval_t1_ru` con 77,20% de precisión macro y `ru_enterprise` con 87,50% habilitan pipelines de comprensión en ruso dentro de sistemas de back-office.
-- Turn-taking en voz full-duplex: `eval_duplex` con 100,00% de precisión macro y Brier de 0,0019 permite decidir cuándo ceder el turno en conversaciones EN+RU sin generación adicional.
-- Verificación de documentos visuales: `eval_vision` con 100,00% en gráficos, dashboards y facturas sirve para extraer decisiones estructuradas sobre imágenes sin pasar por un pipeline OCR completo.
-- Abstención en grounding: AUROC de 0,9600 y bloqueo de negativos del 90,00% a umbral 0,5 permiten descartar clics cuando el objetivo no existe en la pantalla.
+- Agentes de computer-use sobre escritorio: el modelo puede emitir en un solo prefill la accion y las coordenadas de caja sobre la interfaz, con latencia de prefill unico, lo que lo hace apto para controlar VS Code, navegador o reproductores en tiempo real sin generar texto libre.
+- Automatizacion de navegador con grounding: combinando la rejilla 128 bins y el cabezal `present`, un pipeline puede localizar elementos clicables y abstenerse cuando el objetivo no esta en pantalla (100% macro en `eval_cu_octopus`), reduciendo clics erroneos.
+- Clasificacion de intenciones en atencion al cliente: con 98,33% en BANKING77 y abstencion calibrada (ECE 0,0257 en vivo), es util para enrutar tickets de banca y soporte en un solo paso.
+- Filtrado de seguridad y moderacion en asistentes de interfaz: `eval_a2ui_safety` alcanza 88,43% de macro accuracy, adecuado como capa de decision previa a la ejecucion de acciones sobre la UI.
+- Control de turnos en asistentes de voz full-duplex: la evaluacion `eval_duplex` da 100% de macro accuracy y Brier 0,0224-0,0230 en ingles y ruso, por lo que puede decidir si el usuario ha terminado de hablar antes de responder.
+- Triaje de documentos empresariales con vision: el pipeline con `mmproj` INT4 obtiene 100% en facturas y paneles en `eval_vision`, util para extraer y clasificar campos en procesos contables.
+- Razonamiento en ruso empresarial: `eval_t1_ru` mejora respecto a Strelka-V2 (76,4% frente a 71,2%), lo que lo hace candidato para clasificacion en ruso sin cambiar de modelo base.
+- Despliegue en GPU unica de consumo: con 378,15 MiB de adaptador INT8 y backbone IQ2_XS, toda la pila cabe en una RTX 3090 junto con `glimmer-v4`, lo que permite cargar un 30B cuantizado mas el adaptador en 24 GB.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en `wolframko/Strelka-V3-Corpus` (evaluaciones held-out sin fuga):
+Resultados evaluados en los conjuntos held-out publicados en `wolframko/Strelka-V3-Corpus`:
 
 | Benchmark | Metrica | Strelka-V2 (Qwen4-35B) | Strelka-V3 INT8 (IQ2_XS, cvec=1.0) | Strelka-V3 Live CUDA (`glimmer-v4`) |
 |---|---|---:|---:|---:|
-| `eval_600` (macro 5 tareas) | Acc / Brier / ECE | 92,00% / 0,0582 / 0,0313 | 87,17% / 0,1757 / 0,0153 | 87,17% / 0,1772 / 0,0230 |
-| ↳ MMLU-Pro | Acc | 78,33% | 66,67% | 65,83% |
-| ↳ BoolQ | Acc | 90,00% | 90,00% | 89,17% |
-| ↳ BANKING77 | Acc | 98,33% | 95,00% | 96,67% |
-| ↳ HellaSwag | Acc | 99,17% | 96,67% | 95,83% |
-| ↳ `ru_enterprise` | Acc | 94,17% | 87,50% | 88,33% |
-| `eval_t1_ru` (NLU ruso) | Macro Acc | 71,20% (live 73,00%) | 77,20% | 77,20% |
-| `eval_a2ui_safety` | Macro Acc | 96,11% (live 95,56%) | 86,94% | 86,94% |
-| `eval_atspi_unseen` (VS Code/TB/VLC) | Macro Acc | 64,58% | 65,42% | 65,42% |
-| `eval_cu_octopus` (navegador + triage) | Macro Acc | 97,22% | 100,00% | 100,00% |
-| `eval_jev_vis` (CV-Bench + BLINK) | Macro Acc | 91,88% | 85,00% | 86,25% |
-| `eval_vision` (gráficos/dashboards/facturas) | Macro Acc | 100,00% | 100,00% | 100,00% |
-| `eval_box` (COCO val + Enterprise UI) | Click / IoU@50 | — / 94,00% (Box-60M) | 97,60% / 94,80% | 97,60% / 94,00% |
-| `eval_screenspot_v2` (GUI real) | Click / IoU@50 | 95,62% / — (Box-60M) | 95,00% / 35,00% | 96,88% / 35,00% |
-| `eval_cu_neg_box` (abstención) | AUROC / Neg Block@0.5 | 0,9622 / — (Box-60M) | 0,9600 / 90,00% | 0,9644 / 80,00% |
-| `eval_duplex` (turn-taking EN+RU) | Macro Acc / Brier | — (nuevo en V3) | 100,00% / 0,0019 | 100,00% / 0,0021 |
-| Invarianza a permutación (`eval_600`) | Flip Rate ↓ | 5,50% | 6,67% | — |
+| `eval_600` (5 tareas) | Macro acc / Brier / ECE | 92,00% / 0,0582 / 0,0313 | 87,50% / 0,1808 / 0,0368 | 88,00% / 0,1801 / 0,0257 |
+| ↳ MMLU-Pro | Acc | 78,33% | 66,67% | 68,33% |
+| ↳ BoolQ | Acc | 90,00% | 89,17% | 90,83% |
+| ↳ BANKING77 | Acc | 98,33% | 98,33% | 97,50% |
+| ↳ HellaSwag | Acc | 99,17% | 96,67% | 96,67% |
+| ↳ `ru_enterprise` | Acc | 94,17% | 86,67% | 86,67% |
+| `eval_t1_ru` | Macro acc | 71,20% (vivo 73,00%) | 76,40% | 76,20% |
+| `eval_a2ui_safety` | Macro acc | 96,11% (vivo 95,56%) | 88,43% | 88,43% |
+| `eval_atspi_unseen` | Macro acc | 64,58% | 65,42% | 64,17% |
+| `eval_cu_octopus` | Macro acc | 97,22% | 100,00% | 100,00% |
+| `eval_jev_vis` | Macro acc | 91,88% | 89,38% | 88,75% |
+| `eval_vision` | Macro acc | 100,00% | 100,00% | 100,00% |
+| `eval_box` | Click / IoU@50 | — / 94,00% (Box-60M) | 97,20% / 92,80% | 96,40% / 92,80% |
+| `eval_screenspot_v2` | Click / IoU@50 | 95,62% / — (Box-60M) | 93,12% / 53,12% | 95,62% / 53,75% |
+| `eval_cu_neg_box` | AUROC / Neg Block@0,5 | 0,9622 / — (Box-60M) | 0,9867 / 76,67% | 0,9889 / 83,33% |
+| `eval_duplex` (EN+RU) | Macro acc / Brier | — | 100,00% / 0,0224 | 100,00% / 0,0230 |
+| Invarianza a permutaciones (`eval_600`) | Flip rate | 5,50% | 5,67% | — |
 
 Datos adicionales de paridad y rendimiento:
 
-- Paridad PyTorch exacto-IQ2_XS frente a CUDA en vivo: `argmax_match=95,0%`, `mean_dlogit=0,0909`, `max_dlogit=0,81497`, `box_mean_dcoord=0,02365`.
-- Determinismo: `max_diff=0,000000` entre llamadas repetidas en vivo y paridad exacta con `sv3_off`.
-- Multi-Q empaquetado (`ru_enterprise`, 4,0 Q/prefill): 2,06× de aceleración (416,9 ms → 202,0 ms) manteniendo 88,33% de precisión.
-- Modo estándar `cvec=0.0`: `eval_600=86,83%`, `eval_t1_ru=77,40%`, `eval_a2ui_safety=86,94%`.
+| Metrica | Valor |
+|---|---|
+| Determinismo (`max_diff` en llamadas repetidas) | 0,000000 (modo `sv3_off` con paridad de coste cero) |
+| Paridad PyTorch IQ2_XS exacto vs CUDA | `argmax_match` 100,0%, `mean_dlogit` 0,0599, `max_dlogit` 0,38494, `box_mean_dcoord` 0,01834 |
+| Prefill multi-q empaquetado (`ru_enterprise`, 4,0 Q/prefill) | 442,4 ms a 202,2 ms (2,19x), accuracy 86,67% a 90,83% |
+| Paridad modo estandar (`cvec=0.0`) | `eval_600` 88,67%, `eval_t1_ru` 76,00%, `eval_a2ui_safety` 88,43% |
 
 ## Requisitos de hardware
 
-- El adaptador `.sv3` ocupa 286,28 MiB en INT8, lo que se suma a la memoria del modelo base Muse-Glimmer-1.5-30B en IQ2_XS y al proyector de visión INT4.
-- El autor reporta ejecución en una única RTX 3090 (24 GB) con el runtime `glimmer-v4`; no se detalla la VRAM total del stack completo.
-- No se especifican requisitos para GPUs de datacenter (A100, H100) ni para GPUs consumer distintas de la RTX 3090.
-- Opciones de despliegue documentadas: runtime nativo C++/CUDA `glimmer-v4` (con integración `strelka_v3.hpp`, `strelka_v3.cu`, `strelka_v3_cli.cu` y servidor HTTP `systemone_v3_http.py`), y harness PyTorch (`strelka_v3_model.py`, `glimmer_iq2_loader.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 416,9 ms → 202,0 ms por prefill empaquetado de 4,0 Q en `ru_enterprise`, equivalente a 2,06× de aceleración. No se publican más cifras de latencia.
+- VRAM del adaptador: 378,15 MiB en INT8 (`.sv3`) mas 5,31 MiB de deltas RMSNorm FP32.
+- Backbone: Muse-Glimmer-1.5-30B cuantizado a IQ2_XS (2,35 bits), con proyector de vision INT4 para uso multimodal; el repo completo ocupa 27,1 GB.
+- GPU de referencia declarada: una RTX 3090 (24 GB) ejecutando `glimmer-v4` con el adaptador cargado.
+- Otros aceleradores: no se aportan mediciones para A100, H100 o RTX 4090.
+- Encaje en GPU de consumo: si, segun el autor, en una unica RTX 3090; no hay datos para otras consumer.
+- Despliegue: runtime nativo C++/CUDA `glimmer-v4` mediante `.sv3`; alternativa PyTorch con `strelka_v3_model.py` y `strelka_v3_int8.pt`; backbone en GGUF.
+- Latencia: prefill empaquetado de 4,0 consultas en 202,2 ms; coste nulo (0,000 ms) del adaptador en modo desactivado.
+- Throughput: no disponible salvo la aceleracion relativa de 2,19x en el modo empaquetado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento comparado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Strelka-V3 | Adaptador INT8 de 286,3 MiB sobre base 30B | No disponible | `eval_600` 87,17%; `eval_box` IoU@50 94,80%; `eval_duplex` 100,00% | Apache 2.0 | Hugging Face (wolframko/Strelka-V3) |
-| Strelka-V2 | Adaptador de 210,8 MiB sobre Qwen4-35B-A3B | No disponible | `eval_600` 92,00%; `eval_box` IoU@50 94,00% (con Box-60M); `eval_duplex` no existía | No disponible | Referenciado en la model card |
-| Strelka-V2-Box-60M | Adaptador de 65,0 MiB | No disponible | `eval_box` IoU@50 94,00%; `eval_screenspot_v2` Click 95,62% | No disponible | Referenciado en la model card |
-| Clef-2 | No disponible | No disponible | Aparece en el título de la comparativa de benchmarks sin cifras propias | No disponible | No disponible |
-
-Strelka-V3 reduce el footprint combinado de V2 + Box-60M (275,8 MiB) a 286,3 MiB en un único slot, añade turn-taking full-duplex y mejora `eval_cu_octopus` (100,00% frente a 97,22%) y `eval_t1_ru` (77,20% frente a 71,20%), a costa de bajar en `eval_600` (87,17% frente a 92,00%) y `eval_a2ui_safety` (86,94% frente a 96,11%).
+| Strelka-V3 (INT8, IQ2_XS) | Backbone 30B; adaptador 378,15 MiB | No disponible | `eval_600` 87,50-88,00%; `eval_cu_octopus` 100%; `eval_duplex` 100% | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
+| Strelka-V2 (Qwen4-35B) | Backbone 35B; adaptador 210,8 MiB | No disponible | `eval_600` 92,00%; MMLU-Pro 78,33%; `eval_t1_ru` 71,20% | No disponible | Desplazado por V3 segun el autor |
+| Strelka-V2-Box-60M | 60M | No disponible | `eval_box` IoU@50 94,00%; `eval_screenspot_v2` click 95,62% | No disponible | Desplazado por V3 segun el autor |
+| Cloudflare/clef-2 | No disponible | No disponible | No disponible (se usa como profesor en la destilacion) | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es un adaptador de decisión con `output_tokens = 0`: no genera texto libre ni mantiene conversaciones multi-turno por sí mismo; requiere el modelo base Muse-Glimmer-1.5-30B.
-- La precisión en `eval_600` cae respecto a Strelka-V2 (87,17% frente a 92,00%) y el Brier empeora (0,1757 frente a 0,0582), aunque el ECE mejora (0,0153 frente a 0,0313).
-- En `eval_screenspot_v2` el IoU@50 es de solo 35,00%, muy inferior al 94,80% de `eval_box`, lo que indica que el grounding preciso en GUIs reales es frágil.
-- La tasa de flip por permutación en `eval_600` es del 6,67%, superior al 5,50% de V2, por lo que la invarianza a permutación no es perfecta.
-- El soporte multilingüe documentado se limita a inglés y ruso; no hay datos de otros idiomas.
-- El modelo base se distribuye en IQ2_XS, una cuantización de muy baja precisión, y el adaptador está entrenado específicamente sobre esos pesos dequantizados; cambiar de cuantización del base puede degradar el comportamiento.
-- No se documentan sesgos conocidos ni evaluación de alucinación en texto libre, ya que el modelo no genera texto.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los artefactos auxiliares (proyector de visión, dirección de rechazo) tienen licencias propias no detalladas en la información disponible.
-- El repositorio registra 0 descargas y 0 likes, y el pipeline no está declarado, por lo que el soporte de la comunidad y la integración estándar de Hugging Face son limitados.
+- El modelo sacrifica rendimiento general frente a Strelka-V2 en `eval_600` (88,00% frente a 92,00%) y especialmente en MMLU-Pro (68,33% frente a 78,33%): es un adaptador orientado a decision estructurada, no a razonamiento libre.
+- El Brier en `eval_600` empeora (0,1801 frente a 0,0582), lo que indica menor calidad de probabilidades en tareas de cinco tipos aunque la exactitud sea cercana.
+- El IoU@50 en `eval_screenspot_v2` es de 53,12-53,75%, sensiblemente inferior al click accuracy del 93,12-95,62%: las cajas localizan el centro pero no delimitan con precision.
+- El bloqueo de negativos al umbral 0,5 es del 76,67-83,33%, por lo que parte de las llamadas sin objetivo pasarian el filtro.
+- La cuantizacion de 2,35 bits del backbone introduce deriva de activacion que los 209 deltas RMSNorm solo mitigan parcialmente.
+- La evaluacion se apoya en conjuntos propios del autor y en a lo sumo 600 muestras por suite, lo que limita el intervalo de confianza de las cifras.
+- Soporte de idiomas documentado unicamente para ingles y ruso; no hay indicacion de castellano ni de otros idiomas.
+- No se especifica la longitud de contexto del backbone, lo que impide planificar escenarios de contexto largo.
+- Repositorio sin descargas ni likes y con dependencia de un runtime propietario (`glimmer-v4`): la portabilidad fuera de ese stack es limitada.
+- Licencia Apache-2.0 permite uso comercial, pero la licencia del backbone no se detalla en la informacion aportada y debe verificarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wolframko/Strelka-V3
-- Dataset de entrenamiento y evaluaciones: https://huggingface.co/datasets/wolframko/Strelka-V3-Corpus
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card, sin URL directa en la información disponible)
-- Variante cuantizada del base: ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf (referenciada, sin URL directa)
-- Dirección de rechazo: alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction.gguf (referenciada, sin URL directa)
-- Proyector de visión: mmproj-Muse-Glimmer-1.5-30B-INT4.gguf (referenciado, sin URL directa)
+- Dataset del entrenamiento: https://huggingface.co/datasets/wolframko/Strelka-V3-Corpus
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B
+- Backbone cuantizado de referencia: ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf
+- Vector de rechazo: alesha-pro/Muse-Glimmer-1.5-30B-refusal-direction.gguf
+- Proyector de vision: mmproj-Muse-Glimmer-1.5-30B-INT4.gguf
+- Profesor de destilacion: Cloudflare/clef-2

@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Krea-2 Dynamic Quant es un conjunto de cuantizaciones de precisión mixta para los checkpoints Krea-2 Turbo y Krea-2 Raw (base), modelos de generación de texto a imagen de 12.200 millones de parámetros y 24,48 GiB en BF16. Lo desarrolla el usuario NekoPatsu como proyecto independiente, no como versión oficial de Krea, y se distribuye en formato safetensors para su uso directo en ComfyUI y Forge-Neo mediante el backend `comfy-kitchen`.
+Krea-2 Dynamic Quant es un conjunto de cuantizaciones mixtas de precisión para los checkpoints Krea-2 Turbo (destilado a 8 pasos) y Krea-2 Raw (base), modelos de generación de imagen texto-a-imagen de 12,2 mil millones de parámetros y 24,48 GiB en BF16 nativo. Lo publica el usuario NekoPatsu en Hugging Face como derivado cuantizado de krea/Krea-2-Raw y Comfy-Org/Krea-2, con el objetivo de ejecutar el modelo completo sin descarga de capas a memoria (zero-offload) en GPU de 12 GB de VRAM.
 
-El problema que resuelve es la imposibilidad de ejecutar el modelo nativo en GPUs de consumo de 12 GB: los pesos BF16 no caben y obligan a descarga parcial de capas (offloading) con penalización severa de latencia. Las variantes `int-compact` (7,50 GiB) y `int-compact_plus` (8,90 GiB) reducen el peso al 30,6 % y al 36,4 % del BF16 respectivamente, manteniendo activaciones INT8 completas (A8) y sin ninguna capa W3 ni W4A4.
+La propuesta técnica evita dos degradaciones habituales en cuantización de difusión: no usa capas W3 ni activaciones A4 con recorte destructivo, y mantiene todas las activaciones en INT8 (A8) en las 224 capas lineales de los bloques DiT. La asignación de precisión por capa se decide con una medida de sensibilidad extremo a extremo sobre la salida Δv y Δv_cfg, no con heurísticas locales.
 
-Su relevancia radica en el método de calibración: rotación Hadamard ConvRot-256, GPTQ calibrado en BF16 y asignación de precisión por sensibilidad de salida (`Δv` / `Δv_cfg`) sobre los 224 lineales de los bloques DiT. Según los datos del autor, `int-compact_plus` alcanza 24,00 dB de PSNR frente al BF16 en Turbo (20,33 dB con `int-compact`) y 26,02 dB en Raw, superando a las alternativas SVDQuant W4A4 de tamaño similar.
+Es relevante ahora porque el repositorio ofrece variantes listas para ComfyUI (comfy-kitchen) y para Forge-Neo mediante ExLlamaV3/EXL3 Trellis, con cifras de PSNR frente al BF16 nativo y tiempos de inferencia medidos en una RTX 4070, lo que permite evaluar el compromiso entre tamaño, fidelidad y velocidad antes de desplegar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) con atención GQA 4:1 y bloques MLP; detalles internos no disponibles |
-| Parámetros totales | 12.200 millones (12,2B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de texto a imagen) |
-| Tipos de cuantización | INT8 (W8A8), W6A8(g=64), W5A8(g=64), W4A8(g=32), GPTQ; sin capas W3 ni W4A4 |
-| Idiomas soportados | No disponible (prompts de texto; evaluado con 16 prompts en inglés) |
-| Licencia | other (heredada de los checkpoints base; términos concretos no disponibles) |
-| Formato de pesos | safetensors (`comfy-kitchen` A8) |
+| Arquitectura | DiT (diffusion transformer) de Krea-2 con atención GQA 4:1; cuantización mixta GPTQ con rotación Hadamard ConvRot-256 |
+| Parametros totales | 12,2 mil millones (modelo base) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta W8A8, W6A8(g=64), W5A8(g=64), W4A8(g=32) con activaciones A8; variantes EXL3 Trellis (mul1) con asignación MCKP |
+| Idiomas soportados | no disponible (modelo texto-a-imagen; los prompts de evaluación son en inglés) |
+| Licencia | other |
+| Formato de pesos | safetensors (comfy-kitchen); checkpoints EXL3 para ExLlamaV3 |
 
 ## Arquitectura y entrenamiento
 
-La cuantización se aplica sobre la arquitectura DiT de Krea-2, con 224 capas lineales repartidas en los bloques del transformer de difusión. El autor destaca que se preservan a mayor precisión las capas especialmente sensibles: las proyecciones `wk / wv` con GQA 4:1, `wo` y `mlp.down`. La asignación de bits no es uniforme: en Turbo `int-compact` se combinan 1 capa W8A8, 53 W6A8(g=64), 89 W5A8(g=64) y 81 W4A8(g=32); en `int-compact_plus`, 18 W8A8, 100 W6A8(g=64), 74 W5A8(g=64) y 32 W4A8(g=32). En Raw se sigue la misma filosofía con calibración independiente.
+El modelo base es un diffusion transformer (DiT) de Krea-2 con 12,2 mil millones de parámetros y 224 bloques lineales en el DiT, con atención de tipo GQA en proporción 4:1 en las proyecciones wk/wv. Esta publicación no entrena el modelo desde cero: cuantiza los checkpoints Krea-2 Turbo (destilado a 8 pasos) y Krea-2 Raw por separado. El proceso combina rotación Hadamard ConvRot-256, GPTQ calibrado en BF16 (SafeD008) y una asignación de precisión guiada por la sensibilidad medida de cada capa sobre las salidas Δv y Δv_cfg, con reproducción de cola de 28 bloques. Las capas más sensibles (wk/wv, wo, mlp.down) se preservan en W8A8 o W6A8, y solo las menos sensibles bajan a W4A8 con grupo 32. No se emplean ramas de bajo rango SVDQ ni recorte de activaciones A4.
 
-El pipeline de cuantización consiste en rotación Hadamard ConvRot-256 (reduce valores atípicos antes de cuantizar), GPTQ calibrado con SafeD008 en BF16 y asignación de sensibilidad mediante replay end-to-end de la cola del denoising: `Δv` en Turbo de 8 pasos y `Δv_cfg` con doble rama en Raw (30 pasos, CFG 4.0). No se emplean ramas de baja categoría SVDQ ni recorte destructivo de activaciones A4. No hay datos sobre el entrenamiento original de Krea-2 Turbo (destilado a 8 pasos) o Raw (base sin destilar): número de tokens, composición del dataset o uso de RLHF son no disponibles.
+Las ediciones EXL3 Trellis se construyen con YAQA y asignación de bitrate mixto MCKP, con metadatos incrustados de protección A16. El repositorio incluye además un plugin de carga para Forge-Neo (sd-forge-neo-EXL-Loader) con kernels fusionados en Triton y un cargador de esqueleto `meta` de 0 bytes que evita el consumo de memoria de compromiso de CPU en Windows. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) en resoluciones alrededor de 1024×1024.
-- Dos modos de inferencia: Turbo destilado de 8 pasos con CFG 1.0 y Shift 1.15, y Raw sin destilar de 30 pasos con CFG 4.0.
-- Compatible con ComfyUI y Forge-Neo mediante el plugin/backend `comfy-kitchen`.
-- Acepta prompts complejos y multitema (la evaluación usa conjuntos "Seen" y "Unseen" de 16 prompts en inglés).
-- Inferencia completamente residente en VRAM en GPUs de 12 GB, sin offloading, para la variante `int-compact`.
-- No dispone de tool calling, function calling, capacidades de agente, visión ni audio documentadas.
+- Generación de imagen texto-a-imagen en resolución 1024×1024 con Krea-2 Turbo en 8 pasos (Euler + Simple, CFG 1.0, Shift 1.15).
+- Ejecución completa del modelo en 12 GB de VRAM sin descarga de capas, con picos medidos de 7,53 a 9,20 GiB según la variante.
+- Cuantización mixta con activaciones INT8 en el 100 % de las capas lineales del DiT (sin capas W3 ni W4A4).
+- Compatibilidad con ComfyUI mediante el formato nativo comfy-kitchen y con Forge-Neo mediante el plugin EXL Loader.
+- Variantes diferenciadas por fidelidad: `int-compact` (7,500 GiB) como opción diaria para 12 GB y `int-compact_plus` (8,900 GiB) como opción casi BF16.
+- Ediciones EXL3 Trellis Compact y CompactPlus para Turbo y Raw (6,78 y 8,98 GiB).
+- Evaluación cuantitativa frente al BF16 nativo con PSNR, MAE, similitud coseno latente y mínimo por muestra.
+- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- **Generación diaria en GPU de 12 GB**: usar `krea2_turbo-int-compact.safetensors` con 8 pasos en una RTX 4070 o RTX 3060 de 12 GB; el autor reporta ~7,3-7,7 s por imagen con 8,10 GiB de pico y cero offload, lo que permite iteración interactiva.
-- **Pipelines de producción en ComfyUI**: integrar los checkpoints en un grafo ComfyUI con `Qwen3-VL-4B-Heretic-int-quality` y `qwen_image_vae` para renderizado automatizado de carátulas o ilustraciones a 1024×1024 en servidores de gama media.
-- **Prototipado de máxima fidelidad al BF16 en recursos limitados**: emplear `int-compact_plus` (8,90 GiB, 24,00 dB PSNR en Turbo) cuando la fidelidad al modelo nativo prima sobre el consumo de memoria, por ejemplo en generación de assets finales.
-- **Investigación sobre cuantización de modelos de difusión**: el repositorio expone precisiones mixtas y metodología de calibración reproducible (ConvRot-256, SafeD008 GPTQ, sensibilidad `Δv_cfg`), útil como referencia experimental para quienes estudian cuantización sub-8 bits en DiT.
-- **Generación sin destilar en equipos de 12 GB**: `krea2_raw-int-compact.safetensors` (7,50 GiB) permite ejecutar el modo Raw de 30 pasos con CFG 4.0 completamente en VRAM, algo inviable con el BF16 de 24,48 GiB.
-- **Automatización por lotes en servidores**: desplegar la variante Turbo con `comfy-kitchen` y SDPA para generar lotes de imágenes en colas de trabajo, aprovechando la ventana de ~7 s por imagen reportada en RTX 4070.
-- **Evaluación comparativa de calidad**: los ficheros permiten comparar directamente PSNR, coseno latente y MAE frente a SVDQuant W4A4 con los mismos prompts y pasos, útil para decidir la cuantización en función del presupuesto de VRAM (12 GB frente a 16+ GB).
+- Generación de imágenes en equipos con GPU de 12 GB: usar `krea2_turbo-int-compact.safetensors` (7,500 GiB, pico de 8,10 GiB) permite inferencia completa sin offload a unos 7,3-7,7 s por imagen en RTX 4070, frente a los 13,45 s en streaming del BF16 de 24,48 GiB.
+- Flujos de trabajo en ComfyUI: los checkpoints en safetensors con formato comfy-kitchen se cargan directamente en el nodo de difusión sin plugins adicionales, lo que simplifica pipelines de producción con nodos estándar.
+- Flujos en Forge-Neo: las ediciones EXL3 Compact/CompactPlus con el plugin sd-forge-neo-EXL-Loader permiten cargar el modelo de 12,8B sin compilación C++ y sin hinchazón de memoria de CPU en Windows.
+- Iteración rápida de prompts y semillas: con 8 pasos de muestreo y ~7 s por imagen, es viable generar lotes de variaciones para selección de estilo o composición en sesiones interactivas.
+- Evaluación de calidad frente a BF16: las métricas publicadas (EN-16 PSNR, Unseen-8, MAE, coseno latente) permiten decidir entre `int-compact` (20,33 dB), `int-compact_plus` (24,00 dB) y EXL3 CompactPlus (24,64-25,43 dB en Turbo) según el margen de fidelidad exigido.
+- Despliegue en estaciones de trabajo con RTX 4070 o similar: el modelo cabe completo con margen (pico de 8,10-9,51 GiB) y deja VRAM libre para el codificador de texto (Qwen3-VL-4B cuantizado en el ejemplo de portada) y el VAE.
+- Prototipado de integraciones de generación de imagen en servicios internos: las variantes Raw (base, no destilada) y Turbo permiten comparar fidelidad y latencia antes de fijar una versión para producción.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card y comparan PSNR frente al BF16 nativo a 1024×1024, con 16 prompts en inglés (8 vistos, 8 estrictamente no vistos).
+Resultados publicados por el autor frente al Turbo BF16 nativo (1024×1024, 8 pasos Euler + Simple, CFG 1.0, Shift 1.15, PyTorch SDPA, 16 prompts en inglés: 8 vistos y 8 estrictamente no vistos):
 
-Krea-2 Turbo (8 pasos, CFG 1.0, Shift 1.15, RTX 4070, SDPA):
+| Variante | Tamano | Velocidad 8 pasos (RTX 4070) | VRAM pico | EN-16 PSNR vs BF16 (Unseen-8) | MAE |
+|---|---|---|---|---|---|
+| Turbo BF16 (referencia) | 24,478 GiB | 13,45 s (streaming) | no disponible | infinito | 0,00 |
+| SVDQ-Turbo-r64 (W4A4) | 7,904 GiB | 6,25 s | 7,99 GiB | 16,13 dB (15,34) | 25,13 |
+| SVDQ-Turbo-r256-act (W4A4) | 9,104 GiB | 6,02 s | 9,23 GiB | 16,77 dB (16,58) | 22,45 |
+| krea2_turbo-int-compact | 7,500 GiB | 7,26-7,71 s | 8,10 GiB | 20,33 dB (19,29) | 13,01 |
+| krea2_turbo-int-compact_plus | 8,900 GiB | 7,22 s | 9,28-9,51 GiB | 24,00 dB (22,02) | 8,37 |
 
-| Variante | Tamaño | PSNR EN-16 | Unseen-8 | Cos. latente | MAE | Pico VRAM | Velocidad |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 nativo | 24,478 GiB | referencia | — | 1,0000 | 0,00 | — | 13,45 s (streamed) |
-| SVDQ-Turbo-r64 (W4A4) | 7,904 GiB | 16,13 dB | 15,34 dB | 0,8508 | 25,13 | 7,99 GiB | 6,25 s |
-| SVDQ-Turbo-r256-act (W4A4) | 9,104 GiB | 16,77 dB | 16,58 dB | 0,8685 | 22,45 | 9,23 GiB | 6,02 s |
-| int-compact | 7,500 GiB | 20,33 dB | 19,29 dB | 0,9328 | 13,01 | 8,10 GiB | 7,26-7,71 s |
-| int-compact_plus | 8,900 GiB | 24,00 dB | 22,02 dB | 0,9673 | 8,37 | 9,28-9,51 GiB | 7,22 s |
+Resultados EXL3 Trellis (Turbo y Raw) publicados en la model card:
 
-Krea-2 Raw (30 pasos, CFG 4.0):
+| Variante | Tamano | EN-16 PSNR | Significado |
+|---|---|---|---|
+| krea2_turbo-WQ-EXL-Compact / CompactPlus | 6,78 / 8,98 GiB | 24,64-25,43 dB | Turbo |
+| krea2_raw-WQ-EXL-Compact / CompactPlus | 6,78 / 8,98 GiB | 28,37-28,93 dB | Raw; All-20 = 29,13 dB; Min = 20,70-21,33 dB |
 
-| Variante | Tamaño | PSNR EN-16 | Unseen-8 | Cos. latente | MAE | Pico VRAM | Velocidad |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 nativo | 24,478 GiB | referencia | — | 1,0000 | 0,00 | — | 102,9 s (streamed) |
-| SVDQ-Base-r256-act | 9,104 GiB | ~20,6 dB (inferido: +4,03 dB menos que compact) | — | — | — | — | — |
-| int-compact | 7,499 GiB | 24,62 dB | 23,08 dB | 0,9807 | 8,02 | 8,09 GiB | no disponible |
-| int-compact_plus | 8,899 GiB | 26,02 dB | 24,96 dB | 0,9871 | 6,10 | no disponible | no disponible |
-
-No hay resultados de benchmarks estándar (MMLU, FID, CLIP-score, etc.) en la información disponible.
+El autor indica que la edición Raw EXL3 supera a `int-compact_plus` (8,90 GiB) en 2,35-2,91 dB y a SVDQ-Base-r256 (9,10 GiB) en 8,34 dB. No se han publicado resultados de MMLU, HumanEval ni GSM8K por no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- **VRAM mínima**: ~8,1 GiB de pico para `int-compact` (Turbo y Raw) y ~9,3-9,5 GiB para `int-compact_plus` en Turbo, medidos por el autor con el workspace por defecto `COMFY_KITCHEN_INT4_INT8_WEIGHT_CHUNK_N=4096` (reducible ~100 MB con 1024/2048).
-- **GPU objetivo**: GPUs consumer de 12 GB como la RTX 4070 (usada en todas las mediciones) o RTX 3060 12 GB; cabe con margen en 12 GB sin offloading.
-- **BF16 de referencia**: 24,48 GiB exige GPUs de 24 GB o más (RTX 4090, A100, H100) o descarga por streaming.
-- **Despliegue**: ComfyUI y Forge-Neo mediante `comfy-kitchen`; no se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI (son modelos de difusión, no de lenguaje).
-- **Latencia y throughput**: ~7,2-7,7 s por imagen de 1024×1024 a 8 pasos en RTX 4070 con SDPA (Turbo); 102,9 s por imagen en BG16 Raw con streaming; velocidad de Raw cuantizado no disponible.
+- VRAM estimada: 8,10 GiB pico para `int-compact` (7,500 GiB de pesos), 9,28-9,51 GiB para `int-compact_plus` (8,900 GiB), y 7,53-9,20 GiB para las ediciones EXL3 Compact/CompactPlus (6,78-8,98 GiB). Los picos se midieron con el espacio de trabajo `COMFY_KITCHEN_INT4_INT8_WEIGHT_CHUNK_N=4096` y se pueden reducir unos 100 MB usando 1024 o 2048.
+- GPU recomendadas: RTX 4070 (12 GB) verificada por el autor para Turbo, EXL3 y todas las variantes con carga completa sin offload. No se detallan pruebas en A100, H100 ni otras GPUs de mayor VRAM.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 12 GB o más, incluidas RTX 4070, RTX 3060 de 12 GB (esta última no verificada en la información disponible) y superiores.
+- Opciones de despliegue: ComfyUI con comfy-kitchen para los safetensors; Forge-Neo con el plugin sd-forge-neo-EXL-Loader (kernels Triton, sin compilación C++) para los checkpoints EXL3/ExLlamaV3. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en RTX 4070, 7,26-7,71 s por imagen de 1024×1024 a 8 pasos (int-compact), 7,22 s (int-compact_plus) y 6,02-6,25 s para las variantes SVDQ de referencia. Throughput no disponible como cifra de imágenes por segundo agregada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño | PSNR vs BF16 (Turbo, EN-16) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Krea-2 Dynamic Quant `int-compact` | 12,2B | 7,500 GiB | 20,33 dB | other | Hugging Face (NekoPatsu) |
-| Krea-2 Dynamic Quant `int-compact_plus` | 12,2B | 8,900 GiB | 24,00 dB | other | Hugging Face (NekoPatsu) |
-| SVDQuant W4A4 r64 | 12,2B | 7,904 GiB | 16,13 dB | no disponible | no disponible |
-| SVDQuant W4A4 r256-act | 12,2B | 9,104 GiB | 16,77 dB | no disponible | no disponible |
+| Modelo | Parametros | Formato | Tamano | EN-16 PSNR vs BF16 | VRAM pico | Licencia |
+|---|---|---|---|---|---|---|
+| Krea-2 Turbo BF16 (referencia) | 12,2B | BF16 safetensors | 24,478 GiB | referencia | no disponible | other |
+| SVDQ-Turbo-r64 | 12,2B | W4A4 + rama rango 64 | 7,904 GiB | 16,13 dB | 7,99 GiB | no disponible |
+| SVDQ-Turbo-r256-act | 12,2B | W4A4 + rama rango 256 | 9,104 GiB | 16,77 dB | 9,23 GiB | no disponible |
+| Krea-2 Dynamic Quant int-compact | 12,2B | W8A8/W6A8/W5A8/W4A8 | 7,500 GiB | 20,33 dB | 8,10 GiB | other |
+| Krea-2 Dynamic Quant int-compact_plus | 12,2B | W8A8/W6A8/W5A8/W4A8 | 8,900 GiB | 24,00 dB | 9,28-9,51 GiB | other |
 
-Ninguna de las alternativas SVDQ citadas en la model card tiene detalles de licencia o repositorio en la información proporcionada; sus cifras se toman tal cual las reporta el autor de esta cuantización.
+No se dispone en la información proporcionada de comparativas con otros modelos texto-a-imagen de distinto autor.
 
 ## Limitaciones y advertencias
 
-- Cuantización no oficial: es un trabajo de terceros (NekoPatsu) sobre checkpoints de Krea, sin garantías de mantenimiento; el repositorio tiene 0 descargas y 3 likes en el momento de la consulta.
-- Licencia "other": hereda términos de `krea/Krea-2-Raw` y `Comfy-Org/Krea-2`; no se dan detalles de uso comercial, por lo que deben revisarse los términos de los modelos base antes de producción.
-- Pérdida de calidad medible: `int-compact` pierde ~3,7 dB de PSNR en Turbo y ~1,4 dB en Raw frente al BF16; `int-compact_plus` ~0,5 dB en Turbo y ~0,3 dB en Raw (aproximado por las cifras del autor). Detalles finos y texto en imágenes pueden degradarse más que la métrica media.
-- Los benchmarks son PSNR, coseno latente y MAE frente a BF16, no evaluaciones humanas ni métricas de calidad percibida; el autor indica `all_finite = True` en todas las muestras, pero no se documentan fallos posibles en otros prompts.
-- No se documenta el soporte multilingüe: la evaluación se hizo con prompts en inglés únicamente.
-- Soporte limitado a ComfyUI y Forge-Neo con `comfy-kitchen`; otros runners o formatos (GGUF, diffusers) no están soportados por el autor.
-- Riesgo de alucinación no aplica como modelo de texto a imagen, pero sí hay riesgo de artefactos, anatomía incorrecta o mala fidelidad al prompt, como en cualquier modelo de difusión; no se cuantifica.
-- El modelo no expone etiquetas ni arquitectura interna de maneras completas (contexto, dataset, detalles GQA): no disponible en la información proporcionada.
+- Licencia `other`: no se detallan los términos concretos en la información disponible; es imprescindible revisar los términos de Krea-2 y del repositorio antes de uso comercial.
+- Las cifras de calidad se miden como PSNR, MAE y coseno latente frente al BF16 nativo con 16 prompts en inglés; el comportamiento en otros dominios, idiomas o resoluciones no está verificado.
+- Los picos de VRAM dependen del tamaño del bloque de carga (`COMFY_KITCHEN_INT4_INT8_WEIGHT_CHUNK_N`); con el valor por defecto de 4096 la variante `int-compact_plus` llega a 9,28-9,51 GiB y puede acercarse al límite de 12 GB si se suman codificador de texto y VAE en memoria.
+- Las ediciones EXL3 requieren instalar el plugin externo sd-forge-neo-EXL-Loader; sin él no cargan en Forge-Neo.
+- Los tiempos medidos son de una única GPU (RTX 4070) con PyTorch SDPA; no se garantiza el rendimiento en otras arquitecturas o backends de atención.
+- No hay información sobre sesgos del modelo base, riesgo de alucinación visual, ni limitaciones de idioma en los prompts.
+- El repositorio agrupa varios checkpoints y ocupa 69,0 GB; seleccionar solo la variante necesaria evita descargas innecesarias.
+- La model card está también en chino (README_zh.md); no se detalla si hay más documentación traducida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NekoPatsu/Krea-2-Dynamic-Quant
-- Modelo base Turbo/Quant: https://huggingface.co/Comfy-Org/Krea-2
-- Modelo base Raw: https://huggingface.co/krea/Krea-2-Raw
-- README en chino: https://huggingface.co/NekoPatsu/Krea-2-Dynamic-Quant/blob/main/README_zh.md
+- Repositorio en Hugging Face: https://huggingface.co/NekoPatsu/Krea-2-Dynamic-Quant
+- Plugin EXL Loader para Forge-Neo: https://huggingface.co/NekoPatsu/sd-forge-neo-EXL-Loader
+- Modelo base Krea-2 Raw: https://huggingface.co/krea/Krea-2-Raw
+- Modelo base Krea-2 (Comfy-Org): https://huggingface.co/Comfy-Org/Krea-2
+- Versión en chino de la model card: ./README_zh.md (dentro del repositorio)

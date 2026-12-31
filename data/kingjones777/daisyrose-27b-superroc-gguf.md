@@ -2,109 +2,111 @@
 
 ## Resumen
 
-DaisyRose-27B-SuperRoc-GGUF es una cuantizacion en formato GGUF del modelo RadixArk/DaisyRose-27B, publicada por el usuario kingjones777. Se trata de una conversion a ROCmFP4, un formato de 4 bits disenado especificamente para GPUs AMD, que promedia 4.48 bits por peso y ocupa 15.3 GB en disco. El modelo esta orientado a su ejecucion en chips Strix Halo de AMD (Ryzen AI Max+ 395, gfx1151) mediante el motor de inferencia Super Roc, aunque existe una compilacion de vista previa para otras arquitecturas RDNA 3, RDNA 3.5 y RDNA 4.
+DaisyRose-27B-SuperRoc-GGUF es una coleccion de cuantizaciones GGUF en precision reducida (ROCmFP4/ROCmFP5) del modelo RadixArk/DaisyRose-27B, un modelo multimodal de razonamiento derivado de Qwen3.8-27B. El repositorio lo mantiene el usuario kingjones777 y esta pensado para ejecutarse con el motor de inferencia Super Roc sobre hardware AMD, en particular el chip Ryzen AI Max+ 395 (Strix Halo, gfx1151), con el que se han medido velocidades de hasta 760 tok/s en procesamiento de prompt y 80 tok/s en generacion.
 
-El modelo hereda la arquitectura del check point base DaisyRose-27B, del que no se dispone de informacion detallada de arquitectura ni de datos de entrenamiento en la documentacion proporcionada. La ficha del repositorio incluye metricas de rendimiento medidas en un Ryzen AI Max+ 395 con 128 GB de memoria: 574.8 tok/s de procesamiento de prompt y 24.81 tok/s de generacion en contexto de 1K, con soporte de decodificacion especulativa mediante el bloque MTP integrado.
+El modelo base DaisyRose-27B fue desarrollado por RadixArk aplicando exclusivamente aprendizaje por refuerzo (RL) sobre Qwen3.8-27B, manteniendo arquitectura, tokenizador y plantilla de chat de la base. El entrenamiento consistio en 18 dias de RL sobre aproximadamente 1.200 tareas largas de agentes. El modelo ocupa unos 27.320 millones de parametros y soporta tool calling, razonamiento multimodal y transcripciones de contexto largo (hasta 131.072 tokens segun la configuracion de arranque documentada en la model card).
 
-Su relevancia actual radica en que demuestra un flujo de cuantizacion de precision reducida especifico para hardware AMD, con soporte de contexto de 128K tokens y un motor propio (Super Roc) que compite con las soluciones basadas en llama.cpp para este tipo de SoC con memoria unificada.
+Su relevancia ahora radica en que democratiza el uso de un modelo de 27B en hardware AMD de consumo con memoria unificada: el repositorio ofrece tres variantes (LEAN, FAST y COHERENT) con distintos equilibrios de tamano, velocidad y fidelidad al modelo original, y libera bajo licencia Apache-2.0 pesos y receta de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base RadixArk/DaisyRose-27B; incluye bloque MTP para decodificacion especulativa) |
-| Parametros totales | 27B (segun denominacion del modelo base; recuento sin verificar) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 131072 tokens (cargado en la medicion del autor) |
-| Tipos de cuantizacion | ROCmFP4 (4.25 bits/peso), Q6_K (6.56 bits/peso), Q8_0 (8.5 bits/peso), FP32 para capas recurrentes y normas; media de 4.48 bits/peso |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo DaisyRose-27B-MTP-Q4_0-ROCmFP4-FAST-imatrix.gguf, 15.31 GB) |
+| Arquitectura | Transformer derivado de Qwen3.8-27B (multimodal, con bloque MTP integrado para decodificacion especulativa) |
+| Parametros totales | 27.320.697.856 (27,32 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 131.072 tokens (valor de `--context` documentado en el arranque de ejemplo) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso), ROCmFP5, Q6_K, Q8_0, FP32 en capas recurrentes, normas y escalas; media de 4,48 bits/peso en la variante LEAN |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (con archivos auxiliares `.recipe.json` y un `mmproj` separado para vision) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base RadixArk/DaisyRose-27B en la documentacion proporcionada. La model card menciona la existencia de capas recurrentes, capas de atencion y capas feed-forward, lo que sugiere una arquitectura hibrida, pero este extremo no puede confirmarse con los datos aportados. El modelo incorpora un bloque MTP (multi-token prediction) que se conserva en la cuantizacion para habilitar decodificacion especulativa con un drafter interno.
+La ficha corresponde a una cuantizacion sobre el modelo base RadixArk/DaisyRose-27B, que a su vez parte de Qwen/Qwen3.8-27B. Se conservan la arquitectura, el tokenizador y la plantilla de chat del original. El modelo es multimodal (mencionado como tal en la model card del repositorio) y mantiene el bloque MTP (Multi-Token Prediction) del modelo base, que el motor Super Roc aprovecha para decodificacion especulativa junto al drafter z-lab Qwen3.8-27B-DFlash2.
 
-En cuanto al proceso de cuantizacion, el autor aplica ROCmFP4 (4.25 bits por peso con un unico factor de escala por cada 32 pesos) a las capas feed-forward, atencion, recurrentes y la cabecera de draft integrada; Q6_K a la cabeza de salida y a la capa de embedding de entrada; y Q8_0 junto con FP32 a capas recurrentes y normas. El archivo se genero con una matriz de importancia (imatrix). Los datos de entrenamiento del modelo base, el numero de tokens, la composicion del dataset y si hubo RLHF o DPO no estan disponibles.
+El entrenamiento de DaisyRose-27B fue exclusivamente por refuerzo, sobre unas 1.200 tareas largas de agentes, durante 18 dias, sin modificaciones de arquitectura. El repositorio SuperRoc-GGUF no reentrena el modelo: optimiza pesos para GPUs AMD ROCm con un formato propietario ROCmFP4 (4,25 bits por peso con una escala por cada 32 pesos) y ROCmFP5, combinado con Q6_K/Q8_0 en embeddings, cabezales y capas sensibles. La model card reporta evaluaciones de fidelidad al modelo original medidas como coincidencia del siguiente token (hasta 97,1 % en la variante COHERENT sobre 10.341 posiciones de prosa, codigo y chats en ingles) y precision de tool calling (96 de 96 llamadas correctas en LEAN y FAST, 93 de 96 en COHERENT).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientado a casos de uso tecnicos.
-- Razonamiento multi-paso con modo de pensamiento (thinking) activable por peticion mediante chat_template_kwargs.enable_thinking; por defecto se ejecuta con el modo de pensamiento desactivado.
-- Soporte de tool calling / function calling, medido en 7/8 llamadas correctas en modo requerido y 7/8 en modo automatico.
-- Decodificacion especulativa mediante el bloque MTP integrado.
-- Ventana de contexto de hasta 131072 tokens.
-- Cache de prompt en conversaciones multi-turno (6961 de 6986 tokens reutilizados en el segundo turno segun la medicion publicada).
-- No se documentan capacidades de vision, audio ni otros modalidades.
+- Generacion de texto y razonamiento, con soporte de modo pensamiento desactivable (temperature 0 en las mediciones).
+- Tool calling y function calling: la model card reporta 96/96 llamadas correctas en LEAN y FAST y 93/96 en COHERENT.
+- Comportamiento de agente en tareas largas: heredado del entrenamiento RL sobre tareas de agentes.
+- Capacidades multimodales: el arranque requiere un archivo `mmproj` (vision) al cargar el modelo con Super Roc.
+- Procesamiento de contexto largo: configuracion documentada con `--context 131072`.
+- Decodificacion especulativa: compatible con drafter Qwen3.8-27B-DFlash2 y con el bloque MTP integrado.
+- Conversacion multi-turno: el repositorio esta etiquetado como `conversational` y `endpoints_compatible`.
+- Idiomas soportados: no disponible (los datos de coincidencia de siguiente token son sobre textos en ingles).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: la ventana de 131072 tokens permite mantener conversaciones multi-turno con historial extenso sin truncar, y el soporte de tool calling habilita consultas a sistemas internos de CRM o ticketing.
-- Asistencia de programacion en entornos locales de desarrollo: el modelo alcanza 40.5 tok/s en generacion de codigo medido con dos prompts, lo que lo hace viable para autocompletado y explicacion de codigo en estaciones de trabajo con GPU AMD Strix Halo.
-- Despliegue en estaciones de trabajo con memoria unificada: al ocupar 15.31 GB en ROCmFP4, cabe en el espacio de memoria compartida de un Ryzen AI Max+ 395 con 128 GB, lo que permite servir inferencia local sin GPU dedicada.
-- Extraccion estructurada con llamadas a funciones: los resultados de tool calling (7/8 en modo requerido y automatico) lo situan como candidato para agentes que invocan APIs declaradas.
-- Procesamiento de documentos tecnicos extensos: el contexto de 128K y la perplexidad medida de 5.31 sobre un documento tecnico en ingles de 11K tokens (frente a 5.24 del Q4_K_M estandar del mismo modelo) indican una degradacion minima frente al cuantizado convencional.
-- Agentes con razonamiento iterativo: el modo de pensamiento configurable por peticion permite activar cadenas de razonamiento solo en las consultas que lo requieren, manteniendo baja latencia en el resto.
-- Integracion con Lemonade: la model card documenta comandos para servir el modelo a traves de Lemonade con backend ROCm, lo que facilita su uso como endpoint compatible con OpenAI en aplicaciones locales.
+- Despliegue en un Ryzen AI Max+ 395 con 128 GB: el modelo LEAN ocupa 15,3 GB y alcanza 760 tok/s de preprocesado y 80 tok/s de generacion, lo que permite ejecutar un modelo de 27 B localmente en un equipo de escritorio sin GPU dedicada.
+- Agentes de codigo en pipelines automatizados: la combinacion de tool calling (96/96 en LEAN/FAST) y decodificacion especulativa lo hace apto para tareas de reparacion de codigo, refactorizacion y ejecucion de comandos multi-paso.
+- Analisis de documentos largos: con contexto configurable hasta 131.072 tokens se pueden cargar contratos, informes o bases de codigo extensas en una unica ventana.
+- Asistentes de chat con memoria extendida: la etiqueta `conversational` y la plantilla de chat heredada de Qwen3.8-27B permiten conversaciones multi-turno con historial largo.
+- Automatizacion de tareas con vision: el `mmproj` separado habilita entrada de imagenes; util en flujos de captura de pantalla, lectura de documentos escaneados o generacion asistida a partir de capturas.
+- Prototipado e investigacion sobre hardware AMD ROCm: la variante COHERENT (97,1 % de coincidencia de siguiente token) permite experimentos de evaluacion de agentes con fidelidad casi identica al modelo de referencia en precision completa.
+- Servidores de inferencia locales sobre Strix Halo: el motor Super Roc expone servidor HTTP (`superroc serve`) compatible con endpoints, apto para entornos de desarrollo cerrados o sin conectividad cloud.
 
 ## Benchmarks y rendimiento
 
-La model card no presenta resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son mediciones de inferencia y perplexidad.
+Datos publicados en la model card del repositorio (Ryzen AI Max+ 395, gfx1151, 128 GB, perfil "performance", ~140 W):
 
-| Metrica | Valor |
-|---|---|
-| Perplexidad (documento tecnico en ingles de 11K tokens, contexto 4096) | 5.31 (Q4_K_M estandar del mismo modelo: 5.24) |
-| Tiempo de carga | 18 s |
-| Prompt tok/s (p1k) | 574.8 |
-| Prompt tok/s (p8k) | 607.1 |
-| Generacion tok/s (p1k) | 24.81 |
-| Generacion tok/s (p8k) | 48.15 |
-| Generacion de codigo tok/s | 40.5 (media de 2 prompts) |
-| Tool calls (required / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (cacheados / prompt) | 6961 / 6986 |
-| Contexto cargado | 131072 tokens |
-| Drafter | mtp |
+| Variante | Archivo | Tamano | Preprocesado hasta | Generacion hasta | Coincidencia siguiente token |
+|---|---|---:|---:|---:|---:|
+| LEAN | `DaisyRose-27B-ROCmFP4-LEAN-w3.gguf` | 15,3 GB | 760 tok/s | 80,0 tok/s | 94,3 % |
+| FAST | `DaisyRose-27B-ROCmFP5-FAST-w3.gguf` | 17,4 GB | 601 tok/s | 72,0 tok/s | 96,4 % |
+| COHERENT | `DaisyRose-27B-ROCmFP5-COHERENT-w3.gguf` | 18,4 GB | 578 tok/s | 63,0 tok/s | 97,1 % |
+| Anterior | `DaisyRose-27B-MTP-Q4_0-ROCmFP4-FAST-imatrix.gguf` | 15,3 GB | no disponible | no disponible | 93,0 % |
 
-Medidas sobre un Ryzen AI Max+ 395 con 128 GB y Super Roc 0.20.0 (release candidate), peticiones en serie, fecha 2026-11-23. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+| Prompt / generacion, tok/s | prosa 4K | codigo 4K | prosa 32K | codigo 32K |
+|---|---:|---:|---:|---:|
+| LEAN | 760 / 28,0 | 748 / 47,1 | 660 / 27,2 | 625 / 41,3 |
+| FAST | 601 / 25,0 | 588 / 44,7 | 538 / 23,4 | 516 / 42,6 |
+| COHERENT | 578 / 25,2 | 567 / 48,0 | 521 / 23,4 | 500 / 38,5 |
+
+Otros datos reportados:
+- Precision de tool calling: 96/96 llamadas correctas con LEAN y FAST, 93/96 con COHERENT.
+- Perplejidad (archivo anterior, documento tecnico ingles de 11K tokens, contexto 4096): 5,31 frente a 5,24 del Q4_K_M estandar del mismo modelo.
+- Velocidad en la version anterior de Super Roc (release 0.20.0): 574,8 tok/s de preprocesado, 24,81 tok/s de generacion, 40,5 tok/s en codigo.
+
+No se han publicado resultados en benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15.31 GB para el archivo GGUF completo en ROCmFP4; el modelo ha sido probado con 128 GB de memoria unificada en un Ryzen AI Max+ 395.
-- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo), el chip para el que Super Roc esta optimizado.
-- Otras arquitecturas soportadas en vista previa: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201). No hay velocidades publicadas para estos chips.
-- Si la GPU tiene menos memoria que el modelo, algunas capas pueden mantenerse en memoria del sistema a menor velocidad.
-- Opciones de despliegue: Super Roc (motor propio, con soporte de decodificacion especulativa MTP), Lemonade con backend ROCm configurado a traves de llamacpp.rocm_bin.
-- Latencia y throughput estimados: segun medicion del autor, 574.8 tok/s de prompt en contexto 1K, 24.81 tok/s de generacion en 1K y 48.15 tok/s en contexto 8K, con 18 s de tiempo de carga. No hay datos de latencia para otras GPUs.
+- VRAM/memoria necesaria: 15,3 GB (LEAN), 17,4 GB (FAST) y 18,4 GB (COHERENT) para los pesos; a ello se suma el drafter DFlash2 en Q4_K_M, el `mmproj` BF16 y la cache KV segun la longitud de contexto configurada con `--context`.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo) es la plataforma medida; la model card indica una preview para RDNA 3 (gfx1100 a gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201).
+- Compatibilidad con GPU de consumo: si, en equipos AMD con memoria unificada suficiente (128 GB en la configuracion medida); no se documenta soporte para NVIDIA en esta ficha.
+- Motores de despliegue: Super Roc 0.28.1 o superior (requerido explicitamente), con servidor HTTP via `superroc serve`. El formato GGUF es generico, pero los tipos de tensor ROCmFP4/ROCmFP5 no los reconoce Hugging Face ni, presumiblemente, los motores GGUF convencionales.
+- Latencia y throughput: los valores medidos arriba (hasta 80 tok/s de generacion en LEAN, 47,1 tok/s en codigo; 760 tok/s de preprocesado). Las cifras dependen del tipo de texto y de la potencia configurada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DaisyRose-27B-SuperRoc-GGUF | 27B (sin verificar) | 131072 tokens | ROCmFP4 / Q6_K / Q8_0 | Apache 2.0 | Hugging Face, con Super Roc y Lemonade |
-| DaisyRose-27B (modelo base, check point estandar) | 27B (sin verificar) | No disponible | No aplica (pesos completos) | No disponible | Hugging Face, RadixArk |
-| Cuantizacion Q4_K_M estandar del mismo modelo | 27B (sin verificar) | No disponible | Q4_K_M | Apache 2.0 | No disponible en la informacion proporcionada |
-
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Formato / disponibilidad |
+|---|---:|---|---|---|---|
+| DaisyRose-27B-SuperRoc GGUF (LEAN/FAST/COHERENT) | 27,32 B | hasta 131.072 | 760 tok/s preprocesado, 80 tok/s generacion (Strix Halo) | Apache-2.0 | GGUF (ROCmFP4/ROCmFP5), Super Roc |
+| RadixArk/DaisyRose-27B | 27,32 B | no disponible | reference en precision completa (no disponible cifras) | Apache-2.0 | safetensors, Hugging Face |
+| Cuantizacion Q4_K_M estandar de DaisyRose-27B | 27,32 B | no disponible | perplejidad 5,24 (vs 5,31 en archivo anterior) | Apache-2.0 | GGUF estandar |
+| Qwen/Qwen3.8-27B (base) | 27,32 B (inferido) | no disponible | no disponible | no disponible | safetensors |
 
 ## Limitaciones y advertencias
 
-- La etiqueta de cantidad de parametros procede de la denominacion del modelo base y no ha sido verificada por el autor del repositorio.
-- Hugging Face no reconoce los tipos de tensor ROCmFP4, por lo que la etiqueta automatica del repositorio puede indicar un numero de bits distinto del real (4.48 bits/peso medidos en el propio archivo).
-- Las velocidades publicadas corresponden exclusivamente a Strix Halo (Ryzen AI Max+ 395); no hay datos para RDNA 3, RDNA 3.5 ni RDNA 4, y estas arquitecturas solo se soportan en modo vista previa.
-- La perplexidad medida (5.31) es ligeramente superior a la del cuantizado Q4_K_M estandar (5.24), lo que indica una perdida minima pero existente de calidad.
-- Los resultados de tool calling (7/8) muestran un tasa de fallo del 12,5 % en la prueba realizada, lo que exige validacion y reintentos en entornos de produccion.
-- No hay informacion sobre los idiomas soportados oficialmente; la medicion de perplexidad se realizo sobre un documento en ingles, por lo que el comportamiento en castellano no esta verificado.
-- No se han documentado sesgos del modelo base ni evaluaciones de seguridad.
-- El modo de pensamiento esta desactivado por defecto en el comando de ejemplo; las aplicaciones deben habilitarlo por peticion cuando necesiten razonamiento extendido.
-- La licencia Apache 2.0 del repositorio aplica a la cuantizacion; no se informa de la licencia del modelo base RadixArk/DaisyRose-27B, cuya comprobacion es imprescindible antes de un uso comercial en produccion.
-- El software Super Roc dependiente de este formato es un proyecto independiente; la estabilidad en produccion de versiones candidatas (0.20.0 RC) no esta garantizada.
+- Requiere el motor Super Roc 0.28.1 o posterior; los tipos de tensor ROCmFP4 y ROCmFP5 son propietarios y Hugging Face no los reconoce correctamente (la model card advierte que la etiqueta del Hub puede mostrar otro numero).
+- Las cuantizaciones introducen perdida de fidelidad: la coincidencia de siguiente token frente al modelo original baja al 93-94 % en las variantes de menor tamano, con consiguiente riesgo de alucinacion en tareas sensibles.
+- Las mediciones de velocidad son sobre Strix Halo con perfil "performance" (~140 W); con limites de potencia inferiores el rendimiento cae.
+- Las pruebas de tool calling y fidelidad se realizaron sobre textos y tareas en ingles; no hay datos sobre otros idiomas.
+- Soporte para otras GPUs AMD (RDNA 3, RDNA 3.5 y RDNA 4) es una preview, no una plataforma validada.
+- El archivo `mmproj` de vision se obtiene de otro repositorio (kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF), lo que introduce una dependencia adicional.
+- La licencia Apache-2.0 aplica al modelo base y a los pesos, pero el motor Super Roc y las herramientas de generacion de pesos tienen su propia licencia y terminos no detallados en la informacion disponible.
+- La comparativa con modelos alternativos es limitada: no hay cifras publicadas de benchmarks academicos para este modelo ni para sus pares en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/DaisyRose-27B-SuperRoc-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/DaisyRose-27B-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Motor Super Roc: https://github.com/kingjones30/superroc
-- Compilacion de vista previa para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Documentacion de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Incidencia para reportar resultados en otras GPU: https://github.com/kingjones30/superroc/issues/4
-- Formatos ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
+- `mmproj` de vision: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF
+- Repositorio del motor Super Roc: https://github.com/kingjones30/superroc/releases/tag/v0.28.1
+- Preview AMD: https://github.com/kingjones30/superroc/releases/tag/amd-
+- Prompts de evaluacion Strix Benchmarks: https://github.com/JohannesBertens/strix-benchmarks

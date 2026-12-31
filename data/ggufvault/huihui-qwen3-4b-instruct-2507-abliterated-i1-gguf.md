@@ -2,55 +2,60 @@
 
 ## Resumen
 
-Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF es una version cuantizada en formato GGUF del modelo Huihui-Qwen3-4B-Instruct-2507-abliterated, publicado por ggufvault. El modelo base es una variante "abliterated" (sin censura) del Qwen3-4B-Instruct-2507 de Alibaba Qwen, que elimina las direcciones de rechazo del modelo original manteniendo buena parte de sus capacidades. Con 4.022 millones de parametros, arquitectura Qwen3ForCausalLM y una ventana de contexto de 262.144 tokens, es un modelo compacto pero de contexto muy amplio.
+Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF es una distribucion cuantizada en formato GGUF del modelo huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated, publicado por el usuario ggufvault. Se trata de una variante "abliterated" del Qwen3-4B-Instruct-2507 de Alibaba, es decir, una version en la que se han suprimido las direcciones de rechazo del modelo original para reducir las negativas a responder, manteniendo la arquitectura Qwen3ForCausalLM y los 4.022 millones de parametros del modelo de partida.
 
-Este repositorio concreto ofrece cuantizaciones no lineales de tipo IQ (IQ4_XS) generadas con llama.cpp e imatrix, optimizadas mediante el corpus de calibracion bartowski_v6. El resultado es un paquete de aproximadamente 2,4 GB listo para ejecutarse en Ollama, llama.cpp, LM Studio, Jan y Open WebUI, pensado para despliegues locales en hardware modesto. Su relevancia actual radica en la combinacion de rasgos: modelo de 4B con 256K de contexto, orientado a conversacion, con soporte de tool calling y sin las restricciones de rechazo tipicas del modelo original.
+El repositorio aporta ficheros GGUF generados con llama.cpp mediante cuantizacion no lineal de tipo IQ* (perfil principal IQ4_XS) con proteccion de tensores de salida y embeddings en Q8_0, calibrados con el corpus iMatrix "bartowski_v6" (mezcla de chat, tool calling, codigo y chain-of-thought). El objetivo es facilitar el despliegue local del modelo en entornos como Ollama, llama.cpp, LM Studio, Jan u Open WebUI, con una ventana de contexto declarada de hasta 262.144 tokens.
+
+Su relevancia actual es practica: permite ejecutar en hardware de consumo un modelo de 4B con capacidades de razonamiento, generacion de codigo y agentes (BFCL-v3 61,9 en el modelo base) sin restricciones de rechazo, bajo licencia Apache 2.0. Conviene senalar que el modelo base de referencia es la version Instruct-2507, que es una version no-thinking de Qwen3, por lo que las cifras de "Thinking" no aplican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only, familia Qwen3) |
 | Parametros totales | 4.022.468.096 (4,02B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | IQ4_XS (esta edicion, con Q8_0 en tensores de salida y embeddings); Q8_0, Q6_K, Q5_K_M y Q4_K_M en el repositorio hermano |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien disponible en transformers con pesos originales) |
+| Tipos de cuantizacion | IQ4_XS (perfil principal i1, no lineal con proteccion Q8_0 en salida/embeddings); K-quants estaticos estandar Q8_0, Q6_K, Q5_K_M, Q4_K_M y otras variantes IQ disponibles en el repositorio hermano ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (tambien safetensors en el modelo base sin cuantizar) |
+
+Otros datos de la model card: plantilla de chat ChatML (Qwen / Thinking-Ready) copiada del modelo base, con soporte `--jinja`; tokens de parada `<|im_start|>` y `<|im_end|>`; generacion por defecto `temperature=0.7`, `top_p=0.8`, `top_k=20`; tamano del repositorio 2,4 GB; descargas 1618; likes 0; creado el 2026-12-22 y actualizado el 2026-12-29.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B-Instruct-2507: un transformer decoder-only denso de 4.022 millones de parametros con plantilla de chat ChatML (compatible con "thinking-ready", es decir, admite etiquetas think del linaje Qwen3). Esta variante GGUF ha sido cuantizada con llama.cpp mediante el metodo imatrix/non-linear IQ, con proteccion Q8_0 en tensores de salida y embeddings para preservar calidad numerica. No se dispone de informacion detallada sobre los datos de entrenamiento del modelo base ni del proceso de abliteration mas alla de lo indicado en la model card.
+El modelo es una cuantizacion GGUF (generada con llama.cpp) del checkpoint huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated, a su vez derivado de Qwen/Qwen3-4B-Instruct-2507. La arquitectura subyacente es un transformer decoder-only de la familia Qwen3 (4,02B de parametros, sin mezcla de expertos) con una ventana de contexto maxima de 262.144 tokens. El proceso de "abliteration" del modelo base elimina las direcciones de rechazo en los pesos del modelo instruct original, lo que reduce las negativas y produce un modelo "uncensored".
 
-El proceso de calibracion de la cuantizacion uso el corpus bartowski_v6, una mezcla hibrida de chat, tool calling, codigo y chain-of-thought, compuesta por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esto sugiere que la cuantizacion esta optimizada para conversacion multi-turno, uso de herramientas, razonamiento matematico y generacion de codigo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset, ni si hubo RLHF o DPO en su entrenamiento. Lo unico documentado en esta ficha es el proceso de cuantizacion: el repositorio usa cuantizacion no lineal de tipo IQ* con proteccion en Q8_0 de los tensores de salida y de embedding, calibradas con el corpus "bartowski_v6" (GGUFVault v6 Hybrid, mezcla de chat, tool calling, codigo y chain-of-thought), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El perfil de cuantizacion es `kaggle_27b_q8` con referencia `bartowski_v6`. No se documentan innovaciones arquitectonicas propias del repositorio cuantizador.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Razonamiento en matematicas y logica, con soporte de chain-of-thought (y etiquetas think del linaje Qwen3).
-- Generacion de codigo en multiples lenguajes y comprension de codigo.
-- Tool calling / function calling mediante formato XML con etiquetas tool_call segun plantilla ChatML de Qwen.
-- Razonamiento de agentes en multiples pasos, con soporte de BFCL-v3 y TAU (modo non-thinking).
-- Variante "abliterated": se elimina el sesgo de rechazo despues del entrenamiento de alineamiento, permitiendo contenido que el modelo original rechazaria.
-- Compatible con flujo de plantilla Jinja2 nativa de llama.cpp (--jinja) y plantilla ChatML embebida en el GGUF.
-- Sin capacidades de vision ni audio declaradas.
+- Generacion de texto conversacional multi-turno en formato ChatML.
+- Razonamiento y matematicas: en el modelo base Qwen3-4B-Instruct-2507 se reportan AIME25 47,4, HMMT25 31,0 y ZebraLogic 80,2, segun cifras copiadas por la model card.
+- Generacion de codigo: LiveCodeBench v6 35,1 y MultiPL-E 76,8 en el modelo base.
+- Soporte de tool calling / function calling con formato `<tool_call>` y JSON de argumentos, con el bloque `<tools>` en el system prompt.
+- Capacidades de agente y razonamiento multi-paso: BFCL-v3 61,9, TAU1-Retail 48,7, TAU1-Airline 32,0, TAU2-Retail 40,4 en el modelo base.
+- Instrucciones y alineacion: IFEval 83,4, Arena-Hard v2 43,4, Creative Writing v3 83,5, WritingBench 83,4 (cifras del modelo base).
+- Variante abliterated: reduce los rechazos del modelo instruct original; la etiqueta "uncensored" figura en el repositorio.
+- Capacidad multilingue: no disponible (no se declara lista de idiomas).
+- Capacidad de vision/audio: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local con prompts extensos: gracias a los 262.144 tokens de contexto, se pueden incluir documentos largos (informes, manuales tecnicos, toda una base de codigo) en una sola interaccion sin truncar.
-- Automatizacion de tareas con tool calling: el formato ChatML con etiquetas tool_call permite conectar el modelo a funciones locales (APIs, busqueda, bases de datos) en flujos de agente.
-- Generacion de codigo en pipelines de CI/CD: su tamano (4B, IQ4_XS ~2,4 GB) permite ejecutarlo en estaciones de trabajo modestas, y su calibracion incluyo instrucciones de codigo Python.
-- Analisis de informes legales o tecnicos extensos: la ventana de 256K aplica cuando se usa con runtime llama.cpp actualizado, permitiendo resumir o extraer informacion de partes extensas sin fragmentar.
-- Experimentacion con modelos sin filtro de rechazo: para investigacion sobre alineamiento, red-teaming o generacion creativa donde el modelo censurado resulta limitante, siempre en cumplimiento de la licencia y de las politicas aplicables.
-- Despliegue en escritorio con LM Studio, Ollama o Jan: el repositorio incluye las etiquetas de integracion y plantillas utilizadas por estos clientes, permitiendo arrancar con un simple pull/import y sin servidor.
-- Procesamiento de datos por lotes en local: al ser un modelo pequeno con 4B y cuantizacion IQ4_XS, se puede ejecutar en CPUs con AVX2 o GPUs consumer para clasificar, resumir o etiquetar datasets.
+- **Asistente conversacional local sin filtros restrictivos**: el modelo, al ser abliterated, reduce sus negativas a peticiones que el Qwen3-4B-Instruct original rechazaria; con 262.144 tokens de contexto puede mantener conversaciones largas con historial extenso en una GPU de consumo.
+- **Generacion de codigo en local**: con 4,02B de parametros y cuantizacion IQ4_XS, puede ejecutarse en portatiles o equipos de escritorio con 4-8 GB de VRAM o RAM para autocompletado, generacion de scripts y refactorizacion, sin dependencia de APIs en la nube.
+- **Agentes con tool calling**: el repositorio incluye la plantilla ChatML con bloque `<tools>` y formato `<tool_call>` JSON; el modelo base reporta BFCL-v3 61,9 y TAU2-Retail 40,4, lo que lo hace apto para agentes de dos o tres pasos en entornos de desarrollo.
+- **Razonamiento matematico asistido**: con AIME25 47,4 y ZebraLogic 80,2 en el modelo base, es util para resolver problemas de logica y calculo en aplicaciones de educacion o analisis tecnico local.
+- **Evaluacion de cuantizaciones en investigacion**: al ofrecer un perfil iMatrix IQ4_XS con proteccion Q8_0 y un repositorio hermano con K-quants estandar, sirve para comparar calidad/rendimiento entre metodos de cuantizacion sobre un mismo modelo base.
+- **Integracion en pipelines con Ollama, LM Studio o Open WebUI**: los ficheros GGUF son directamente consumibles por estas herramientas para despliegues de prueba de concepto, demos y entornos sin GPU dedicada.
+- **Redaccion creativa sin restricciones**: el modelo base reporta Creative Writing v3 83,5 y WritingBench 83,4; la variante abliterated amplia el espacio de respuestas aceptables en tareas de escritura creativa.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al modelo upstream Qwen3-4B-Instruct-2507 (antes de abliteration y cuantizacion) y se reproducen a continuacion con fines comparativos. No hay benchmarks especificos del modelo abliterated ni de la cuantizacion IQ4_XS.
+La model card copia las cifras del modelo base Qwen/Qwen3-4B-Instruct-2507 (referencia previa a la cuantizacion y, ademas, previa a la abliteration). No se han publicado resultados de benchmarks propios para la variante abliterated ni para la cuantizacion IQ4_XS en la informacion disponible.
 
-| Benchmark | GPT-4.1-nano | Qwen3-30B-A3B Non-Thinking | Qwen3-4B Non-Thinking | Qwen3-4B-Instruct-2507 |
+| Benchmark | GPT-4.1-nano-2025-04-14 | Qwen3-30B-A3B Non-Thinking | Qwen3-4B Non-Thinking | Qwen3-4B-Instruct-2507 |
 |---|---|---|---|---|
 | MMLU-Pro | 62,8 | 69,1 | 58,0 | 69,6 |
 | MMLU-Redux | 80,2 | 84,1 | 77,3 | 84,2 |
@@ -60,54 +65,53 @@ Los datos publicados corresponden al modelo upstream Qwen3-4B-Instruct-2507 (ant
 | HMMT25 | 9,7 | 12,0 | 12,1 | 31,0 |
 | ZebraLogic | 14,8 | 33,2 | 35,2 | 80,2 |
 | LiveBench 20241125 | 41,5 | 59,4 | 48,4 | 63,0 |
-| LiveCodeBench v6 | 31,5 | 29,0 | 26,4 | 35,1 |
+| LiveCodeBench v6 (25.02-25.05) | 31,5 | 29,0 | 26,4 | 35,1 |
 | MultiPL-E | 76,3 | 74,6 | 66,6 | 76,8 |
 | Aider-Polyglot | 9,8 | 24,4 | 13,8 | 12,9 |
 | IFEval | 74,5 | 83,7 | 81,2 | 83,4 |
-| Arena-Hard v2 | 15,9 | 24,8 | 9,5 | 43,4 |
+| Arena-Hard v2* | 15,9 | 24,8 | 9,5 | 43,4 |
 | Creative Writing v3 | 72,7 | 68,1 | 53,6 | 83,5 |
 | WritingBench | 66,9 | 72,2 | 68,5 | 83,4 |
 | BFCL-v3 | 53,0 | 58,6 | 57,6 | 61,9 |
 | TAU1-Retail | 23,5 | 38,3 | 24,3 | 48,7 |
 | TAU1-Airline | 14,0 | 18,0 | 16,0 | 32,0 |
-| TAU2-Retail | — | 31,6 | 28,1 | 40,4 |
-
-Advertencia: la abliteration puede degradar ligeramente los resultados en benchmarks de alineamiento y conocimiento; no hay mediciones publicadas para esta variante concreta.
+| TAU2-Retail | - | 31,6 | 28,1 | 40,4 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia con IQ4_XS: aproximadamente 2,4 GB de pesos mas overhead (KV cache), por lo que ~3 GB en contexto corto y mas para contextos largos.
-- Cabe sobradamente en GPUs consumer: RTX 3060 6 GB, RTX 4060 8 GB, RTX 4070, RTX 4090 y similares; tambien en Mac con Apple Silicon a partir de 8 GB de RAM unificada.
-- En CPU: funcional con AVX2/AVX-512, aunque la velocidad sera menor; apto para estaciones sin GPU para tareas no interactivas.
-- Despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. La model card indica compatibilidad con todos ellos, con plantilla Jinja2 nativa (--jinja).
-- Contexto: aunque el modelo admite hasta 262.144 tokens, el KV cache para contextos largos requiere GPU con VRAM adicional significativa; para uso local tipico, es recomendable limitar a 8K–32K salvo que se disponga de VRAM suficiente.
-- Latencia y throughput: no disponible en la informacion proporcionada.
-- Si se requiere mayor calidad numerica que IQ4_XS, usar el repo hermano con Q5_K_M o Q6_K (~3,2–3,7 GB).
+- VRAM estimada para inferencia: el repositorio completo ocupa 2,4 GB, y el fichero IQ4_XS de 4,02B se situa en torno a 2-2,5 GB; con la ventana de contexto de 262.144 tokens activa el consumo de KV cache crece de forma significativa, por lo que conviene limitar `n_ctx` en funcion de la VRAM disponible.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, y tambien en Apple Silicon y ejecucion en CPU sola.
+- Cabe en GPU de consumo: si, en modelos con 4 GB de VRAM o mas para cuantizacion IQ4_XS con contexto moderado; el modelo es tambien viable en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todos mencionados en la model card); el repositorio tambien incluye la plantilla Jinja con soporte `--jinja`.
+- Latencia y throughput estimados: no disponible (no figuran mediciones en la informacion proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF (este) | 4,02B | 262.144 | Apache 2.0 | GGUF en HF | Variante sin censura cuantizada en IQ4_XS; calibracion bartowski_v6 |
-| Qwen/Qwen3-4B-Instruct-2507 | 4,02B | 262.144 | Apache 2.0 | Pesos en HF (transformers) | Modelo original alineado; no acepta prompts rechazados |
-| Qwen/Qwen3-4B-Instruct-2507 (GGUF) | 4,02B | 262.144 | Apache 2.0 | GGUF en HF | Cuantizaciones estandar Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Modelos 4B tipo Llama 3.2 3B o Phi-4-mini | ~3–4B | 128K o menor | licencias por modelo | HF | Capacidades comparables; ninguno incorpora abliteration |
+| Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF (este) | 4,02B | 262.144 | Benchmarks heredados del base Qwen3-4B-Instruct-2507 (MMLU-Pro 69,6; BFCL-v3 61,9) | apache-2.0 | GGUF cuantizado IQ4_XS |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,02B | 262.144 | Referencia de las cifras anteriores | apache-2.0 | Safetensors y GGUF oficiales |
+| huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated | 4,02B | 262.144 | Variante abliterated sin cuantizar (sin benchmarks propios declarados) | apache-2.0 | Safetensors |
+| ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF | 4,02B | 262.144 | K-quants estaticos estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | apache-2.0 | GGUF |
+
+Las cifras de la tabla salvo las especificaciones del propio repositorio provienen del modelo base declarado; no hay datos de rendimiento de las variantes abliterated.
 
 ## Limitaciones y advertencias
 
-- Al ser una variante abliterated, es mas probable que genere contenido sensible o inapropiado que el modelo original; los sistemas en produccion deben incorporar moderacion y politicas de uso.
-- Puede haber degradacion en benchmarks de alineamiento y conocimiento respecto al Qwen3-4B-Instruct-2507 original; los datos de la tabla de benchmarks pertenecen al upstream, no a esta variante.
-- La cuantizacion IQ4_XS implica perdida adicional de precision respecto a los pesos originales; para tareas muy sensibles, usar Q6_K o Q8_0.
-- Riesgo de alucinacion inherente a modelos de 4B; en especial con contextos muy largos (hasta 256K), la atencion efectiva puede degradarse lejos del inicio del contexto.
-- Idiomas soportados no declarados en la informacion disponible; depende del modelo base Qwen3, que es multilingue, pero no hay confirmacion explicita.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir las normas aplicables al contenido generado; el propsito "uncensored" no exime de responsabilidad.
-- El identificador "i1" y la calibracion con imatrix indican una cuantizacion no lineal; es menos compatible con runtimes antiguos, pero funciona con llama.cpp reciente, Ollama y LM Studio actuales.
+- Abliterated / uncensored: la supresion de direcciones de rechazo del modelo base implica que este puede responder a peticiones que el Qwen3-4B-Instruct original rechazaria; hay que evaluar los riesgos de contenido antes de usarlo en produccion o en aplicaciones expuestas a usuarios.
+- Sesgos conocidos: no disponible (la model card no documenta evaluaciones de sesgo).
+- Riesgo de alucinacion: no hay datos especificos; al ser un modelo de 4B sin informacion de entrenamiento documentada, la fiabilidad factual debe validarse caso a caso.
+- Limitaciones de contexto e idioma: el contexto declarado es de 262.144 tokens, pero en cuantizacion IQ4_XS y en hardware de consumo habra que reducirlo; la cobertura de idiomas no esta declarada.
+- Licencia: apache-2.0, que permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base Qwen3-4B-Instruct-2507 al distribuirlo.
+- Caveat de cuantizacion: el repositorio documenta la calibracion iMatrix (corpus bartowski_v6); no se aportan mediciones de degradacion frente a la version sin cuantizar, por lo que la calidad tras IQ4_XS no esta validada en la informacion disponible.
+- Modelo base "no-thinking": la ficha del modelo base corresponde a la variante Instruct-2507 no-thinking, por lo que las capacidades de razonamiento en modo "thinking" de otras variantes Qwen3 no estan garantizadas aqui.
+- Los likes son 0 y las descargas 1618 en el momento de los metadatos consultados; no hay evidencia publica de validacion por terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF
 - Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated
-- Modelo upstream Qwen: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Repositorio hermano con Q8_0/Q6_K/Q5_K_M/Q4_K_M: https://huggingface.co/ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF
-- Organizacion ggufvault: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo original: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio hermano con K-quants estaticos: https://huggingface.co/ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF
+- Perfil del autor GGUFVault: https://huggingface.co/ggufvault
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

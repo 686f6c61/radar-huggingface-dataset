@@ -2,113 +2,110 @@
 
 ## Resumen
 
-DecisionGator 0.4.1 es un modelo de clasificación zero-shot en inglés construido sobre DeBERTa-v3-large (435 M de parámetros) afinado por MoritzLaurer y después reentrenado por freeideas sobre un dataset propio de pares texto-pregunta-respuesta. Su propósito es responder preguntas de sí o no formuladas en lenguaje natural sobre un texto y devolver una probabilidad calibrada, además de elegir entre varias opciones cuando se le pasa una lista. Está empaquetado en formato ONNX con cuantización de 8 y 4 bits (578 MB en disco, unos 1,5 GB en memoria), lo que permite ejecutarlo en CPU sin conexión de red dentro de una librería nativa para Python, Java, JavaScript, C#, C, Rust y Go.
+DecisionGator 0.5.0 es un modelo de clasificación zero-shot afinado por freeideas (Carl Free) a partir de `MoritzLaurer/deberta-v3-large-zeroshot-v2.0`. Responde preguntas de sí/no en inglés sobre un texto y devuelve una probabilidad, o elige una opción entre varias, sin necesidad de entrenamiento adicional. Está pensado como el motor de una biblioteca de decisión offline (Python, Java, JavaScript, C#, C, Rust, Go y WebAssembly) que funciona en CPU sin red.
 
-El proyecto se enmarca en lo que su autor llama "system-one": decisiones rápidas y baratas en lugar de generación autoregresiva. Con una ventana de entrada de 256 tokens (unos 200 palabras) y latencias medidas de 115 ms para entradas cortas y unos 300 ms a 256 tokens en un M1 Pro con 8 hilos, está pensado para clasificación y enrutado de bajo coste, no para razonamiento complejo.
+La arquitectura es DeBERTa-v3-large (435M parámetros) con la cabeza de entailment del modelo base, publicada en formato ONNX cuantizado a 8 y 4 bits (578 MB en disco, unos 1,5 GB en memoria). La versión 0.5.0 dobla la ventana de entrada hasta 512 tokens y mejora la precisión en varios conjuntos etiquetados por personas (contratos 75% → 91,2%, spam SMS 95,8% → 98,6%, tuits ofensivos 79,4% → 83,8%), a cambio de un aumento notable de falsos positivos cuando el modelo está muy seguro de un "sí".
 
-Su relevancia actual es práctica: ofrece una alternativa offline y determinista a llamar a un LLM para tareas de filtrado, etiquetado binario o selección entre opciones, con informes de precisión reproducibles publicados por el autor y un recetario abierto para reentrenar añadiendo ejemplos corregidos. El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta.
+Es relevante porque ofrece una alternativa determinista y local a los LLM para tareas de filtrado binario y enrutamiento de texto, con licencia MIT en los pesos y un recetario abierto para corregir errores añadiendo ejemplos y reentrenando.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder DeBERTa-v3-large con cabeza de entailment (clasificación NLI) |
-| Parametros totales | 435 M (modelo base DeBERTa-v3-large) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (entrada: texto + pregunta + criterios opcionales) |
-| Tipos de cuantizacion | INT8 y INT4 (ONNX cuantizado) |
-| Idiomas soportados | inglés |
-| Licencia | MIT (pesos); código del proyecto Apache-2.0 |
-| Formato de pesos | ONNX (repositorio de 0,6 GB) |
+| Arquitectura | Transformer encoder (DeBERTa-v3-large) con cabeza de entailment |
+| Parametros totales | 435 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (unos 380 palabras) |
+| Tipos de cuantizacion | 8 bits y 4 bits (ONNX); también float32 en `full/` |
+| Idiomas soportados | Inglés únicamente |
+| Licencia | MIT |
+| Formato de pesos | ONNX cuantizado y `model.safetensors` (float32) en `full/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `MoritzLaurer/deberta-v3-large-zeroshot-v2.0`, un DeBERTa-v3-large de 435 M de parámetros con cabeza de entailment entrenado para clasificación zero-shot. DecisionGator conserva esa cabeza y se afina sobre el dataset publicado `freeideas/DecisionGator-yes-no`, compuesto por casos de sí/no y de elección múltiple. No se indica en la información disponible el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO; dado que es un encoder discriminativo, no se esperan.
+El modelo parte de DeBERTa-v3-large (435M parámetros) afinado para zero-shot por MoritzLaurer y conserva su cabeza de entailment: recibe texto, pregunta y criterios opcionales en un único prompt y produce una puntuación de implicación que se convierte en probabilidad de "sí". La entrada se trunca a 512 tokens. Se distribuye como grafo ONNX cuantizado a 8 y 4 bits (578 MB, unos 1,5 GB en memoria) y, en la carpeta `full/`, con los pesos completos en float32 para entrenamiento posterior o evaluación.
 
-La innovación técnica principal no está en la arquitectura, sino en el despliegue: el autor documenta que la cuantización directa a 8 bits falló y optó por almacenar pesos en enteros de 8 y 4 bits mediante ONNX Runtime, reduciendo el artefacto a 578 MB con un consumo en ejecución de aproximadamente 1,5 GB. El paquete completo se distribuye como librería nativa (`.so`, `.dll`, `.dylib` o WebAssembly) que incluye modelo, tokenizador y runtime, con llamadas como `is_yes`, `is_yes_p` y `choose`. Los datos de entrenamiento añadidos por el proyecto son sintéticos y están publicados como CC0.
+El entrenamiento se realizó sobre datos propios publicados (freeideas/DecisionGator-yes-no, con ejemplos CC0) y sobre conjuntos públicos etiquetados por personas: Civil Comments (CC0-1.0), PAWS-Wiki, WANLI (CC BY 4.0), CLINC150 (CC BY 3.0), Banking77 (CC BY 4.0), MASSIVE (CC BY 4.0) y ContractNLI (CC BY 4.0). El recetario de reentrenamiento está abierto en el repositorio del proyecto, de modo que se puede añadir una línea (texto, pregunta, respuesta correcta) y regenerar el modelo.
 
 ## Capacidades
 
-- Clasificación zero-shot de sí/no sobre un texto en inglés, con salida de probabilidad (`is_yes_p`).
-- Selección entre opciones (`choose`) pasando una lista de alternativas y devolviendo la elegida.
-- Clasificación de texto y zero-shot classification como tareas de pipeline declaradas.
-- Ejecución completamente offline en CPU, sin llamadas de red.
-- Integración mediante librería nativa con API preparada para Python, Java, JavaScript, C#, C, Rust y Go, además de WebAssembly.
-- Uso directo con ONNX Runtime propio para quien no quiera la librería envolvente.
-- No dispone de tool calling, modo de razonamiento explícito, visión, audio ni generación de texto libre.
-- Capacidad multilingüe: solo inglés.
+- Clasificación zero-shot de sí/no en inglés con probabilidad asociada (`is_yes`, `is_yes_p`).
+- Selección de una opción entre varias (`choose(text, question, options)`), con opciones múltiples (cuatro o seis en los benchmarks del autor).
+- Funcionamiento completamente offline en CPU, sin llamadas de red.
+- Distribución multiplataforma mediante biblioteca nativa y WebAssembly, con API para Python, Java, JavaScript, C#, C, Rust y Go.
+- Reentrenamiento abierto y corregible: añadir un ejemplo etiquetado a los datos y reentrenar con la receta del repositorio.
+- No incluye tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto libre.
+- Sin modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Enrutado y filtrado de correos o tickets: formular preguntas como "¿se pide una cita?" o "¿es un intento de phishing?" sobre cada mensaje y usar el umbral de probabilidad para decidir si pasa a un humano o a una cola concreta. La latencia de 115-300 ms en CPU permite procesar lotes sin GPU.
-- Moderación de comentarios en aplicaciones web: ejecutar en WebAssembly en el navegador o en el servidor con la librería nativa para clasificar contenido ofensivo o spam, tal como muestran los informes del autor con 95,8 % en SMS spam y 79,4 % en tuits ofensivos.
-- Triaje en pipelines de atención al cliente: combinar preguntas binarias encadenadas ("¿es una reclamación?", "¿menciona una devolución?") para asignar categorías sin coste de tokens.
-- Clasificación de reseñas y encuestas: usar `choose` para elegir entre etiquetas definidas por el equipo (positivo/negativo/neutro o tipologías de queja) sobre textos de menos de 200 palabras.
-- Validación de formularios y respuestas cortas: comprobar si un texto cumple un criterio explícito ("¿incluye una fecha de nacimiento?") en herramientas internas donde no se quiere depender de un servicio externo.
-- Automatización de pruebas y evaluación de prompts: sustituir llamadas a un LLM en tests de CI que solo necesitan una decisión booleana estable y reproducible, reduciendo coste y latencia.
-- Sistemas con requisitos de privacidad o entornos aislados: al ser offline y con artefacto de 578 MB, encaja en despliegues sin salida a internet o en dispositivos de borde.
+- Filtrado de spam y mensajes no deseados: el modelo consigue un 98,6% en el conjunto de spam SMS (500 casos) y permite umbralizar probabilidades en un preprocesador de correo o mensajería sin dependencias externas.
+- Moderación de contenido en pipelines de publicación: detecta tuits ofensivos con un 83,8% en texto etiquetado por personas, útil como primera barrera antes de una revisión humana más costosa.
+- Extracción de intenciones en atención al cliente: responde preguntas como "¿está pidiendo una cita?" o "¿quiere cancelar?" sobre cada mensaje, con opciones cerradas tipo `choose` sobre la categoría de la petición.
+- Revisión de contratos y cláusulas: responde preguntas concretas sobre pasajes cortos (91,2%) y largos (90,6%), adecuado para verificar condiciones antes de pasos de revisión legal.
+- Enrutamiento de tickets: elige una de cuatro o seis categorías por mensaje (71,7%–91,3% según el conjunto) para dirigir incidencias al equipo adecuado.
+- Análisis de opiniones y reseñas: clasifica reseñas de películas (91,2% en 1.066 casos) según preguntas de sí/no específicas.
+- Ejecución en navegador o dispositivos sin GPU: mediante la compilación a WebAssembly, permite clasificar texto en el propio cliente sin enviar datos a un servidor.
+- Clasificación en sistemas embebidos o entornos sin conexión: el modelo cabe en unos 1,5 GB de RAM y no requiere red, por lo que puede fijarse dentro de aplicaciones de escritorio o servidores aislados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card y en los informes del repositorio:
+Los resultados que publica el autor no son benchmarks estándar (MMLU, HumanEval, GSM8K) sino conjuntos propios y públicos etiquetados por personas. Datos declarados para la versión 0.5.0 frente a 0.4.1:
 
-| Prueba | Resultado |
-|---|---|
-| Casos sí/no retenidos (480) | 435 correctos (90,6 %) |
-| Casos nuevos (80) | 74 correctos (92,5 %) |
-| Elección múltiple (20) | 18 correctos |
-| Aritmética y límites numéricos exactos | 70 % |
-| SMS spam (etiquetado humano) | 95,8 % |
-| Reseñas de películas (etiquetado humano) | 91,2 % |
-| Tuits ofensivos (etiquetado humano) | 79,4 % |
-| JevBench fácil (48 preguntas) | 48/48 |
-| JevBench medio (72 preguntas) | 52/72 |
-| JevBench difícil (111 preguntas) | 16/111 (82 exceden los 256 tokens y cuentan como error) |
-| Confianza ≥ 90 % en JevBench | 72 aciertos de 73 |
+| Conjunto de prueba | 0.4.1 | 0.5.0 | "Sí" con confianza ≥ 0,9 incorrectos (0.4.1 / 0.5.0) |
+|---|---:|---:|---|
+| Casos fake yes/no internos (480) | no disponible | 91,2% (438/480) | — |
+| Casos frescos yes/no (80) | no disponible | 93,8% (75/80) | — |
+| Casos de opción múltiple (20) | no disponible | 100% (20/20) | — |
+| Spam SMS (500) | 95,8% | 98,6% | 5 de 77 / 1 de 71 |
+| Tuits ofensivos (500) | 79,4% | 83,8% | 9 de 44 / 25 de 105 |
+| Reseñas de películas (1.066) | 91,4% | 91,2% | 17 de 430 / 16 de 429 |
+| Preguntas sobre contratos, pasajes cortos (160) | 75,0% | 91,2% | 3 de 28 / 2 de 68 |
+| Preguntas sobre contratos, pasajes largos (160) | 69,4% | 90,6% | 2 de 11 / 5 de 68 |
+| Temas de noticias, elegir una de cuatro (300) | 92,0% | 91,3% | — |
+| Tipos de pregunta, elegir uno de seis (300) | 68,3% | 71,7% | — |
 
-Latencia medida por el autor en M1 Pro con 8 hilos: 115 ms para entrada corta y unos 300 ms a 256 tokens.
+Latencia declarada: mediana en caliente sobre M1 Pro con 8 hilos, 115 ms para entrada corta y unos 300 ms a 256 tokens (medida con 0.4.1, modelo del mismo tamaño).
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo funciona en CPU. En memoria ocupa aproximadamente 1,5 GB en ejecución con los pesos cuantizados de 578 MB.
-- GPU recomendadas: no disponibles; no es un modelo pensado para GPU, aunque puede ejecutarse con ONNX Runtime si se dispone de un backend compatible.
-- Compatibilidad con GPU de consumo: irrelevante para el caso de uso, ya que el diseño es CPU-first.
-- Opciones de despliegue: ONNX Runtime (Python, C, C#, Java, Rust, Go), librería nativa del proyecto, WebAssembly en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de clasificación.
-- Latencia y throughput: 115 ms por entrada corta y unos 300 ms a 256 tokens (mediana en caliente, M1 Pro, 8 hilos). El throughput no está publicado.
+- Memoria en inferencia: unos 1,5 GB con los pesos cuantizados a 8/4 bits; el repositorio completo ocupa 2,9 GB por incluir también `full/` en float32.
+- GPU: no es necesaria; el diseño apunta a ejecución en CPU.
+- Caben en equipos de consumo: funciona en un Mac M1 Pro con 8 hilos (115–300 ms por consulta) y, por tamaño, en cualquier portátil con 2 GB de RAM libre.
+- Despliegue: ONNX Runtime para ejecutar el modelo directamente, o la biblioteca del proyecto (Python, Java, JavaScript, C#, C, Rust, Go y WebAssembly). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia: 115 ms para entrada corta y 300 ms a 256 tokens (M1 Pro, 8 hilos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DecisionGator 0.4.1 | 435 M | 256 tokens | Clasificación sí/no y elección, ONNX cuantizado offline | MIT (pesos) | Hugging Face, GitHub, demo web |
-| MoritzLaurer/deberta-v3-large-zeroshot-v2.0 | 435 M | 512 tokens (DeBERTa-v3) | Zero-shot classification con entailment | MIT, con aviso sobre datos no comerciales en checkpoints sin `-c` | Hugging Face |
-| Modelos NLI tipo DeBERTa-v3-base (p. ej. fine-tunes de MNLI) | ~184 M | 512 tokens | Clasificación por entailment, sin capa de decisión sí/no | variable según checkpoint | Hugging Face |
-| LLM pequeños para clasificación vía prompt | 1-8 B | miles de tokens | Generación cero-shot guiada por instrucciones | variable | Hugging Face, proveedores de API |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| DecisionGator 0.5.0 | 435 M | 512 tokens | sí/no y opción múltiple zero-shot | MIT | Hugging Face (freeideas/DecisionGator) |
+| MoritzLaurer/deberta-v3-large-zeroshot-v2.0 (modelo base) | 435 M | 512 tokens | entailment zero-shot | MIT | Hugging Face |
+| DeBERTa-v3-large original (microsoft/deberta-v3-large) | 435 M | 512 tokens | encoder general | MIT | Hugging Face |
 
-La ventaja de DecisionGator frente al checkpoint base de MoritzLaurer es el empaquetado: cuantización ONNX, API de decisión y librería multiplataforma con ejecución offline, a cambio de reducir la ventana a 256 tokens. Frente a un LLM pequeño, gana en coste, determinismo y huella (578 MB y CPU), pero pierde en longitud de contexto, idiomas y razonamiento numérico.
+No se dispone de datos comparativos frente a otros clasificadores zero-shot (por ejemplo, modelos basados en NLI de menor tamaño) en la información proporcionada. El modelo base es el mismo esqueleto sin el ajuste sobre los conjuntos propios del proyecto; el original de Microsoft no está afinado para clasificación zero-shot.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe.
-- Límite estricto de 256 tokens (unos 200 palabras); los textos más largos se truncan o cuentan como error, como ocurre en 82 de las 111 preguntas difíciles de JevBench.
-- Debilidad en aritmética y comparaciones numéricas exactas (70 % en las pruebas sintéticas del autor).
-- Calibración inconsistente entre dominios: con confianza ≥ 90 %, hubo un 2,5 % de falsos positivos en reseñas y un 20,5 % en tuits ofensivos. Es necesario fijar umbrales por dominio.
-- La propia model card advierte de que los datos de entrenamiento del checkpoint base de MoritzLaurer (sin sufijo `-c`) incluyen material con licencias no comerciales y que las opiniones legales sobre la licencia del modelo derivado están divididas. Aunque los pesos se publican como MIT, esto debe revisarse antes de un uso comercial.
-- Diferencias de redondeo en la aritmética cuantizada entre Apple silicon, Intel y WebAssembly: casos frontera pueden dar respuestas distintas según la máquina. Las respuestas con alta confianza coinciden.
-- El modelo no genera texto ni justifica su respuesta: devuelve una probabilidad o una opción, sin trazas de razonamiento.
-- Las pruebas propias del autor son mayoritariamente sintéticas y generadas por máquina, lo que limita su valor predictivo sobre datos reales.
-- Repositorio sin tracción registrada (0 descargas, 0 likes) y creado en diciembre de 2026: riesgo de mantenimiento y de falta de validación independiente.
+- Solo inglés: no está entrenado ni evaluado para castellano ni otros idiomas.
+- Ventana máxima de 512 tokens (unos 380 palabras): los textos más largos se truncan.
+- Riesgo de alucinación moderado pero relevante en clasificación: el autor advierte que, cuando el modelo está muy seguro de un "sí" (umbral 0,9), la tasa de error empeora respecto a 0.4.1; por ejemplo, 25 de 105 "sí" confiados erróneos en tuits ofensivos, frente a 9 de 44.
+- Las pruebas sintéticas internas son "machine-written" y no sustituyen a evaluaciones humanas, donde los porcentajes caen (por ejemplo, 83,8% en tuits ofensivos).
+- Puntos débiles documentados en 0.4.1: aritmética y límites numéricos exactos (alrededor del 70%).
+- Resultados dependen del umbral: el autor recomienda calibrar el cutoff sobre los datos propios antes de usarlo para decisiones productivas.
+- Diferencias entre plataformas: la cuantización redondea de distinto modo en Apple Silicon, Intel y WebAssembly, por lo que casos borderline pueden variar entre máquinas.
+- Licencia: los pesos son MIT, pero el modelo base admite en su carta que su entrenamiento incluyó datos con licencias no comerciales; la interpretación legal es discutida. El código del proyecto es Apache-2.0.
+- El propio umbral de aceptación del lanzamiento ("no peor") no se cumple en la categoría de "sí" con confianza ≥ 0,9, por lo que conviene revisar los umbrales heredados de 0.4.1.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/freeideas/DecisionGator
-- Dataset de entrenamiento: https://huggingface.co/datasets/freeideas/DecisionGator-yes-no
-- Modelo base: https://huggingface.co/MoritzLaurer/deberta-v3-large-zeroshot-v2.0
 - Repositorio del proyecto: https://github.com/CarlFreeAiEngineer/DecisionGator
 - Demo en navegador: https://DecisionGator.com/try.html?s=hf
-- Notas sobre cuantización: https://DecisionGator.com/smaller.html
-- Documentación de umbrales: https://DecisionGator.com/threshold.html?s=hf
-- Informe de evaluación JevBench: https://DecisionGator.com/exam.html?s=hf
-- Informes de precisión reproducibles: https://github.com/CarlFreeAiEngineer/DecisionGator/blob/main/reports/accuracy-v4.1.md
-- Receta para corregir errores y reentrenar: https://github.com/CarlFreeAiEngineer/DecisionGator/blob/main/WRONG-ANSWER.md
-- Perfil del autor: https://github.com/CarlFreeAiEngineer
+- Notas sobre cuantización y modelo reducido: https://DecisionGator.com/smaller.html
+- Guía de selección de umbral: https://DecisionGator.com/threshold.html?s=hf
+- Informe de reentrenamiento 0.5.0: https://github.com/CarlFreeAiEngineer/DecisionGator/blob/main/reports/retrain-human-v5.md
+- Receta para corregir errores: https://github.com/CarlFreeAiEngineer/DecisionGator/blob/main/WRONG-ANSWER.md
+- Datos de entrenamiento (proyecto): https://github.com/CarlFreeAiEngineer/DecisionGator/tree/main/data
+- Dataset en Hugging Face: https://huggingface.co/datasets/freeideas/DecisionGator-yes-no
+- Modelo base: https://huggingface.co/MoritzLaurer/deberta-v3-large-zeroshot-v2.0

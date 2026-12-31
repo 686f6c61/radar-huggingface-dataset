@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Dettato grouper es el módulo de asignación de pistas del sistema Dettato, un transcriptor audio-a-MIDI multi-instrumento desarrollado por KobiMusic. Con 2,90 millones de parámetros (2.896.613 exactos), recibe las notas detectadas por el transcriptor Dettato y las agrupa en pistas, asignando a cada una un nombre de instrumento entre 73 posibles, cada uno mapeado a su programa General MIDI. No es un modelo autónomo: depende del estado interno del transcriptor y se ejecuta en cadena con él.
+dettato-grouper es el tercer modelo de la coleccion dettato, desarrollada por kobimusic. Su funcion es asignar cada nota detectada en una grabacion a una pista de instrumento y etiquetar cada pista con uno de 73 instrumentos, codificados segun el programa General MIDI. El modelo no transcribe por si mismo: consume las notas, el audio a 16 kHz mono y los estados ocultos del transcriptor dettato, y produce pistas con nombre de instrumento, programa GM y las notas de cada pista con sus velocidades.
 
-El modelo resuelve un problema específico dentro del pipeline de transcripción: una vez que el transcriptor ha identificado las notas de una grabación, alguien tiene que decidir qué nota pertenece a qué instrumento y cómo se agrupan en pistas coherentes. Dettato grouper hace exactamente eso, con una arquitectura transformer de siete bloques sobre ventanas de 24 segundos y un decodificador diseñado explícitamente para minimizar pistas espurias.
+Se trata de un transformer de notas de 2,90 millones de parametros (2.896.613), un tamano muy reducido que permite ejecutarlo junto al resto de la cadena dettato en equipos modestos. Su relevancia actual radica en que cubre la fase de agrupacion por instrumento dentro de un pipeline completo de transcripcion musical a MIDI multipista, un problema historicamente resuelto con heuristicas o modelos mucho mas grandes.
 
-Es relevante porque la transcripción audio-a-MIDI multi-instrumento es un problema abierto, y la separación en pistas con nombre de instrumento es el paso que convierte una nube de notas en una partitura utilizable. El modelo se publica bajo licencia Apache 2.0 con pesos en safetensors y se integra en el paquete `dettato` disponible en GitHub.
+La licencia es Apache 2.0 y los pesos se distribuyen en formato safetensors, acompanados de un `config.json` con la arquitectura, el diseno de ventanas, los ajustes de decodificacion y la lista de instrumentos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (7 bloques) con posiciones rotatorias sobre tiempo de onset, embeddings de pitch, lectores espectrales propios y taps del estado interno del transcriptor |
-| Parámetros totales | 2.896.613 (2,90M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventanas de 24 s con salto de 12 s (no es contexto de tokens de texto) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Transformer de notas con embeddings de tono, taps del transcriptor y tronco de carriles sobre espectrograma; 7 bloques transformer con posiciones rotatorias sobre el tiempo de ataque |
+| Parametros totales | 2.896.613 (2,90 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | Ventanas de 24 s con desplazamiento de 12 s (solapamiento del 50 %) sobre audio a 16 kHz mono |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, `config.json`) |
+| Formato de pesos | safetensors (`model.safetensors`) + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo procesa una nota por token sobre ventanas de 24 segundos con avance de 12 segundos. Cada token combina un embedding de pitch, escalares de la nota (onset, offset, pitch), taps del estado interno del transcriptor (último estado oculto en el onset y sobre la nota, y salida de stem en los primeros 200 ms, con tres vectores de 368 dimensiones) y tres lectores del front-end espectral propio del grouper: demezclado armónico de los parciales de la nota, perfil espectral en el bin de la nota y un pequeño trunk de pistas sobre el espectrograma y los rasters de notas de la ventana. Siete bloques transformer con posiciones rotatorias sobre el tiempo de onset producen, por nota, probabilidades de instrumento (73 clases) y un embedding de pista de 32 dimensiones; una cabeza de pista nombra la pista completa.
+El modelo convierte cada nota en un token. Ese token combina un embedding de tono, los numeros de la nota y tres extracciones ("taps") del transcriptor dettato: su ultima capa oculta en el ataque y a lo largo de la nota, y su salida de tallo en los primeros 200 ms. Ademas, la red construye un espectrograma y lo lee de tres formas: a traves de los parciales de la nota, del espectro en el bin de la nota y de un tronco de carriles que opera sobre el espectrograma y las notas de la ventana. A continuacion, 7 bloques transformer con posiciones rotatorias sobre el tiempo de ataque predicen el instrumento de cada nota (73 clases) y un embedding de pista de 32 numeros; una cabeza de pista nombra despues cada pista.
 
-El decodificador ("distinct tracks") agrupa notas por ventana según similitud de embedding e instrumento, encadena clústeres entre ventanas en tracklets y fusiona los tracklets de la canción por enlace promedio. Las pistas con menos de 30 notas se pliegan en la pista grande más similar; una pista pequeña (menos de un cuarto de las notas de la canción) solo se conserva si es claramente de su propio instrumento. Cada pista se nombra por el instrumento con mayor crédito esperado y las pistas con el mismo nombre se unifican. Notas del mismo pitch dentro de 30 ms en una misma pista se convierten en una sola. El decodificador se ajustó para producir el menor número de pistas realmente distintas.
+La decodificacion, denominada distinct-tracks decode, agrupa las notas de cada ventana por embedding e instrumento, encadena los grupos entre ventanas contiguas y los fusiona para toda la cancion. Las pistas con menos de 30 notas se pliegan en la pista grande mas similar; las pistas cortas (menos de una cuarta parte de las notas de la pieza) solo se conservan si son claramente de otro instrumento. Cada pista recibe el nombre del instrumento mas probable y las pistas con el mismo nombre se unen. Tambien se fusionan notas del mismo tono dentro de una pista separadas por menos de 30 ms. Antes de este paso, si la grabacion se desvia 10 cents o mas de A440, se remuestrea a A440 y los tiempos se reasignan al final.
 
-El entrenamiento usó grabaciones reales multi-pista y anotadas: Slakh2100, MusicNet, MUSDB18, GuitarSet, Medley-solos-DB, IRMAS y OpenMIC-2018, más material sintético generado internamente (no publicado). Las piezas del benchmark y sus casi-duplicados se excluyeron del entrenamiento. No se detalla en la información disponible el número total de tokens de audio ni si hubo RLHF o DPO (no aplicable a este tipo de modelo).
+No se dispone de informacion sobre el numero de tokens, la composicion del dataset de entrenamiento ni sobre el uso de RLHF o DPO. El autor indica que los ajustes de decodificacion se optimizaron solo sobre canciones de validacion y que una segunda semilla de entrenamiento produjo las mismas puntuaciones.
 
 ## Capacidades
 
-- Asignación de notas a pistas de instrumento dentro de una grabación multi-instrumento.
-- Nombrado de pistas con uno de 73 instrumentos, cada uno con su programa General MIDI.
-- Producción de notas con velocidad por pista (formato `(M, 4)`: onset en s, offset en s, pitch, velocity).
-- Reafinado automático de grabaciones desviadas de A440 (al menos 10 cents de forma consistente) antes del procesamiento, con remapeo temporal al final.
-- Manejo de ventanas largas mediante solapamiento y encadenado de tracklets entre ventanas.
-- Fusión de notas duplicadas del mismo pitch dentro de 30 ms en una pista.
-- Integración con el transcriptor Dettato y con el corrector de notas Dettato-evidence dentro de la cadena completa.
-- No gestiona batería (Dettato tiene un modelo separado, `kobimusic/dettato-drums`).
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Agrupacion de notas en pistas de instrumento a partir de audio y de las notas producidas por dettato.
+- Identificacion de instrumentos con 73 clases codificadas mediante programas General MIDI.
+- Salida de notas por pista con velocidades.
+- Uso de caracteristicas acusticas propias (parciales armonicos, espectro en el bin de la nota y tronco de carriles sobre espectrograma), ademas de los estados internos del transcriptor.
+- Soporte multilingue de texto: no aplica, es un modelo de audio musical.
+- Tool calling, agentes y razonamiento multietapa: no disponibles en este modelo.
 
 ## Casos de uso
 
-- Transcripción audio-a-MIDI multi-instrumento: el modelo convierte las notas detectadas por Dettato en pistas separadas con nombre de instrumento, lo que permite exportar una grabación a un DAW con pistas organizadas en lugar de una sola pista monolítica.
-- Separación de stems lógica para postproducción: a partir de una mezcla, el grouper asigna cada nota a su instrumento, lo que facilita la edición selectiva de líneas de bajo, saxofón o piano sin necesidad de separación de fuentes por aprendizaje profundo.
-- Generación de partituras simplificadas: las pistas nombradas con programa General MIDI permiten renderizar la transcripción con un sintetizador GM estándar y obtener una maqueta reproducible de la grabación.
-- Análisis musicológico asistido: la agrupación por instrumento y la detección de pistas distintas permiten estudiar la instrumentación de una pieza (por ejemplo, identificar que una grabación de *Giant Steps* sale como piano, saxofón tenor y contrabajo).
-- Corrección y limpieza de transcripciones existentes: el decodificador "distinct tracks" reduce pistas espurias (0,29 por pieza real en el benchmark interno), lo que lo hace útil para depurar transcripciones automáticas previas.
-- Integración en pipelines de investigación sobre música: al ser un módulo de 2,90M de parámetros con licencia Apache 2.0, puede incorporarse en flujos de experimentación con Slakh2100, MusicNet o MUSDB18 para evaluar agrupación de notas.
-- Preprocesado para entrenamiento de modelos de separación: las pistas agrupadas y nombradas pueden servir como pseudo-etiquetas para tareas posteriores de separación o clasificación de instrumentos.
+- Transcripcion musical multipista a MIDI: el modelo asigna cada nota a una pista con nombre GM, lo que permite exportar un archivo MIDI con un canal por instrumento para DAWs y editores de partituras.
+- Edicion y separacion por pistas en produccion musical: a partir de las pistas devueltas, un productor puede aislar lineas de bajo, piano o viento para rearmar, cuantizar o corregir una interpretacion.
+- Generacion de stem MIDI para librerias y bases de datos musicales: catalogar grabaciones con metadatos instrumentales por pista, utiles en buscadores musicales y en analisis musicologico a gran escala.
+- Acompanamiento y educacion musical: obtener particiones por instrumento de grabaciones docentes para estudiar arreglos, con la salvedad de que en jazz la separacion entre saxofon o guitarra solista y piano es debil.
+- Integracion en pipelines de investigacion sobre analisis musical: el modelo es ligero (2,9 M) y se puede ejecutar en lotes junto al transcriptor sobre corpus de audio a 16 kHz.
+- Prototipado de aplicaciones de audio interactivo: usarlo como etapa final de una cadena dettato para mostrar en tiempo casi real las pistas detectadas en una interfaz web o de escritorio.
 
 ## Benchmarks y rendimiento
 
-Resultados en un benchmark interno de precisión nota-a-pista y de instrumento sobre piezas multi-pista reales y sintéticas. La puntuación es la media de una puntuación de instrumento y una de pista; los ajustes del decodificador se eligieron solo sobre canciones de validación; la entrada son las notas propias del transcriptor.
+El autor publica un benchmark propio sobre piezas multipista grabadas y sinteticas. La puntuacion es la media de una puntuacion de instrumento y una puntuacion de pista.
 
-| Modelo / configuración | Grabaciones reales | Todas las piezas | Pistas espurias por pieza real |
+| Metodo de decodificacion | Grabaciones reales | Todas las piezas | Pistas sobrantes por pieza real |
 |---|---|---|---|
-| Grouper anterior | 0,644 | 0,612 | 1,98 |
-| Este modelo (su decodificador ajustado) | 0,660 | 0,636 | 1,27 |
-| Este modelo + decodificador distinct-tracks (lo que ejecuta Dettato) | 0,659 | – | 0,29 |
+| distinct-tracks decode (el que usa dettato) | 0,659 | – | 0,29 |
+| decodificacion ajustada en validacion | 0,660 | 0,636 | 1,27 |
 
-Diferencia pareada frente al grouper anterior: real +0,016 [+0,005, +0,027], todas +0,024 [+0,015, +0,033] (intervalos del 95%); una segunda semilla de entrenamiento da las mismas puntuaciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, por tratarse de un modelo de audio.
+No se han publicado resultados de benchmarks estandar (por ejemplo MMLU o HumanEval) en la informacion disponible, ya que no aplican a un modelo de transcripcion musical.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamaño del modelo (2,90M de parámetros, aproximadamente 12 MB en fp32), aunque el consumo real lo domina el transcriptor Dettato del que depende.
-- GPU recomendadas: cualquier GPU con CUDA compatible; el modelo se ejecuta con `from_pretrained("cuda")` o `from_pretrained("cpu")` según el paquete `dettato`.
-- Cabe en GPU consumer: sí, con margen amplio; el cuello de botella es el transcriptor, no el grouper.
-- Opciones de despliegue: paquete `dettato` (instalación vía `pip install git+https://github.com/kobimusic/dettato`), que ejecuta toda la cadena desde línea de comandos o desde Python. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: al tener 2,90 M de parametros, los pesos ocupan unos 12 MB en precision de 32 bits y unos 6 MB en 16 bits. La memoria necesaria en inferencia vendra dominada por el espectrograma y por el transcriptor dettato que funciona como entrada; no se publican cifras concretas.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el modelo cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060 o superiores. No se requiere A100 ni H100.
+- Cabida en GPU de consumo: si, en practicamente cualquier GPU moderna; tambien puede ejecutarse en CPU si el transcriptor asociado lo permite.
+- Opciones de despliegue: paquete `dettato` (instalable con `pip install git+https://github.com/kobimusic/dettato`), cadena completa desde linea de comandos. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. El propio autor compara este modelo con el "grouper anterior" de la misma familia Dettato (ver tabla de benchmarks), pero no se detallan parámetros, contexto ni licencia de esa versión previa.
+| Modelo | Parametros | Contexto / diseno | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dettato-grouper | 2,90 M | Ventanas de 24 s, desplazamiento 12 s | Agrupacion de notas por instrumento | Apache 2.0 | Hugging Face, paquete dettato |
+| dettato | no disponible | no disponible | Transcripcion a notas | no disponible | Hugging Face |
+| dettato-evidence | no disponible | no disponible | Edicion de notas transcritas | no disponible | Hugging Face |
+| dettato-drums | no disponible | no disponible | Transcripcion de bateria | no disponible | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Dettato grouper | 2,90M | ventanas de 24 s | Apache 2.0 | Hugging Face |
-| Grouper anterior (Dettato) | no disponible | no disponible | no disponible | no disponible |
-| Alternativas externas | no disponible | no disponible | no disponible | no disponible |
+Como el resto de modelos de la coleccion dettato son etapas complementarias del mismo pipeline, no existen comparativas publicadas frente a otros sistemas de separacion de pistas por instrumento en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- En jazz real, aproximadamente un cuarto de las notas de un saxofón o de una guitarra solista acaban en la pista de piano.
-- La música con mucha síntesis se nombra peor que con el grouper anterior; una banda de concierto obtiene nombres de instrumento aproximados.
-- El benchmark interno usa las notas propias del transcriptor; la cadena completa (notas corregidas por dettato-evidence y luego agrupadas) se ha verificado por escucha, no con puntuación en ese benchmark.
-- No gestiona batería; para ello existe un modelo separado (`kobimusic/dettato-drums`).
-- No es un modelo autónomo: requiere el estado interno del transcriptor Dettato en cada nota, por lo que no puede usarse de forma aislada.
-- El decodificador está optimizado para pocas pistas realmente distintas, con nombres de instrumento solo aproximadamente correctos (bajo acústico vs. eléctrico se considera cercano); no debe esperarse una clasificación fina de instrumento.
-- Riesgo de sesgo hacia los instrumentos y géneros presentes en los datasets de entrenamiento (Slakh2100, MusicNet, MUSDB18, GuitarSet, Medley-solos-DB, IRMAS, OpenMIC-2018) y en el material sintético interno.
-- Licencia Apache 2.0: permite uso comercial, pero las licencias de los datos de entrenamiento (el texto de la model card se corta en "Slakh2100 (CC") deben verificarse por separado antes de un uso en producción.
-- No se documentan tipos de cuantización ni idiomas soportados; al ser un modelo de audio, la noción de idioma no aplica.
+- La separacion de instrumentos es, segun el autor, el paso mas debil de dettato: en grabaciones de jazz hasta una cuarta parte de las notas de saxofon o guitarra solista pueden acabar en la pista de piano.
+- Los nombres de instrumento son solo aproximados y empeoran especialmente en musica predominantemente de sintetizador y en bandas de concierto.
+- El modelo no procesa bateria; esa tarea corresponde a dettato-drums.
+- El benchmark publicado usa las notas del transcriptor dettato, no la cadena completa de produccion con dettato-evidence, por lo que no se ha puntuado la salida final tal como se distribuye.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales ni condiciones sobre los datos de entrenamiento.
+- Riesgo de sesgo: no se publica analisis de sesgos; el modelo esta disenado para repertorio musical y depende de la calidad del audio a 16 kHz mono y de la afinacion a A440.
+- Limitaciones de cuantizacion y despliegue en otros formatos: no hay informacion sobre cuantizaciones GGUF/ONNX ni sobre exportacion a otros motores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kobimusic/dettato-grouper
-- Transcriber Dettato: https://huggingface.co/kobimusic/dettato
-- Corrector de notas Dettato-evidence: https://huggingface.co/kobimusic/dettato-evidence
-- Modelo de batería Dettato-drums: https://huggingface.co/kobimusic/dettato-drums
-- Colección Dettato: https://huggingface.co/collections/kobimusic/dettato
-- Repositorio del paquete: https://github.com/kobimusic/dettato
+- Coleccion dettato: https://huggingface.co/collections/kobimusic/dettato
+- Modelo dettato (transcriptor): https://huggingface.co/kobimusic/dettato
+- Modelo dettato-evidence: https://huggingface.co/kobimusic/dettato-evidence
+- Modelo dettato-drums: https://huggingface.co/kobimusic/dettato-drums
+- Repositorio de codigo: https://github.com/kobimusic/dettato
+- Sitio web del autor: https://kobi.music

@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Robotics Automation Specialist es un modelo de generacion de texto especializado en robotica industrial y automatizacion, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-robotics-automation`. Se distribuye como un unico archivo GGUF cuantizado en Q4_K_M (aproximadamente 1,9 GB) y deriva del modelo base `HuggingFaceTB/SmolLM3-3B-Base`, sobre el que se ha fusionado un adaptador especializado en robotica y automatizacion.
+`ambitionmagician/drbrentallenjensen-robotics-automation` es un modelo especializado en robótica industrial y automatización, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador de la organización `ambitionmagician`. Se trata de un ajuste fino del modelo base SmolLM3-3B-Base de Hugging Face al que se ha fusionado un adaptador de dominio específico y que se distribuye como GGUF cuantizado en Q4_K_M, pensado para ejecutarse en local con llama.cpp u Ollama sin dependencia de la nube.
 
-El modelo esta disenado para ejecutarse de forma local y offline en hardware convencional, sin dependencia de la nube ni registro previo. Cubre conceptos como cinematica, efectores finales, integracion con PLC, sistemas de vision, robots colaborativos (cobots), marcos de coordenadas, pinzas, control de movimiento, sensores y estrategias de pick-and-place. Su orientacion declarada es educativa: funciona como material de estudio o companero de consulta para preparar cursos, entrevistas o preguntas tecnicas dirigidas a ingenieros de automatizacion.
+El problema que aborda es el de contar con un asistente técnico de bolsillo para consultas de robótica: cinemática, sistemas de coordenadas, efectores finales, integración con PLC, visión artificial, estrategias de pick-and-place o comparación entre robots articulados, SCARA, delta y cartesianos. El autor lo presenta explícitamente como un modelo de demostración gratuito, con un ajuste muy acotado (6.000 pares de preguntas y respuestas de entrenamiento, 320 de validación, 750 pasos) y una mejora medida en su propio examen cerrado (F1 de 0,2391 a 0,3465). Es relevante para desarrolladores y estudiantes que necesiten un especialista ligero y offline para formación o preparación de consultas, no para diseño de células robotizadas en producción.
 
-Su relevancia actual radica en el formato de despliegue: al ser un GGUF Q4_K_M de un modelo de 3B parametros, puede ejecutarse en portatiles y equipos sin GPU dedicada mediante Ollama o llama.cpp, lo que facilita su uso en entornos de campo sin conectividad. El autor lo presenta explicitamente como un modelo de demostracion gratuito, diferenciado de sus kits de pago mas avanzados.
+Con 3.075.098.624 parámetros completos y un repositorio de 1,9 GB, el modelo cabe en una GPU de consumo y en equipos modestos con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM3-3B-Base; detalles de atencion no disponibles) |
-| Parametros totales | 3.075.098.624 (aproximadamente 3,08 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
+| Arquitectura | Transformer (derivada de SmolLM3-3B-Base, ajuste fino con adaptador fusionado) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (GGUF); otras cuantizaciones no disponibles |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM3-3B-Base`, un transformer denso de 3,08 B parametros, y le aplica un adaptador especializado en robotica y automatizacion que se fusiona con el modelo base antes de cuantizarlo a GGUF Q4_K_M. No se detallan en la informacion disponible la configuracion de capas, el mecanismo de atencion ni la longitud de contexto del modelo base.
+El modelo parte de SmolLM3-3B-Base, un transformer de 3.075 millones de parámetros, sobre el que el autor fusiona un adaptador especializado en robótica y automatización industrial, y posteriormente cuantiza a GGUF Q4_K_M. No se indican en la información disponible detalles sobre la arquitectura interna del adaptador (LoRA u otro), la composición exacta del dataset ni el proceso de alineación (RLHF, DPO, etc.).
 
-El proceso de ajuste utilizo 6.000 pares de preguntas y respuestas de entrenamiento y 320 pares de validacion, con 750 pasos de entrenamiento y un unico tema por modelo. Los datos son Q&A sinteticos variados, no plantillas repetitivas: el autor reporta una fuga literal de 0/0 y un maximo de Jaccard de 4-gramas de prompt de 0,12. La evaluacion se realizo sobre un examen propio de 160 preguntas de robotica y automatizacion, sellado y congelado antes del entrenamiento, con una mejora de F1 de 0,2391 en el base a 0,3465 en el ajustado (delta +0,1074 en F1 medio por conjuntos de tokens).
+El autor documenta el proceso con un "recibo" de evaluación: 6.000 pares de preguntas y respuestas sintéticas de entrenamiento más 320 de validación, 750 pasos de entrenamiento y un único tema por modelo. La mejora se midió sobre un examen retenido de 160 preguntas de robótica, congelado antes del entrenamiento, con un F1 de conjuntos de tokens medio que pasa de 0,2391 en el modelo base a 0,3465 en el ajustado (delta +0,1074, con umbral exigido de >= +0,05). El propio autor advierte que el delta prueba aprendizaje sobre esa distribución sintética, no dominio real del tema, y que no hubo fuga literal (0/0) y un Jaccard máximo de 4-gramas de prompt de 0,12. No se mencionan innovaciones técnicas como decodificación especulativa, atención lineal ni modo de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto tecnico en ingles sobre robotica industrial y automatizacion.
-- Explicacion de conceptos: cinematica, marcos de coordenadas, repetibilidad frente a precision absoluta, control de movimiento.
-- Comparacion de tipos de robot: articulados, SCARA, delta y cartesianos.
-- Discusion de componentes: efectores finales, pinzas, sensores, sistemas de vision, PLC y cobots.
-- Estrategias de pick-and-place y organizacion de celdas robotizadas.
-- Generacion de ejemplos resueltos y preguntas de tipo examen.
-- Ejecucion local y offline mediante llama.cpp u Ollama.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion).
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades de vision, audio o modo de razonamiento explicito: no disponibles.
+- Generación de texto en inglés sobre temas de robótica y automatización: cinemática, marcos de coordenadas, efectores finales, pinzas, nociones de control de movimiento, sensores, visión artificial y estrategias de pick-and-place.
+- Comparación razonada de tipos de robot (articulados, SCARA, delta, cartesianos) y de conceptos como repetibilidad frente a precisión absoluta.
+- Resolución de preguntas de examen o preparación de entrevistas mediante explicaciones, ejemplos guiados y preguntas de repaso.
+- Ejecución completamente offline en hardware estándar con llama.cpp u Ollama.
+- Soporte de tool calling / function calling: no disponible (no se declara en la información proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés (etiqueta `en`).
+- Capacidades especiales: ninguna declarada (sin visión, audio ni modo think).
 
 ## Casos de uso
 
-- Estudio y preparacion de examenes: el modelo responde preguntas sobre cinematica, precision y repetibilidad, y permite generar cuestionarios de repaso en ingles sobre robotica.
-- Formacion de tecnicos en planta: al ejecutarse offline en un portatil, sirve como consulta de campo sobre componentes de una celda robotizada sin conexion a internet.
-- Comparativa de robots para una aplicacion: ayuda a contrastar arquitecturas articulada, SCARA, delta y cartesiana en terminos de alcance, carga util, repetibilidad y tiempo de ciclo.
-- Seleccion preliminar de pinzas y efectores finales: genera listas de comprobacion para elegir una pinza segun el tipo de producto, como cartones de tamanos mixtos.
-- Preparacion de preguntas para ingenieros de automatizacion: el modelo redacta preguntas tecnicas mas precisas para validar disenos con especialistas cualificados.
-- Apoyo a documentacion interna: puede redactar borradores explicativos sobre integracion PLC, marcos de coordenadas o vision artificial para manuales y notas de formacion.
-- Prototipado de asistentes de consulta: al ser compatible con endpoints y con runners de llama.cpp, puede integrarse en demos locales de chatbots tecnicos.
+- Preparación de exámenes y entrevistas técnicas: el modelo responde preguntas tipo test y explicaciones sobre cinemática, repetibilidad y precisión, con un formato de partenstructor que lo hace adecuado para generar preguntas de repaso a partir de un temario de automatización.
+- Apoyo a estudiantes de ingeniería industrial: consultas sobre diferencias entre SCARA, delta y articulados, o sobre selección de pinzas para cajas de tamaños mixtos, planteadas como ejemplos guiados.
+- Redacción de preguntas de descubrimiento para un ingeniero de automatización cualificado: el modelo puede ayudar a estructurar dudas preliminares antes de una reunión técnica, gracias a su cobertura léxica del dominio y a su tono pedagógico.
+- Uso en campo sin conectividad: con ~1,9 GB en Q4_K_M puede cargarse en un portátil con llama.cpp u Ollama, lo que permite consultar terminología y conceptos en planta, en un avión o en un entorno sin red.
+- Formación interna en planta sobre conceptos de integración de robots: explicaciones de marcos de coordenadas, nociones de PLC y estrategias de pick-and-place para personal no especializado.
+- Borrador inicial de documentación técnica o glosarios de automatización: por su licencia Apache-2.0 puede integrarse en repositorios de documentación interna sin restricciones de redistribución.
+- Evaluación de pipelines de modelos especializados ligeros: al ser un ejemplo pequeño y trazable de ajuste fino sobre SmolLM3-3B-Base con métricas de examen documentadas, sirve como referencia metodológica para experimentos de cuantización y evaluación de dominio.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son los del examen interno del autor, no benchmarks estandar.
+El autor solo publica resultados de su examen interno cerrado sobre 160 preguntas de robótica (F1 de conjuntos de tokens medio):
 
-| Evaluacion | Base SmolLM3-3B-Base | Modelo ajustado | Delta |
+| Evaluacion | SmolLM3-3B-Base | Especialista | Delta |
 |---|---|---|---|
-| Examen Robotics Automation (160 preguntas), F1 medio por conjuntos de tokens | 0,2391 | 0,3465 | +0,1074 |
+| Exam Robotics Automation (160 preguntas, F1 de conjuntos de tokens) | 0,2391 | 0,3465 | +0,1074 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. El propio autor advierte que el delta demuestra aprendizaje sobre la distribucion sintetica del examen, no dominio del tema en el mundo real.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2 a 3 GB con la cuantizacion Q4_K_M publicada (archivo de aproximadamente 1,9 GB).
-- GPU recomendadas: no se especifican; cualquier GPU con 3 GB o mas de VRAM es suficiente para Q4_K_M.
-- GPU de consumo: cabe en tarjetas de gama baja y media (por ejemplo, GTX 1650 de 4 GB o superiores); tambien puede ejecutarse en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-robotics-automation`), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles.
-- Despliegue offline: disenado para funcionar sin conexion a la nube.
+- VRAM estimada para inferencia: con Q4_K_M (1,9 GB en disco) se necesita aproximadamente 2,5-3,5 GB de memoria durante la ejecución, incluyendo overhead de contexto y caché KV.
+- GPU recomendadas: cualquier GPU con >= 4 GB de VRAM; tarjetas de consumo como RTX 3060, RTX 4060 o superiores son suficientes. En datacenter, A100 o H100 permiten mayor throughput pero no son necesarias.
+- Cabe en GPU de consumo: sí, en modelos con 4 GB o más; también en Apple Silicon (M1 o superior) mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (compatible con GGUF), Ollama (disponible mediante `ollama run ambitionmagician/drbrentallenjensen-robotics-automation`), y otros runners compatibles con GGUF. No se declara soporte para vLLM ni TGI en el formato entregado.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Robotics Automation Specialist (este modelo) | 3,08 B | No disponible | Robotica y automatizacion industrial (ingles) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM3-3B-Base (modelo base) | 3,08 B | No disponible | Proposito general | Apache-2.0 | Hugging Face |
-| SmolLM3-3B-Instruct | 3,08 B | No disponible | Proposito general, instrucciones | Apache-2.0 | Hugging Face |
-| Modelos especializados en robotica de 3B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ambitionmagician/drbrentallenjensen-robotics-automation | 3,075 M | no disponible | Apache-2.0 | GGUF en HF y Ollama | Especialista en robótica ajustado sobre SmolLM3-3B-Base, cuantizado Q4_K_M |
+| HuggingFaceTB/SmolLM3-3B-Base | 3,075 M | no disponible en la informacion | Apache-2.0 | safetensors en HF | Modelo base generalista, sin especialización de dominio |
+| Otros especialistas GGUF de 3B en robótica | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas equivalentes en la informacion disponible |
 
-El modelo no tiene alternativas directamente comparables identificadas en la informacion proporcionada. Frente a su modelo base, la diferencia es la especializacion por ajuste y la cuantizacion Q4_K_M para ejecucion local.
+La comparativa se limita al modelo base del que deriva, ya que no se ha proporcionado información sobre otros especialistas comparables de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno de demostracion: el autor advierte que puede ser fluido y a la vez incorrecto; cualquier dato critico debe verificarse con fuentes primarias.
-- Sesgos conocidos: no disponibles; al entrenarse con datos sinteticos en ingles, la cobertura tematica y geografica puede ser limitada.
-- Riesgo de alucinacion: relevante en un dominio tecnico con normativa de seguridad; el modelo no debe usarse para validar disenos, seguridad de celdas ni puesta en marcha.
-- Limitacion de idioma: solo ingles; no se garantiza calidad en castellano.
-- Limitacion de contexto: la longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo se declara como ayuda educativa y de estudio.
-- No sustituye a ingenieros cualificados ni a las normas aplicables de seguridad; nunca debe usarse para puentear sistemas de seguridad.
-- Soporte de tool calling, agentes y multimodalidad no documentado; no asumir su disponibilidad en produccion.
+- Modelo pequeño de demostración: el propio autor advierte de que puede ser "fluido y estar equivocado"; no debe utilizarse como fuente de verdad.
+- Riesgo de alucinación elevado en un ajuste fino con solo 6.000 pares de entrenamiento y 750 pasos; la mejora en el examen interno (delta +0,1074 todavía deja F1 en 0,3465) indica un aprendizaje limitado incluso en el dominio.
+- La evaluación se hizo sobre una distribución sintética generada por el autor; no demuestra dominio del tema en condiciones reales.
+- Solo inglés: la etiqueta de idioma es `en` y no se declara capacidad multilingüe.
+- Uso educativo o de apoyo al estudio únicamente: el diseño de células robotizadas, la validación de seguridad y la puesta en marcha requieren ingenieros cualificados y estándares aplicables (no se deben omitir sistemas de seguridad bajo ninguna circunstancia).
+- Licencia Apache-2.0: permite uso comercial y redistribución con atribución y conservación de avisos; no impone restricciones adicionales conocidas. Aun así, cualquier uso en producción debe acompañarse de validación humana.
+- Longitud de contexto no disponible en la información proporcionada, lo que impide planificar tareas con contexto largo.
+- La model card incluye una llamada a donaciones con direcciones de criptomonedas; es contenido del autor y no afecta al uso técnico, pero conviene tratarlo con cautela en entornos corporativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-robotics-automation
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-robotics-automation
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
-- Kits de pago del autor: https://drbrentallenjensen.gumroad.com
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-robotics-automation
+- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-robotics-automation
+- Modelo base SmolLM3-3B-Base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
+- Página del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

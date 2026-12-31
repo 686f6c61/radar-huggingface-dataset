@@ -2,92 +2,88 @@
 
 ## Resumen
 
-Toxoplasma PV v4 es un modelo de segmentación de imágenes de microscopía especializado en la detección de vacuolas parasitóforas (PV) de *Toxoplasma gondii* en células hospedadoras infectadas. Lo desarrolla Einar Olafsson como parte del model zoo de spaCR, una herramienta de análisis de imágenes de microscopía, y se distribuye bajo licencia CC-BY-4.0. El modelo parte de Cellpose-SAM (cpsam_v2), un modelo base de segmentación celular de propósito general, y se ha afinado específicamente para el dominio de la parasitología.
+Toxoplasma PV v4 (clave `toxoplasma_pv_v4`, ronda de entrenamiento 7, pesos `cpsam_v2_toxo_r7`) es un modelo de segmentación de imagen especializado en vacuolas parasitóforas (PV) de *Toxoplasma gondii* en imágenes de fluorescencia de células huésped infectadas, con el parásito marcado mediante DsRed o una tinción anti-Toxoplasma. Lo desarrolla el autor de Hugging Face einarolafsson dentro del ecosistema spaCR, y está pensado como modelo por defecto para la segmentación de PV en ese proyecto.
 
-Se trata de la ronda 7 de entrenamiento (pesos `cpsam_v2_toxo_r7`) y corresponde a la versión 4 del modelo, designada como modelo PV por defecto dentro de spaCR. El problema que resuelve es concreto: automatizar la identificación y delimitación de vacuolas parasitóforas en imágenes de fluorescencia, una tarea que de otro modo requiere segmentación manual o ajuste de umbrales poco robustos. Es relevante para laboratorios que realizan cribados de alto contenido (HCS) en placas de 384 pocillos y necesitan cuantificar la infección de forma reproducible.
+Técnicamente es un ajuste fino del modelo base Cellpose-SAM (`cpsam_v2`, publicado por mouseland), por lo que hereda la arquitectura de segmentación de Cellpose con backbone tipo SAM adaptada a microscopía. El modelo se entrenó el 30 de septiembre de 2026 sobre los campos de la ronda 6 más 80 campos curados de una nueva placa de 384 pocillos (con correcciones registradas en 49 de los 80), divididos en 502 imágenes de entrenamiento y 123 de validación. La última actualización del repositorio es del 26 de diciembre de 2026.
 
-El modelo no es un modelo de lenguaje: es un segmentador de imágenes con pipeline `image-segmentation`. No dispone de parámetros de contexto, idiomas ni generación de texto, por lo que muchas de las filas habituales de una ficha de modelo de lenguaje no aplican y se indican como no disponibles.
+Su relevancia es acotada pero concreta: cubre una necesidad de nicho en pipelines de cribado fenotípico de alto contenido (HCS) donde la segmentación fiable de vacuolas parasitóforas es un cuello de botella. El repositorio ocupa 1,2 GB y se distribuye bajo licencia CC-BY-4.0, lo que permite uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cellpose-SAM (cpsam_v2), red de segmentación de imágenes derivada de SAM, afinada para microscopía |
+| Arquitectura | Cellpose-SAM (ajuste fino de `cpsam_v2`), segmentación de imagen |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Longitud de contexto | no aplica (modelo de imagen); tamaño de entrada no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (repo de 1,2 GB; pesos cargados por spaCR) |
-| Tarea | Segmentación de instancias (image-segmentation) |
-| Dominio | Microscopía de fluorescencia, *Toxoplasma gondii* |
-| Clase segmentada | Vacuolas parasitóforas (PV) |
-| Versión / ronda | v4, ronda de entrenamiento 7 (`cpsam_v2_toxo_r7`) |
-| Fecha de entrenamiento | 2026-09-30 |
+| Idiomas soportados | no disponible (modelo de imagen, sin entrada de texto) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | no disponible (repositorio de 1,2 GB; compatible con el cargador de Cellpose-SAM de spaCR) |
+
+Datos adicionales del repositorio: pipeline `image-segmentation`, descargas 0, likes 0, creado el 2026-09-30 y actualizado el 2026-12-26.
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Cellpose-SAM, la variante de Cellpose que incorpora el backbone de Segment Anything (SAM) para segmentación celular generalista. El autor parte de los pesos `cpsam_v2` publicados en el repositorio `mouseland/cellpose-sam` y realiza un ajuste fino supervisado sobre imágenes de fluorescencia de células infectadas por *Toxoplasma gondii*, con el parásito marcado con DsRed o con tinción anti-Toxoplasma. No se detalla en la información disponible la arquitectura interna exacta (número de parámetros, tipo de decoder, resolución de entrada) ni si se emplearon aumentos de datos específicos.
+El modelo es un ajuste fino de Cellpose-SAM, la variante de Cellpose que incorpora un backbone tipo Segment Anything Model (SAM) para la segmentación de instancias en microscopía. No se dispone en la información proporcionada de detalles sobre el número de parámetros, el tamaño de las imágenes de entrada ni los hiperparámetros de entrenamiento.
 
-En cuanto a los datos, el conjunto de entrenamiento combina los campos de la ronda 6 con 80 campos anotados manualmente de una nueva placa de 384 pocillos, resultando en una partición de 502 imágenes de entrenamiento y 123 de validación. No se especifica el número total de instancias anotadas, la resolución de las imágenes, la composición exacta del dataset ni si hubo etapas de refinamiento tipo RLHF (no aplicable en segmentación) o corrección de máscaras. La innovación principal es el ajuste de dominio: adaptar un segmentador generalista a una estructura biológica concreta (la vacuola parasitófora) que el modelo base no delimita de forma fiable.
+El conjunto de entrenamiento combina los campos de la ronda 6 con 80 campos curados de una nueva placa de 384 pocillos; de esos 80 campos, 49 incluyen correcciones registradas. La partición final es de 502 imágenes de entrenamiento y 123 de validación. El entrenamiento se realizó el 2026-09-30 y la ronda 7 se designa internamente como `cpsam_v2_toxo_r7`. No se indica en la información disponible si hubo refuerzo por retroalimentación humana, DPO u otras fases de ajuste, ni la composición detallada del dataset más allá de lo descrito.
 
 ## Capacidades
 
-- Segmentación de instancias de vacuolas parasitóforas de *Toxoplasma gondii* en imágenes de fluorescencia.
-- Funciona con dos modalidades de marcaje del parásito: DsRed y tinción anti-Toxoplasma.
-- Integración nativa con spaCR mediante la clave de modelo `toxoplasma_pv_v4`, con descarga y verificación de pesos en el primer uso.
-- Hereda del modelo base Cellpose-SAM la capacidad general de segmentación celular, aunque su ajuste está orientado a PV.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo de imagen.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo de razonamiento (thinking) ni de procesamiento de audio o vídeo.
+- Segmentación de instancias de vacuolas parasitóforas (PV) de *Toxoplasma gondii* en imágenes de fluorescencia de células huésped infectadas.
+- Detección del parásito cuando está marcado con DsRed o con tinción anti-Toxoplasma.
+- Segmentación de instancias orientada a microscopía, heredada de Cellpose-SAM.
+- Integración directa con spaCR mediante la clave `pathogen_model_name = toxoplasma_pv_v4`, con descarga y verificación de pesos automáticas en el primer uso.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multimodalidad de texto: es exclusivamente un modelo de segmentación de imagen.
+- Capacidades multilingües: no aplica (no procesa texto).
+- Capacidad especial: modelo por defecto para PV dentro del zoo de modelos de spaCR.
 
 ## Casos de uso
 
-- Cribado de alto contenido en placas de 384 pocillos: el modelo segmenta automáticamente las PV en cada campo de la placa, permitiendo cuantificar la carga parasitaria por pocillo y detectar compuestos que inhiban la formación de vacuolas. Su entrenamiento incluye precisamente campos de una placa de 384 pocillos, lo que lo hace adecuado para este formato.
-- Cuantificación de la infección en ensayos de fármacos: tras tratar células hospedadoras con candidatos antiparasitarios, el modelo delimita las PV remanentes y permite calcular área, número e intensidad media por vacuola de forma reproducible entre réplicas.
-- Análisis de imágenes de fluorescencia con marcaje DsRed: en experimentos donde el parásito expresa DsRed, el modelo identifica las vacuolas sin necesidad de ajustar umbrales manualmente por experimento.
-- Análisis con tinción anti-Toxoplasma: en protocolos de inmunofluorescencia con anticuerpo específico, el modelo segmenta las PV sobre el canal correspondiente, lo que facilita la comparación entre lotes de anticuerpo y laboratorios.
-- Integración en pipelines de spaCR: al ser el modelo PV por defecto de spaCR, se puede encadenar con el resto de análisis de la herramienta (extracción de características, mediciones morfológicas, exportación de resultados) sin configuración adicional.
-- Control de calidad y revisión de experimentos: la segmentación automática permite generar máscaras de referencia para revisar manualmente solo los casos dudosos, reduciendo el tiempo de anotación en estudios con cientos de imágenes.
-- Reproducibilidad entre experimentos: al fijar los pesos (`cpsam_v2_toxo_r7`) y la versión del modelo, los resultados de segmentación son consistentes a lo largo del tiempo, algo crítico en estudios longitudinales o multi-centro.
+- Cribado fenotípico de alto contenido en placas de 384 pocillos: el modelo segmenta vacuolas parasitóforas en cada campo de fluorescencia, permitiendo cuantificar número, área y distribución de PV por pocillo en pipelines automatizados como el de spaCR. Está entrenado específicamente con campos de una placa de 384 pocillos, lo que encaja con este escenario.
+- Ensayos de inhibición del crecimiento de *Toxoplasma*: al segmentar PV de forma consistente, se puede medir el efecto de compuestos sobre la formación y el tamaño de las vacuolas en células huésped infectadas.
+- Análisis de imagen en proyectos con spaCR: al ser el modelo PV por defecto del zoo de spaCR, su uso principal es la ejecución directa dentro de ese flujo de trabajo sin reconfiguración adicional.
+- Estudios de infección con marcaje DsRed: el modelo está entrenado para imágenes donde el parásito se marca con DsRed, por lo que encaja en experimentos de seguimiento de la infección mediante fluorescencia roja.
+- Estudios con tinción anti-Toxoplasma: igualmente cubre el caso de inmunotinciones anti-Toxoplasma en células infectadas.
+- Reproducción y reentrenamiento de pipelines de segmentación: el repositorio publica los pesos y las cifras de partición (502/123), lo que facilita auditar o partir de este modelo para ajustes posteriores en el propio laboratorio.
+- Preprocesado para análisis morfológico posterior: las máscaras de PV generadas pueden alimentar medidas de área, circularidad o colocalización con otras señales en el mismo campo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye imágenes (`cards/page1.png`) con puntuaciones frente al modelo base, pero los valores numéricos no están disponibles en el texto proporcionado. Por tanto:
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona dos figuras con puntuaciones frente al modelo base (`cards/page1.png` y `cards/page2.png`), pero los valores numéricos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo ocupa 1,2 GB, lo que sugiere pesos en el orden de cientos de millones de parámetros, pero no se confirma el tamaño exacto.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del repo, es probable que quepa en GPU de consumo, pero no se puede confirmar sin datos del autor.
-- ¿Cabe en GPU de consumo? No confirmado; el tamaño del repositorio (1,2 GB) es compatible con GPUs de 8-12 GB, pero es una estimación, no un dato del autor.
-- Opciones de despliegue: spaCR (vía `pathogen_model_name: toxoplasma_pv_v4`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentación de imágenes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,2 GB, pero no se detalla el peso real de los parámetros ni el consumo en ejecución.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: spaCR (carga y verificación automáticas de pesos); al estar basado en Cellpose-SAM, es presumible la compatibilidad con el ecosistema Cellpose, aunque no se confirma explícitamente en la información disponible. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentación de imagen.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Toxoplasma PV v4 (este) | Cellpose-SAM afinado | PV de *T. gondii* | CC-BY-4.0 | Hugging Face, spaCR |
-| cpsam_v2 (Cellpose-SAM) | Segmentación celular generalista | Células en microscopía | no disponible en la información | `mouseland/cellpose-sam` |
-| Cellpose (versiones previas) | Segmentación celular | Células en microscopía | no disponible en la información | Repositorio Cellpose |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Toxoplasma PV v4 (este) | Ajuste de Cellpose-SAM para PV de *Toxoplasma* | no disponible | no aplica | no disponible (figuras sin cifras en la información) | CC-BY-4.0 | Hugging Face, 1,2 GB |
+| cpsam_v2 (Cellpose-SAM stock) | Segmentación general de células con backbone SAM | no disponible | no aplica | no disponible | no disponible en la información | Hugging Face (`mouseland/cellpose-sam`) |
+| Otros modelos de segmentación de microscopía | Segmentación de instancias | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa con el modelo base no está disponible en el texto de la model card; solo se referencia una imagen de puntuaciones sin cifras. No se conocen otros modelos públicos específicos para segmentación de vacuolas parasitóforas de *Toxoplasma*.
+La única comparación explícita en la información disponible es frente al modelo base `cpsam_v2`, del que este modelo es un ajuste fino; no se detallan métricas comparativas numéricas.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente por parte de la comunidad.
-- El ajuste está restringido a *Toxoplasma gondii* con marcaje DsRed o anti-Toxoplasma; su rendimiento en otras especies, cepas o modalidades de marcaje no está documentado.
-- No se especifican métricas de rendimiento numéricas en el texto disponible, por lo que no se puede evaluar su precisión frente al modelo base sin consultar las imágenes de la model card.
-- Riesgo de generalización limitada: al entrenarse con campos de una placa concreta de 384 pocillos, puede degradarse en condiciones de iluminación, microscopio o protocolo de tinción distintos.
-- Licencia CC-BY-4.0: permite uso comercial y modificación con atribución al autor; conviene revisar los términos exactos y citar adecuadamente.
-- No es un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval o GSM8K, ni usarse para tareas de texto.
-- La información sobre arquitectura interna, número de parámetros y requisitos de hardware es insuficiente para garantizar un despliegue en producción sin pruebas previas.
+- Modelo de nicho: solo segmenta vacuolas parasitóforas de *Toxoplasma gondii* en los formatos y marcajes descritos (DsRed o anti-Toxoplasma en células huésped); no es un segmentador general.
+- Dependencia del marcaje: el rendimiento puede degradarse si el parásito se marca con fluoróforos distintos de los usados en entrenamiento, aunque esto no se cuantifica en la información disponible.
+- Sesgo de dominio: el entrenamiento se limita a los campos de la ronda 6 y a una única placa de 384 pocillos; la generalización a otras líneas celulares, microscopios o protocolos de tinción no está documentada.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la segmentación, especialmente en campos con poco contraste o solapamiento de PV.
+- Sin métricas publicadas: la ausencia de cifras de validación en la información disponible impide evaluar su precisión frente al modelo base.
+- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución y el cumplimiento de las condiciones de la licencia; conviene revisar los términos antes de distribuir derivados.
+- Estado del proyecto: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y el autor lo marca como modelo por defecto de spaCR; la madurez y el soporte a largo plazo no están garantizados.
+- Idiomas: no aplica; cualquier documentación o metadato multilingüe no está disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/einarolafsson/toxoplasma-pv-segmentation-cpsam-r7
-- Modelo base Cellpose-SAM (cpsam_v2): https://huggingface.co/mouseland/cellpose-sam/blob/main/cpsam_v2
+- Modelo base Cellpose-SAM (`cpsam_v2`): https://huggingface.co/mouseland/cellpose-sam/blob/main/cpsam_v2
 - Repositorio spaCR: https://github.com/EinarOlafsson/spacr

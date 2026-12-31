@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "taide/Nemotron-3-Super-TAIDE-120B-A12B-Chat-2612-NVFP4",
+  "slug": "taide-nemotron-3-super-taide-120b-a12b-chat-2612-nvfp4",
+  "author": "taide",
+  "url": "https://huggingface.co/taide/Nemotron-3-Super-TAIDE-120B-A12B-Chat-2612-NVFP4",
+  "created_at": "2026-12-31T11:16:18.000Z",
+  "updated_at": "2026-12-31T11:25:18.000Z",
+  "license": "nemotron-version-taide-models-license-agreement",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "text-generation",
+    "conversational",
+    "arxiv:2503.01996",
+    "arxiv:2305.13860",
+    "base_model:taide/Nemotron-3-Super-TAIDE-120B-A12B-Chat-2612-BF16",
+    "base_model:quantized:taide/Nemotron-3-Super-TAIDE-120B-A12B-Chat-2612-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 64575271163,
+  "storage_human": "64.6 GB",
+  "context_length": null,
+  "base_model": "taide/Nemotron-3-Super-TAIDE-120B-A12B-Chat-2612-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Ultimative Unterhaltung mit Disney+ und blue SuperMax",
+      "url": "https://community.swisscom.ch/d/789704-ultimative-unterhaltung-mit-disney-und-blue-supermax",
+      "snippet": "Oct 17, 2023 · Disney+ Mit dem blue TV-Zusatzpaket Disney+ hast du Zugang zu exklusiven Filmen, Serien und Originals von Pixar, …"
+    }
+  ]
+}

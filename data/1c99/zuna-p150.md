@@ -2,125 +2,103 @@
 
 ## Resumen
 
-`1c99/zuna-p150` es un port no oficial de ZUNA1.1 (Zyphra) a TTNN, el stack de software de Tenstorrent, para ejecutar el codificador y el muestreador de 50 pasos de un autoencoder de difusión de EEG sobre una única tarjeta Tenstorrent Blackhole p150a. No es un modelo generativo de texto ni un modelo multimodal al uso: el artefacto publicado es código que reproduce la arquitectura y el procedimiento de inferencia de ZUNA1.1, sin incluir los pesos (se obtienen aparte desde el repositorio de Zyphra, bajo licencia Apache-2.0 y no gated).
+ZUNA1.1 en Tenstorrent Blackhole p150a es un port no oficial del codificador EEG y el muestreador de 50 pasos de Zyphra/ZUNA1.1 a TTNN, el stack de software de Tenstorrent, ejecutado sobre una única tarjeta Blackhole p150a. Lo publica el usuario 1c99 como repositorio de código: no incluye pesos, grabaciones ni servidor, y los pesos de ZUNA1.1 deben obtenerse por separado del repositorio original de Zyphra.
 
-El port toma ventanas fijas de EEG de 64 canales y 5 segundos (2560 tokens) y aplica un muestreador de difusión de 50 pasos para reconstruir canales faltantes, además de ofrecer una referencia en CPU de precisión fp32. Su relevancia es fundamentalmente experimental: demuestra que el codificador y el muestreador de ZUNA1.1 pueden ejecutarse en hardware de Tenstorrent, pero el propio autor advierte que el resultado de calidad del artículo original no se ha reproducido y que, con las posiciones de electrodos plantilla que usa el código de Zyphra, ZUNA reconstruye peor que una interpolación por spline esférico.
+El modelo base, ZUNA1.1 de Zyphra, es un modelo de reconstrucción e imputación de señales EEG que procesa ventanas de 64 canales por 5 segundos (2560 tokens) con un codificador de 16 capas y un muestreador iterativo de 50 pasos. Este port traslada ese pipeline a hardware Blackhole mediante TTNN, con una referencia en CPU en fp32 y comprobaciones de precisión frente a esa referencia.
 
-El repositorio es de uso exclusivamente investigador, no es un dispositivo médico y no está afiliado ni respaldado por Tenstorrent, Zyphra o PhysioNet. Los pesos no se distribuyen aquí; el código es Apache-2.0.
+Su relevancia es acotada y de carácter de investigación: el propio autor advierte de que no se reprodujo el resultado de calidad del paper y de que, con las posiciones de electrodo de plantilla, ZUNA reconstruyó canales EEG ausentes peor que una interpolación por splines esféricos (NMSE 0,46 frente a 0,42 en 8 ventanas retenidas). El repositorio está marcado como uso exclusivamente investigador y no es un dispositivo médico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder de difusión de EEG basado en el codificador de ZUNA1.1 (transformer con RoPE, 16 capas en el codificador; muestreador de 50 pasos con un paso de decodificador trazado); ejecutado en TTNN |
-| Parametros totales | No disponible en la información proporcionada (pesos de ZUNA1.1, no incluidos en este repositorio) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica como ventana de texto; entrada fija de 64 canales x 5 s (2560 tokens) |
-| Tipos de cuantizacion | No disponible; se mencionan perfiles de ejecución `accurate` y bf16 como referencia de comparación, y una referencia fp32 en CPU |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | Código: Apache-2.0. Pesos: Apache-2.0 según la model card de ZUNA1.1 (commit `10b9d6c8285ab808685f079f586bdafe3ad2c9a3`), con restricción de Zyphra a uso investigador |
-| Formato de pesos | No se distribuyen pesos en este repositorio; se obtienen desde Zyphra/ZUNA1.1. Formatos: no disponible |
-
-Otros datos operativos relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Hardware objetivo | 1x Tenstorrent Blackhole p150a, tt-metal `18b718f8` |
-| Batch | 1 |
-| Perfil | `accurate` |
-| Pasos del muestreador | 50 |
-| Entrada | 5 s de EEG de 64 canales |
-| Salida | Unidades normalizadas (no microvoltios) |
-| Versión de torch para referencia CPU | `2.11.0+cpu`, CPU con AVX2 |
+| Arquitectura | No disponible en detalle; el port ejecuta el codificador (16 capas, con tablas RoPE) y el muestreador de 50 pasos de ZUNA1.1 en TTNN |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible como contexto de texto; la entrada fija es de 64 canales x 5 s = 2560 tokens |
+| Tipos de cuantizacion | No disponible; el perfil de referencia es fp32 en CPU y el perfil `accurate` en la p150a |
+| Idiomas soportados | No disponible (modelo de señales EEG, no de texto) |
+| Licencia | Apache-2.0 (código y pesos según la model card de ZUNA1.1); uso investigador según Zyphra |
+| Formato de pesos | No incluidos en el repositorio; los pesos se descargan aparte desde Zyphra/ZUNA1.1 |
 
 ## Arquitectura y entrenamiento
 
-ZUNA1.1 es un autoencoder de difusión para señales de EEG de Zyphra. En este port se ejecutan dos componentes: el codificador (con tablas RoPE, carga de pesos y 16 capas, en modo eager) y el muestreador de 50 pasos (con un paso de decodificador trazado y sin lectura de resultados intermedios). La ventana de entrada está fija en 64 canales y 5 segundos, lo que corresponde a 2560 tokens. El único elemento variable por ventana son las muestras, los canales marcados como ausentes y el ruido inyectado.
+El repositorio no entrena ningún modelo: es un port de inferencia. La parte trasladada a TTNN comprende el codificador EEG de 16 capas de ZUNA1.1, incluidas las tablas RoPE y la subida de tensores a la tarjeta, y un muestreador de 50 pasos con un paso de decodificador trazado. Se acompaña de una referencia en CPU en fp32 que requiere CPU con AVX2 y torch exactamente `2.11.0+cpu`. La configuración es fija en 64 canales x 5 s (2560 tokens), batch 1 y una sola tarjeta; por ventana se pueden variar las muestras, los canales ausentes, el ruido y el layout de electrodos.
 
-No hay entrenamiento nuevo en este repositorio: se usan pesos sin modificar de Zyphra/ZUNA1.1. El autor indica que la referencia fp32 en CPU no se comparó salida a salida con el código de Zyphra, que el lector EDF y el filtrado son código propio del port, y que el trazado frente a eager solo se verificó bit a bit con perfiles anteriores. El artículo citado, sobre la primera versión de ZUNA, es Warner et al., arXiv:2602.18478 (2026).
+No se detallan en la información disponible los datos de entrenamiento de ZUNA1.1, el número de tokens, la composición del dataset ni si hubo RLHF o DPO. El paper asociado al primer ZUNA es C. Warner et al., arXiv:2602.18478 (2026). El port incluye su propio lector EDF y filtrado, y el autor señala que no se comparó salida a salida con el código de Zyphra ni se ejecutó el pipeline original de Zyphra, por lo que la diferencia observada frente a la interpolación por splines no se atribuye a un fallo del paper.
 
 ## Capacidades
 
-- Reconstrucción (imputación) de canales de EEG ausentes en ventanas de 64 canales y 5 segundos.
-- Ejecución del codificador de ZUNA1.1 en una tarjeta Tenstorrent Blackhole p150a mediante TTNN.
-- Ejecución del muestreador de difusión de 50 pasos con un paso de decodificador trazado.
-- Referencia de precisión fp32 en CPU para comparación numérica.
-- Verificación de exactitud: la comprobación v2 (`accurate`) pasa en 8 de 8 filas, midiendo cercanía a fp32 y no calidad del EEG.
-- Pruebas de host sin tarjeta ni pesos (`pytest -m "not device"`).
-- No es un modelo de texto: no hay generación de lenguaje, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No hay modo thinking, visión ni audio; las etiquetas think no aparecen en la documentación.
+- Reconstrucción e imputación de canales EEG ausentes en ventanas de 64 canales y 5 segundos.
+- Ejecución del codificador EEG de ZUNA1.1 en TTNN sobre una Tenstorrent Blackhole p150a.
+- Muestreo iterativo de 50 pasos con un paso de decodificador trazado.
+- Referencia en CPU en fp32 para contraste de precisión frente a la ejecución en la tarjeta.
+- Variación por ventana de muestras, canales ausentes, ruido y layout de electrodos.
+- Verificación de precisión (`accurate`) frente a fp32 en CPU, con criterio fijado antes de ejecutar con los pesos reales.
+- No incluye generación de texto, visión, audio, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Evaluación de la fidelidad numérica de un port: comparar la salida de la p150a con la referencia fp32 en CPU para detectar regresiones de precisión antes de integrar el modelo en un pipeline mayor. Es el uso que el propio autor documenta con el gate `accurate`.
-- Prototipado de investigación en hardware Tenstorrent: medir el coste del codificador y del muestreador de ZUNA1.1 en un p150a (por ejemplo, 142,2 ms para una llamada al codificador en eager y 6958,5 ms para el muestreador de 50 pasos trazado) para estimar si la arquitectura es viable en ese acelerador.
-- Reproducción metodológica de un artículo: disponer de una implementación independiente del pipeline de EEG de ZUNA1.1 para comprobar si una afirmación de calidad se sostiene fuera del código original.
-- Estudio comparativo de métodos de imputación de EEG: usar el port como una de las líneas base junto a la interpolación por spline esférico, en un banco de pruebas sobre el conjunto EEG Motor Movement/Imagery Dataset 1.0.0 de PhysioNet.
-- Desarrollo de kernels TTNN: el repositorio sirve como ejemplo de cómo portar un codificador transformer con RoPE y un bucle de difusión a TTNN con batch 1 y trazas de decodificador.
-- Docencia y formación en despliegue de modelos biomédicos: demostrar con un caso real los problemas de cambiar de plataforma (CPU fp32 frente a acelerador), incluida la diferencia entre calidad numérica y calidad clínica.
-- No se recomienda su uso para reconstrucción real de canales en aplicaciones clínicas ni de investigación biológica, dado que el resultado es peor que el spline en 10 de 12 ventanas con la disposición plantilla y en las 12 con la disposición idealizada.
+- Estudio de reconstrucción de canales EEG en investigación: permite ejecutar el codificador y el muestreador de ZUNA1.1 sobre Blackhole y comparar la NMSE con interpolación por splines esféricos en ventanas de 64 canales x 5 s.
+- Evaluación de precisión numérica de TTNN: el perfil `accurate` y la referencia en fp32 permiten medir la distancia a fp32 en la p150a con un límite predefinido (1,5 veces la distancia de una ejecución bf16 en CPU más un margen pequeño).
+- Banco de pruebas de portabilidad de modelos EEG a aceleradores: sirve para validar la traducción de capas, tablas RoPE y muestreador a TTNN antes de portar otros modelos de señales.
+- Análisis de latencia en hardware: con 142,2 ms para la llamada eager al codificador y 6958,5 ms para el muestreador trazado de 50 pasos, permite caracterizar el coste por etapa en una p150a.
+- Reproducción de experimentos con el dataset EEGMMIDB de PhysioNet: los scripts `reproduce.sh` fijan ventanas, canales ausentes y semilla de ruido para comparar configuraciones de layout (plantilla frente a esfera idealizada).
+- Integración en pipelines de investigación con separación de pesos: al no incluir pesos, el repositorio se puede versionar y auditar como código, descargando ZUNA1.1 desde su origen bajo su propia licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos numéricos publicados son de reconstrucción de canales y de tiempo de ejecución:
+No se han publicado resultados de benchmarks en la información disponible. Los datos cuantitativos disponibles son métricas internas del port:
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| NMSE de reconstrucción, ZUNA | 0,46 | 8 ventanas retenidas, 16 de 64 canales eliminados, fp32 en CPU |
-| NMSE de reconstrucción, spline esférico | 0,42 | Mismas condiciones |
-| NMSE de reconstrucción, p150a | 1,00 | Disposición idealizada; el spline da 0,42 |
-| Ventanas con peor resultado que el spline (plantilla) | 10 de 12 | — |
-| Ventanas con peor resultado que el spline (idealizada) | 12 de 12 | — |
-| Llamada al codificador, eager | 142,2 ms | Batch 1, perfil `accurate`, mediana de 5, PC compartido y cargado |
-| Muestreador de 50 pasos, trazado | 6958,5 ms | Mismo entorno; sin lectura de resultados |
-| Paso individual del muestreador | 139,2 ms | Mediana / 50 |
+| Metrica | Resultado |
+|---|---|
+| NMSE de reconstrucción, 8 ventanas retenidas, 16 de 64 canales eliminados (fp32, CPU) | 0,46 ZUNA frente a 0,42 spline esférico |
+| NMSE en la comprobación de la versión 0.2.0 (12 ventanas ya vistas) | 0,437 p150a frente a 0,392 spline |
+| Comprobación de precisión v2 | PASS, 8 de 8 filas |
+| Llamada al codificador, eager (tablas RoPE, subida, 16 capas) | 142,2 ms |
+| Muestreador de 50 pasos, trazado, sin lectura de resultado | 6958,5 ms |
+| Un paso del muestreador | 139,2 ms |
 
-El autor advierte que la diferencia de 0,46 frente a 0,42 es aproximadamente un error estándar, por lo que no hay un ganador general y no se reproduce la ventaja del artículo. El tiempo del muestreador supera los 5 s de señal de EEG que cubre. No se registró tiempo de llamada de extremo a extremo.
+Las mediciones de velocidad se tomaron en un PC compartido y cargado, con tt-metal `18b718f8` (2026-12-24), batch 1, perfil `accurate` y mediana de 5 ejecuciones sobre una ventana. No se registró tiempo extremo a extremo.
 
 ## Requisitos de hardware
 
-- Una tarjeta Tenstorrent Blackhole p150a, con tt-metal `18b718f8` instalado en el entorno Python.
-- VRAM no aplicable; el repositorio no publica requisitos de memoria ni ocupación del dispositivo.
-- Referencia en CPU: procesador con AVX2 y torch exactamente `2.11.0+cpu`.
-- No hay soporte documentado para GPU NVIDIA, ROCm, Apple Silicon ni consumer GPU.
-- Despliegue: el repositorio incluye scripts (`reproduce.sh`) y código de inferencia en TTNN; no hay integraciones publicadas con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia medida: 142,2 ms por llamada al codificador en eager y 6958,5 ms por muestreador de 50 pasos en un PC compartido y cargado; no se publica throughput.
-- No cabe plantear una estimación de VRAM sin el tamaño de los pesos de ZUNA1.1, dato no disponible en la información proporcionada.
+- Una tarjeta Tenstorrent Blackhole p150a para la ejecución en TTNN, con tt-metal en el commit `18b718f8`.
+- CPU con AVX2 para las referencias en CPU, con torch exactamente `2.11.0+cpu`.
+- No se indica VRAM ni memoria de dispositivo necesaria; no hay datos de consumo de memoria en la información disponible.
+- No se mencionan GPU (A100, H100, RTX 4090) ni ejecución en GPU consumer: el port está orientado a Blackhole y a referencia en CPU.
+- Despliegue: ejecución local mediante los scripts del repositorio (`reproduce.sh`, pruebas con `pytest -m "not device"`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida en perfil `accurate`: 142,2 ms por llamada al codificador y 139,2 ms por paso del muestreador, con 6958,5 ms para los 50 pasos trazados. El muestreador por sí solo tarda más que los 5 segundos de EEG de la ventana. No hay datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto/entrada | Rendimiento EEG | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| 1c99/zuna-p150 | Port TTNN de ZUNA1.1 (codificador + muestreador) | Pesos de ZUNA1.1, no disponibles aquí | 64 canales x 5 s (2560 tokens) | NMSE 0,46 (CPU fp32); 1,00 en p150a con disposición idealizada | Código Apache-2.0; pesos Apache-2.0 con restricción investigadora de Zyphra | Hugging Face (código) y GitHub |
-| Zyphra/ZUNA1.1 | Modelo original de Zyphra | No disponible en la información proporcionada | No disponible en la información proporcionada | Referencia del artículo; no ejecutado en este port | Apache-2.0 con restricción investigadora | Hugging Face (no gated) |
-| Interpolación por spline esférico (MNE-Python) | Método clásico de imputación | No aplica | No aplica | NMSE 0,42 con disposición plantilla | BSD 3-Clause (código adaptado) | Libre/abierto |
+| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| 1c99/zuna-p150 | Port de inferencia EEG a TTNN | 64 canales x 5 s (2560 tokens) | Apache-2.0 (código); uso investigador según Zyphra | Código en Hugging Face y GitHub, sin pesos |
+| Zyphra/ZUNA1.1 | Modelo base EEG | 64 canales x 5 s | Apache-2.0 según su model card, con restricción a uso investigador | Pesos en Hugging Face, no gated |
+| Interpolación por splines esféricos (línea base) | Método clásico de imputación | Canales EEG | No aplica | Implementado en el propio port (`spline.py`, adaptado de MNE-Python) |
 
-No se dispone de más alternativas comparables con datos verificables en la información proporcionada.
+No se dispone de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El resultado de calidad del artículo no se reproduce: ZUNA reconstruye peor que el spline esférico en 10 de 12 ventanas con la disposición plantilla y en las 12 con la disposición idealizada. No se deben usar los canales reconstruidos.
-- La p150a ejecutó solo una disposición idealizada (NMSE 1,00), no el pipeline de Zyphra; por tanto, esto no es un veredicto sobre el artículo.
-- La causa de la brecha restante no se conoce; el lector EDF y el filtrado son código propio del port.
-- La referencia fp32 no se comparó salida a salida con el código de Zyphra.
-- Solo se ha evaluado con un conjunto de datos, un tipo de ejecución y una semilla de ruido por sujeto; las grabaciones podrían estar en los datos de entrenamiento de ZUNA1.1.
-- La comprobación de trazado frente a eager solo se verificó bit a bit con perfiles anteriores.
-- Los canales reconstruidos son datos imputados, no mediciones.
-- Uso exclusivamente investigador; no es un dispositivo médico ni sirve para diagnóstico o tratamiento. La model card de Zyphra restringe el software y los servicios a investigación y no los valida para uso médico o clínico.
-- No es un port oficial: no está afiliado ni respaldado por Tenstorrent, Zyphra ni PhysioNet.
-- El repositorio no distribuye pesos ni grabaciones; no hay comando que acepte grabaciones propias.
-- Los tiempos se midieron en un PC compartido y cargado; no son cifras de host en reposo y no hay latencia extremo a extremo.
-- El conjunto de datos (PhysioNet EEG Motor Movement/Imagery Dataset 1.0.0) tiene su propia licencia Open Data Commons Attribution v1.0 y requisitos de cita, independientes de los del código.
-- El repositorio incluye código de terceros bajo BSD 3-Clause (Meta Lingua y MNE-Python) y la NOTICE de tt-metal.
+- El resultado de calidad del paper no se reprodujo: con las posiciones de electrodo de plantilla, ZUNA rellenó canales EEG ausentes peor que la interpolación por splines esféricos. El autor pide explícitamente no usar los canales reconstruidos.
+- La reconstrucción fue peor que el spline en 10 de 12 ventanas con layout de plantilla (CPU y p150a) y en las 12 con el layout idealizado.
+- La causa de la brecha es desconocida: el lector EDF y el filtrado son código propio del port y fp32 no se comparó salida a salida con el código de Zyphra.
+- Un solo dataset (EEGMMIDB 1.0.0), un tipo de ejecución y una semilla de ruido por sujeto; las grabaciones podrían estar en los datos de entrenamiento de ZUNA1.1.
+- La equivalencia entre ejecución trazada y eager se verificó bit a bit solo con perfiles anteriores.
+- Los canales reconstruidos son datos imputados, no mediciones; la salida está en unidades normalizadas, no en microvoltios.
+- El muestreador de 50 pasos tarda más que los 5 segundos de señal EEG de la ventana.
+- Las cifras de velocidad proceden de un PC compartido y cargado, no de un host en reposo.
+- Uso exclusivamente investigador; no es un dispositivo médico ni sirve para diagnóstico o tratamiento. Zyphra declara que su software y servicios son solo para investigación y no están validados para uso médico o clínico.
+- Port no oficial, sin afiliación ni respaldo de Tenstorrent, Zyphra ni PhysioNet.
+- El repositorio no incluye pesos ni grabaciones; los pesos se rigen por la model card y la licencia de ZUNA1.1.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/1c99/zuna-p150
+- Modelo en Hugging Face: https://huggingface.co/1c99/zuna-p150
 - Modelo base: https://huggingface.co/Zyphra/ZUNA1.1
-- Repositorio GitHub: https://github.com/1c99/zuna-p150
-- Documentación de ingeniería: https://github.com/1c99/zuna-p150/blob/main/docs/ENGINEERING.md
-- Artículo citado (primera ZUNA): https://arxiv.org/abs/2602.18478
-- Conjunto de datos: https://physionet.org/content/eegmmidb/1.0.0/
-- Licencia del conjunto de datos: https://physionet.org/content/eegmmidb/view-license/1.0.0/
-- DOI del conjunto de datos: https://doi.org/10.13026/C28G6P
-- Artículo citado de PhysioNet: https://doi.org/10.1038/s44360-026-00096-z
+- Repositorio de código: https://github.com/1c99/zuna-p150
+- Paper del primer ZUNA: https://arxiv.org/abs/2602.18478
+- Dataset EEG Motor Movement/Imagery 1.0.0: https://physionet.org/content/eegmmidb/1.0.0/
+- Licencia del dataset: https://physionet.org/content/eegmmidb/view-license/1.0.0/

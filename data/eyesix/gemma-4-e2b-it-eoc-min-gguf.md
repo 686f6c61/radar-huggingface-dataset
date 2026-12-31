@@ -2,85 +2,122 @@
 
 ## Resumen
 
-`Eyesix/gemma-4-E2B-it-eoc-min-GGUF` es una cuantización GGUF compacta del modelo instructivo `google/gemma-4-E2B-it`, publicada por el usuario Eyesix dentro de la serie EoC-Min, cuyo objetivo declarado es reducir al máximo la huella de memoria manteniendo una generación coherente en hardware local limitado. No es un modelo entrenado desde cero, sino una conversión y cuantización del checkpoint original de Google en formato GGUF para su uso con llama.cpp y Ollama.
+`Eyesix/gemma-4-E2B-it-eoc-min-GGUF` es una cuantización GGUF de baja precisión (2,24 bits por peso) del modelo instructivo `google/gemma-4-E2B-it` de Google, publicada por el usuario Eyesix el 28 de diciembre de 2026. Forma parte de la serie EoC-Min, cuyo objetivo explícito es reducir el peso en memoria al mínimo viable manteniendo generación coherente en hardware local restringido.
 
-El repositorio contiene un único archivo, `gemma-4-E2B-it-eoc-min.gguf`, de 1,30 GB (1.301,4 MB), lo que permite cargar el modelo en equipos con 8 GB de RAM o VRAM. El modelo base figura con 4.647.450.147 parámetros según los metadatos del Hub, aunque la model card no describe la arquitectura interna, el contexto nativo, los idiomas soportados ni los datos de entrenamiento.
+El repositorio contiene un único fichero `gemma-4-E2B-it-eoc-min.gguf` de 1,30 GB (1.301,4 MB), lo que supone una reducción del 86,0 % frente a los 16 bits en BF16 del modelo base. Los pesos completos del modelo base, según los metadatos del Hub, suman 4.647.450.147 parámetros. La cuantización se ha construido a partir de la conversión BF16 GGUF de Unsloth y de su matriz de importancia, con asignación mixta de precisión por capa y pesos de importancia personalizados para los embeddings.
 
-Su relevancia es práctica: ofrece una vía de despliegue local de un modelo instructivo de Google sin infraestructura de GPU de datacenter, con integración directa en `llama-cli` y `ollama run`, y licencia Apache-2.0 en los metadatos del Hub (con remisión a la Gemma 4 License del modelo original).
+Es relevante ahora porque permite ejecutar un modelo de casi 4,65 mil millones de parámetros en equipos con poca memoria (peak RSS de 1,57 GB con contexto de 4K) manteniendo capacidades de instrucción, razonamiento matemático básico y tool calling, con licencia Apache-2.0 en los metadatos del repositorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: google/gemma-4-E2B-it; familia Gemma 4, sin detalle arquitectónico en la información) |
-| Parametros totales | 4.647.450.147 (metadatos del Hub) |
-| Parametros activos | No disponible (no se indica si es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF cuantizado; nivel exacto de cuantización no especificado ("eoc-min") |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 en metadatos; model card indica Gemma 4 License del modelo original |
-| Formato de pesos | GGUF (single file, 1,30 GB) |
+| Arquitectura | No disponible (el modelo base es `google/gemma-4-E2B-it`; no se detalla en la información proporcionada) |
+| Parámetros totales | 4.647.450.147 (metadatos del Hub) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | Hasta 32K verificados en Needle-in-a-Haystack (la ventana máxima no se indica explícitamente) |
+| Tipos de cuantización | GGUF con asignación mixta por capa; 2,240 bits por peso en el fichero publicado |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (metadatos); el autor indica que deriva de la Gemma 4 License |
+| Formato de pesos | GGUF (`gemma-4-E2B-it-eoc-min.gguf`, 1,30 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base `google/gemma-4-E2B-it` en los datos proporcionados: no se especifica si emplea transformer denso, Mezcla de Expertos, atención lineal, decodificación especulativa ni el número de capas o cabezas. El número de parámetros reportado por los metadatos del Hub (4,65 mil millones) sugiere un modelo denso de escala media, pero es una inferencia y no un dato confirmado.
+No se dispone de información detallada sobre la arquitectura del modelo base en la documentación proporcionada, más allá de su naturaleza de modelo conversacional para generación de texto y de los parámetros totales de 4.647.450.147. Tampoco se publican datos de entrenamiento (tokens, composición del dataset, RLHF, DPO) ni innovaciones técnicas del modelo original.
 
-Tampoco hay datos sobre el entrenamiento: ni volumen de tokens, ni composición del dataset, ni si se aplicaron RLHF, DPO u otras técnicas de alineación, ni si existe modo de razonamiento con etiquetas think. La model card únicamente describe el proceso de compresión: la serie EoC-Min busca "empujar la compresión de pesos abiertos a la huella de memoria válida más pequeña posible donde la generación coherente multidominio aún se mantenga en hardware local restringido", y remite a una build equilibrada hermana (`gemma-4-E2B-it-eoc-GGUF`) para el caso de uso por defecto.
+Lo que sí se documenta es el proceso de cuantización: el autor parte de los pesos BF16 de `google/gemma-4-E2B-it`, utiliza la conversión GGUF de Unsloth (`unsloth/gemma-4-E2B-it-GGUF`) y su matriz de importancia de calibración, amplía esa matriz con pesos de importancia propios para los embeddings y aplica una asignación per-layer de precisión mixta hasta alcanzar 2,240 bpw. El resultado es un fichero que ocupa el 14 % del tamaño de la versión en 16 bits y que el autor evalúa en modo determinista (temperatura 0, `llama-server`, `-fa on`, caché KV `q8_0`) sobre un Apple M4 Mac mini de 16 GiB de memoria unificada.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`) en el modelo base instructivo.
-- Razonamiento y conocimiento general en varios dominios, según declara la model card al referirse a "generación coherente multidominio"; no se detallan dominios concretos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo think, visión, audio): no disponibles en los datos proporcionados.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible` en tags) y con `llama.cpp` y `Ollama` mediante `-ngl 99 -fa on`.
+- Generación de texto conversacional multi-turno (etiqueta `conversational` en el Hub).
+- Razonamiento y conocimiento general: MMLU 49,65 % y ARC-Challenge 65,96 % en la build cuantizada.
+- Razonamiento matemático: GSM8K 65,33 % con 150 ítems evaluados.
+- Generación de código: HumanEval pass@1 de 43,90 % sobre el conjunto completo de 164 problemas.
+- Seguimiento de instrucciones: IFEval 71,67 % estricto y 74,17 % laxo (120 ítems); 79,10 % / 81,36 % a nivel de restricción (177 restricciones).
+- Recuperación en contexto largo: Needle-in-a-Haystack del 100 % (9/9) entre 4K y 32K con caché KV `q8_0`.
+- Modo cadena de pensamiento: MMLU-Pro pasa de 22,50 % en modo directo a 28,57 % con CoT.
+- Compatibilidad con endpoints (`endpoints_compatible`) y despliegue en llama.cpp y Ollama.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo de razonamiento explícito con etiquetas think: no disponibles.
+- Idiomas: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local en portátil sin GPU dedicada: con 1,30 GB de archivo GGUF y una ventana de contexto no especificada, el modelo puede ejecutarse enteramente en CPU mediante `llama-cli` y responder consultas de propósito general sin conexión a red ni coste por token.
-- Prototipado rápido de aplicaciones con Ollama: `ollama run hf.co/Eyesix/gemma-4-E2B-it-eoc-min-GGUF` permite levantar un servidor local compatible con la API de Ollama para integrar generación de texto en scripts y prototipos en minutos.
-- Edición o resumen de documentos en entornos air-gapped: al no depender de servicios externos, se puede usar en máquinas aisladas para resumir notas, correos o fichas técnicas, siempre que la longitud del texto quepa en el contexto nativo (no disponible).
-- Generación de texto en dispositivos de borde con 4-8 GB de memoria: la build no pretende máxima fidelidad, por lo que encaja en tareas de borradores rápidos, plantillas o etiquetado ligero donde prioriza la huella frente al rendimiento.
-- Evaluación comparativa de cuantizaciones: útil como referencia en Estudios comparativos entre la build `eoc-min` y la build equilibrada `eoc-GGUF` para medir el impacto de la compresión en coherencia y perplejidad.
-- Integración en pipelines de llama.cpp con `-ngl 99 -fa on`: permite descargar todas las capas a la GPU cuando hay VRAM suficiente, o dejarlas en CPU si no la hay, sin cambiar el archivo de pesos.
-- Base para fine-tuning posterior o adapters sobre un modelo abierto de Google con licencia permisiva, siempre que se verifiquen los términos de la Gemma 4 License.
+- Asistentes locales en portátiles y mini-PC: con un fichero de 1,30 GB y un peak RSS de 1,57 GB a 4K de contexto, el modelo se ejecuta en equipos sin GPU dedicada o con memoria unificada de 8-16 GB, lo que permite asistentes conversacionales offline que no dependen de la nube.
+- Generación de código en entornos con recursos limitados: con un HumanEval pass@1 del 43,90 %, es utilizable para autocompletado y generación de funciones auxiliares en editores o scripts de desarrollo, encajando en un plugin local de bajo consumo (carga del modelo en 0,83 s).
+- Automatización de tareas con seguimiento de instrucciones: los resultados de IFEval (71,67 % estricto, 79,10 % a nivel de restricción) lo hacen apto para pipelines que exigen formato de salida controlado, como resúmenes estructurados o extracción de campos.
+- Procesamiento de documentos largos en local: el 100 % en Needle-in-a-Haystack hasta 32K con caché KV `q8_0` permite sumarización y búsqueda de información en contratos, informes o logs dentro de la ventana de contexto, con un peak RSS de 1,72 GB a 32K.
+- Servicio multiusuario en un solo equipo: con 4 streams agregados a 94,14 tok/s en 4K de contexto, puede atender a varios usuarios concurrentes en un Mac mini o un servidor pequeño, por ejemplo en un chat interno de equipo.
+- Prototipado y evaluación comparativa de cuantizaciones: al incluir en la misma ficha resultados de benchmarks y métricas de throughput, sirve como referencia para medir la degradación introducida por cuantizaciones agresivas frente a la build equilibrada `gemma-4-E2B-it-eoc-GGUF`.
+- Educación y experimentación con IA open source: el modelo cabe en un equipo de estudiante y permite montar prácticas de inferencia local, ajuste de prompts y evaluación de calidad con herramientas estándar (llama.cpp, Ollama).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación determinista (`temperature = 0`, `llama-server`, `-fa on`, caché KV `q8_0`) en un Apple M4 Mac mini de 16 GiB de memoria unificada:
+
+| Benchmark | Split / protocolo | Resultado | IC 95 % (Wilson) |
+|---|---|---|---|
+| MMLU | 570 ítems estratificados (10 por asignatura) | 49,65 % (283/570) | 45,6 % – 53,7 % |
+| ARC-Challenge | Conjunto de test completo (1.172 ítems) | 65,96 % (773/1.172) | 63,2 % – 68,6 % |
+| TruthfulQA MC1 | Conjunto de test completo (817 ítems) | 51,90 % (424/817) | 48,5 % – 55,3 % |
+| MMLU-Pro (Direct) | 280 ítems estratificados (20 por categoría) | 22,50 % (63/280) | 18,0 % – 27,7 % |
+| MMLU-Pro (CoT) | 84 ítems estratificados (6 por categoría) | 28,57 % (24/84) | 20,0 % – 39,0 % |
+| GSM8K | 150 ítems | 65,33 % (98/150) | 57,4 % – 72,5 % |
+| HumanEval | Conjunto completo (164 ítems, pass@1) | 43,90 % (72/164) | 36,5 % – 51,5 % |
+| IFEval | 120 ítems (prompt strict / loose) | 71,67 % / 74,17 % | 63,0 % – 79,0 % (strict) |
+| IFEval (Instruction) | 177 restricciones (strict / loose) | 79,10 % / 81,36 % | No disponible |
+| Needle-in-a-Haystack | Aguja única, 4K–32K (KV `q8_0`) | 100,0 % (9/9) | No disponible |
+
+Métricas de rendimiento y memoria en Apple M4 de 16 GiB de memoria unificada:
+
+| Métrica | Medición |
+|---|---|
+| Bits efectivos por peso | 2,240 bpw (86,0 % menor que BF16) |
+| Decodificación monostream (contexto 4K) | 54,48 tok/s |
+| Prefill de prompt (contexto 4K) | 316,50 tok/s |
+| Decodificación agregada con 4 streams (contexto 4K) | 94,14 tok/s |
+| Peak RSS (4K / NIAH 32K con KV `q8_0`) | 1,57 GB / 1,72 GB |
+| Tiempo de carga del modelo | 0,83 s |
+
+No se proporcionan resultados del modelo base sin cuantizar, por lo que no es posible cuantificar la pérdida exacta atribuible a la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1,5-2,5 GB, dado que el archivo GGUF ocupa 1,30 GB y hemos de añadir el contexto KV cache (dependiente de la longitud de contexto, no disponible) y los buffers de llama.cpp.
-- GPU recomendadas: cualquier GPU consumer con 2-4 GB de VRAM (por ejemplo, GTX 1650 4 GB, RTX 3050 6 GB, RTX 3060 12 GB, RTX 4090 24 GB) puede cargar el modelo con `-ngl 99`; en GPUs de datacenter como A100 o H100 sobra capacidad y no es el público objetivo de esta build.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más, y también en CPU con 4-8 GB de RAM del sistema.
-- Opciones de despliegue: `llama.cpp` (`llama-cli -m ... -ngl 99 -fa on -p "Hello!"`), Ollama (`ollama run hf.co/Eyesix/gemma-4-E2B-it-eoc-min-GGUF`) y endpoints compatibles de Hugging Face. vLLM y TGI no se mencionan en la información proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el fichero pesa 1,30 GB y requiere entre 1,57 GB (contexto 4K) y 1,72 GB (32K) de RSS en el M4 medido; en GPU dedicada hay que añadir la caché KV según la longitud de contexto y el backend.
+- GPU recomendadas: no se documentan pruebas en GPU dedicada; el autor recomienda `-ngl 99`, es decir, descargar todas las capas en GPU si hay una disponible.
+- Cabe en GPU de consumo: sí, con margen amplio; cualquier GPU con 2-3 GB de VRAM disponible (por ejemplo, GTX 1650 de 4 GB o superiores) puede albergarlo, dado el tamaño del fichero.
+- También cabe en equipos sin GPU, como demuestra la medición sobre Apple M4 con memoria unificada.
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server`) y Ollama (`ollama run hf.co/Eyesix/gemma-4-E2B-it-eoc-min-GGUF`). Compatible con endpoints. No se documentan vLLM ni TGI para este formato.
+- Latencia y throughput: 54,48 tok/s en decodificación monostream a 4K, 316,50 tok/s de prefill y 94,14 tok/s agregados con 4 streams, todo con caché KV `q8_0` y `-fa on` en Apple M4 de 16 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Distribución | Comentario |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eyesix/gemma-4-E2B-it-eoc-min-GGUF | 4.647.450.147 (metadatos) | No disponible | Apache-2.0 / Gemma 4 License | GGUF 1,30 GB | Build mínima de la serie EoC-Min |
-| Eyesix/gemma-4-E2B-it-eoc-GGUF | No disponible | No disponible | No disponible | GGUF | Build equilibrada de la misma serie, referenciada en la model card |
-| google/gemma-4-E2B-it | No disponible en la información (base del repositorio) | No disponible | Gemma 4 License | Checkpoint original | Modelo instructivo fuente |
-| Otras build GGUF de gemma-4-E2B-it | No disponibles | No disponibles | No disponibles | GGUF | No se han encontrado referencias en la información proporcionada |
+| `Eyesix/gemma-4-E2B-it-eoc-min-GGUF` | 4.647.450.147 totales; 2,240 bpw | Hasta 32K verificados en NIAH | MMLU 49,65 %; ARC-Challenge 65,96 %; GSM8K 65,33 %; HumanEval 43,90 % | Apache-2.0 (metadatos) | GGUF en Hugging Face, 1.746 descargas |
+| `Eyesix/gemma-4-E2B-it-eoc-GGUF` (build equilibrada de la serie) | Mismo modelo base | No disponible | No disponible en la información proporcionada | Apache-2.0 | GGUF en Hugging Face |
+| `unsloth/gemma-4-E2B-it-GGUF` (fuente de calibración) | Mismo modelo base | No disponible | No disponible en la información proporcionada | No disponible | GGUF en Hugging Face |
+| `google/gemma-4-E2B-it` (modelo base) | Mismo modelo; BF16 (16 bits) | No disponible | No disponible en la información proporcionada | Gemma 4 License / Apache-2.0 | Pesos en Hugging Face |
+
+No se han encontrado en la información proporcionada otros modelos de la misma categoría (cuantizaciones ultraligeras de 4-5 B parámetros) con datos comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay análisis de sesgos publicado en la información.
-- Riesgo de alucinación: no cuantificado, pero la propia model card advierte de que la compresión extrema puede degradar la coherencia; es previsible un mayor riesgo de errores factuales que en la build equilibrada.
-- Limitación de contexto e idioma: la longitud de contexto y los idiomas soportados no se declaran, por lo que no se puede garantizar el uso en otros idiomas distintos del que soporte el modelo base.
-- Restricciones de licencia: los metadatos del Hub indican Apache-2.0, pero la model card remite a la Gemma 4 License del modelo original; antes de uso comercial conviene verificar cuál de los dos términos prevalece y sus obligaciones de atribución y uso aceptable.
-- La cuantización `eoc-min` está optimizada para huella mínima, no para máxima calidad; para producción con requisitos de fiabilidad es más razonable usar la build `eoc-GGUF` o el checkpoint original.
-- Repositorio con 0 descargas y 0 likes en la fecha de consulta: se trata de una publicación reciente sin validación comunitaria, por lo que las afirmaciones de coherencia no están verificadas de forma independiente.
-- Nivel exacto de cuantización (bits por peso, tipo de cuantización) no especificado; afecta a comparaciones de calidad y a la planificación de memoria.
+- La cuantización a 2,240 bits por peso implica una pérdida de calidad frente al modelo base BF16; el propio autor la describe como la versión de menor huella de la serie y remite a la build `eoc-GGUF` para el equilibrio por defecto.
+- Los resultados de MMLU-Pro (22,50 % directo, 28,57 % con CoT) indican un rendimiento bajo en razonamiento complejo de nivel universitario; no es adecuado para tareas que exijan razonamiento avanzado.
+- TruthfulQA MC1 del 51,90 % y MMLU del 49,65 % implican un riesgo apreciable de respuestas incorrectas y de alucinación en conocimiento factual; conviene validar las salidas en aplicaciones sensibles.
+- Algunas evaluaciones se hicieron sobre subconjuntos reducidos (MMLU-Pro con 84 o 280 ítems, GSM8K con 150, MMLU con 570), con intervalos de confianza amplios que limitan la precisión de las cifras.
+- No se detallan los idiomas soportados; no hay garantía documentada de rendimiento en castellano.
+- Licencia: los metadatos del Hub indican Apache-2.0, pero el autor afirma que deriva de Google `google/gemma-4-E2B-it` y se redistribuye bajo la Gemma 4 License. Es necesario consultar los términos de la Gemma 4 License antes de uso comercial.
+- No se documenta soporte de tool calling, visión ni audio, aunque el modelo base pueda ofrecerlos; el comportamiento tras la cuantización agresiva no está verificado en esas áreas.
+- Las mediciones de throughput y memoria corresponden exclusivamente a un Apple M4 con memoria unificada y caché KV `q8_0`; en otras plataformas pueden variar.
+- El repositorio tiene pocas métricas de adopción (1.746 descargas, 1 like) y fue publicado el 28 de diciembre de 2026, por lo que no ha pasado una validación prolongada por la comunidad.
+- El contexto máximo real del modelo base no se explicita; el NIAH solo verifica 32K.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Eyesix/gemma-4-E2B-it-eoc-min-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Build equilibrada hermana: https://huggingface.co/Eyesix/gemma-4-E2B-it-eoc-GGUF
+- Build equilibrada de la serie: https://huggingface.co/Eyesix/gemma-4-E2B-it-eoc-GGUF
+- Conversión BF16 GGUF de Unsloth: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

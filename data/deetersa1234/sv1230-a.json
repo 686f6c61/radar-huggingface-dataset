@@ -5,7 +5,7 @@
   "author": "deetersa1234",
   "url": "https://huggingface.co/deetersa1234/sv1230-a",
   "created_at": "2026-12-30T15:39:53.000Z",
-  "updated_at": "2026-12-30T15:48:39.000Z",
+  "updated_at": "2026-12-30T15:50:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,7 +15,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

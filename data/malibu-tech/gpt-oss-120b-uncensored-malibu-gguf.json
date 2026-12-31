@@ -5,7 +5,7 @@
   "author": "malibu-tech",
   "url": "https://huggingface.co/malibu-tech/GPT-OSS-120B-Uncensored-Malibu-GGUF",
   "created_at": "2026-12-27T23:18:16.000Z",
-  "updated_at": "2026-12-27T23:25:00.000Z",
+  "updated_at": "2026-12-31T01:22:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -18,6 +18,10 @@
     "abliterated",
     "heretic",
     "tool-calling",
+    "openai-compatible",
+    "sillytavern",
+    "coding-agents",
+    "malibu",
     "malibu-verified",
     "text-generation",
     "base_model:openai/gpt-oss-120b",
@@ -28,7 +32,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 907,
   "trending_score": 0,
   "parameters": 116829156672,
@@ -52,28 +56,28 @@
   "sources": [
     {
       "title": "Malibu (alcool) — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Malibu_(alcool)",
-      "snippet": "Malibu (communément appelé « Malibu coco ») est une marque commerciale appartenant à Pernod Ricard sous laquelle est …Read more"
+      "url": "https://fr.wikipedia.org/wiki/Malibu_(alcool)",
+      "snippet": "Malibu (communément appelé « Malibu coco ») est une marque commerciale appartenant à Pernod Ricard sous laquelle est …"
     },
     {
       "title": "Malibu Coco – Malibu Drinks",
       "url": "https://www.malibudrinks.com/fr-fr/products/malibu-original/",
-      "snippet": "Cette liqueur au rhum blanc aromatisée à la noix de coco est un classique pour vos cocktails. Au sein de la distillerie West Indies, le …Read more"
+      "snippet": "Cette liqueur au rhum blanc aromatisée à la noix de coco est un classique pour vos cocktails. Au sein de la distillerie West Indies, le …"
     },
     {
       "title": "Malibu (Californie) — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Malibu_(Californie)",
-      "snippet": "Malibu est connue pour ses chaudes plages de sable et pour être la ville où résident de nombreuses stars du cinéma et de la …Read more"
+      "url": "https://fr.wikipedia.org/wiki/Malibu_(Californie)",
+      "snippet": "Malibu est connue pour ses chaudes plages de sable et pour être la ville où résident de nombreuses stars du cinéma et de la …"
     },
     {
       "title": "Malibu | Pernod Ricard",
       "url": "https://www.pernod-ricard.com/fr/nos-marques/malibu",
-      "snippet": "L'un des spiritueux aromatisés les plus appréciés au monde, Malibu incarne les saveurs de l'été. Élaborée au sein d'une distillerie …Read more"
+      "snippet": "L'un des spiritueux aromatisés les plus appréciés au monde, Malibu incarne les saveurs de l'été. Élaborée au sein d'une distillerie …"
     },
     {
-      "title": "Visiter Malibu : tous les points d'intérêt de la célèbre ville ...",
-      "url": "https://www.roadtrippin.fr/californie/malibu/malibu.php",
-      "snippet": "Oct 4, 2026 · La ville de Malibu est située à l'Ouest de Los Angeles, le long de la CA1, à moins de 30 miles du centre-ville de la …Read more"
+      "title": "Malibu Official Site - Malibu Drinks and Products | Malibu Global",
+      "url": "https://www.malibudrinks.com/en/",
+      "snippet": "Malibu is the number one white rum-based coconut spirit in the world. Get to know our products, delicious cocktails in a can and …"
     }
   ]
 }

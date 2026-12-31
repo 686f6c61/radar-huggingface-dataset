@@ -2,102 +2,97 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-cryogenics` es un modelo especializado en criogenia publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un ajuste por adaptador sobre HuggingFaceTB/SmolLM3-3B-Base, cuyo adaptador se ha fusionado con el modelo base y posteriormente se ha cuantizado a GGUF en formato Q4_K_M. El resultado es un modelo de 3.075.098.624 parametros orientado a generacion de texto en ingles y distribuido en un unico archivo de aproximadamente 1,9 GB.
+`ambitionmagician/drbrentallenjensen-cryogenics` es un modelo especializado en criogenia publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) el 25 de diciembre de 2026. Se trata de un derivado de HuggingFaceTB/SmolLM3-3B-Base al que se ha fusionado un adaptador de dominio sobre criogenia y que posteriormente se ha cuantizado en GGUF Q4_K_M para su ejecución local con llama.cpp u Ollama.
 
-El objetivo declarado es cubrir un nicho tecnico concreto: trazar el boiloff desde la fuga de calor hasta el gas venteado, comparar dewar, criostato y refrigeracion por cold-head, y explicar fenomenos como la fragilizacion de materiales o el fallo de juntas a baja temperatura. Su relevancia practica es que puede ejecutarse completamente en local con Ollama o cualquier runner compatible con llama.cpp, sin nube ni cuenta, lo que lo hace util como ayuda de estudio sin conexion.
+Con 3.075.098.624 parámetros en precisión completa y un repositorio de 1,9 GB en su variante cuantizada, el modelo cubre temas como el cálculo de pérdidas por ebullición (boiloff), la comparación entre dewars, criostatos y cabezales fríos, la fragilización de materiales a baja temperatura y el fallo de juntas, además de procesos como la licuefacción escalonada de helio o los riesgos del oxígeno líquido. Su propuesta de valor es operar completamente en local, sin nube ni cuenta, en hardware de gama media.
 
-La licencia es Apache-2.0 y el modelo esta publicado en el Hub sin descargas ni likes en el momento de la consulta (0 y 0), con fecha de creacion 2026-12-25. La model card aporta una unica metrica de evaluacion interna (F1 medio sobre un examen sintetico sellado) y advierte explicitamente de que el delta obtenido demuestra aprendizaje sobre esa distribucion sintetica, no dominio real de la materia.
+Es relevante como ejemplo de la tendencia de "especialistas de un solo tema": modelos pequeños con adaptadores de dominio evaluados con una prueba sellada antes del entrenamiento (F1 base de 0,2189 frente a F1 ajustado de 0,3345, delta de +0,1156 en token-set F1). La licencia es Apache-2.0 y el único idioma declarado es el inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base SmolLM3-3B-Base con adaptador fusionado); detalles del adaptador no disponibles |
+| Arquitectura | Transformer derivado de SmolLM3-3B-Base (detalles internos de capas y atención no disponibles) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf) |
-| Modelo base | HuggingFaceTB/SmolLM3-3B-Base |
-| Relacion con el base | quantized |
-| Tamano del repositorio | 1,9 GB |
-| Pipeline | text-generation |
-| Compatibilidad de endpoints | endpoints_compatible |
-| Region | us |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica disponible en el repo) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF cuantizado (repo de 1,9 GB); no se publican safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de la arquitectura interna detallada del adaptador ni del procedimiento de ajuste (hiperparametros, rango del adaptador, datos de entrenamiento en terminos de numero de tokens o composicion). Lo que si consta es el flujo completo: se parte de HuggingFaceTB.SmolLM3-3B-Base, se aplica un adaptador especializado en criogenia, se fusiona con el modelo base y el resultado se cuantiza a GGUF Q4_K_M.
+El modelo parte de HuggingFaceTB/SmolLM3-3B-Base, un transformer de aproximadamente 3.000 millones de parámetros. Sobre esa base se ha fusionado un adaptador especializado en criogenia (el autor lo describe como "Cryogenics specialist adapter merged in"), tras lo cual el resultado se ha cuantizado a GGUF Q4_K_M. No se detalla la arquitectura interna del adaptador (LoRA, full fine-tuning u otra), ni el número de tokens de entrenamiento, ni si hubo fases de RLHF o DPO.
 
-El autor describe el entrenamiento como Q&A sintetico variado, no plantillas repetitivas, y publica un recibo de examen sellado: F1 base de 0.2189 frente a F1 ajustado de 0.3345, con un delta de +0.1156 en F1 medio por conjuntos de tokens sobre un examen de criogenia separado, sellado y congelado antes del entrenamiento (umbral exigido, delta >= +0.05). El propio autor advierte que este delta prueba aprendizaje sobre esa distribucion sintetica y no maestria real en la materia. No hay datos sobre RLHF, DPO ni otras fases de alineamiento.
+La única evidencia de entrenamiento es la "sealed exam receipt": una prueba de evaluación sobre criogenia congelada antes del entrenamiento, con un umbral mínimo de mejora de +0,05 en F1. El resultado fue F1 base 0,2189 y F1 ajustado 0,3345, un delta de +0,1156 en media de token-set F1. El propio autor matiza que la mejora demuestra aprendizaje sobre esa distribución sintética de preguntas y respuestas variadas (no plantillas repetitivas), no dominio real de la materia. No se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre temas de criogenia: boiloff, fugas de calor, dewar, criostatos, cold-heads, lineas de transferencia y valvulas de alivio.
-- Explicaciones tecnicas de fenomenos especificos: formacion de escarcha en lineas con camisa de vacio, enriquecimiento de oxigeno liquido en tejidos o asfalto, licuefaccion de helio por etapas.
-- Razonamiento tecnico de tipo comparativo (dewar frente a criostato frente a cold-head) y resolucion de preguntas cortas formuladas en lenguaje natural.
-- Ejecucion offline en hardware convencional, sin dependencia de nube ni de cuenta de usuario.
-- Compatibilidad con endpoints y con runners basados en llama.cpp.
-- No consta soporte de tool calling ni function calling en la informacion disponible.
-- No consta soporte de agentes ni de razonamiento multi-paso estructurado.
-- No consta soporte de vision, audio, thinking mode ni etiquetas think.
-- Multilingue: solo ingles ("en" en los metadatos y en la model card).
+- Generación de texto en inglés dentro del dominio de criogenia: termodinámica básica de gases licuados, transferencia de calor, boiloff y venting.
+- Comparación y selección de equipos: dewars, criostatos, cabezales fríos (cold heads), líneas de transferencia con camisa de vacío y válvulas de alivio.
+- Razonamiento técnico cualitativo sobre fragilización de materiales, fallo de juntas a baja temperatura y formación de hielo en superficies criogénicas.
+- Explicación de procedimientos y riesgos: enriquecimiento de oxígeno en ropa o asfalto, licuefacción de helio por etapas.
+- Preguntas y respuestas multi-turno conversacionales con contexto limitado (longitud de contexto no especificada).
+- Ejecución offline en cualquier runtime compatible con llama.cpp (llama.cpp, Ollama y similares) mediante GGUF Q4_K_M.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio) o modo de razonamiento explícito: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Ayuda de estudio sin conexion para asignaturas de ingenieria criogenica: el modelo funciona en local en Ollama y responde preguntas conceptuales sobre licuefaccion, aislamiento termico y materiales a baja temperatura, lo que permite estudiar en entornos sin red.
-- Primeros calculos orientativos de boiloff: partiendo de una fuga de calor y de la entalpia de vaporizacion, el modelo puede estructurar el razonamiento hasta el gas venteado; el resultado debe verificarse contra tablas y fuentes primarias.
-- Seleccion preliminar de refrigeracion: comparar dewar, criostato y cold-head para un requisito dado y ordenar ventajas e inconvenientes antes de consultar a un especialista.
-- Formacion interna en seguridad de liquido oxigeno: generar escenarios de enriquecimiento de oxigeno en ropa o asfalto y discutir las consecuencias, siempre como material de estudio supervisado por la instalacion.
-- Generacion de preguntas de repaso y examenes breves sobre criogenia para personal que ya trabaja con gases licuados, aprovechando que el adaptador se entreno con Q&A variado en la tematica.
-- Base para experimentos de adaptacion especifica de dominio: al ser Apache-2.0 y un GGUF de 1,9 GB, sirve como punto de partida para quien quiera ajustar mas fino un modelo de ~3B en un nicho industrial concreto.
-- Integracion en herramientas de consulta offline en planta, siempre que la instalacion trate las respuestas como borrador no validado y no como procedimiento operativo.
+- Asistente de estudio para estudiantes de ingeniería criogénica: el modelo responde preguntas conceptuales sobre licuefacción por etapas, comportamiento de materiales y pérdidas térmicas, y puede usarse sin conexión en portátiles modestos gracias a su formato GGUF de 1,9 GB.
+- Apoyo a técnicos de laboratorio en diagnóstico preliminar: describe por qué se forma hielo en una línea de transferencia con camisa de vacío y qué componentes revisar (aislamiento de vacío, juntas, trampas), como primer nivel de orientación antes de consultar documentación primaria.
+- Formación y concienciación sobre seguridad con oxígeno líquido: el modelo explica escenarios como enriquecimiento de oxígeno en ropa o superficies de asfalto, útil para materiales de formación interna.
+- Documentación técnica y borradores de FAQ: redacta explicaciones de conceptos criogénicos a partir de preguntas típicas, acelerando la creación de glosarios y guiones de formación.
+- Selección de equipamiento en fase de diseño preliminar: compara dewars, criostatos y cabezales fríos en términos cualitativos para orientar una decisión que después se validará con proveedores y cálculos formales.
+- Evaluación de modelos especializados para investigación en IA: sirve como caso de estudio reproducible (base SmolLM3 + adaptador de dominio + cuantización Q4_K_M) y como referencia de metodología de prueba sellada pre-entrenamiento.
+- Despliegue en entornos air-gapped: cualquier escenario donde no se permita acceso a nube ni API externa (laboratorios con requisitos de confidencialidad, docencia en aulas sin internet) puede ejecutarlo localmente con Ollama.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica una metrica interna de evaluacion; no hay resultados de benchmarks publicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de evaluación es la prueba sellada de criogenia proporcionada por el autor:
 
-| Evaluacion | Base | Ajustado | Delta |
-|---|---|---|---|
-| Examen de criogenia sintetico sellado, F1 medio por conjuntos de tokens | 0.2189 | 0.3345 | +0.1156 (umbral de aceptacion >= +0.05) |
+| Metrica | Base (SmolLM3-3B-Base) | Ajustado (cryogenics) | Delta | Umbral |
+|---|---|---|---|---|
+| Mean token-set F1 (examen sellado de criogenia) | 0,2189 | 0,3345 | +0,1156 | >= +0,05 |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible. El examen citado es sintetico y esta separado del conjunto de entrenamiento, pero mide la distribucion sintetica usada, no la competencia real en criogenia.
+El autor advierte de que la mejora refleja aprendizaje sobre una distribución sintética de preguntas y respuestas y no implica dominio del mundo real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M pesa 1,9 GB, por lo que la carga completa ocupa del orden de 2 GB de memoria mas el espacio para la cache KV; no se publican cifras oficiales de contexto ni de memoria.
-- GPU recomendadas: por tamano (3B en Q4_K_M), cabe holgadamente en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB y superiores; tambien cabe en GPUs de 8 GB y 6 GB sin problema; para A100/H100 no aportaria ventajas frente a la ejecucion en consumo.
-- CPU: puede ejecutarse en CPU con llama.cpp sin GPU, dado el tamano del archivo, aunque el throughput sera menor; no se publican cifras.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-cryogenics`), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con infraestructura de endpoints estandar.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en GGUF Q4_K_M el fichero pesa 1,9 GB; con la caché KV y overhead del runtime se puede ejecutar en torno a 2,5-3,5 GB de memoria (estimación orientativa, la longitud de contexto no está especificada).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente en principio; una RTX 3060, RTX 4060 o RTX 4090 ejecutarían el modelo holgadamente. En entornos profesionales, A100 o H100 no aportarían ventaja apreciable por el tamaño reducido del modelo.
+- Cabe en GPU consumer: sí, en tarjetas con 4 GB o más de VRAM; también en CPU con RAM suficiente.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-cryogenics`), llama.cpp o cualquier runner compatible con GGUF; no se mencionan vLLM ni TGI y, al ser GGUF, el soporte directo en TGI/vLLM es limitado.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas frente a modelos especialistas de criogenia ni frente a otros derivados de SmolLM3-3B-Base con los que contrastar parametros, contexto y rendimiento. La unica referencia directa es su modelo base.
-
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-cryogenics | 3.075.098.624 | no disponible | GGUF Q4_K_M, 1,9 GB | Apache-2.0 | F1 0.3345 en examen sintetico sellado |
-| HuggingFaceTB/SmolLM3-3B-Base | 3B (segun nombre del modelo) | no disponible | pesos originales (no disponible el detalle) | no disponible | F1 0.2189 en el mismo examen sintetico |
-| Otros especialistas Q4_K_M de ~3B | no disponible | no disponible | GGUF | no disponible | no disponible |
+| ambitionmagician/drbrentallenjensen-cryogenics | 3.075.098.624 (Q4_K_M, 1,9 GB) | No disponible | F1 0,3345 en examen sellado de criogenia (autor) | Apache-2.0 | Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM3-3B-Base | ~3 B | No disponible en esta ficha | F1 0,2189 en el mismo examen sellado | Consultar ficha del modelo base (no disponible en la información proporcionada) | Hugging Face |
+| Otros modelos especializados de ~3 B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos verificados de otros modelos especializados en criogenia comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que el modelo "puede ser fluido y estar equivocado": es un especialista compacto y cualquiera afirmacion critica debe contrastarse con fuentes primarias.
-- El delta de F1 (+0.1156) se obtuvo sobre un examen sintetico sellado; no demuestra maestria del dominio real, y el rendimiento en preguntas fuera de ese tipo de distribucion es desconocido.
-- Uso educativo y como ayuda de estudio: el autor advierte que el trabajo criogenico exige formacion en instalacion, EPI, monitorizacion de oxigeno y procedimientos de alivio de presion, y que nunca debe improvisarse con gases licuados.
-- Riesgo de alucinacion alto en un modelo de 3B cuantizado a Q4_K_M, agravado por un ajuste sobre datos sinteticos.
-- Idioma limitado al ingles; no hay soporte declarado de castellano.
-- Unica cuantizacion publicada: Q4_K_M; el impacto de la cuantizacion sobre la calidad del adaptador no esta medido en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, pero no exime de la responsabilidad sobre las respuestas en contextos de seguridad.
-- Modelo sin traccion en el Hub (0 descargas, 0 likes) y creado y actualizado el 2026-12-25; el mantenimiento y la trazabilidad de versiones son inciertos.
+- El propio autor reconoce que el modelo "puede ser fluido y estar equivocado": es un especialista compacto y cualquier dato crítico debe verificarse contra fuentes primarias.
+- La ganancia de F1 (+0,1156) se ha medido sobre preguntas y respuestas sintéticas; no demuestra dominio real de criogenia.
+- Uso declarado como ayuda educativa o de estudio únicamente: el trabajo criogénico requiere formación en instalación, EPI, monitorización de oxígeno y procedimientos de alivio de presión; nunca se debe improvisar con gases licuados.
+- Solo inglés: no hay soporte documentado de castellano ni de otros idiomas, por lo que las respuestas en español pueden degradarse.
+- Longitud de contexto no especificada: no se recomienda para tareas que requieran ventanas extensas sin validar antes el límite real.
+- Riesgo de alucinación en cifras concretas (temperaturas, presiones, propiedades de materiales), especialmente fuera de la distribución sintética de entrenamiento.
+- Licencia Apache-2.0: permite uso comercial conforme a sus términos, pero no hay garantías ni soporte del autor; los kits "Pro" de pago se distribuyen aparte (Gumroad).
+- El modelo base es SmolLM3-3B-Base y, por tanto, hereda los sesgos y limitaciones del preentrenamiento en datos de texto general en inglés; no se documentan análisis de sesgo específicos.
+- El repositorio tiene 0 likes y 293 descargas en el momento de la consulta: es un proyecto de bajo perfil sin validación comunitaria.
+- Dataset de evaluación y adaptador no publicados en detalle: la reproducibilidad del entrenamiento es limitada.
+- El README incluye direcciones de criptomonedas para donaciones: no afecta al uso técnico, pero conviene ser consciente de que el proyecto se mantiene como iniciativa individual.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-cryogenics
-- Ejecucion en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-cryogenics
-- Modelo base: HuggingFaceTB/SmolLM3-3B-Base
-- Packs del autor: https://drbrentallenjensen.gumroad.com
-- Paper, blog o repositorio adicional: no disponible
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-cryogenics
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-cryogenics
+- Kits Pro del autor (Gumroad): https://drbrentallenjensen.gumroad.com
+- Modelo base: HuggingFaceTB/SmolLM3-3B-Base (referenciado en la model card; no se proporciona URL directa en la información disponible)

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-imatrix-GGUF",
   "created_at": "2026-09-16T22:00:21.000Z",
-  "updated_at": "2026-12-27T05:29:09.000Z",
+  "updated_at": "2026-12-31T05:32:22.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -14,7 +14,6 @@
   "tags": [
     "gguf",
     "rocmfp4",
-    "imatrix",
     "qwen4exp",
     "llama.cpp",
     "strix-halo",

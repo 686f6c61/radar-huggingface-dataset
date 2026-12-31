@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Gemma4-E4B-IT-AB-IMX-QD.gguf es una variante cuantizada y modificada de `google/gemma-4-E4B-it`, empaquetada por el usuario eloperadorcosmico para su ejecución local en GPU NVIDIA mediante `llama.cpp` con aceleración CUDA. El modelo base pertenece a la familia Gemma 4 en su configuración E4B, donde la «E» indica *Effective 4B* (aproximadamente 4,5 mil millones de parámetros efectivos por token), si bien el conteo bruto de tensores almacenados en el archivo GGUF es mayor debido a la arquitectura *Per-Layer Embeddings* (PLE).
+Gemma4-E4B-IT-AB-IMX-QD.gguf es una redistribución comunitaria del modelo google/gemma-4-E4B-it, un modelo multimodal de Google de la familia Gemma 4 con arquitectura de "4B efectivos" (E4B). El autor, eloperadorcosmico, lo publica en formato GGUF con cuantización dinámica guiada por matriz de importancia (imatrix), pensada para maximizar la calidad de razonamiento y de extracción visual en español e inglés.
 
-La variante aplica tres transformaciones sobre el modelo original: una cuantización dinámica guiada por matriz de importancia (`imatrix`) calibrada en español e inglés, una «abliteración» que neutraliza las direcciones de rechazo mediante proyección de activaciones, y el empaquetado del proyector multimodal (`mmproj`) que habilita la entrada de imágenes y el análisis de documentos densos. El repositorio publica dos variantes de pesos (`QD` y `QE`), lo que permite ajustar el consumo de memoria entre aproximadamente 3,83 GB y 4,26 GB para el modelo principal.
+El paquete incluye varias variantes: una cuantización dinámica híbrida (QD, 4,26 GB), una cuantización extrema (QE, 3,83 GB) con destilación padre-hijo y una variante QE podada de vocabulario a español e inglés (QE-PR, 2,81 GB) con LoRA r=16 fusionada. También distribuye el proyector multimodal mmproj (992 MB), la matriz de importancia empleada en la calibración y una plantilla Jinja canónica para formateo de turnos y llamada a herramientas.
 
-Su relevancia práctica radica en que acerca un modelo multimodal con instrucciones de seguimiento estricto a equipos de consumo, reduciendo el requisito de VRAM hasta el rango de 4-8 GB según la variante elegida, con una plantilla Jinja canónica que asegura el formato correcto de turnos, roles y llamada a herramientas.
+Además, el modelo está "abliterado": se han neutralizado direcciones de rechazo mediante proyección de activaciones, lo que reduce negativas innecesarias a cambio de renunciar a las salvaguardas de contenido del modelo base. Es relevante para desarrolladores que quieran ejecutar un modelo multimodal de 4B efectivos en GPUs de consumo (4–8 GB de VRAM) con llama.cpp y kernels CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con *Per-Layer Embeddings* (PLE) y proyector visual (mmproj); arquitectura exacta del base no detallada en la información disponible |
-| Parametros totales | 7.463.019.050 (conteo bruto de tensores en GGUF, ~8B); ~4,5B efectivos por token |
-| Parametros activos | No disponible (no se describe como MoE; el término E4B se refiere a parámetros efectivos) |
-| Longitud de contexto | No disponible en la información proporcionada (los ejemplos de uso emplean `-c 8192`) |
-| Tipos de cuantizacion | QD: K-quants/Q4 dinámicos guiados por imatrix con atención en Q8_0; QE: cuantización extrema mixta Q2_P4/Q2_K + anclas Q4_K, atención Q8_0 |
-| Idiomas soportados | Español e inglés (según etiquetas y calibración bilingüe) |
+| Arquitectura | Transformer multimodal derivado de Gemma 4 E4B, con Per-Layer Embeddings (PLE) y proyector visual (mmproj) |
+| Parametros totales | ~8B tensores almacenados; ~4.5B efectivos por token según la model card |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 8192`) |
+| Tipos de cuantizacion | GGUF: QD (dinamica hibrida, atencion en Q8_0 y FFN en K-quants/Q4), QE (extrema mixta: Q2_P4/Q2_K + anclas Q4_K + atencion Q8_0), QE-PR (vocabulario podado + LoRA r=16 fusionada sobre Q8_K_P) |
+| Idiomas soportados | espanol e ingles |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con archivo `mmproj` GGUF para visión y `imatrix-e4b.gguf`) |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it`, un modelo instructivo multimodal de la familia Gemma 4. La nomenclatura E4B indica aproximadamente 4,5B de parámetros efectivos por token, mientras que el número de tensores almacenados es mayor (~8B) por la arquitectura *Per-Layer Embeddings* (PLE). El empaquetado incorpora un proyector visual multimodal de 992 MB (`mmproj-Gemma4-e4b-IT-AB-IMX-QD.gguf`) que traduce entradas de imagen a representaciones compatibles con el modelo de lenguaje, habilitando tareas de imagen-a-texto, lectura de documentos densos y OCR.
+El modelo base, google/gemma-4-E4B-it, es un transformer multimodal (entrada de texto e imagen) con Per-Layer Embeddings (PLE), una técnica que escala el almacenamiento de embeddings por capa sin incrementar proporcionalmente el coste por token: de ahí que la variante E4B trabaje con ~4,5B parámetros efectivos y un total almacenado de ~8B. La variante comunitaria añade un proyector visual de 992 MB para entrada de imágenes, lectura de documentos y OCR.
 
-El proceso de cuantización utiliza una matriz de importancia (`imatrix`) calibrada en español e inglés, que se protege frente a la compresión manteniendo las capas de atención (`attn_q`, `attn_k`, `attn_v`, `attn_output`) en precisión `Q8_0` y cuantizando dinámicamente las capas *feed-forward* y los embeddings. La variante `QE` añade compresión extrema mixta con bloques FFN a 2 bits, anclas selectivas a 4 bits y destilación padre-hijo (*teacher-student distillation*) para recuperar coherencia lógica reduciendo el consumo de VRAM a 3,83 GB. Sobre el modelo base se aplica además una «abliteración» que neutraliza direcciones ortogonales de rechazo mediante proyección de activaciones. Se desconoce el número de tokens de entrenamiento, la composición del dataset y si el modelo base empleó RLHF o DPO, ya que la información disponible no lo detalla.
+Sobre el entrenamiento del modelo base no hay información detallada en la información proporcionada (número de tokens, composición del dataset, uso de RLHF/DPO: no disponible). El autor sí documenta el proceso de compresión: calibración con una matriz de importancia bilingüe (español/inglés) para proteger pesos críticos, cuantización dinámica por tipo de capa (atención en alta precisión y FFN comprimido), destilación padre-hijo de logits y estados ocultos para recuperar coherencia en la variante QE, y poda del vocabulario de 262.144 a 114.688 tokens (cierre transitivo BPE sincronizado con token_embd y per_layer_token_embd) más LoRA r=16 fusionada en la variante QE-PR para reducir repeticiones (Rep3 a 1,89%). El proceso de abliteración se realizó mediante proyección de activaciones para eliminar direcciones de rechazo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo conversacional con seguimiento estricto de instrucciones.
-- Comprensión multimodal: entrada de imágenes, análisis visual, lectura de documentos densos y OCR mediante el proyector `mmproj`.
-- Llamada a herramientas (tool calling) y formateo estricto de turnos y roles mediante la plantilla `template-canonico.jinja`.
-- Ejecución local en GPU con kernels CUDA de `llama.cpp`: descarga total de capas (`-ngl 99`) y Flash Attention (`-fa`).
-- Comportamiento bilingüe español-inglés, con calibración `imatrix` realizada sobre ambos idiomas.
-- Menos rechazos en solicitudes legítimas gracias a la abliteración, conservando la capacidad de razonamiento del base según el autor.
-- Compatibilidad con servidores OpenAI-compatibles mediante la plantilla Jinja incluida.
+- Generación de texto y razonamiento en español e inglés.
+- Entrada multimodal de imagen a texto (pipeline image-text-to-text) mediante proyector mmproj: descripción de imágenes, análisis visual técnico y OCR de documentos densos.
+- Seguimiento de instrucciones conversacionales del modelo instruct, reforzado con plantilla Jinja canónica para formateo de roles y turnos.
+- Soporte de llamada a herramientas (function calling) vía la plantilla Jinja canónica incluida.
+- Compatibilidad con endpoints OpenAI-compatibles y llama.cpp (llama-cli, llama-mtmd-cli).
+- Ejecución íntegra en GPU con CUDA (`-ngl 99`) y Flash Attention (`-fa`).
+- Variante abliterada: menor tasa de respuestas negativas por defecto, a cambio de perder las salvaguardas del modelo original.
 
 ## Casos de uso
 
-- Asistente de análisis de documentos técnicos en español: el modelo puede procesar imágenes de páginas densas o capturas de esquemas y extraer texto y estructura mediante el proyector visual, devolviendo respuestas en español gracias a la calibración bilingüe.
-- OCR y extracción estructurada de tablas en facturas y albaranes: con el `mmproj` de alta precisión orientado a OCR, resulta adecuado para pipelines de digitalización en procesos administrativos con una GPU de consumo.
-- Chatbot de atención al cliente multi-turno: la variante instructiva más la plantilla canónica garantizan el formato de turnos y roles, y la abliteración reduce rechazos injustificados en consultas legítimas o sensibles.
-- Asistente de programación local: soporta tool calling y puede integrarse en flujos de desarrollo con `llama.cpp` o servidores OpenAI-compatibles, generando código y explicaciones en entornos sin acceso a la nube.
-- Ejecución en el borde o portátiles con GPU: la variante `QE` (3,83 GB) permite desplegar un modelo multimodal en equipos con 4-6 GB de VRAM, utilizable en entornos off-line o con requisitos de privacidad.
-- Automatización de agentes con múltiples pasos: la combinación de instrucciones estrictas, tool calling y contexto de trabajo de 8192 tokens en los ejemplos permite construir flujos de razonamiento encadenado con herramientas externas.
-- Lectura asistida de imágenes médicas o técnicas de baja sensibilidad: el modelo puede describir elementos técnicos y transcribir texto presente en la imagen, útil en formación o triaje preliminar, no en diagnóstico clínico.
+- Extracción de información de documentos escaneados: el modelo recibe imágenes con OCR implícito y puede resumir facturas, contratos o informes; el proyector de alta precisión está orientado a lectura de documentos densos.
+- Asistente de análisis visual técnico en local: con ~4 GB de VRAM y el mmproj, se pueden describir diagramas, capturas de pantalla o fotografías sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
+- Chat bilingüe español-inglés en producción: la calibración imatrix bilingüe y la variante podada de vocabulario a es+en reducen el tamaño de pesos manteniendo cobertura de ambos idiomas.
+- Integración en pipelines de agentes con tool calling: la plantilla Jinja canónica permite conectar el modelo a herramientas externas vía servidores OpenAI-compatibles o llama.cpp para flujos multi-paso.
+- Prototipado en GPU de consumo: la variante QE (3,83 GB) entra en GPUs de 4–6 GB de VRAM, adecuada para pruebas de concepto en portátiles con RTX con 4 GB o superiores.
+- Generación y resumen de contenido en un entorno controlado donde las políticas restrictivas del modelo base generan falsos positivos (la versión abliterada evita negativas innecesarias en tareas legítimas como análisis de seguridad o literatura).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una métrica interna de repetición (Rep3 a 1,89%) para la variante QE-PR, sin valores comparativos de MMLU, HumanEval, GSM8K ni otros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,26 GB (variante QD) y 3,83 GB (variante QE) para los pesos; además ~992 MB para el proyector visual al usar multimodalidad.
-- GPUs objetivo: NVIDIA con soporte CUDA; el autor indica rangos de 6-8 GB para `QD` y 4-6 GB para `QE`. No se especifican modelos concretos.
-- Cabe en GPU de consumo: sí, en tarjetas NVIDIA con al menos 6-8 GB de VRAM (QD) o 4-6 GB (QE), como RTX 3060/4060 o superiores, siempre que el sistema CUDA y `llama.cpp` estén correctamente configurados.
-- Opciones de despliegue: `llama.cpp` (`llama-cli` y `llama-mtmd-cli` para multimodal), servidores OpenAI-compatibles que acepten GGUF y la plantilla Jinja incluida.
-- Parámetros recomendados por el autor: `-ngl 99`, `-fa`, `-c 8192` y `--chat-template-file template-canonico.jinja`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (según variante): QD ~4,3 GB de pesos (el autor recomienda GPUs de 6–8 GB); QE ~3,8 GB (GPUs de 4–6 GB); QE-PR ~2,8 GB más contexto KV.
+- Además, hay que sumar el proyector multimodal mmproj (992 MB) cuando se usa entrada de imagen.
+- Producción: A100, H100, L40S, o GPUs de consumo RTX 4090/4080/4070 con 12–24 GB; cabe en GPUs de consumo desde ~6 GB para QD y ~4 GB para QE.
+- Despliegue: llama.cpp (llama-cli y llama-mtmd-cli para multimodal), servidores OpenAI-compatibles basados en llama.cpp; etiquetas del repositorio mencionan CUDA y llama-cpp. vLLM, TGI, Ollama: no confirmado en la información disponible.
+- Latencia y throughput estimados: no disponibles. La model card recomienda `-ngl 99 -fa` para descarga total en GPU y Flash Attention.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma4-E4B-IT-AB-IMX-QD (este) | ~7,46B brutos / ~4,5B efectivos | No disponible | Sí (mmproj) | apache-2.0 | GGUF en Hugging Face |
-| google/gemma-4-E4B-it (base) | ~8B brutos / E4B efectivos | No disponible | Sí | Según el base (no disponible) | Hugging Face |
-| Otros modelos comparables de 4B multimodales | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La información disponible no permite comparar cifras de rendimiento con alternativas concretas, por lo que la comparativa se limita a las características declaradas del modelo base y de esta variante.
+| Gemma4-E4B-IT-AB-IMX-QD (este) | ~4.5B efectivos / ~8B totales | no disponible (ejemplo con `-c 8192`) | apache-2.0 | GGUF (3 variantes + mmproj) | Abliterado, imatrix bilingue, multimodal |
+| google/gemma-4-E4B-it (base) | ~4.5B efectivos / ~8B totales | no disponible | apache-2.0 según este repo (no confirmado) | safetensors | Sin abliterar; pesos originales de Google |
+| Gemma 3 4B IT (generación anterior) | ~4B | no disponible | Gemma terms (no confirmado) | safetensors, GGUF | Comparativa orientativa; menos variantes multimodales en GGUF |
+| Otros GGUF 4B multimodal (p. ej. Qwen2.5-VL-3B) | ~3B | no disponible | depende del autor | GGUF | No disponible en la información; sin cifras comparativas |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina direcciones de rechazo, lo que puede reducir la protección ante solicitudes dañinas; en producción conviene añadir filtros o políticas externas.
-- La cuantización `QE` a 2 bits en capas FFN puede degradar ligeramente la calidad frente a la versión QD, pese a la destilación padre-hijo; se recomienda validar en la tarea concreta.
-- La calibración `imatrix` está orientada a español e inglés, por lo que el rendimiento en otros idiomas puede ser inferior.
-- El número de parámetros efectivos y brutos difiere por PLE, lo que puede causar confusión al estimar VRAM con etiquetas genéricas de 4B.
-- La licencia apache-2.0 se declara para esta variante, pero conviene comprobar las condiciones del modelo base original antes de uso comercial.
-- El modelo es una modificación no oficial del base; el autor no garantiza paridad con la versión oficial de Google.
-- El uso multimodal añade ~992 MB de VRAM, por lo que en GPUs de 4-6 GB puede no caber junto con el modelo principal.
-- Riesgo de alucinación propio de modelos de 4B efectivos, especialmente en tareas de razonamiento complejo o en contextos muy densos.
+- La abliteración elimina salvaguardas de contenido: el modelo puede generar respuestas que le modelo base rechazaría; hay que añadir filtros propios en producción.
+- Riesgo de alucinación en OCR y análisis visual, especialmente en la variante QE con bloques FFN a 2 bits; validar extracciones críticas.
+- La variante QE-PR solo cubre español e inglés: cualquier texto en otro idioma se tokenizará de forma degradada al haber podado el vocabulario.
+- La cuantización QE (2 bits en FFN) puede degradar razonamiento y consistencia frente a QD; la model card lo compensa con destilación y anclas Q4_K, pero no hay benchmark público que lo verifique.
+- No hay datos publicados de longitud de contexto del modelo base ni de benchmarks; la única referencia operativa es el ejemplo con `-c 8192`.
+- La licencia declarada es apache-2.0, pero conviene verificar los términos originales de Gemma 4 de Google antes de uso comercial, ya que el repositorio es una redistribución comunitaria.
+- Archivos GGUF con vocabulario podado (QE-PR) pueden requerir una versión reciente de llama.cpp y la plantilla Jinja canónica incluida; otras herramientas pueden no compatibilizar.
+- La insignia del Hub muestra ~8B parámetros por el conteo bruto de tensores (PLE); no debe usarse para estimar VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eloperadorcosmico/Gemma4-E4B-IT-AB-IMX-QD.gguf
+- Hugging Face: https://huggingface.co/eloperadorcosmico/Gemma4-E4B-IT-AB-IMX-QD.gguf
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio de `llama.cpp`: https://github.com/ggml-org/llama.cpp
-- No se han proporcionado otros enlaces (papers, blogs, demos) en la información disponible.
+- Repositorio llama.cpp (referenciado en la model card): https://github.com/ggml-org/llama.cpp
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

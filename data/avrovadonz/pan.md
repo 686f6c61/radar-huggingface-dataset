@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Pan es un modelo de traduccion automatica neuronal (NMT) ligero, desarrollado por el usuario AvrovaDonz, disenado especificamente para inferencia en CPU en dispositivos locales. Cubre la direccion ingles a chino simplificado (`eng_Latn` a `zho_Hans`) con una arquitectura DeepThinNMT de 10 capas de codificador y un decodificador SSRU de una sola capa con atencion cruzada y cache KV.
+Pan es un modelo de traduccion automatica neuronal (NMT) desarrollado por AvrovaDonz, disenado especificamente para traducir de ingles a chino simplificado en dispositivos locales con CPU. Con 11,5 millones de parametros unicos, se posiciona como una alternativa ultraligera frente a los grandes modelos multilingues, priorizando la eficiencia en inferencia sobre la versatilidad general.
 
-Con 11.541.248 parametros unicos y un vocabulario compartido SentencePiece de 16.384 tokens, el modelo es un release de pesos congelados (baseline `mix-v1`, entrenado 24.000 pasos hasta la epoca 9) pensado para despliegue en entornos con recursos muy limitados, como portatiles, dispositivos embebidos o entornos sin GPU. Incluye un shortlist lexico opcional (`shortlist_k512_v2.json`) que restringe el espacio de candidatos del decodificador para acelerar la inferencia.
+La arquitectura, denominada `DeepThinNMT`, combina un codificador de 10 capas con un decodificador de una sola capa basado en SSRU (Simple Recurrent Unit) con atencion cruzada y cache KV. El modelo utiliza una ventana de contexto maxima de 192 tokens y un vocabulario compartido de 16.384 tokens mediante SentencePiece Unigram, lo que permite un despliegue sencillo con solo PyTorch y SentencePiece como dependencias.
 
-Su relevancia actual radica en su huella extremadamente reducida y en su licencia WTFPLNC v1, que introduce restricciones especificas (clausula "No Claude"). No es un modelo de proposito general, sino un sistema NMT dedicado a un unico par de idiomas y direccion.
+Su relevancia actual radica en la combinacion de un tamano minimo (46 MB en FP32), una licencia permisiva con clausula restrictiva especifica (WTFPLNC v1, que incluye una clausula "No Claude"), y un enfoque claro en inferencia en CPU sin GPU. El modelo se distribuye como un checkpoint congelado (`mix-v1`) entrenado durante 24.000 pasos sobre 380.000 lineas de corpus mixto, con resultados publicados en FLORES-200 dev.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | DeepThinNMT: 10 capas de codificador + 1 capa de decodificador SSRU con atencion cruzada y cache KV |
-| Parametros totales | 11.541.248 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 192 tokens maximos de entrada (longitud de frase fuente) |
-| Tipos de cuantizacion | FP32 (EMA); no se proporcionan artefactos cuantizados; posible conversion a INT8 mediante scripts QAT/exportacion del repositorio GitHub |
-| Idiomas soportados | Ingles a chino simplificado (`eng_Latn` a `zho_Hans`) |
-| Licencia | WTFPLNC v1 (incluye clausula "No Claude") |
-| Formato de pesos | PyTorch (`.pt`, weights-only FP32 EMA); configuracion en `config.json`; tokenizer SentencePiece `.model`/`.vocab` |
+| Parametros totales | 11.541.248 (parametros unicos) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 192 tokens (longitud maxima de frase fuente y de generacion) |
+| Tipos de cuantizacion | FP32 (pesos EMA); no se distribuyen versiones cuantizadas |
+| Idiomas soportados | Ingles (`eng_Latn`) como origen, chino simplificado (`zho_Hans`) como destino |
+| Licencia | WTFPLNC v1 (con clausula "No Claude") |
+| Formato de pesos | PyTorch `.pt` (weights-only, FP32 EMA) |
+| Dimension de modelo | d_model=256, d_ff=512, n_heads=4, qk_norm=true |
+| Vocabulario | 16.384 tokens (SentencePiece Unigram compartido) |
+| Tamano del repositorio | 0,0 GB (46 MB de checkpoint principal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una variante compacta de transformer encoder-decoder denominada `DeepThinNMT`. El codificador tiene 10 capas con dimension oculta `d_model=256`, dimension de feed-forward `d_ff=512`, 4 cabezas de atencion y normalizacion `qk_norm=true`, sin compartir pesos entre capas del codificador (`share_enc_layers=false`). El decodificador es una unica capa SSRU (Simple Recurrent Unit simplification) con atencion cruzada sobre el codificador y cache KV, lo que reduce drasticamente el coste de decodificacion autoregresiva. La capa de salida comparte los pesos con la embedding de entrada (`lm_head.weight is embed.weight`).
+`DeepThinNMT` es una arquitectura de traduccion neuronal secuencia-a-secuencia que combina un codificador transformer de 10 capas con un decodificador reducido a una sola capa SSRU (Simple Recurrent Unit). El decodificador emplea atencion cruzada sobre las representaciones del codificador y mantiene una cache KV para acelerar la generacion autoregresiva. La dimension oculta es de 256 con 4 cabezas de atencion, dimension feed-forward de 512 y normalizacion QK. Los pesos de la capa de salida estan atados a los embeddings de entrada (`lm_head.weight is embed.weight`), lo que reduce el numero total de parametros.
 
-El entrenamiento se detuvo a los 24.000 pasos (epoca 9). No se detalla la composicion del dataset de entrenamiento (alojado como `AvrovaDonz/Pan-Pretrain` en Hugging Face) ni el numero total de tokens, la presencia de RLHF/DPO ni otras tecnicas de alineacion. El modelo se distribuye como pesos EMA congelados en precision FP32 sin estados de optimizador ni scheduler. Incluye un shortlist lexico opcional (`shortlist_k512_v2.json`, con `top_k=64` y `global_top_k=256`) que reduce el conjunto de candidatos del decodificador para acelerar la generacion en CPU.
+El entrenamiento se realizo sobre el corpus Pan-Pretrain, con un checkpoint congelado (`mix-v1`) entrenado durante 24.000 pasos (epoca 9) usando 380.000 lineas de un corpus mixto en la segunda fase. El checkpoint distribuido es un promedio exponencial de pesos (EMA) en FP32, sin estados de optimizador ni scheduler. El modelo no incorpora tecnicas de alineacion por preferencias como RLHF o DPO; es un NMT puro entrenado con objetivos de traduccion supervisada. Se ha documentado un experimento posterior de mezcla de datos con 172.208 pares sinteticos adicionales, pero no ha completado su entrenamiento formal.
+
+El modelo incluye una tabla de Shortlist lexica (`shortlist_k512_v2.json`) que restringe el espacio de busqueda en la capa de salida a un subconjunto de tokens candidatos (top_k=64 por token fuente, global_top_k=256), acelerando la decodificacion en CPU a costa de una ligera perdida de cobertura.
 
 ## Capacidades
 
-- Traduccion automatica ingles a chino simplificado en un unico sentido.
-- Decodificacion greedy con soporte de shortlist lexico para acelerar la inferencia en CPU.
-- Inferencia en CPU de un solo hilo con latencia baja (p50 de 21,97 ms y p95 de 35,17 ms por frase en la configuracion de benchmark).
+- Traduccion automatica de ingles a chino simplificado en una sola direccion.
+- Generacion autoregresiva con decodificacion greedy (`translate_greedy`).
+- Soporte de cache KV en el decodificador para acelerar la generacion.
+- Uso opcional de Shortlist lexica para reducir el coste computacional de la capa de salida.
+- Inferencia en CPU sin necesidad de GPU.
+- Modelo autocontenido: el repositorio incluye codigo de modelado, tokenizador y configuracion.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni capacidades de agente.
-- No soporta vision, audio ni modos thinking.
-- No es un modelo conversacional ni generalista: no permite dialogos multi-turno.
+- No soporta agentes ni razonamiento multi-paso.
+- No soporta vision, audio ni otras modalidades.
+- No es multilingue: solo en->zh simplificado.
 
 ## Casos de uso
 
-- Traduccion local de textos en dispositivos sin GPU: el modelo puede ejecutarse en CPU de un portatil o un dispositivo embebido para traducir frases individuales de ingles a chino simplificado sin conectividad ni servicios en la nube.
-- Integracion en mayores pipelines de procesamiento de documentos: traducir automaticamente segmentos de texto en ingles (articulos, correos, documentacion) a chino simplificado en entornos de servidor con CPU.
-- Sistemas de traduccion en tiempo real de bajo consumo: por su latencia p50 de 21,97 ms por frase, puede usarse en aplicaciones de traduccion de subtitulos o mensajes en tiempo real en dispositivos de recursos limitados.
-- Procesamiento por lotes en entornos sin GPU: traduccion masiva de ficheros TSV o corpus de frases para alimentar pipelines de analisis y busqueda en chino.
-- Prototipado academico de NMT compacto: util como baseline reproducible para investigacion en traduccion automatica neuronal de bajo presupuesto computacional, gracias a la arquitectura `DeepThinNMT`, el codigo de modelado incluido y el tokenizador SentencePiece.
-- Traduccion offline en plataformas con restricciones de privacidad: al ejecutarse enteramente en local, permite traducir contenido sensible sin enviar datos a terceros.
-- Sistemas embebidos de traduccion de interfaz: anuncios, menus o mensajes predefinidos de ingles a chino simplificado en dispositivos de memoria reducida (el repositorio de pesos ocupa 0,0 GB segun Hugging Face).
+- Traduccion de interfaces de usuario en aplicaciones de escritorio o moviles: el modelo cabe en 46 MB en FP32 y puede ejecutarse en CPU, lo que permite traducir cadenas de interfaz de forma local sin depender de APIs en la nube.
+- Preprocesado de documentacion tecnica en pipelines de CI/CD: el modelo puede traducir automaticamente articulos o README de ingles a chino simplificado como paso previo a procesos de revision, con coste cero en GPU.
+- Traduccion de correos o mensajes en herramientas de productividad local: el modelo puede integrarse en un cliente de correo para traducir mensajes en ingles a chino simplificado manteniendo la privacidad, ya que no envia datos a servidores externos.
+- Sistemas de atencion al cliente en entornos con recursos limitados: dado su bajo consumo de memoria, puede desplegarse en servidores modestos o dispositivos edge para traducir consultas de usuarios inglesas a chino simplificado antes de pasarlas a un agente o base de conocimiento.
+- Generacion de subtitulos en tiempo casi real para video en ingles: la ventana de 192 tokens cubre frases tipicas de subtitulos, y el modelo puede procesar segmentos cortos en CPU con baja latencia.
+- Prototipado e investigacion en NMT de bajo coste: el codigo de modelado (`model.py`) y la configuracion son autocontenidos, lo que permite usarlo como linea base reproducible para experimentos de compresion, destilacion o mezcla de datos.
+- Traduccion de logs o mensajes de error en herramientas de monitorizacion: puede integrarse en un proceso en segundo plano que traduzca cadenas en ingles a chino simplificado para equipos internos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre FLORES-200 dev (997 frases), direccion `eng_Latn` a `zho_Hans`, `ema.pt` (paso 24.000), `pan_16k_v2.model`, `shortlist_k512_v2.json`, `max_new_tokens=192`, CPU de un solo hilo, FP32:
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| FLORES-200 dev (eng_Latn -> zho_Hans, 997 frases) | BLEU | 18,02 |
+| FLORES-200 dev (eng_Latn -> zho_Hans, 997 frases) | chrF++ | 13,07 |
 
-| Metrica | Resultado |
-|---|---|
-| BLEU (sacreBLEU 2.6.0, `tok:zh`, `case:mixed`, `eff:no`) | 18,02 |
-| chrF++ (sacreBLEU 2.6.0, `nc:6`, `nw:2`, `eff:yes`) | 13,07 |
-| Tokens de salida medios por frase | 28,6 |
-| Throughput (CPU, un hilo, batch=1, shortlist) | aprox. 1.227,6 tok/s |
-| Latencia p50 / p95 | 21,97 ms / 35,17 ms |
+Condiciones de evaluacion: checkpoint `ema.pt` (step 24.000), tokenizador `pan_16k_v2.model`, Shortlist `shortlist_k512_v2.json`, `max_new_tokens=192`, CPU en un solo hilo.
 
-No se han publicado resultados comparativos con otros modelos de NMT en la informacion disponible. El autor advierte que los datos son de una unica semilla y ejecucion, sin intervalos de confianza.
+No se han publicado resultados de benchmarks adicionales (como MMLU, HumanEval o GSM8K, que no son aplicables a un modelo de traduccion) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo esta disenado para CPU. No se proporciona requisito de VRAM para GPU.
-- GPU recomendadas: no disponible (el modelo no esta disenado para GPU).
-- Cabe en consumer GPU: no aplica; esta orientado exclusivamente a CPU.
-- Opciones de despliegue: PyTorch nativo con `torch` y `sentencepiece` como dependencias; no se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: p50 de 21,97 ms, p95 de 35,17 ms, y aproximadamente 1.227,6 tok/s en CPU de un solo hilo con shortlist y batch=1 (medidos en el benchmark declarado).
+- VRAM estimada: no aplica (inferencia en CPU; el checkpoint FP32 ocupa aproximadamente 46 MB en disco y una cantidad similar en memoria RAM).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier CPU.
+- Cabe en consumer GPU y en CPUs de gama baja: si, el modelo es de 11,5 M de parametros y funciona en CPU monohilo.
+- Opciones de despliegue: PyTorch nativo con SentencePiece (dependencias `torch` y `sentencepiece`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican datos numericos de latencia o throughput; la evaluacion se realizo en CPU monohilo con `max_new_tokens=192`.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la informacion proporcionada. Como referencia de categoria, se trata de un NMT compacto (~11,5 M de parametros) para ingles a chino simplificado, una categoria donde los modelos publicados habituales suelen ser mucho mayores (cientos de millones de parametros). Se indica "no disponible" por falta de datos comparativos en la informacion facilitada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pan (AvrovaDonz) | 11,5 M | 192 tokens | en -> zh simplificado | WTFPLNC v1 (con clausula "No Claude") | Hugging Face, codigo en GitHub |
+| No disponible | - | - | - | - | - |
+
+No se dispone de informacion sobre modelos comparables directos en la informacion proporcionada. Los modelos NMT de este tamano (como variantes ligeras de MarianMT o Helsinki-NLP) no se han incluido en la documentacion del autor, por lo que no se presentan datos comparativos.
 
 ## Limitaciones y advertencias
 
-- Direccion limitada: entrenado y evaluado solo para ingles a chino simplificado; no garantiza calidad en chino a ingles ni en otros pares de idiomas.
-- Longitud de entrada: limite de 192 tokens de fuente; entradas mas largas deben segmentarse manualmente.
-- Calidad moderada: los valores de BLEU (18,02) y chrF++ (13,07) en FLORES-200 indican un rendimiento modesto que puede no ser suficiente para uso profesional en todos los dominios.
-- Shortlist: usar `shortlist_k512_v2.json` restringe los candidatos del decodificador y puede alterar la calidad respecto a la decodificacion con el vocabulario completo.
-- Riesgo de alucinacion y degradacion fuera de dominio: el autor advierte que el modelo es un NMT pequeno y no un LLM general; el trato de entradas fuera de la distribucion de entrenamiento puede degradarse significativamente.
-- Licencia: WTFPLNC v1 incluye clausula "No Claude" y restricciones adicionales; es imprescindible revisar el fichero `LICENSE` antes de cualquier uso, especialmente comercial o en produccion.
-- Precision: no se ofrecen artefactos cuantizados INT8 por defecto; las conversiones deben realizarse con los scripts del repositorio GitHub.
-- Reproducibilidad: los benchmarks corresponden a una unica semilla y ejecucion, sin intervalos de confianza.
+- Solo traduce de ingles a chino simplificado; no soporta otras direcciones ni otros pares de idiomas.
+- La ventana de contexto esta limitada a 192 tokens, lo que restringe la traduccion de documentos largos sin segmentacion previa.
+- La decodificacion es greedy; no se documentan opciones de beam search ni muestreo.
+- El uso de Shortlist lexica puede degradar la calidad en dominios con vocabulario especializado fuera de la lista.
+- Riesgo de alucinacion en terminos tecnicos o nombres propios no cubiertos por el vocabulario de 16.384 tokens.
+- La licencia WTFPLNC v1 incluye una clausula "No Claude" que puede restringir el uso del modelo en productos o servicios asociados a determinadas entidades; debe revisarse el texto completo en el repositorio de licencias antes de su uso comercial.
+- El modelo no ha sido evaluado en dominios especializados (medico, legal, financiero) mas alla del benchmark FLORES-200 dev.
+- El experimento posterior con 172.208 pares sinteticos no ha completado su entrenamiento formal, por lo que no hay mejoras verificadas sobre el baseline `mix-v1`.
+- El checkpoint es FP32 sin cuantizacion oficial; la conversion a otros formatos requiere trabajo adicional del usuario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AvrovaDonz/Pan
-- Repositorio fuente en GitHub: https://github.com/AvrovaDonz2026/pan
+- Modelo en Hugging Face: https://huggingface.co/AvrovaDonz/Pan
+- Repositorio de codigo (GitHub): https://github.com/AvrovaDonz2026/pan
 - Dataset de preentrenamiento: https://huggingface.co/datasets/AvrovaDonz/Pan-Pretrain
 - Licencia WTFPLNC v1: https://github.com/AvrovaDonz2026/WTFPLNC/blob/main/LICENSE
+- Documentacion de experimentos de mezcla (STAGE2_MIXES): https://github.com/AvrovaDonz2026/Pan/blob/main/docs/STAGE2_MIXES.md
+- Corpus sintetico (carpeta en el dataset): https://huggingface.co/datasets/AvrovaDonz/Pan-Pretrain/tree/main/data/parallel/synthetic_en_zh

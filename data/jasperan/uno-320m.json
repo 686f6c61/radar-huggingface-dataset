@@ -5,7 +5,7 @@
   "author": "jasperan",
   "url": "https://huggingface.co/jasperan/uno-320m",
   "created_at": "2026-12-13T10:58:15.000Z",
-  "updated_at": "2026-12-25T00:10:28.000Z",
+  "updated_at": "2026-12-31T04:19:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

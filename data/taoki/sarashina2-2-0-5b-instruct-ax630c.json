@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "taoki/sarashina2.2-0.5b-instruct-ax630c",
+  "slug": "taoki-sarashina2-2-0-5b-instruct-ax630c",
+  "author": "taoki",
+  "url": "https://huggingface.co/taoki/sarashina2.2-0.5b-instruct-ax630c",
+  "created_at": "2026-12-31T09:19:19.000Z",
+  "updated_at": "2026-12-31T09:23:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "ax630c",
+    "axera",
+    "axmodel",
+    "japanese",
+    "text-generation",
+    "ja",
+    "base_model:sbintuitions/sarashina2.2-0.5b-instruct-v0.1",
+    "base_model:finetune:sbintuitions/sarashina2.2-0.5b-instruct-v0.1",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 968388511,
+  "storage_human": "968 MB",
+  "context_length": null,
+  "base_model": "sbintuitions/sarashina2.2-0.5b-instruct-v0.1",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Taoki et compagnie - Méthode de lecture CP - Manuel élève - Edition ...",
+      "url": "https://www.enseignants.hachette-education.com/livre/taoki-et-compagnie-methode-de-lecture-cp-manuel-eleve-edition-2025-9782017258513/",
+      "snippet": "Mar 10, 2025 · Qu'est-ce que la méthode de lecture Taoki et compagnie CP ? Taoki et compagnie est une méthode de lecture pour …"
+    },
+    {
+      "title": "Taoki et compagnie - Méthode de lecture CP - Enseignants",
+      "url": "https://www.enseignants.hachette-education.com/taoki-et-compagnie-methode-de-lecture-cp/",
+      "snippet": "Apr 30, 2025 · Taoki et compagnie - Méthode de lecture CP Manuel, cahier d'exercices, cahier d'écriture, fichier d'activités... une …"
+    },
+    {
+      "title": "Taoki : diaporamas interactifs - Le blog d'Anne-So DB",
+      "url": "https://leblogdanneso.eklablog.com/taoki-diaporamas-interactifs-a209964306",
+      "snippet": "Aug 31, 2021 · Diaporamas interactifs Progression Taoki Sur cette page, je partage un diaporama interactif pour l'étude de chaque …"
+    },
+    {
+      "title": "Taoki Manuel 2016 | PDF",
+      "url": "https://www.scribd.com/document/658182558/Taoki-Manuel-2016",
+      "snippet": "Il se remémore des souvenirs : le chat et les souris, le roulé a l’'ananas... sarie ox il axial, Eric soccupe de Taoki et il rassure Hugo et …"
+    },
+    {
+      "title": "Fiches d’exercices différenciées Taoki",
+      "url": "https://www.dansmatrousse.com/fiches-exercices-taoki-a92988973/",
+      "snippet": "Aug 16, 2021 · Retrouvez un an de fiches d’exercices pour la méthode syllabique Taoki. Ces fiches se déclinent en 3 niveaux de …"
+    }
+  ]
+}

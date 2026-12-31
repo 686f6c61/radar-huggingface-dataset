@@ -2,85 +2,97 @@
 
 ## Resumen
 
-El modelo `horllaifee/naija-review-afroxlmr` es un clasificador de texto publicado en Hugging Face por el usuario horllaifee. Por su identificador y su arquitectura declarada, se trata de un ajuste fino de la familia XLM-RoBERTa (multilingüe, encoder-only) orientado a la clasificación de texto, presumiblemente de reseñas en el dominio nigeriano o afro-descendiente, aunque la model card no lo confirma.
+Naija Review AfroXLMR es un modelo de clasificación de texto especializado en análisis de sentimiento de reseñas de productos nigerianas, en inglés y en pidgin nigeriano. Lo desarrolla el usuario horllaifee (equipo de 10 personas) como proyecto capstone de TechCrush AI y Machine Learning, y se publica en Hugging Face bajo el identificador `horllaifee/naija-review-afroxlmr`. Clasifica cada texto en tres clases: positivo, neutro o negativo.
 
-El repositorio contiene 278.045.955 parámetros en formato safetensors, un tamaño coherente con la variante base de XLM-RoBERTa (278M parámetros), lo que sitúa al modelo en la gama de encoders ligeros aptos para inferencia en CPU y GPU de consumo. La model card es la plantilla automática de Hugging Face y no aporta información sobre datos de entrenamiento, licencia, idiomas ni evaluación.
+El modelo parte de `Davlan/afro-xlmr-base`, un checkpoint basado en XLM-RoBERTa preentrenado sobre lenguas africanas, incluido el pidgin nigeriano, y se afina con 13.110 textos depurados procedentes de reseñas de Jumia, del conjunto AfriSenti de pidgin nigeriano y de reseñas de aplicaciones de Jumia y Jiji recogidas en Google Play. Con 278 millones de parámetros y una ventana de contexto escasa (la típica de XLM-R base, no documentada en la ficha), es relevante para equipos que necesitan moderación o análisis de opiniones en pidgin nigeriano, un idioma con muy pocos modelos afinados disponibles.
 
-Es relevante ahora únicamente como punto de partida para tareas de clasificación de texto en contextos multilingües de bajo recurso, pero su falta de documentación, la ausencia de licencia declarada y el nulo historial de uso (0 descargas, 0 likes) lo convierten en un artefacto experimental sin garantías para producción.
+Su utilidad práctica es acotada: es un clasificador pequeño, desplegable en CPU o en GPU de consumo, con métricas publicadas sobre un conjunto de prueba de 2.622 textos (exactitud 0,765 global y 0,878 sobre reseñas de producto), pero con un rendimiento débil en la clase neutra (F1 de 0,47) y sin licencia declarada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (transformer encoder-only, basado en RoBERTa) |
-| Parametros totales | 278.045.955 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa base soporta 512 tokens por defecto) |
-| Tipos de cuantizacion | no disponible (compatible con cuantización dinámica de PyTorch y ONNX, no documentada por el autor) |
-| Idiomas soportados | no disponibles (XLM-RoBERTa base entrena sobre 100 idiomas; el ajuste fino no documenta qué idiomas cubre) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer encoder (XLM-RoBERTa), base `Davlan/afro-xlmr-base`, con cabeza de clasificación de secuencia |
+| Parametros totales | 278.045.955 (según metadatos del Hub) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; admite cuantización estándar de transformers, no documentada por el autor) |
+| Idiomas soportados | Inglés (`en`) y pidgin nigeriano (`pcm`) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (librería transformers; repo de 1,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es XLM-RoBERTa, un transformer encoder-only derivado de RoBERTa y preentrenado de forma multilingüe con enmascaramiento de tokens sobre corpus en 100 idiomas. El modelo base tiene 12 capas, 768 dimensiones ocultas y 12 cabezas de atención, con 278M parámetros, lo que concuerda con el recuento de safetensors del repositorio.
+La arquitectura es un encoder de tipo XLM-RoBERTa (`xlm-roberta`) con una cabeza de clasificación de texto para tres clases (positivo, neutro, negativo). El checkpoint base, `Davlan/afro-xlmr-base`, es un modelo multilingüe preentrenado específicamente sobre lenguas africanas, lo que aporta cobertura del pidgin nigeriano antes del afinado. El afinado se realizó con Hugging Face Transformers y PyTorch.
 
-No hay información sobre el proceso de ajuste fino: ni el dataset utilizado, ni el número de épocas, ni la función de pérdida, ni si se aplicó alguna técnica de regularización o aumento de datos. La model card no documenta hiperparámetros de entrenamiento ni procedimiento de evaluación. El tag `arxiv:1910.09700` corresponde al artículo de Lacoste et al. sobre el impacto ambiental del aprendizaje automático, citado en la plantilla estándar de Hugging Face, y no a un paper del modelo.
+Los datos de entrenamiento suman 13.110 textos tras la limpieza, procedentes de tres fuentes: reseñas de productos de Jumia Nigeria (`Yungnas18/jumia-sentiment` en GitHub), el conjunto AfriSenti de pidgin nigeriano (Muhammad et al., 2023) y reseñas de aplicaciones de Jumia y Jiji recopiladas por el equipo desde Google Play. El equipo corrigió 816 etiquetas en las reseñas de Jumia y de aplicaciones donde la puntuación por estrellas no coincidía con el texto. No se documenta el número de tokens, la composición exacta por clase ni si se empleó alguna técnica de optimización como RLHF o DPO (no aplicable habitualmente en clasificación).
 
 ## Capacidades
 
-- Clasificación de texto (pipeline `text-classification`): el modelo está diseñado para asignar una etiqueta a una secuencia de entrada.
-- Codificación de texto multilingüe: hereda la tokenización y el vocabulario de XLM-RoBERTa, con cobertura potencial de hasta 100 idiomas.
-- Extracción de embeddings: al ser un encoder, puede usarse para obtener representaciones vectoriales de frases o documentos.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni visión.
-- No se documenta ningún modo especial (thinking, audio, etc.).
+- Clasificación de sentimiento en tres clases (positivo, neutro, negativo) sobre reseñas de productos y textos breves.
+- Comprensión de texto en inglés y en pidgin nigeriano.
+- Inferencia de embeddings de texto vía text-embeddings-inference (compatible con endpoints del Hub, según las etiquetas del modelo).
+- Procesamiento de entradas cortas de tipo reseña o tuit; no se documenta soporte de documentos largos.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio: es un modelo exclusivamente de clasificación.
 
 ## Casos de uso
 
-- Clasificación de reseñas de productos o servicios: el modelo puede etiquetar reseñas como positivas, negativas o neutras en un pipeline de análisis de opinión, siempre que se valide su comportamiento con datos propios dado que no hay evaluación publicada.
-- Moderación de comentarios: como encoder ligero, puede desplegarse para filtrar contenido tóxico o spam en foros y plataformas, con la cautela de que no se conoce su sesgo ni su precisión real.
-- Análisis de sentimiento en redes sociales: su herencia multilingüe permite procesar textos en varios idiomas, aunque la falta de documentación sobre el ajuste fino obliga a validar cada idioma por separado.
-- Enrutamiento de tickets de soporte: clasificar consultas entrantes en categorías predefinidas para dirigirlas al equipo adecuado, con una latencia baja al tratarse de un encoder de 278M parámetros.
-- Extracción de embeddings para búsqueda semántica: usar la salida del encoder como vector de representación en un sistema de recuperación de información, previa verificación de que el ajuste fino no degrada la calidad de los embeddings.
-- Prototipado rápido en investigación: servir como baseline en experimentos de clasificación multilingüe de bajo recurso, dado su tamaño reducido y su compatibilidad con `transformers` y `text-embeddings-inference`.
+- Moderación y análisis de opiniones en un marketplace nigeriano: clasificar automáticamente reseñas de productos en Jumia o Jiji en positivo, neutro y negativo para calcular puntuaciones de satisfacción por vendedor o categoría, aprovechando que el modelo está afinado directamente sobre ese dominio (exactitud de 0,878 en reseñas de producto).
+- Monitorización de reseñas de aplicaciones en Google Play: agrupar el sentimiento de comentarios de apps de comercio electrónico en inglés y pidgin para detectar regresiones tras un lanzamiento; el modelo se entrenó con reseñas de apps de Jumia y Jiji.
+- Enrutado de tickets de atención al cliente: usar la etiqueta negativa como señal para escalar quejas a un agente humano y priorizar colas, con inferencia barata en CPU dado el tamaño de 278 millones de parámetros.
+- Investigación en procesamiento de lenguas africanas: servir como línea base afinada para pidgin nigeriano en tareas de análisis de sentimiento, comparando contra modelos multilingües genéricos.
+- Análisis de percepción de marca en redes sociales: clasificar tuits y comentarios en pidgin nigeriano para estudios de opinión, teniendo en cuenta que el autor advierte de un rendimiento inferior en tuits frente a reseñas de producto (F1 ponderado de 0,709 en pidgin).
+- Etiquetado asistido para construcción de datasets: preetiquetar grandes volúmenes de reseñas y revisar manualmente las clases de baja confianza, especialmente la clase neutra, que es la más difícil.
+- Integración en pipelines de análisis de datos: embebido vía text-embeddings-inference o endpoints compatibles para puntuar lotes de reseñas de forma programática.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor sobre un conjunto de prueba de 2.622 textos:
+
+| Conjunto de prueba | Exactitud (Accuracy) | F1 |
+|---|---|---|
+| Reseñas de producto | 0,878 | 0,819 |
+| Todos los textos | 0,765 | 0,688 |
+
+F1 ponderado sobre los textos en pidgin nigeriano: 0,709.
+
+No se han publicado resultados de benchmarks en la información disponible (no hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (278M parámetros × 4 bytes).
-- VRAM estimada en fp16: aproximadamente 0,56 GB; en int8: aproximadamente 0,28 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas como RTX 3060, RTX 4090, A100 o H100 son sobradas para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: `transformers` (PyTorch), `text-embeddings-inference` (según los tags del repositorio), ONNX Runtime, y potencialmente `llama.cpp` no aplica (no es un modelo generativo).
-- Latencia y throughput estimados: no disponibles; para un encoder de 278M parámetros se espera un throughput de cientos a miles de secuencias por segundo en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: en torno a 1,1 GB de pesos (278 millones de parámetros), más overhead de activaciones para lotes pequeños; en fp16 aproximadamente 0,6 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; no requiere A100 ni H100. Modelos como RTX 3060, RTX 4090 o T4 son más que suficientes.
+- Cabe holgadamente en GPU de consumo e incluso en CPU para lotes pequeños y moderados.
+- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (etiqueta `text-embeddings-inference` presente) y endpoints compatibles del Hub; la exportación a ONNX o llama.cpp no está documentada por el autor.
+- Latencia y throughput estimados: no disponibles (no publicados); por el tamaño del modelo, la inferencia en CPU es viable para volúmenes moderados y en GPU para lotes grandes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| horllaifee/naija-review-afroxlmr | 278M | no disponible | no disponible | Hugging Face, 0 descargas |
-| FacebookAI/xlm-roberta-base | 278M | 512 tokens | MIT | Hugging Face, ampliamente usado |
-| FacebookAI/roberta-base | 125M | 512 tokens | MIT | Hugging Face, ampliamente usado |
-| Davlan/afro-xlmr-base | 278M | 512 tokens | AFL-3.0 | Hugging Face, usado en NLP africano |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| horllaifee/naija-review-afroxlmr | 278 M | No disponible | en, pcm | No disponible | Afinado para sentimiento de reseñas nigerianas |
+| Davlan/afro-xlmr-base | 278 M | No disponible | Lenguas africanas (incl. pcm) | No disponible en la información | Modelo base sin cabeza de clasificación de sentimiento |
+| XLM-RoBERTa base | ~278 M | No disponible | Multilingüe (100 idiomas) | No disponible en la información | Multilingüe genérico, sin afinado específico en pidgin |
+| AfriSenti (modelos de sentimiento en pidgin) | No disponible | No disponible | pcm | No disponible en la información | Conjunto de datos y modelos de referencia para sentimiento en lenguas africanas |
 
-El modelo comparte arquitectura y tamaño con `xlm-roberta-base` y con `afro-xlmr-base`, pero a diferencia de estos no declara licencia ni ofrece documentación de entrenamiento, lo que dificulta su comparación rigurosa y su adopción en entornos comerciales.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, cobertura idiomática y propósito.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática de Hugging Face: no hay información sobre datos, sesgos, evaluación ni uso previsto.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido.
-- No se documentan los idiomas cubiertos por el ajuste fino; la herencia multilingüe de XLM-RoBERTa no garantiza buen rendimiento en todos los idiomas tras el fine-tuning.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas sin métricas de validación publicadas.
-- Sesgos desconocidos: al no documentarse el dataset, no pueden evaluarse sesgos de género, etnia o dominio.
-- El modelo tiene 0 descargas y 0 likes, sin evidencia de uso o validación por parte de la comunidad.
-- No apto para producción sin una evaluación previa sobre datos propios y una revisión legal de la licencia.
+- La clase neutra es la más difícil: F1 de 0,47, y representa solo alrededor del 9 % de los datos de entrenamiento.
+- El rendimiento baja en tuits en pidgin nigeriano frente a reseñas de producto; el F1 global (0,688) es notablemente inferior al de reseñas de producto (0,819).
+- Licencia no declarada en la información disponible: antes de usar el modelo en producción o con fines comerciales hay que verificar los términos en el repositorio y los del modelo base `Davlan/afro-xlmr-base`.
+- Sesgos conocidos no documentados por el autor; el modelo se entrenó con datos de comercio electrónico nigeriano, por lo que puede generalizar mal fuera de ese dominio.
+- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí de etiquetas erróneas en textos ambiguos o sarcásticos.
+- La longitud máxima de contexto no está documentada en la ficha; conviene asumir la ventana estándar de XLM-R base y truncar reseñas largas.
+- Solo cubre inglés y pidgin nigeriano; no se garantiza funcionamiento en otras lenguas africanas ni en variantes regionales no representadas.
+- Proyecto capstone de un equipo de 10 personas con 39 descargas y 0 likes en el Hub: no hay evidencia de mantenimiento continuado ni de validación independiente.
 
 ## Enlaces
 
-- [Hugging Face: horllaifee/naija-review-afroxlmr](https://huggingface.co/horllaifee/naija-review-afroxlmr)
-- [Paper de referencia XLM-RoBERTa (Conneau et al., 2019)](https://arxiv.org/abs/1911.02116)
-- [Paper citado en la model card: Lacoste et al. (2019)](https://arxiv.org/abs/1910.09700)
-- [Documentación de XLM-RoBERTa en Hugging Face](https://huggingface.co/docs/transformers/model_doc/xlm-roberta)
+- Modelo en Hugging Face: https://huggingface.co/horllaifee/naija-review-afroxlmr
+- Modelo base: https://huggingface.co/Davlan/afro-xlmr-base
+- Aplicación de demostración: https://naija-review-analyser.streamlit.app/
+- Código del proyecto: https://github.com/Horllaifee/tc9-group-ecommerce-project
+- Conjunto de datos de referencia (Jumia): `Yungnas18/jumia-sentiment` en GitHub (sin URL directa en la información proporcionada)
+- AfriSenti (Muhammad et al., 2023): sin URL directa en la información proporcionada

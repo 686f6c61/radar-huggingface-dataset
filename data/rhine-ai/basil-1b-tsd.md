@@ -1,102 +1,90 @@
 # Rhine-AI/basil-1b-tsd
 
 ## Resumen
+Basil-1B-TSD es un modelo de lenguaje de difusión de 1.000 millones de parámetros desarrollado por Rhine AI Lab (Universidad de Basilea) para matemáticas y código. Se trata de un fine-tuning del checkpoint base Rhine-AI/basil-1b entrenado con Temporal Self-Distillation (TSD), un método propio para acelerar la decodificación en paralelo en modelos de difusión. Es relevante porque combina una arquitectura poco convencional (block diffusion con transformer enlazado en bucle) con un rendimiento que, según el autor, está a la altura de Gemma-3-1B y LLaDA-8B en GSM8K, MATH-500, MBPP y HumanEval y supera al resto de modelos de difusión medidos en velocidad.
 
-Basil-1B-TSD es un checkpoint ajustado de Basil-1B, un modelo de lenguaje de difusión de mil millones de parámetros (1.000.251.680 parámetros según los metadatos del Hub) desarrollado por Rhine AI Lab en la Universidad de Basilea y orientado a matemáticas y código. Frente al checkpoint base, Basil-1B-TSD incorpora Temporal Self-Distillation (TSD), un método de destilación propio descrito en arXiv:2609.15177 que acelera la decodificación en paralelo de los modelos de difusión: cada bloque de tokens se genera de forma iterativa en lugar de token a token.
-
-El modelo parte de un entrenamiento desde cero sobre aproximadamente 89B de tokens y unas 1.900 horas de GPU, sin pesos preentrenados en su linaje, y utiliza una arquitectura de transformer en bucle (looped transformer) con difusión por bloques de estado uniforme y tamaño de bloque 32. Cada pasada hacia delante ejecuta 29 bloques con 1.000 millones de parámetros: un preludio de 2 bloques, un núcleo de 5 bloques reutilizado hasta 4 veces y una coda de 7 bloques.
-
-Su relevancia actual radica en que combina una huella de 1.000 millones de parámetros con una velocidad de decodificación muy alta en un único H200 (hasta 1.459 tok/s en FP8 y 903 tok/s en BF16) manteniéndose a la altura de Gemma-3-1B y LLaDA-8B en GSM8K, MATH-500, MBPP y HumanEval, y con una licencia Apache 2.0 que permite uso comercial.
+El modelo se entrenó desde cero con aproximadamente 89.000 millones de tokens en unas 1.900 horas de GPU, sin pesos preentrenados en su linaje. Con TSD se llega a 1.318–1.459 tok/s en FP8 y a 50,93 % de media a 903 tok/s en BF16 sobre una sola H200. Su ventana de contexto efectiva en el motor de inferencia es de 4.864 tokens y la licencia Apache 2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer en bucle con difusion por bloques de estado uniforme (looped transformer + block diffusion, block size 32) |
-| Parametros totales | 1.000.251.680 (1B) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | max_seq = 4864 tokens en el ejemplo de inferencia (ver limitaciones) |
-| Tipos de cuantizacion | BF16 y FP8 estatica por tensor (float8_e4m3fn, con lm_head en BF16) |
-| Idiomas soportados | Ingles (tag `en` en la model card) |
+| Arquitectura | Block diffusion con transformer enlazado en bucle (looped transformer), bloque de 32 tokens |
+| Parametros totales | 1.000.251.680 (según metadatos del Hub) |
+| Parametros activos | No es MoE |
+| Longitud de contexto | 4.864 tokens en el motor basil-infer (no disponible en transformers) |
+| Tipos de cuantizacion | BF16 y FP8 estático per-tensor (float8_e4m3fn, con lm_head en BF16) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 2.0 GB) |
+| Formato de pesos | safetensors (con código personalizado, requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
+Basil-1B-TSD es un modelo de difusión de lenguaje con block diffusion de tamaño de bloque 32. Cada bloque comienza como tokens aleatorios y se refina en paralelo; los bloques anteriores permanecen fijos y se almacenan en caché. La red utiliza un transformer enlazado en bucle compuesto por un preludio de 2 bloques, un núcleo de 5 bloques reutilizado hasta 4 veces y una coda de 7 bloques, de modo que cada pasada forward ejecuta 29 bloques con 1.000 millones de parámetros.
 
-Basil-1B-TSD deriva de Rhine-AI/basil-1b, un modelo de lenguaje de difusión entrenado desde cero sobre aproximadamente 89B de tokens en unas 1.900 horas de GPU. La arquitectura es un transformer en bucle: un preludio de 2 bloques, un núcleo de 5 bloques reutilizado hasta 4 veces y una coda de 7 bloques, de forma que cada pasada hacia delante recorre 29 bloques manteniendo un único conjunto de 1.000 millones de parámetros. La decodificación emplea difusión por bloques de estado uniforme con tamaño de bloque 32: cada bloque se inicializa con tokens aleatorios y se refina en paralelo, mientras los bloques anteriores permanecen fijos y se cachean. El postentrenamiento incluyó RL con GDSD (arXiv:2605.29398).
-
-La innovación específica de este checkpoint es la Temporal Self-Distillation (TSD, arXiv:2609.15177), aplicada sobre Basil-1B. Por bloques, la distribución top-K del profesor en el momento de confirmación del bloque se destila en los pasos de desruido anteriores mediante top-K JSD_0.5 más un ancla de reverse-KL congelada con semilla emparejada, sobre rollouts verificados de Matemáticas, Código y STEM. El objetivo es agudizar la confianza en los pasos tempranos y elevar la aceptación en paralelo entre un 11 y un 17 %, de modo que se confirman más tokens por pasada hacia delante, a costa de aproximadamente un punto de precisión frente a basil-1b en FP8.
+El entrenamiento partió de cero sobre aproximadamente 89.000 millones de tokens y requirió unas 1.900 horas de GPU. Sobre el checkpoint Rhine-AI/basil-1b se aplicó Temporal Self-Distillation (TSD), que destila la distribución top-K del profesor en el momento de fijar cada bloque hacia los pasos de denoising previos, con una pérdida de JSD top-K con JSD_{0,5}, además de un ancla de reverse-KL congelada con semilla emparejada, sobre rollouts verificados de matemáticas, código y STEM. Esta técnica afina la confianza en los primeros pasos y eleva la aceptación paralela entre un 11 % y un 17 %, de modo que se confían más tokens por pasada forward a cambio de aproximadamente un punto de precisión frente a basil-1b en FP8. La fase de postentrenamiento del checkpoint base incluye RL con GDSD.
 
 ## Capacidades
-
-- Generación de texto autoregresiva y en modo de difusión por bloques con decodificación paralela.
-- Modo de razonamiento explícito: en modo think razona dentro de etiquetas think antes de responder; en modo no-think el turno del asistente se prellena con un bloque think vacío. El modo se controla en la inferencia.
-- Razonamiento matemático: problemas de matemáticas de primaria y secundaria (GSM8K) y matemáticas de nivel de competición aproximado (MATH-500).
-- Generación de código: resolución de problemas de programación en Python evaluados en MBPP y HumanEval.
-- Razonamiento en dominios STEM, según los rollouts de entrenamiento de TSD.
-- Conversación multi-turno (pipeline text-generation, tag conversational).
-- No se documentan tool calling, function calling, capacidades de agente, visión ni audio en la información disponible.
+- Generación de texto con decodificación paralela por bloques, con modo "think" (razonamiento dentro de etiquetas think antes de responder) y modo "no-think" (turno del asistente prellenado con un bloque think vacío).
+- Razonamiento matemático y resolución de problemas tipo GSM8K y MATH-500.
+- Generación de código de programación competitiva y resolución de tareas tipo MBPP y HumanEval.
+- Auto-bloqueo de evaluación con verificación de rollouts en matemáticas, código y STEM.
+- Compatible con ChatML a través de `tokenizer.apply_chat_template`.
+- No se documenta soporte de tool calling, function calling, visión ni audio en la información disponible.
 
 ## Casos de uso
-
-- Resolución de problemas matemáticos como servicio de API: el modelo obtiene 73,5 % en GSM8K y 46,2 % en MATH-500 en la configuración de máxima precisión (prefix_eb, BF16), por lo que es adecuado para tutores automáticos de matemáticas con respuestas razonadas paso a paso en modo think.
-- Generación de código asistida en editores o CI: con 47,0 % en HumanEval y 37,0 % en MBPP en BF16, y 44,5 %/34,2 % en FP8, puede integrarse en pipelines de generación de funciones y tests unitarios con revisión humana posterior.
-- Inferencia de alta velocidad en GPU única para prototipado de agentes conversacionales: alcanza 903 tok/s en BF16 y hasta 1.459 tok/s en FP8 sobre un H200, lo que permite sesiones interactivas con latencia baja por token generado.
-- Servicios desplegados con presupuesto de memoria reducido: un modelo de 1B con 2,0 GB de pesos en safetensors cabe en GPUs de consumo medio y permite servir matemáticas y código a bajo coste frente a modelos de 8B.
-- Evaluación de investigación en decodificación paralela: el modelo expone tres modos de operación (prefix_eb, gated_of, self_of) que permiten estudiar el compromiso entre precisión y throughput en modelos de difusión.
-- Procesamiento por lotes de ejercicios y problemas STEM autogenerados para datasets sintéticos: el modo de decodificación por bloques genera tokens en paralelo, lo que reduce el coste por muestra frente a decodificación autorregresiva de este tamaño.
+- Resolución de problemas de matemáticas paso a paso: el modo think obliga al modelo a emitir razonamiento antes de la respuesta final, adecuado para aplicaciones de tutoría o corrección automática donde se requiere verificar el proceso, no solo el resultado.
+- Generación de código en producción: sirve para completar funciones, corregir errores y escribir tests en pipelines de CI con un presupuesto de latencia bajo, aprovechando el modo no-think y la decodificación paralela a 1.318–1.459 tok/s en FP8.
+- Evaluación automática de datos sintéticos: los rollouts verificados de matemáticas y STEM son el insumo de entrenamiento de TSD, por lo que el modelo sirve para generar y filtrar soluciones en pipelines de destilación o generación de datasets.
+- Asistentes de chat técnico en inglés: aunque el contexto es de 4.864 tokens, el chat template y los modos think/no-think permiten conversaciones multi-turno en un rango de contexto moderado.
+- Investigación en modelos de difusión: el checkpoint reproduce puntos exactos de la curva de Pareto (prefix_eb, gated_of, self_of) documentados por el autor, idóneo para estudios comparativos y reproducibilidad.
+- Demos de baja latencia en una sola GPU: la decodificación paralela por bloques ofrece throughput superior a modelos autorregresivos del mismo tamaño en H200, útil para prototipos y servicios con SLA estricto.
+- Benchmarking de agentes con verificación: el modelo produce trayectorias de código y matemáticas con etiquetas think, útiles para generar datos de evaluación de agentes.
 
 ## Benchmarks y rendimiento
+Full test splits: GSM8K (1.319), MATH-500 (500, 4k), MBPP (500), HumanEval (164), 2.483 preguntas en total. Zero-shot, 1× H200, bs=1. FP8 estático per-tensor float8_e4m3fn con lm_head en BF16.
 
-Resultados publicados por el autor sobre splits de test completos: GSM8K (1.319), MATH-500 (500, 4k), MBPP (500) y HumanEval (164); en total 2.483 preguntas, zero-shot, 1× H200, batch size 1. FP8 es float8_e4m3fn estática por tensor con lm_head en BF16.
+| Punto de operación | Modo | Precisión | GSM8K | MATH-500 | MBPP | HumanEval | Media | tok/s |
+|---|---|---|---|---|---|---|---|---|
+| Prefix-EB (precisión pico) | prefix_eb | BF16 | no disponible | no disponible | no disponible | no disponible | 50,93 % | 903 |
+| Max velocidad BF16 (base) | lossless | BF16 | no disponible | no disponible | no disponible | no disponible | 49,97 % | 749 |
+| Gated-of FP8 (TSD) | gated_of | FP8 | no disponible | no disponible | no disponible | no disponible | 48,68 % | 1.318 |
+| Self-of FP8 (TSD) | self_of | FP8 | no disponible | no disponible | no disponible | no disponible | 47,10 % | 1.459 |
 
-| Operating point | --mode | --precision | GSM8K | MATH-500 | MBPP | HumanEval | Avg | tok/s |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Prefix-EB (precision maxima) | prefix_eb | bf16 | 73,5% | 46,2% | 37,0% | 47,0% | 50,93% | 903 |
-| Gated-OF + free | gated_of | fp8 | 70,8% | 45,2% | 34,2% | 44,5% | 48,68% | 1.318 |
-| Order-free (velocidad maxima) | self_of | fp8 | 70,1% | 41,2% | 35,0% | 42,1% | 47,10% | 1.459 |
-
-Para comparación, el checkpoint base Rhine-AI/basil-1b publica: BF16/FP8 sin pérdida 49,97 % a 749 tok/s, gated_of_nofree 49,78 % a 1.111 tok/s y FP8 gated_of 49,71 % a 1.185 tok/s. La model card afirma que Basil-1B está a la altura de Gemma-3-1B y LLaDA-8B en GSM8K, MATH-500, MBPP y HumanEval, sin desglosar cifras de esos modelos en la información disponible.
+Los resultados por benchmark individual no están disponibles en la información proporcionada. El autor afirma que el modelo está a la altura de Gemma-3-1B y LLaDA-8B en GSM8K, MATH-500, MBPP y HumanEval, y que es más rápido que cualquier otro modelo de difusión medido.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 2,0 GB para los pesos en BF16 según el tamaño del repo; cifras concretas de VRAM total con memoria de activaciones no disponibles.
-- Precisión BF16: funciona en cualquier GPU CUDA moderna, según la model card.
-- Precisión FP8: requiere arquitecturas Hopper o Blackwell (SM90+), por ejemplo H100 o H200. El benchmark de referencia se midió en 1× H200.
-- GPU de consumo: no se especifican modelos concretos; con pesos de 1B en BF16 el modelo es compatible con tarjetas CUDA modernas, pero las cifras de rendimiento publicadas son solo para H200.
-- Despliegue: el repositorio oficial Rhine-AI-Lab/basil incluye el motor `SigmaFastBlockEngine` y la CLI `basil-infer` con `uv sync`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ni formato GGUF en la información disponible.
-- Latencia y throughput: 903 tok/s (BF16, prefix_eb), 1.318 tok/s (FP8, gated_of) y 1.459 tok/s (FP8, self_of), medidos con batch size 1 en un H200.
+- VRAM estimada: ~4 GB en FP8 (1B parámetros más lm_head y caché) y ~8 GB en BF16, según los 4,0 GB del repositorio de safetensors.
+- GPU recomendadas: H200 (entorno de referencia publicado), H100 o B200 para FP8 (requiere SM90 o superior, Hopper/Blackwell).
+- Compatibilidad con GPUs de consumo: el modo BF16 funciona en cualquier GPU CUDA moderna; no se han publicado cifras de rendimiento en RTX 4090.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `device_map="auto"`; el motor oficial `basil-infer` del repositorio Rhine-AI-Lab/basil con modos prefix_eb, gated_of y self_of. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput publicados: 1.318–1.459 tok/s en FP8 y 903 tok/s en BF16 sobre una H200 con bs=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (fuente) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Basil-1B-TSD | 1.000.251.680 | max_seq 4864 en ejemplo de inferencia | Avg 50,93% (BF16), 48,68%–47,10% (FP8) | Apache 2.0 | Hugging Face + GitHub |
-| Basil-1B | ~1B | No disponible | Avg 49,97% (BF16/FP8 sin pérdida) | Apache 2.0 | Hugging Face + GitHub |
-| Gemma-3-1B | No disponible en la informacion | No disponible | Citado a la misma precision por el autor (cifras no disponibles) | No disponible | No disponible |
-| LLaDA-8B | 8B (segun nombre) | No disponible | Citado a la misma precision por el autor (cifras no disponibles) | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Media | Velocidad medida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Basil-1B-TSD | 1.000 M | 4.864 tok (basil-infer) | 50,93 % (BF16) / 48,68 % (FP8) | 903 tok/s BF16, 1.318 tok/s FP8 | Apache 2.0 | Hugging Face + GitHub |
+| Gemma-3-1B | no disponible en la información | no disponible | a la altura según el autor | no disponible | no disponible en la información | Hugging Face |
+| LLaDA-8B | 8.000 M | no disponible | a la altura según el autor | no disponible | no disponible en la información | Hugging Face |
 
-La model card indica que Basil-1B iguala a Gemma-3-1B y LLaDA-8B en GSM8K, MATH-500, MBPP y HumanEval tras entrenarse con al menos 22 veces menos tokens, y que es más rápido que cualquier otro modelo de difusión medido. No se proporcionan tablas comparativas detalladas con los valores de los modelos alternativos.
+El autor sitúa Basil-1B-TSD a la altura de Gemma-3-1B y LLaDA-8B en GSM8K, MATH-500, MBPP y HumanEval tras entrenar con al menos 22 veces menos tokens. No se detallan cifras por benchmark ni comparativas independientes para el resto de modelos.
 
 ## Limitaciones y advertencias
-
-- Exactitud modesta en código: los mejores resultados son 47,0 % en HumanEval y 37,0 % en MBPP, insuficientes para uso autónomo sin verificación humana en producción.
-- Riesgo de alucinación inherente a un modelo de 1B entrenado con unos 89B de tokens; no se documentan tasas de alucinación.
-- Solo inglés: la model card declara únicamente el idioma `en`; el rendimiento en otros idiomas no está garantizado.
-- Contexto limitado: el ejemplo de despliegue fija max_seq = 4864; no se documenta una ventana mayor.
-- Diferencia de precisión por modo: FP8 penaliza dependiendo del modo de decodificación; en self_of la caída frente a BF16 es de casi 4 puntos en la media (47,10 % frente a 50,93 %).
-- FP8 requiere Hopper o Blackwell (SM90+); en GPUs anteriores solo está disponible BF16.
-- Dependencia de código propio: la inferencia documentada utiliza el motor del autor (SigmaFastBlockEngine) y no se lista compatibilidad con frameworks estándar de despliegue.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; consultar los términos completos de la licencia.
-- Los benchmarks publicados corresponden a 1× H200 con batch size 1; el rendimiento en otros entornos no está verificado.
+- El contexto efectivo en el motor basil-infer es de 4.864 tokens; no hay datos publicados de la longitud máxima soportada por la arquitectura.
+- Solo se documenta inglés como idioma soportado (etiqueta `en`), sin garantías en otros idiomas.
+- Riesgo de alucinación y errores en matemáticas y código: no se han publicado evaluaciones de fiabilidad ni de sesgo sobre este checkpoint.
+- El modo think añade tokens de razonamiento; el modo no-think puede degradar la precisión en tareas complejas, sin datos cuantitativos de esa degradación.
+- El FP8 requiere GPU SM90 o superior (Hopper/Blackwell); en GPUs anteriores solo está disponible BF16.
+- TSD supone aproximadamente un punto de precisión media frente a basil-1b en FP8, según el propio autor.
+- Requiere `trust_remote_code=True` por definición de arquitectura personalizada (`basil_duodit` y `looped-transformer`), lo que implica revisar el código antes de ejecutarlo.
+- El checkpoint está recién publicado (diciembre de 2026) y no cuenta con evaluaciones independientes publicadas.
 
 ## Enlaces
-
-- Hugging Face del modelo: https://huggingface.co/Rhine-AI/basil-1b-tsd
-- Hugging Face del checkpoint base: https://huggingface.co/Rhine-AI/basil-1b
-- Blog: https://basil.rhinelab.ai
-- Paper principal (Basil-1B): https://arxiv.org/abs/2612.37545
-- Paper de Temporal Self-Distillation (TSD): https://arxiv.org/abs/2609.15177
+- Modelo en Hugging Face: https://huggingface.co/Rhine-AI/basil-1b-tsd
+- Checkpoint base: https://huggingface.co/Rhine-AI/basil-1b
+- Blog del modelo: https://basil.rhinelab.ai
+- Paper de la arquitectura: https://arxiv.org/abs/2612.37545
+- Paper de TSD: https://arxiv.org/abs/2609.15177
 - Paper de GDSD: https://arxiv.org/abs/2605.29398
-- Codigo de inferencia: https://github.com/Rhine-AI-Lab/basil
-- Rhine AI Lab: https://rhinelab.ai
+- Repositorio de inferencia: https://github.com/Rhine-AI-Lab/basil
+- Sitio del laboratorio: https://rhinelab.ai

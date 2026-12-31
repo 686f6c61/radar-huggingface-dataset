@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AtomicChat/TinyASR-Cantonese-GGUF",
+  "slug": "atomicchat-tinyasr-cantonese-gguf",
+  "author": "AtomicChat",
+  "url": "https://huggingface.co/AtomicChat/TinyASR-Cantonese-GGUF",
+  "created_at": "2026-12-31T12:18:43.000Z",
+  "updated_at": "2026-12-31T12:20:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "yue"
+  ],
+  "tags": [
+    "gguf",
+    "atomic-chat",
+    "tinyasr",
+    "cantonese",
+    "audio.cpp",
+    "automatic-speech-recognition",
+    "yue",
+    "dataset:fsicoli/common_voice_22_0",
+    "dataset:google/fleurs",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:finetune:TelegramMessenger/TinyASR",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 67855266,
+  "parameters_human": "67.9M",
+  "storage_bytes": 125412352,
+  "storage_human": "125 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

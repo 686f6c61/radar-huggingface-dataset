@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "thadoos/whisper-small-kenyan-english-nonstandard-ONNX",
+  "slug": "thadoos-whisper-small-kenyan-english-nonstandard-onnx",
+  "author": "thadoos",
+  "url": "https://huggingface.co/thadoos/whisper-small-kenyan-english-nonstandard-ONNX",
+  "created_at": "2026-12-31T11:33:24.000Z",
+  "updated_at": "2026-12-31T11:34:30.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "whisper",
+    "automatic-speech-recognition",
+    "non-standard-speech",
+    "en",
+    "dataset:cdli/kenyan_english_nonstandard_speech_v1.0",
+    "base_model:cdli/whisper-small_finetuned_kenyan_english_nonstandard_speech_v1.0",
+    "base_model:quantized:cdli/whisper-small_finetuned_kenyan_english_nonstandard_speech_v1.0",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 834886156,
+  "storage_human": "835 MB",
+  "context_length": null,
+  "base_model": "cdli/whisper-small_finetuned_kenyan_english_nonstandard_speech_v1.0",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

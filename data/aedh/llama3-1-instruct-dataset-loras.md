@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo fundacional, sino un conjunto de ocho adaptadores LoRA entrenados a partir de `unsloth/Meta-Llama-3.1-8B-Instruct`, uno por cada condicion de dataset, junto con mediciones a nivel de neurona del efecto de dichos adaptadores sobre las proyecciones MLP del modelo base. Lo publica el usuario `aedh` y forma parte del proyecto Neuron Community Mapping, orientado a estudiar como la adaptacion condicionada por datos modifica circuitos internos concretos del transformer.
+Este repositorio no es un modelo generativo en sentido estricto, sino un conjunto de ocho adaptadores LoRA (Low-Rank Adaptation) entrenados sobre el modelo base unsloth/Meta-Llama-3.1-8B-Instruct, acompañados de mediciones de nivel de neurona sobre las proyecciones MLP del modelo. Cada adaptador corresponde a una condición de dataset distinta (CodeX-7M-Non-Thinking, MathX-5M, AutoIF-instruct-61k-with-funcs, AM-Thinking-v1-Distilled, text-to-json, WildChat-4.8M, lmsys-chat-1m y AgentTrove) y se entrenó durante 20 pasos como adaptación exploratoria condicionada por datos.
 
-Cada adaptador se entreno durante solo 20 pasos como adaptacion exploratoria, por lo que su proposito es experimental y de analisis, no de despliegue en produccion. El interes tecnico reside en los ficheros `lora_neuron_changes.csv` y `lora_neuron_changes_directional.csv`, que registran magnitudes L2 por neurona y similitudes coseno direccionales entre adaptadores en las proyecciones `gate_proj`, `up_proj` y `down_proj` de los 32 bloques del modelo base (458.752 posiciones de neurona MLP locales).
+El objetivo del autor, aedh, es estudiar cómo la adaptación a datasets concretos modifica los conjuntos de neuronas en las proyecciones MLP de los 32 bloques transformer del modelo base. El repositorio incluye ficheros CSV con magnitudes L2 por neurona y similitud coseno direccional entre adaptadores, lo que lo convierte en un recurso de investigación sobre interpretabilidad y mapeo de comunidades neuronales más que en un modelo listo para producción.
 
-El repo ocupa 4,3 GB y contiene pesos en formato `safetensors` (adaptadores PEFT) mas ficheros de tokenizer y metadatos por dataset. La relevancia actual es metodologica: ofrece un protocolo reproducible para mapear comunidades de neuronas inducidas por datos, aplicable a estudios de interpretabilidad y a la seleccion de adaptadores especializados.
+Su relevancia radica en que ofrece datos reproducibles (con notebooks asociados) para analizar la relación entre datos de entrenamiento y cambios en los pesos efectivos a nivel de neurona, un área activa de interpretabilidad. El tamaño del repositorio es de 6,4 GB y el código de investigación se mantiene en el repositorio de GitHub Neuron Community Mapping.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B Instruct) con adaptadores LoRA (PEFT) |
-| Parametros totales | 8.000 millones en el modelo base; parametros de los adaptadores no disponibles |
+| Arquitectura | Adaptadores LoRA sobre transformer decoder-only; modelo base unsloth/Meta-Llama-3.1-8B-Instruct |
+| Parametros totales | Modelo base de 8B (parámetros del adaptador LoRA: no disponible) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible (adaptadores en safetensors; el base admite cuantizacion, no especificada aqui) |
-| Idiomas soportados | No disponibles |
-| Licencia | Sujeta a Llama 3.1 Community License y a los terminos de los datasets de origen; no se indica licencia propia del repo |
-| Formato de pesos | safetensors (adaptadores PEFT) |
-| Directorios de adaptadores | 8, uno por condicion de dataset |
-| Pasos de entrenamiento | 20 por adaptador |
-| Posiciones de neurona MLP analizadas | 458.752 (32 bloques, gate/up/down) |
+| Longitud de contexto | No disponible (heredada del modelo base Llama 3.1: 128K tokens, según especificaciones estándar de Llama 3.1) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (heredados del modelo base Llama 3.1) |
+| Licencia | No disponible en la model card; el uso está sujeto a la Llama 3.1 Community License y a los términos de los datasets fuente |
+| Formato de pesos | PEFT adapter (formato de adaptadores de Hugging Face PEFT); tokenizer files y dataset_metadata.json por directorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `unsloth/Meta-Llama-3.1-8B-Instruct`, un transformer decoder-only de 8.000 millones de parametros con 32 bloques y proyecciones MLP de tipo SwiGLU (`gate_proj`, `up_proj`, `down_proj`). Sobre el se entrenan ocho adaptadores LoRA de bajo rango, uno por dataset, mediante el notebook `llama3_1_instruct_streaming_lora.ipynb`, con 20 pasos de entrenamiento por condicion. Los datasets empleados son: `Modotte/CodeX-7M-Non-Thinking`, `Modotte/MathX-5M`, `Post-training-Data-Flywheel/AutoIF-instruct-61k-with-funcs`, `a-m-team/AM-Thinking-v1-Distilled`, `agentlans/text-to-json`, `allenai/WildChat-4.8M`, `lmsys/lmsys-chat-1m` y `open-thoughts/AgentTrove`.
+Cada adaptador es un LoRA entrenado sobre unsloth/Meta-Llama-3.1-8B-Instruct durante 20 pasos, con fines exploratorios y condicionados al dataset correspondiente. Los ocho datasets cubren dominios diversos: código (Modotte CodeX-7M-Non-Thinking), matemáticas (Modotte MathX-5M), instrucciones con funciones (Post-training-Data-Flywheel AutoIF-instruct-61k-with-funcs), razonamiento destilado (a-m-team AM-Thinking-v1-Distilled), transformación de texto a JSON (agentlans text-to-json), conversaciones reales (allenai WildChat-4.8M y lmsys lmsys-chat-1m) y agentes (open-thoughts AgentTrove).
 
-La innovacion tecnica no esta en el entrenamiento (deliberadamente minimo) sino en el analisis posterior. El notebook `extract_lora_neuron_changes.ipynb` reconstruye las actualizaciones LoRA efectivas y escaladas y mide magnitudes L2 por neurona en las filas de `gate_proj`/`up_proj` y columnas de `down_proj`, con ocho comprobaciones estructurales y de validacion de datos superadas. El notebook `expand_lora_directional_similarity.ipynb` calcula la similitud coseno entre los vectores de actualizacion de la misma posicion de neurona para los 28 pares de adaptadores, por separado en cada proyeccion. El mapeo de relevancia de tarea y el descubrimiento de comunidades de neuronas a profundidad completa se documentan en el repositorio de GitHub del proyecto, no en este repo.
+El análisis de neuronas reconstruye las actualizaciones efectivas escaladas de LoRA y mide magnitudes L2 por neurona en las proyecciones gate_proj, up_proj y down_proj, abarcando 458.752 posiciones de neurona MLP locales a bloque en los 32 bloques transformer. También calcula similitud coseno entre los vectores de actualización de cada neurona correspondiente para los 28 pares de adaptadores en las tres proyecciones. El repositorio informa de ocho comprobaciones estructurales y de validación de datos superadas. No se dispone de detalles sobre hiperparámetros de entrenamiento, composición exacta de datasets ni técnicas de optimización (RLHF/DPO).
 
 ## Capacidades
 
-- Adaptacion condicionada por dataset: cada adaptador especializa el modelo base hacia un dominio concreto (codigo, matematicas, instrucciones con funciones, razonamiento destilado, text-to-JSON, chat abierto, agentes).
-- Analisis de interpretabilidad: magnitudes por neurona y similitudes direccionales entre adaptadores en las tres proyecciones MLP.
-- Reproducibilidad: notebooks y `dataset_metadata.json` por adaptador con dataset de origen, split, pasos y metadatos de ejecucion.
-- Generacion de texto, razonamiento, codigo y matematicas: heredadas del modelo base, no evaluadas en este repo.
-- Tool calling / function calling: potencialmente soportado por el base y por el adaptador de `AutoIF-instruct-61k-with-funcs`, sin resultados publicados.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: uno de los datasets es `AM-Thinking-v1-Distilled`, pero no se documenta un modo thinking operativo.
+- No es un modelo autónomo: las capacidades dependen del modelo base Llama 3.1 8B Instruct sobre el que se aplican los adaptadores LoRA.
+- Generación de texto, razonamiento, código y matemáticas (heredadas del modelo base).
+- Soporte de tool calling / function calling (heredado del base; uno de los adaptadores se entrenó con AutoIF-instruct-61k-with-funcs).
+- Transformación estructurada texto a JSON (adaptador específico entrenado en text-to-json).
+- Capacidades conversacionales multilingües del modelo base (no documentadas en este repositorio).
+- Adaptación condicionada por dominio para experimentos de análisis de neuronas y similitud direccional entre adaptadores.
+- No se documentan capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Estudio de interpretabilidad mecanistica: usar `lora_neuron_changes.csv` para localizar neuronas MLP cuya actualizacion efectiva es mayor bajo una condicion de datos y comparar su distribucion entre bloques.
-- Analisis de especializacion por dominio: comparar `lora_neuron_changes_directional.csv` entre los adaptadores de codigo (`CodeX-7M`) y matematicas (`MathX-5M`) para medir si sus direcciones de actualizacion convergen en las mismas neuronas.
-- Investigacion de comunidades de neuronas: alimentar las magnitudes y similitudes al pipeline de Neuron Community Mapping para agrupar neuronas funcionalmente relacionadas.
-- Seleccion de adaptadores para fine-tuning: usar los resultados como linea base antes de entrenar adaptadores con mas pasos, verificando que el protocolo de 20 pasos produce senales medibles.
-- Docencia y replicacion metodologica: los notebooks permiten reproducir el flujo completo (entrenamiento streaming, extraccion de actualizaciones, similitud direccional) en un entorno con una GPU.
-- Validacion de pipelines PEFT: los ocho directorios con tokenizer y metadatos sirven para probar carga, fusion y evaluacion de adaptadores en frameworks como PEFT o vLLM.
-- Analisis de datos de instruccion: comparar adaptadores entrenados con datasets de chat (`WildChat-4.8M`, `lmsys-chat-1m`) frente a datasets de agentes (`AgentTrove`) para estudiar diferencias de huella neuronal.
+- Investigación en interpretabilidad: usar los ficheros lora_neuron_changes.csv y lora_neuron_changes_directional.csv para estudiar qué neuronas MLP cambian de forma más intensa al adaptar el modelo a distintos dominios, y comparar direcciones de actualización entre 28 pares de adaptadores.
+- Estudio de especialización de dominio: aplicar un adaptador concreto (por ejemplo, MathX-5M o CodeX-7M-Non-Thinking) sobre Llama 3.1 8B Instruct para observar cómo un entrenamiento de 20 pasos condicionado a datos modifica las proyecciones MLP.
+- Análisis de comunidades neuronales: combinar las magnitudes L2 por neurona con el mapeo de relevancia de tareas del repositorio de GitHub para descubrir comunidades neuronales a profundidad completa.
+- Reproducción de experimentos: ejecutar los notebooks llama3_1_instruct_streaming_lora.ipynb, extract_lora_neuron_changes.ipynb y expand_lora_directional_similarity.ipynb para replicar el entrenamiento de 20 pasos y el cálculo de métricas.
+- Evaluación de taxonomías de datos: comparar los efectos de adaptadores entrenados en datasets de conversación (WildChat, lmsys-chat-1m) frente a datasets de razonamiento o agentes (AM-Thinking-v1-Distilled, AgentTrove) mediante similitud coseno direccional.
+- Generación de JSON estructurado en experimentos: utilizar el adaptador text-to-json como punto de partida para probar la conversión de texto libre a JSON sobre el modelo base, verificando su impacto en las neuronas MLP.
+- Base para estudios de agentes y function calling: emplear el adaptador AutoIF-instruct-61k-with-funcs en pipelines experimentales de tool calling sobre Llama 3.1 8B Instruct.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para los adaptadores; el modelo base de 8.000 millones requiere aproximadamente 16 GB en FP16/BF16, unos 8-10 GB en cuantizacion de 8 bits y unos 5-6 GB en 4 bits (estimaciones estandar para Llama 3.1 8B, no publicadas en el repo).
-- GPU recomendadas: no especificadas; el entrenamiento de 20 pasos con LoRA sobre un 8B es viable en GPU consumer de gama alta (RTX 4090, 24 GB) con cuantizacion o en A100/H100 para mayor margen.
-- Cabe en GPU consumer: si, con cuantizacion, en tarjetas de 12-24 GB; no confirmado por el autor.
-- Opciones de despliegue: carga de adaptadores via PEFT sobre el base; despliegue del base con vLLM, llama.cpp, Ollama o TGI, aplicando el adaptador cuando el framework lo soporte. No documentado en el repo.
+- VRAM estimada: no disponible para los adaptadores; el modelo base Llama 3.1 8B requiere del orden de 16 GB en fp16/bf16 para inferencia, cifra que no está confirmada en la información proporcionada.
+- GPU recomendadas: no disponibles en la documentación. El modelo base de 8B es ejecutable en GPUs con al menos 16-24 GB de VRAM en precisión completa o cuantizada, pero no se aportan datos específicos en este repositorio.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; dependerá del modelo base y de la cuantización elegida.
+- Opciones de despliegue: no documentadas. Los adaptadores están en formato PEFT, por lo que serían compatibles con frameworks que soporten PEFT/LoRA, si bien el repositorio no indica ninguno.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repo completo ocupa 4,3 GB.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repo (LoRA sobre Llama 3.1 8B Instruct) | Llama 3.1 8B Instruct (base) | Adaptadores LoRA especializados tipicos |
-|---|---|---|---|
-| Parametros | 8.000 M base + adaptadores LoRA | 8.000 M | 8.000 M base + adaptadores |
-| Contexto | No disponible (heredado del base) | 128.000 tokens (segun especificaciones del base) | Variable |
-| Proposito | Analisis de neuronas MLP por dataset | Generacion general e instrucciones | Especializacion de dominio |
-| Entrenamiento | 20 pasos por adaptador, 8 datasets | Preentrenamiento + instruccion + RLHF | Cientos a miles de pasos |
-| Licencia | Llama 3.1 Community License + terminos de datasets | Llama 3.1 Community License | Variable |
-| Disponibilidad | Hugging Face, 4,3 GB | Hugging Face y amplia distribucion | Variable |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| aedh/llama3.1-instruct-dataset-loras (este repo) | Base 8B + LoRA | No disponible (base 128K según Llama 3.1) | No disponible | Sujeta a Llama 3.1 Community License y términos de datasets | Hugging Face, 13 likes, 0 descargas |
+| unsloth/Meta-Llama-3.1-8B-Instruct | 8B | 128K | No disponible | Llama 3.1 Community License | Hugging Face |
+| Otros adaptadores LoRA sobre Llama 3.1 8B | Base 8B + LoRA | Heredado del base | No disponible | Depende del autor | Hugging Face |
 
-No se dispone de modelos comparables con el mismo objetivo de analisis neuronal en la informacion proporcionada.
+Los adaptadores de este repositorio se distinguen de otros LoRA sobre Llama 3.1 8B por su propósito experimental: no buscan maximizar rendimiento en una tarea, sino permitir el análisis de cambios neuronales y similitud direccional entre dominios.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento exploratorio de solo 20 pasos: los adaptadores no estan pensados para uso en produccion ni para tareas de dominio reales.
-- No se han publicado evaluaciones de calidad, benchmarks ni metricas de rendimiento.
-- Licencia no explicitada en el repo: el uso queda sujeto a la Llama 3.1 Community License y a los terminos de cada dataset de origen, que pueden restringir el uso comercial.
-- Riesgo de alucinacion: inherente al modelo base; no evaluado en este repo.
-- Idiomas soportados no documentados.
-- Las similitudes direccionales comparan direcciones de actualizacion, no son puntuaciones de similitud neurona-neurona; interpretarlas como tales seria incorrecto.
-- El mapeo de relevancia de tarea y el descubrimiento de comunidades a profundidad completa no estan incluidos como ficheros en este repo.
-- El repositorio mezcla pesos de adaptadores con datos de analisis en CSV; hay que separar ambos usos al integrarlo en pipelines.
-- Fecha de creacion y actualizacion del repo (diciembre de 2026) y ausencia de descargas indican un proyecto muy reciente y poco validado por la comunidad.
+- Los adaptadores se entrenaron durante solo 20 pasos con fines exploratorios; no están optimizados para rendimiento de producción.
+- No se han publicado benchmarks ni evaluaciones de calidad, por lo que no hay evidencia de mejora en las tareas objetivo.
+- La model card no especifica la licencia del repositorio; el uso está sujeto a la Llama 3.1 Community License y a los términos de los datasets fuente (CodeX, MathX, AutoIF, AM-Thinking, text-to-json, WildChat, lmsys-chat-1m, AgentTrove).
+- La similitud coseno direccional entre adaptadores no equivale a similitud entre neuronas; puede malinterpretarse.
+- Sesgos y riesgo de alucinación: no documentados específicamente; heredados del modelo base y de los datasets de conversación e instrucción utilizados.
+- La información técnica sobre cuantización, idiomas y despliegue no está disponible.
+- El repositorio tiene 0 descargas y 13 likes; su adopción es muy limitada.
+- La fecha de creación (2026-12-14) y actualización (2026-12-31) indican un proyecto muy reciente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/aedh/llama3.1-instruct-dataset-loras
-- Modelo base: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct
-- Proyecto Neuron Community Mapping (GitHub): enlace no disponible en la informacion proporcionada
-- Datasets de origen: `Modotte/CodeX-7M-Non-Thinking`, `Modotte/MathX-5M`, `Post-training-Data-Flywheel/AutoIF-instruct-61k-with-funcs`, `a-m-team/AM-Thinking-v1-Distilled`, `agentlans/text-to-json`, `allenai/WildChat-4.8M`, `lmsys/lmsys-chat-1m`, `open-thoughts/AgentTrove` (todos en Hugging Face)
+- Repositorio de GitHub (Neuron Community Mapping): https://github.com/aedhcarrick/Neuron_Community_Mapping

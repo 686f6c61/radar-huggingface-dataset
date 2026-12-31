@@ -2,52 +2,56 @@
 
 ## Resumen
 
-`beycanai/video-models` no es un modelo individual, sino un repositorio agregador de pesos para generación, edición, escalado y conversión de vídeo a audio en ComfyUI. Lo mantiene el usuario beycanai y agrupa, por familias, modelos de difusión, codificadores de texto y audio, VAE, LoRAs y checkpoints auxiliares procedentes de terceros (Wan 2.1, Wan 2.2, LTX-2.3, Bernini-R, SCAIL-2, entre otros). El repositorio ocupa 285,4 GB y replica la estructura de carpetas `models/` de ComfyUI, de modo que puede descargarse directamente con el CLI de Hugging Face.
+`beycanai/video-models` es un repositorio de agregación de pesos para generación, edición, escalado y sonorización de vídeo, empaquetados como archivos `safetensors` de un solo fichero (single-file) para su uso en ComfyUI. Lo publica el usuario de Hugging Face beycanai y no contiene un modelo entrenado por el autor, sino una recopilación de checkpoints de terceros copiados sin modificar (salvo las filas marcadas como *modified*) y organizados según la estructura de carpetas `models/` de ComfyUI.
 
-Su relevancia es práctica: evita tener que localizar y descargar decenas de ficheros dispersos en distintos repositorios, y algunos de ellos los consume automáticamente la extensión ComfyUI-BCVideoNodes. Cada fichero se copia sin cambios desde su origen y conserva la licencia de este, salvo los marcados como modificados (principalmente repacks a INT8 ConvRot). La licencia global del repositorio figura como `other`, al coexistir componentes con licencias Apache-2.0, MIT, Gemma Terms of Use y LTX-2 Community License.
+El repositorio agrupa las familias Wan 2.2 (texto a vídeo, imagen a vídeo, animate, speech-to-video y edición), Wan 2.1 (SCAIL-2 y LoRAs de destilación), LTX-2.3 y otros módulos auxiliares: codificadores de texto, codificadores de audio (wav2vec2), VAEs, CLIP Vision, LoRAs y checkpoints complementarios. El conjunto de piezas permite construir flujos completos de vídeo en ComfyUI con el nodo personalizado ComfyUI-BCVideoNodes.
 
-## Especificaciones tecnicas
+Es relevante ahora porque las familias Wan 2.2 y LTX son de las más utilizadas para generación de vídeo open source, pero su despliegue requiere combinar checkpoints base, LoRAs de destilación, codificadores y VAEs cuyos formatos y cuantizaciones (INT8 ConvRot, bf16, fp16) están dispersos entre múltiples repositorios. Este repositorio unifica esas piezas y aporta 295,6 GB de pesos listos para descargar, con unas 3.941 descargas registradas.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Colección heterogénea: modelos de difusión (Wan 2.1/2.2, LTX-2.3, Bernini-R, SCAIL-2), codificadores de texto (UMT5-XXL, Gemma 3 12B IT), codificadores de audio (Wav2Vec2), CLIP Vision H, VAE y LoRAs |
-| Parametros totales | No disponible como valor único; los modelos de difusión incluidos son de 14B (Wan 2.1/2.2) y 22B (LTX-2.3 dev) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 ConvRot, FP16, BF16, FP8 E4M3FN escalado (en UMT5-XXL) |
-| Idiomas soportados | No disponibles (los codificadores incluyen variantes en inglés y chino para audio) |
-| Licencia | `other` a nivel de repo; por fichero: Apache-2.0, MIT, Gemma Terms of Use, LTX-2 Community License |
-| Formato de pesos | safetensors y ckpt |
+| Arquitectura | Mezcla de modelos de difusión (familias Wan 2.2, Wan 2.1 y LTX-2.3) y codificadores auxiliares (UMT5-XXL, CLIP Vision ViT-H, wav2vec2, VAE) |
+| Parámetros totales | No disponible como cifra única: el repositorio contiene múltiples checkpoints, principalmente de 14B (Wan 2.2 t2v/i2v/s2v/animate) y un transformer de 22B (LTX-2.3) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No aplica (modelos de difusión para vídeo); no disponible |
+| Tipos de cuantización | INT8 ConvRot, bf16, fp16, fp32 |
+| Idiomas soportados | No disponibles en la metadata; los codificadores de audio incluidos cubren inglés (`wav2vec2_large_english`) y chino `zh-cn` (`wav2vec2_large_xlsr53_zh_cn`) |
+| Licencia | `other` en el repositorio; cada archivo mantiene la licencia de su origen (Apache-2.0, MIT, LTX-2 Community License) según la tabla de la model card; los textos están en `licenses/` |
+| Formato de pesos | safetensors (single-file para ComfyUI); el repo incluye además LoRAs en fp16/bf16, módulos S2V en bf16 e INT8 ConvRot |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo propio: redistribuye artefactos de terceros organizados por familia. En la familia Wan 2.2 se incluyen modelos de difusión de 14B para texto-a-vídeo (t2v), imagen-a-vídeo (i2v), animación (animate), vídeo-a-audio (s2v) y edición (Bernini-R), en variantes high noise y low noise, la mayoría en INT8 ConvRot. Se acompañan de codificadores de texto UMT5-XXL en FP8, CLIP Vision H, VAE de Wan 2.1, codificadores de audio Wav2Vec2 (inglés y chino) y LoRAs de destilación de Lightx2v para inferencia en 4 pasos, además de LoRAs Stable-Video-Infinity y checkpoints Stand-In y cointeract.
+El repositorio no entrena ni define arquitecturas propias: reempaqueta checkpoints de difusión para vídeo. La familia Wan 2.2 es un modelo de difusión en dos etapas con un transformer de ruido alto y otro de ruido bajo (high noise / low noise) de 14B cada uno, disponible en variantes T2V, I2V, Animate (con versión distill) y S2V (speech-to-video, que añade un módulo adicional y usa codificadores de audio wav2vec2 para condicionar la generación por voz). La variante Wan 2.2 edit incluye los modelos Bernini-R de ByteDance. Wan 2.1 aparece en la variante SCAIL-2 (MIT, zai-org) con LoRAs de DPO y relight. LTX-2.3 aporta un transformer de 22B en versión dev, más una proyección de texto.
 
-La familia Wan 2.1 aporta SCAIL-2 (14B, INT8 ConvRot) con LoRAs DPO y relight, y LoRAs de destilación Lightx2v. La familia LTX-2.3 incluye un transformer de 22B en versión dev (INT8 ConvRot), proyección de texto BF16, Gemma 3 12B IT QAT en BF16 e INT8, y un VAE de vídeo BF16. No se documentan detalles de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información disponible; solo se indica que la LoRA de SCAIL-2 es de tipo DPO.
+Los pesos se ofrecen mayoritariamente en cuantización INT8 ConvRot (rotación de canales para INT8) para reducir memoria, junto con LoRAs de destilación de pasos (lightx2v, rank 64, 4 pasos) que permiten inferencia en pocos pasos en lugar del muestreo completo, y LoRAs Stable-Video-Infinity v2 (rank 128, MIT) para I2V de Wan 2.2. Algunos archivos están modificados respecto al origen (conversión a safetensors de checkpoints `.ckpt`, conversión a fp16 y eliminación de la cabeza CTC de wav2vec2). No se dispone de datos sobre volumen de entrenamiento, composición del dataset ni uso de RLHF/DPO en los modelos base.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (t2v) con Wan 2.2 14B.
-- Generación de vídeo a partir de imagen (i2v) con Wan 2.2 14B.
-- Animación de personajes y vídeo con Wan 2.2 Animate 14B (versión base y destilada).
-- Generación de audio a partir de vídeo (s2v) con Wan 2.2 S2V 14B y módulo auxiliar.
-- Edición de vídeo con Bernini-R (high noise y low noise).
-- Escalado y edición con SCAIL-2 sobre Wan 2.1 14B, con LoRAs DPO y relight.
-- Generación de vídeo con LTX-2.3 22B dev.
-- Codificación de texto con UMT5-XXL y Gemma 3 12B IT (QAT).
-- Codificación de audio con Wav2Vec2 en inglés y chino.
-- Aceleración de inferencia mediante LoRAs de destilación Lightx2v (4 pasos) y Stable-Video-Infinity.
-- Integración directa con ComfyUI y con la extensión ComfyUI-BCVideoNodes.
+- Generación de vídeo texto a vídeo (Wan 2.2 T2V 14B high/low noise, con LoRAs de destilación a 4 pasos).
+- Generación de vídeo imagen a vídeo (Wan 2.2 I2V 14B, con LoRAs lightx2v y Stable-Video-Infinity v2).
+- Animación de personajes: Wan 2.2 Animate 14B y versión distill.
+- Speech-to-video: Wan 2.2 S2V 14B con módulo S2V y codificadores de audio en inglés y chino.
+- Edición de vídeo mediante los modelos Bernini-R (Wan 2.2 edit).
+- Edición y reiluminación con Wan 2.1 SCAIL-2 y sus LoRAs DPO y relight.
+- Generación de vídeo con LTX-2.3 (transformer 22B dev y proyección de texto).
+- Escalado de vídeo (VSR): la model card menciona Kandinsky 6.0 VSR 2.0 y FlashVSR+ con el VAE de Wan 2.1.
+- Sonorización vídeo a audio: HunyuanVideo-Foley.
+- Control de identidad y pose: Stand-In (Wan 2.2 T2V con checkpoints fp32 converted) y CoInteract (checkpoint y checkpoint_pose, con codificador de audio `zh-cn`).
+- Uso de LoRAs de pasos reducidos (lightx2v 4-step) para acelerar la inferencia.
+- Integración en ComfyUI mediante ComfyUI-BCVideoNodes, con descarga automática de ciertos módulos (Kandinsky 6.0 VSR 2.0, FlashVSR+, HunyuanVideo-Foley, Stand-In, CoInteract y el módulo S2V de Wan 2.2).
 
 ## Casos de uso
 
-- Generación de clips de vídeo a partir de prompts de texto en ComfyUI: usar los pesos t2v de Wan 2.2 14B (high noise y low noise) junto con UMT5-XXL FP8 y el VAE de Wan 2.1 para producir secuencias en un flujo de nodos estándar.
-- Animación de retratos o personajes: emplear Wan 2.2 Animate 14B (o su variante destilada) con CLIP Vision H para transferir movimiento desde un vídeo de referencia a una imagen fija.
-- Doblaje o generación de audio sincronizado: usar Wan 2.2 S2V 14B con los codificadores Wav2Vec2 para producir audio condicionado por el vídeo de entrada.
-- Edición de vídeo existente: aplicar Bernini-R (high/low noise) para modificar contenido de un clip manteniendo coherencia temporal.
-- Escalado y retoque de vídeo: combinar SCAIL-2 14B con sus LoRAs DPO y relight para mejorar resolución e iluminación de material ya generado.
-- Inferencia rápida en producción: cargar los checkpoints INT8 ConvRot junto con las LoRAs Lightx2v de 4 pasos para reducir el número de pasos de difusión y el consumo de VRAM.
-- Flujos automatizados en ComfyUI: instalar el repositorio en `ComfyUI/models` y dejar que ComfyUI-BCVideoNodes descargue y use automáticamente los ficheros necesarios.
+- Generación de vídeo publicitario corto: con Wan 2.2 T2V 14B en INT8 ConvRot y las LoRAs lightx2v de 4 pasos se pueden producir clips en few-step sampling sobre una GPU de 24-32 GB, útil para prototipos de anuncios y contenido para redes.
+- Animación de retratos o personajes a partir de una imagen: Wan 2.2 I2V y Animate permiten animar retratos con movimiento controlado; las LoRAs Stable-Video-Infinity v2 añaden coherencia temporal en I2V.
+- Doblaje o locución animada: Wan 2.2 S2V 14B, junto con los codificadores wav2vec2 en inglés y chino, genera vídeo de un hablante sincronizado con audio; adecuado para vídeo educativo o explicativo con locución.
+- Escalado y mejora de material antiguo: VSR (Kandinsky 6.0 VSR 2.0, FlashVSR+) permite aumentar la resolución de vídeo generado o de archivo; requiere el VAE de Wan 2.1.
+- Sonorización de vídeo mudo: HunyuanVideo-Foley añade efectos de sonido y ambiente a vídeo existente sin pista de audio, útil en postproducción ligera y edición de contenido.
+- Edición y reiluminación de planos: SCAIL-2 (Wan 2.1) con LoRAs relight y DPO permite modificar iluminación y ajustar cambios de plano; Bernini-R (Wan 2.2 edit) cubre edición sobre secuencias de 14B.
+- Integración en pipelines de producción con ComfyUI: al estar todo en formato single-file y con la estructura `models/`, `hf download beycanai/video-models --local-dir ComfyUI/models` deja el entorno listo para flujos reproducibles vía API de ComfyUI.
+- Prototipado de agentes creativos: Stand-In (T2V con control de identidad) y CoInteract (pose e interacción) permiten generar vídeo con personajes consistentes en múltiples tomas.
 
 ## Benchmarks y rendimiento
 
@@ -55,49 +59,52 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia por tamaño de pesos, los modelos de difusión de 14B en INT8 ConvRot rondan los 14-16 GB de pesos, y el transformer LTX-2.3 de 22B en INT8 ConvRot ronda los 22-24 GB; a ello hay que sumar codificadores (UMT5-XXL FP8, Gemma 3 12B IT) y VAE.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, los modelos de 14B en INT8 encajan en GPU de 24 GB (RTX 4090, A10G) con margen ajustado, y los de 22B requieren 32 GB o más (A100 40 GB, H100).
-- Cabe en GPU de consumo: previsiblemente sí para los 14B en INT8 en tarjetas de 24 GB; no disponible confirmación oficial.
-- Opciones de despliegue: ComfyUI (flujo principal), con la extensión ComfyUI-BCVideoNodes; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- VRAM estimada: no disponible de forma oficial. Como orientación estructural, un transformer de 14B en INT8 ConvRot ocupa en torno a 14-16 GB de pesos por componente, y Wan 2.2 usa dos componentes de ruido (high y low noise) por separado; LTX-2.3 22B en INT8 requiere en torno a 22-24 GB solo para el transformer. La generación de vídeo añade memoria de activaciones y KV del VAE, por lo que la VRAM total es mayor que el tamaño de los pesos.
+- GPU recomendadas: no disponibles en el repositorio. Por tamaño, encajan GPU con 24 GB o más (RTX 3090/4090) para variantes INT8 con resolución y duración limitadas; para las variantes sin cuantizar de 14B o LTX-2.3 22B se necesitan GPUs de 48-80 GB (A100, H100) o descarga secuencial de módulos en ComfyUI.
+- Cabe en consumer GPU: sí, en GPU de 24 GB con cuantización INT8 ConvRot y con gestión de offload de ComfyUI, siempre que se ajusten resolución, número de fotogramas y pasos.
+- Opciones de despliegue: ComfyUI con ComfyUI-BCVideoNodes (vía principal documentada); al ser safetensors single-file, también son consumibles por cargadores de difusión compatibles con ese formato. No se documentan integraciones en vLLM, Ollama o TGI (no aplican a modelos de difusión de vídeo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| beycanai/video-models (agregador) | 14B y 22B por componente | No disponible | No disponible | other (por fichero: Apache-2.0, MIT, Gemma, LTX-2) | Hugging Face |
-| Wan-AI/Wan2.2-T2V-A14B | 14B | No disponible | No disponible | Apache-2.0 | Hugging Face |
-| Lightricks LTX-2.3 (dev) | 22B | No disponible | No disponible | LTX-2 Community License | Kijai/LTX2.3_comfy |
-| ByteDance Bernini-R | No disponible | No disponible | No disponible | Apache-2.0 | Comfy-Org/Bernini-R |
+| Aspecto | beycanai/video-models | Wan-AI/Wan2.2-T2V-A14B | Kijai/LTX2.3_comfy | Comfy-Org/Wan_2.2_ComfyUI_Repackaged |
+|---|---|---|---|---|
+| Naturaleza | Repositorio agregador de pesos de terceros | Modelo base T2V 14B | Pesos LTX-2.3 para ComfyUI | Repackaging oficial para ComfyUI |
+| Parámetros | Múltiples checkpoints (14B, 22B, codificadores) | 14B (dos componentes de ruido) | Transformer 22B | Varios checkpoints Wan 2.2 |
+| Contexto | No aplica | No aplica | No aplica | No aplica |
+| Cuantización | INT8 ConvRot, bf16, fp16, fp32 | Principalmente fp16/bf16 | INT8 ConvRot, bf16 | bf16/fp16 y versiones cuantizadas |
+| Licencia | `other` por repo; por archivo Apache-2.0, MIT o LTX-2 Community License | Apache-2.0 | LTX-2 Community License | Apache-2.0 en las familias Wan |
+| Disponibilidad | Repo único con estructura ComfyUI | Modelo oficial | Repo de Kijai | Repo oficial de Comfy-Org |
+| Aportación | Unifica Wan 2.2/2.1, LTX-2.3, VSR, Foley, Stand-In y CoInteract en un solo árbol de directorios | Fuente de pesos | Fuente de LTX-2.3 | Fuente de checkpoints Wan 2.2 |
+
+No se dispone de comparativas de rendimiento entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: es una recopilación de pesos de terceros; la calidad y el comportamiento dependen de cada componente original.
-- Licencias heterogéneas: aunque el repo figura como `other`, cada fichero conserva su licencia (Apache-2.0, MIT, Gemma Terms of Use, LTX-2 Community License); el uso comercial debe revisarse fichero a fichero y consultar `licenses/`.
-- Algunos ficheros están modificados (repacks INT8 ConvRot, repack de Gemma 3 12B IT al layout de Comfy-Org, eliminación de la cabeza CTC en Wav2Vec2 chino), lo que puede alterar ligeramente los resultados frente al original.
-- Tamaño del repositorio de 285,4 GB: requiere espacio en disco y ancho de banda considerables; conviene descargar solo las carpetas necesarias.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma en la información disponible.
-- Dependencia de ComfyUI y de la extensión ComfyUI-BCVideoNodes para el flujo previsto; no se describe soporte para otros runners.
-- Los modelos de difusión de vídeo consumen mucha VRAM y tiempo de inferencia; sin cuantización INT8 o LoRAs de destilación el coste es elevado.
+- No es un modelo propio: cada archivo mantiene la licencia de su fuente; antes de usarlo comercialmente hay que revisar `licenses/` y la licencia de cada pieza. El campo de licencia del repo es `other`, no una licencia abierta única.
+- Algunos archivos están modificados respecto al original (INT8 ConvRot, conversión de `.ckpt` a safetensors, fp16, eliminación de cabeza CTC en wav2vec2); no se garantiza equivalencia numérica exacta con la fuente.
+- No hay ficha técnica unificada: parámetros, contexto, idiomas y benchmarks no están documentados para el conjunto; hay que consultar la fuente de cada checkpoint.
+- Los codificadores de audio incluidos están limitados a inglés (`wav2vec2_large_english`) y chino `zh-cn` (`wav2vec2_large_xlsr53_zh_cn`); no hay codificadores para castellano.
+- Los modelos de difusión de vídeo pueden generar artefactos, incoherencias temporales y contenido no deseado; el riesgo de alucinación visual y de sesgos heredados del dataset base no está cuantificado en el repositorio.
+- Tamaño total de 295,6 GB: la descarga completa es costosa y requiere planificar qué módulos se necesitan; la model card indica que varios componentes (Kandinsky 6.0 VSR 2.0, FlashVSR+, HunyuanVideo-Foley, Stand-In, CoInteract y el módulo S2V de Wan 2.2) se descargan automáticamente en el primer uso.
+- Dependencia de ComfyUI y del nodo ComfyUI-BCVideoNodes; no se documenta compatibilidad con otros frameworks de inferencia.
+- Fichero README incompleto en la información disponible: la sección de LTX-2.3 aparece cortada (entrada `text_encoders/gemm` sin completar), por lo que no constan todos los archivos presentes en el repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/beycanai/video-models
-- Extensión ComfyUI-BCVideoNodes: https://github.com/0xBeycan/ComfyUI-BCVideoNodes
-- Wan-AI/Wan2.2-T2V-A14B: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
-- Wan-AI/Wan2.2-I2V-A14B: https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B
-- Wan-AI/Wan2.2-Animate-14B: https://huggingface.co/Wan-AI/Wan2.2-Animate-14B
-- Wan-AI/Wan2.2-S2V-14B: https://huggingface.co/Wan-AI/Wan2.2-S2V-14B
-- Comfy-Org/Wan_2.2_ComfyUI_Repackaged: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged
-- Comfy-Org/Wan-Animate-2: https://huggingface.co/Comfy-Org/Wan-Animate-2
-- Comfy-Org/Bernini-R: https://huggingface.co/Comfy-Org/Bernini-R
-- Comfy-Org/SCAIL-2: https://huggingface.co/Comfy-Org/SCAIL-2
-- Kijai/LTX2.3_comfy: https://huggingface.co/Kijai/LTX2.3_comfy
-- Kijai/WanVideo_comfy: https://huggingface.co/Kijai/WanVideo_comfy
-- lightx2v/Wan2.2-Distill-Loras: https://huggingface.co/lightx2v/Wan2.2-Distill-Loras
-- BowenXue/Stand-In: https://huggingface.co/BowenXue/Stand-In
-- georgexin/cointeract: https://huggingface.co/georgexin/cointeract
-- Lightricks/gemma-3-12b-it-qat-q4_0-unquantized: https://huggingface.co/Lightricks/gemma-3-12b-it-qat-q4_0-unquantized
-- jonatasgrosman/wav2vec2-large-xlsr-53-english: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-english
-- jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn
-- laion/CLIP-ViT-H-14-laion2B-s32B-b79K: https://huggingface.co/laion/CLIP-ViT-H-14-laion2B-s32B-b79K
+- Nodo de ComfyUI: https://github.com/0xBeycan/ComfyUI-BCVideoNodes
+- Fuentes citadas en la model card: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+- https://huggingface.co/Comfy-Org/Wan-Animate-2
+- https://huggingface.co/Comfy-Org/Bernini-R
+- https://huggingface.co/Comfy-Org/SCAIL-2
+- https://huggingface.co/Kijai/LTX2.3_comfy
+- https://huggingface.co/Kijai/WanVideo_comfy
+- https://huggingface.co/lightx2v/Wan2.2-Distill-Loras
+- https://huggingface.co/Winnougan/Wan2.2-INT8-Convrot
+- https://huggingface.co/FartingBackwards/wan2.2-t2v-14B-int8-convrot
+- https://huggingface.co/drozbay/Wan2.2-S2V-14B-module
+- https://huggingface.co/BowenXue/Stand-In
+- https://huggingface.co/georgexin/cointeract
+- https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn
+- https://huggingface.co/laion/CLIP-ViT-H-14-laion2B-s32B-b79K

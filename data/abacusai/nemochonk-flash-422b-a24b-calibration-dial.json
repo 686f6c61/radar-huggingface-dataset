@@ -5,10 +5,10 @@
   "author": "abacusai",
   "url": "https://huggingface.co/abacusai/NemoChonk-Flash-422B-A24B-calibration-dial",
   "created_at": "2026-12-29T16:18:15.000Z",
-  "updated_at": "2026-12-29T16:25:32.000Z",
+  "updated_at": "2026-12-30T17:14:33.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [],
   "tags": [
@@ -16,12 +16,13 @@
     "calibration",
     "hallucination",
     "abacusai",
+    "image-text-to-text",
     "base_model:mistralai/NemoChonk-Flash-422B-A24B-Preview",
     "base_model:finetune:mistralai/NemoChonk-Flash-422B-A24B-Preview",
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -37,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abacusai/Smaug-NemoChonk-Flash-422B-A24B-calibration-dial",
+  "renamed_at": "2026-12-31T07:36:48.742Z",
   "benchmarks": [],
   "sources": []
 }

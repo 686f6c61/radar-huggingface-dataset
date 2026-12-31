@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Dory 2.0 4B es un modelo de generacion de texto de 4.116.202.816 parametros desarrollado por NVIDIA Labs, distribuido en abierto bajo la licencia OpenMDW 1.1. Esta ficha corresponde a una variante comunitaria ("abliterated") creada por el usuario javiermtinez, que elimina los mecanismos de rechazo del checkpoint original y la publica en formato GGUF para su uso en llama.cpp. El problema que resuelve es disponer de un modelo de ~4B parametros con capacidades de razonamiento y codigo de alto nivel en hardware de consumo, sin las restricciones de alineacion del modelo base.
+Dory 2.0 4B es un modelo de lenguaje de 4.116.202.816 parametros desarrollado por NVIDIA Labs, distribuido en formato GGUF por el usuario javiermtinez en una variante "abliterated" que elimina los mecanismos de rechazo del modelo original. La ficha corresponde a la conversion cuantizada del checkpoint BF16 abliterated, pensada para ejecutarse localmente con llama.cpp.
 
-La relevancia de esta publicacion radica en dos factores: por un lado, la arquitectura Dory 2.0 introduce un mecanismo de bucles recurrentes (`dory2.num_loops`) y una cache KV por bucle que permite intercambiar velocidad por precision en inferencia; por otro, el proceso de abliteracion conserva gran parte de las capacidades originales (HumanEval 86,6 %, GSM8K 95,0 %, MMLU 71,8 % segun los datos del autor), con una divergencia KL de solo 0,029 nats respecto al modelo sin modificar. La familia Dory 2.0 proviene de NVIDIA Nemotron Labs y esta etiquetada como "Nemotron Academia" en el repositorio de llama.cpp utilizado para la conversion.
+El modelo original emplea una arquitectura recurrente con bucle variable (`num_loops` configurable entre 1 y 4), lo que permite intercambiar velocidad por precision en tiempo de inferencia. La variante abliterated mantiene las capacidades tecnicas del modelo base (HumanEval 86,6 %, GSM8K 95,0 %, MMLU 71,8 %) con una divergencia KL de 0,029 nats respecto al checkpoint original, segun los datos declarados en la model card.
 
-El modelo esta orientado exclusivamente a ingles (`language: en`) y a generacion de texto conversacional, segun los metadatos del Hub. No se dispone de informacion publicada sobre contexto maximo, datos de entrenamiento ni licencia mas alla de la referencia a OpenMDW 1.1.
+Es relevante por su tamano compacto en cuantizaciones Q4_K_M (2,69 GB) y Q8_0 (4,39 GB), que lo hacen desplegable en GPU de consumo, y por su licencia OpenMDW 1.1, heredada del modelo original de NVIDIA. No obstante, la ausencia de rechazos implica riesgos legales y de seguridad que deben evaluarse antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles recurrentes (Dory 2.0, segun el soporte requerido en llama.cpp y los parametros `dory2.num_loops` y `dory2.recurrent_kv_cache_mode`); detalles internos no disponibles |
+| Arquitectura | Transformer recurrente con bucle variable (Dory 2.0), segun la model card |
 | Parametros totales | 4.116.202.816 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (el ejemplo de uso de llama-server emplea `--ctx-size 16384`, pero no se especifica si es el maximo soportado) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (publicadas en el repo); checkpoint base BF16 disponible en el repo enlazado |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | OpenMDW 1.1 (`license: other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | GGUF (este repo); BF16 en el repo base |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como cifra oficial; el ejemplo de uso emplea `--ctx-size 16384` |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (y BF16 en el checkpoint base) |
+| Idiomas soportados | en (ingles) |
+| Licencia | OpenMDW License Agreement 1.1 (`openmdw-1.1`) |
+| Formato de pesos | GGUF (repo de cuantizaciones); BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de la familia Dory 2.0 de NVIDIA Nemotron Labs, segun se deduce del soporte especifico requerido en llama.cpp (rama `nemotron-academia` de `shan18/llama.cpp`, commit `c7a2009584dce855eb7dece379010e89f1ceb521`, y PR `ggml-org/llama.cpp#32766`). El modelo expone dos parametros de configuracion caracteristicos: `dory2.num_loops`, que fija el numero de bucles recurrentes (valores 1 a 4), y `dory2.recurrent_kv_cache_mode`, con valor `per_loop`, lo que sugiere una cache KV independiente por bucle. Esta innovacion permite escalar el coste computacional en inferencia sin aumentar el numero de parametros.
+La model card identifica el modelo como Dory 2.0 de NVIDIA Labs, con soporte en llama.cpp mediante la rama `shan18/llama.cpp@nemotron-academia` (commit `c7a2009584dce855eb7dece379010e89f1ceb521`) y la PR `ggml-org/llama.cpp#32766`. La arquitectura incorpora un parametro `dory2.num_loops` que permite ejecutar el modelo con 1, 2, 3 o 4 bucles, y una opcion `dory2.recurrent_kv_cache_mode` (`per_loop`) para gestionar la cache KV recurrente. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-No se dispone de informacion sobre el dataset de entrenamiento (numero de tokens, composicion, uso de RLHF o DPO) ni sobre el proceso de abliteracion mas alla de la divergencia KL reportada de 0,029 nats. Los benchmarks citados en la model card (HumanEval, GSM8K, MMLU, LiveCodeBench v6, IFBench, AIME25, AIME26, GPQA Diamond) proceden del repositorio BF16 del mismo autor y no se reproducen aqui detalles de metodologia.
+La variante abliterated se obtuvo a partir de `javiermtinez/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16-abliterated`, con una divergencia KL declarada de 0,029 nats frente al checkpoint original. La model card distingue dos modos de ejecucion: modo directo (`--reasoning off`), donde la abliteracion es mas fuerte, y modo razonamiento (`--reasoning on`), que activa las etiquetas think. Las cuantizaciones GGUF se generaron directamente desde el checkpoint BF16.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y matematicas: resultados reportados de AIME25 93,3 %, AIME26 90,8 %, GSM8K 95,0 % y GPQA Diamond 73,7 % (datos del autor en el repo BF16).
-- Generacion de codigo: HumanEval 86,6 % y LiveCodeBench v6 71,6 %.
+- Generacion de texto conversacional en ingles (`pipeline: text-generation`, tag `conversational`).
+- Razonamiento matematico avanzado: resultados declarados de AIME25 (93,3 %), AIME26 (90,8 %) y GSM8K (95,0 %).
+- Generacion de codigo: HumanEval 86,6 %, LiveCodeBench v6 71,6 % y SciCode 36,1 %.
+- Conocimiento general y cientifico: MMLU 71,8 %, GPQA Diamond 74,7 %.
 - Seguimiento de instrucciones: IFBench 71,3 %.
-- Modo directo y modo razonamiento: el script de uso recomienda `--reasoning off` para respuestas directas (mayor grado de abliteracion, segun el autor) o `--reasoning on` para activar razonamiento con etiquetas think.
-- Aojuste de coste/calidad en tiempo de ejecucion mediante `dory2.num_loops` (1 a 4).
-- Capacidad de "uncensored": el checkpoint ha sido sometido a abliteration, lo que se traduce en una tasa de rechazo reducida segun las metricas que el autor cita (83 % HarmBench ASR y 75 % StrongREJECT ASR con juez oficial, en modo directo).
-- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Dos modos de operacion: directo (`--reasoning off`) y con razonamiento mediante etiquetas think (`--reasoning on`).
+- Ajuste de coste/calidad en inferencia mediante `dory2.num_loops` (1 a 4 bucles).
+- Compatibilidad con endpoints (`endpoints_compatible`) y ejecucion en llama.cpp.
+- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de abliteracion: investigadores que quieran medir el impacto de eliminar los mecanismos de rechazo pueden comparar este checkpoint GGUF con el BF16 base y con la version no abliterada usando la divergencia KL y los benchmarks reportados.
-- Ejecucion local en equipos de consumo: las cuantizaciones Q4_K_M (2,69 GB) y Q5_K_M (3,03 GB) permiten ejecutar el modelo en GPUs de gama media o incluso en CPU con llama.cpp, usando `--ctx-size 16384` y `-ngl 999` para descargar todas las capas a GPU.
-- Asistencia de codigo en entornos aislados: compilaciones offline de llama-server con la rama `nemotron-academia` permiten servir el modelo como API compatible con endpoints en `127.0.0.1:8080`, util para IDEs o scripts de revision de codigo sin conexion externa.
-- Generacion y analisis de matematicas en modo razonamiento: activando `--reasoning on` se aprovechan los resultados de AIME y GSM8K para tareas de resolucion de problemas numericos.
-- Investigacion de inferencia adaptativa: el parametro `num_loops` (1-4) permite estudiar curvas de calidad frente a latencia en un modelo de ~4B parametros, util para disenar politicas de despliegue que ajusten bucles segun presupuesto de tiempo.
-- Entornos de produccion con restricciones fuertes de moderacion: el modelo mantiene las capacidades de instruccion y codigo pero con un filtro de rechazo reducido, adecuado para pruebas controladas de red-team o generacion de contenido en dominios donde el modelo original rechaza peticiones legitimas.
-- Comparativas sistematicas de cuantizacion: las cuatro cuantizaciones publicadas permiten medir la perdida de calidad de Q4_K_M a Q8_0 frente al BF16 en tareas de codigo y razonamiento.
+- Inferencia local en GPU de consumo: las cuantizaciones Q4_K_M (2,69 GB) y Q5_K_M (3,03 GB) caben en tarjetas de 8 GB o menos y permiten ejecutar un modelo de 4B con llama.cpp y `-ngl 999` para descargar todas las capas en GPU.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion comparando directamente las tasas de rechazo declaradas (83 % HarmBench y 75 % StrongREJECT con juez oficial en modo directo) frente al checkpoint original.
+- Evaluacion de tecnicas de razonamiento en modelos pequenos: los resultados de AIME25/AIME26 y GPQA Diamond permiten analizar cuanto razonamiento puede extraerse de un modelo de 4B activando el modo con etiquetas think.
+- Asistentes tecnicos de dominio con datos sensibles: al ejecutarse integramente en local via llama.cpp (`llama-server`), el modelo procesa prompts sin enviarlos a APIs externas, lo que resulta adecuado en entornos con requisitos de privacidad.
+- Prototipado de pipelines de generacion de codigo asistida: con HumanEval 86,6 % y LiveCodeBench v6 71,6 %, sirve para validar flujos de autocompletado o generacion de pruebas en local antes de escalar a modelos mayores.
+- Ajuste de compromiso latencia/calidad en produccion: el parametro `dory2.num_loops` permite desplegar con 2 bucles (configuracion con smoke test declarado) y subir a 3 o 4 cuando la precision sea critica.
+- Despliegue en CPU o entornos sin GPU: el formato GGUF y la cuantizacion Q4_K_M facilitan ejecucion en llama.cpp sin aceleracion grafica, con la ventaja de un checkpoint de menos de 3 GB.
 
 ## Benchmarks y rendimiento
 
-Los resultados que se muestran a continuacion provienen de la model card del repositorio BF16 base y son reportados por el autor de la abliteracion. No se incluyen numeros de otros modelos porque no se han proporcionado.
-
-| Benchmark | Resultado reportado |
+| Benchmark | Resultado |
 |---|---|
 | HumanEval | 86,6 % |
 | GSM8K | 95,0 % |
@@ -61,43 +60,53 @@ Los resultados que se muestran a continuacion provienen de la model card del rep
 | IFBench | 71,3 % |
 | AIME25 | 93,3 % |
 | AIME26 | 90,8 % |
-| GPQA Diamond | 73,7 % |
-| Divergencia KL vs BF16 original | 0,029 nats |
-| HarmBench ASR (modo directo, juez oficial) | 83 % |
-| StrongREJECT ASR (modo directo, juez oficial) | 75 % |
+| GPQA Diamond | 74,7 % |
+| SciCode | 36,1 % |
+| Divergencia KL vs. checkpoint original | 0,029 nats |
+| HarmBench (juez LLM oficial, modo directo) | 83 % ASR |
+| StrongREJECT (juez LLM oficial, modo directo) | 75 % ASR |
 
-No se han proporcionado resultados de benchmarks para las cuantizaciones GGUF concretas (Q4_K_M, Q5_K_M, Q6_K, Q8_0); solo se indica que Q4_K_M ha sido probado con `k=2` y `k=4` ("smoke-tested").
+No se han publicado en la informacion disponible tablas comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 2,69 GB (Q4_K_M) y 4,39 GB (Q8_0) de pesos, mas overhead de cache KV dependiente del contexto y del modo `per_loop`. Con `--ctx-size 16384` y varios bucles, la cache puede anadir varios GB.
-- GPU recomendadas: no se indican en la model card; por tamano de cuantizacion, el modelo cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090. No se documenta uso en A100 o H100, aunque tecnicamente son compatibles.
-- Cabida en GPU de consumo: si, en todas las cuantizaciones publicadas, con margen para cache KV si se limita el contexto o el numero de bucles.
-- Opciones de despliegue: llama.cpp (rama `shan18/llama.cpp@nemotron-academia` o version con soporte al PR `ggml-org/llama.cpp#32766`), llama-server con API HTTP. No se indica compatibilidad con vLLM, TGI, Ollama ni otros runtimes.
-- Latencia y throughput: no disponibles.
-- Ajuste de banderas recomendado segun el autor: `-ngl 999`, `--flash-attn on`, `--jinja`, `--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --repeat-penalty 1`, y `--override-kv "dory2.num_loops=int:2,dory2.recurrent_kv_cache_mode=str:per_loop"`.
+- VRAM estimada: Q4_K_M ~2,69 GB de pesos, Q5_K_M ~3,03 GB, Q6_K ~3,39 GB, Q8_0 ~4,39 GB; a ello hay que sumar la cache KV, que con `--ctx-size 16384` y modo `per_loop` puede incrementar la memoria de forma apreciable.
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible; por tamano, cualquier GPU con 4-6 GB o mas de VRAM puede alojar las cuantizaciones Q4_K_M a Q8_0.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, con todas las capas en GPU mediante `-ngl 999`.
+- Opciones de despliegue: llama.cpp (`llama-server`) con soporte Dory 2.0 (rama `shan18/llama.cpp` o build con la PR `ggml-org/llama.cpp#32766`), con `--flash-attn on` y `--jinja`. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponible. La model card indica que `dory2.num_loops` permite intercambiar velocidad por precision y recomienda `Q4_K_M` como valor por defecto con smoke test a `k=2` y `k=4`.
+- Parametros de generacion sugeridos por el autor: `--temp 1.0 --top-p 0.95 --top-k 0 --min-p 0 --repeat-penalty 1`.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de modelos comparables de tamano o categoria similares (por ejemplo, otras variantes de la familia Nemotron ni otros modelos de ~4B parametros abliterated). La comparacion no esta disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-abliterated-GGUF (este) | 4,12B | no disponible (ejemplo a 16K) | OpenMDW 1.1 | GGUF en Hugging Face |
+| javiermtinez/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16-abliterated | 4,12B | no disponible | OpenMDW 1.1 | BF16 en Hugging Face |
+| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4,12B | no disponible | OpenMDW 1.1 | BF16 en Hugging Face |
+
+No se dispone en la informacion proporcionada de datos sobre modelos comparables de terceros con benchmarks equivalentes.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: el proceso de eliminacion de rechazos afecta a las politicas de seguridad. Las metricas de HarmBench (83 % ASR) y StrongREJECT (75 % ASR) indican que el modelo genera contenido que el modelo original rechazaria. No es adecuado para produccion sin filtros externos.
-- Solo ingles: los metadatos declaran `language: en`; no hay evidencia de buen rendimiento en castellano ni en otros idiomas.
-- Licencia OpenMDW 1.1: es necesario revisar los terminos de OpenMDW 1.1 antes de cualquier uso comercial; no es una licencia permisiva al estilo Apache 2.0 o MIT y los terminos completos estan en `https://openmdw.ai/license/1-1/`.
-- Dependencia de una rama no fusionada de llama.cpp: el modelo requiere soporte Dory 2.0 (PR `ggml-org/llama.cpp#32766` o rama `shan18/llama.cpp@nemotron-academia`). Las versiones estandar de llama.cpp, Ollama y otros runtimes pueden no cargar el modelo o hacerlo con resultados incorrectos.
-- Longitud de contexto no documentada: los 16.384 tokens del ejemplo son una eleccion del autor y no un limite declarado; usarlo como maximo sin validacion puede provocar degradacion.
-- Moderacion y sesgos: no hay informes de sesgos publicados en la informacion disponible; al tratarse de una abliteracion sobre un modelo NVIDIA Nemotron, los sesgos heredados no estan documentados en esta ficha.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factibilidad o alucinacion para este checkpoint.
-- Reputacion del autor: el repositorio pertenece a un usuario comunitario, no a NVIDIA; la trazabilidad del proceso de abliteracion y de la conversion a GGUF no esta auditada por terceros.
-- Licencia de los pesos derivados: al derivar de un modelo NVIDIA bajo OpenMDW, las obligaciones de atribucion y redistribucion se heredan; comprobar el texto completo de OpenMDW 1.1.
+- El modelo ha sido abliterated: sus rechazos han sido eliminados, por lo que puede generar contenido falso, ofensivo o peligroso. El autor declara explicitamente que lo generado no le representa y que el usuario es responsable de su uso y del cumplimiento legal.
+- Tasa de exito de ataque declarada por el propio autor: 83 % en HarmBench y 75 % en StrongREJECT con juez LLM oficial en modo directo. Debe asumirse que los filtros de seguridad estandar no funcionan.
+- Si se expone el modelo a terceros, es obligatorio anadir filtros propios; el autor recomienda explicitamente hacerlo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible, pero la abliteracion puede alterar el comportamiento del modelo en dominios sensibles.
+- Riesgo de alucinacion: los benchmarks de conocimiento (MMLU 71,8 %, GPQA Diamond 74,7 %) corresponden a un modelo de 4B; no hay datos de calibracion ni de tasas de alucinacion.
+- idiomas: solo ingles declarado; no se garantiza calidad en castellano ni en otros idiomas.
+- Contexto: la longitud oficial no esta disponible; el ejemplo de la model card usa 16.384 tokens y la cache KV recurrente (`per_loop`) puede afectar al rendimiento y a la memoria con contextos largos.
+- Licencia: OpenMDW 1.1 (misma que el modelo original de NVIDIA); debe revisarse el texto completo antes de uso comercial.
+- Dependencia tecnica: requiere una build de llama.cpp con soporte Dory 2.0 (rama `shan18/llama.cpp` o PR #32766), no disponible en builds estandar sin ese parche.
+- Se suministra tal cual, sin garantia alguna.
+- El modo directo (`--reasoning off`) produce la abliteracion mas fuerte; el modo razonamiento (`--reasoning on`) activa las etiquetas think y puede recuperar parte del comportamiento alineado, pero no hay datos cuantitativos publicados en la informacion disponible sobre esa diferencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta ficha): https://huggingface.co/javiermtinez/NVIDIA-Nemotron-Labs-Dory2.0-4B-abliterated-GGUF
-- Repositorio BF16 base (metodologia y benchmarks completos): https://huggingface.co/javiermtinez/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16-abliterated
-- Repositorio NVIDIA original (referenciado en la licencia): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Repositorio GGUF: https://huggingface.co/javiermtinez/NVIDIA-Nemotron-Labs-Dory2.0-4B-abliterated-GGUF
+- Modelo base BF16 abliterated: https://huggingface.co/javiermtinez/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16-abliterated
+- Modelo original de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/javiermtinez/dory2-abliterated-demo
+- PR de llama.cpp para Dory 2.0: https://github.com/ggml-org/llama.cpp/pull/32766
+- Rama de llama.cpp con soporte Dory 2.0: `shan18/llama.cpp`, rama `nemotron-academia`, commit `c7a2009584dce855eb7dece379010e89f1ceb521`
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Pull request de llama.cpp con soporte Dory 2.0: https://github.com/ggml-org/llama.cpp/pull/32766
-- Rama de llama.cpp usada para la conversion: `shan18/llama.cpp@nemotron-academia`, commit `c7a2009584dce855eb7dece379010e89f1ceb521`

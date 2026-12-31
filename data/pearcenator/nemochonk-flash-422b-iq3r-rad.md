@@ -2,103 +2,113 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-IQ3R-RAD es una cuantizacion en formato Radiance del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario Pearcenator. Se trata de una variante de 422B parametros totales con arquitectura Mixture of Experts (A24B indica 24B parametros activos) orientada a tareas de image-text-to-text, es decir, generacion multimodal con entrada de imagen y texto. El repositorio ocupa 378,5 GB y fue creado el 19 de diciembre de 2026.
+NemoChonk-Flash-422B-IQ3R-RAD es una cuantización IQ3R en formato Radiance de NemoChonk-Flash-422B-A24B-Preview, un modelo multimodal de tipo imagen-texto-a-texto desarrollado originalmente por Mistral AI y redistribuido por el usuario Pearcenator. La arquitectura es un transformer Mixture-of-Experts con 422.000 millones de parámetros totales y 24.000 millones de parámetros activos por token, lo que le permite mantener una huella de cómputo cercana a un modelo de 24B pese a su escala.
 
-El modelo resuelve el problema de ejecutar un modelo multimodal de gran tamano en hardware con VRAM limitada mediante cuantizacion agresiva (IQ3R, un esquema de cuantizacion de baja precision de la familia de Radiance), manteniendo el paradigma de pesos abiertos del ecosistema Mistral. Su relevancia actual es principalmente historica y de transicion: la propia model card lo marca como deprecado y redirige a una version podada.
+El problema que resuelve esta ficha concreta es el despliegue en VRAM limitada: el contenedor original sin cuantizar es inviable en hardware de consumo o en nodos multi-GPU de gama media, y esta variante lo comprime a un formato IQ3R de aproximadamente 176 GiB. No obstante, el repositorio está marcado como **deprecated y redirect**: el autor lo ha retirado en favor de una versión podada y cuantizada en GPTQ, `Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD` (165,60 GiB), y de una v2 posterior de 3,60 bpw y 173,56 GB.
 
-La model card indica explicitamente que este contenedor ha sido retirado en favor de Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD, que ocupa 165,60 GiB tras un podado sin perdida, frente al contenedor sin podar de 176,27 GiB que se anuncia como eliminado. El modelo esta gobernado por la Mistral 5 Ecosystem Open Weight License.
+Para cualquier evaluación nueva, este repositorio debe considerarse histórico: conserva el interés como referencia de técnica de cuantización y de configuraciones de servicio TP4/TP2, pero no es la ruta recomendada de descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (image-text-to-text) basada en mistralai/NemoChonk-Flash-422B-A24B-Preview; detalles internos no disponibles |
-| Parametros totales | 422B (segun el identificador del modelo) |
-| Parametros activos | 24B (según el sufijo A24B del identificador del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3R (esquema Radiance de baja precision); la release activa usa IQ3R GPTQ |
-| Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open Weight License (license: other) |
-| Formato de pesos | Radiance (.rad) |
-| Tamano del repositorio | 378,5 GB |
-| Pipeline | image-text-to-text |
-| Descargas | 1.326 |
-| Likes | 9 |
-| Fecha de creacion | 2026-12-19 |
-| Ultima actualizacion | 2026-12-27 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal imagen-texto-a-texto |
+| Parametros totales | 422B |
+| Parametros activos | 24B (A24B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona prefill de 64K y configuraciones de streaming a 1M en el repositorio sucesor) |
+| Tipos de cuantizacion | IQ3R (Radiance), aproximadamente 3 bits por peso; el repositorio sucesor usa IQ3R GPTQ a 3,60 bpw |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (license_name: mistral-5-ecosystem-open-weight-license, license: other) |
+| Formato de pesos | Radiance (`.rad`), contenedor `nemochonk-flash-422b-iq3r-s.rad` |
+
+Datos adicionales del repositorio: tamaño del repo 378,5 GB, librería `radiance`, 1.599 descargas, 9 likes, creado el 2026-12-19 y actualizado el 2026-12-29. Modelo base: `mistralai/NemoChonk-Flash-422B-A24B-Preview`.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible identifica el modelo base como mistralai/NemoChonk-Flash-422B-A24B-Preview, un modelo de tipo Mixture of Experts con 422B parametros totales y 24B activos, orientado a tareas image-text-to-text. El sufijo A24B del identificador confirma la naturaleza MoE: solo una fraccion de los parametros se activa por token, lo que reduce el coste computacional de inferencia frente a un denso de tamano equivalente. No se dispone de datos sobre el numero de expertos, la dimension de las capas, la head count ni el mecanismo de enrutamiento.
+La información disponible identifica el modelo base como `mistralai/NemoChonk-Flash-422B-A24B-Preview`, un Mixture-of-Experts con 422B de parámetros totales y 24B activos, orientado a la tarea `image-text-to-text`, es decir, con capacidad de procesar imágenes junto a texto y generar texto como salida. El repositorio redistribuye esos pesos en un contenedor Radiance cuantizado con el esquema IQ3R.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal en el modelo base. La model card del repositorio cuantizado no aporta detalles de entrenamiento; unicamente documenta las caracteristicas de la cuantizacion Radiance y la migracion a una release podada. La version activa (Pruned-IQ3R-GPTQ-RAD) menciona cifras de inferencia: 162,0 tok/s en decodificacion ponderada, 371,6 tok/s con concurrencia c=8 y 4.668,4 tok/s en prefill en frio de 64K, medidas sobre 4x R9700 con Radiance v2.13.0, Tensor Parallel 4 y ABI 53, a 210 W.
+No se han publicado en la información proporcionada detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones concretas de atención o decodificación especulativa. La model card sí menciona, para el repositorio sucesor, la existencia de un fichero de vocabulario de borrador (`nemochonk-draft-vocab.txt`) y de una plantilla de chat (`mistrallarge5.jinja`), lo que sugiere soporte de decodificación especulativa y un formato de prompt tipo Mistral Large, aunque no se detalla su funcionamiento en esta ficha.
+
+La contribución técnica específica de este repositorio es la cuantización IQ3R de aproximadamente 3 bits por peso aplicada a un MoE multimodal de 422B, que reduce el contenedor a unos 176 GiB. El repositorio sucesor reporta métricas de fidelidad de la cuantización —0,011417 de KLD nativo exacto y 96,56 % de Top-1 en la v2 de 3,60 bpw, con un 14,7 % menos de KLD y 4,5 GB menos de tamaño que la variante anterior—, datos que corresponden a esa versión posterior y no a este contenedor retirado.
 
 ## Capacidades
 
-- Generacion de texto multimodal con entrada de imagen y texto (pipeline image-text-to-text).
-- Razonamiento y generacion de codigo: no disponible en la documentacion, aunque el modelo base es un LLM de gran escala.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): la vision esta confirmada por el pipeline; modo thinking y audio no disponibles.
-- Despliegue en tensor parallel: la release activa documenta configuraciones de servicio TP4 y TP2, y streaming de 1M.
+- Generación de texto condicionada a imagen (pipeline `image-text-to-text`): descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre contenido visual combinado con instrucciones textuales.
+- Razonamiento y generación de texto de propósito general, heredados del modelo base Mistral de 422B-A24B.
+- Procesamiento de contexto largo en despliegue: la model card del repositorio sucesor reporta prefill en frío de 64K y configuraciones de streaming a 1M.
+- Servicio en paralelismo de tensor: se distribuyen configuraciones TP4 y TP2 junto con el repositorio sucesor.
+- Ejecución en el runtime Radiance (librería `radiance`), con soporte declarado de ABI 53 y TP4-Lab en el repositorio sucesor.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling y de agentes multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento extendido: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Procesado de documentos escaneados con descripcion textual: al aceptar imagen y texto (image-text-to-text), el modelo permite extraer y resumir contenido de capturas, formularios o paginas escaneadas combinando la instruccion textual con la imagen como entrada.
-- Analisis visual asistido en entornos de investigacion: con 24B parametros activos y cuantizacion IQ3R, puede ejecutarse en despliegues con multiples GPU para tareas de descripcion, VQA o analisis de imagenes en pipelines de laboratorio.
-- Evaluacion de cuantizacion y estudios de eficiencia: el repositorio es un caso de estudio de compresion extrema (IQ3R) de un modelo multimodal de 422B, util para investigadores que comparan precision frente a tamano de contenedor y rendimiento en tok/s.
-- Prototipado de asistentes visuales en local: la cuantizacion IQ3R reduce el peso a nivel de decenas de GiB, lo que permite prototipos en estaciones con 4 GPU de 32 GB como las R9700 documentadas por el autor.
-- Inferencia de alto rendimiento con tensor parallel: la release activa reporta 371,6 tok/s con concurrencia 8 y 4.668,4 tok/s en prefill de 64K sobre TP4, un perfil adecuado para servicios de generacion multimodal con carga concurrente.
-- Migracion y mantenimiento de repositorios de modelos: la model card sirve como referencia operativa para redirigir dependencias del contenedor retirado hacia la release podada, evitando almacenamiento duplicado.
+- Análisis documental con imágenes: el modelo puede recibir capturas de facturas, formularios o informes escaneados y devolver texto estructurado; la ventana de contexto reportada en el repositorio sucesor (64K de prefill, streaming a 1M) permite procesar documentos extensos junto con sus figuras.
+- Atención al cliente multimodal: conversaciones multi-turno en las que el usuario adjunta fotos de producto o de errores de aplicación; los 24B de parámetros activos hacen viable el coste por token frente a un modelo denso de 422B.
+- Descripción y etiquetado de imágenes a escala: generación automática de metadatos y alt-text para catálogos o repositorios de imágenes, desplegando el modelo con TP4 en cuatro GPU de 32 GB.
+- Evaluación de calidad de cuantización: uso del contenedor como referencia para medir KLD y Top-1 frente a los pesos originales de `mistralai/NemoChonk-Flash-422B-A24B-Preview`, replicando la metodología que el autor reporta para v2.
+- Investigación en MoE multimodal: estudio del comportamiento de la activación de expertos (24B/422B) en tareas visión-lenguaje sobre un checkpoint cuantizado de baja precisión.
+- Inferencia distribuida de referencia: uso de las configuraciones TP4 y TP2 incluidas para validar pipelines de servicio con Radiance antes de migrar a la versión GPTQ recomendada.
+- Reproducción de entornos legados: mantener un pin histórico del formato `.rad` unpruned cuando se necesita exactamente el contenedor de 176,27 GiB descrito en la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento publicados corresponden a la release activa NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD, medidos con BetterBench 26.12.2.2 sobre 4x R9700:
+No se han publicado resultados de benchmarks en la información disponible para este repositorio. La model card únicamente aporta cifras de rendimiento del repositorio sucesor `NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD`, medido en 4x R9700 con Radiance v2.13.0, TP4-Lab, ABI 53, 210 W y `tp-wire: exact` (BetterBench 26.12.2.2):
 
-| Metrica | Valor |
+| Metrica | Valor (repositorio sucesor, no este) |
 |---|---|
-| Decodificacion ponderada (TP4, 210 W) | 162,0 tok/s |
-| Decodificacion con concurrencia c=8 | 371,6 tok/s |
-| Prefill en frio 64K | 4.668,4 tok/s |
-| Tamano del contenedor activo | 165,60 GiB (frente a 176,27 GiB del retirado) |
+| Decode ponderado | 162,0 tok/s |
+| Decode a concurrencia c=8 | 371,6 tok/s |
+| Prefill en frío 64K | 4.668,4 tok/s |
+| KLD nativo exacto (v2, 3,60 bpw) | 0,011417 |
+| Top-1 (v2, 3,60 bpw) | 96,56 % |
+| Tamano del contenedor sucesor | 165,60 GiB |
 
-Estos datos pertenecen a la release podada en GPTQ, no directamente a este repositorio IQ3R-RAD.
+| Metrica | Este repositorio | Repositorio sucesor v2 |
+|---|---|---|
+| Tamano | 176,27 GiB (segun model card) | 173,56 GB (3,60 bpw) |
+| KLD nativo | No disponible | 0,011417 (14,7 % menor) |
+| Top-1 | No disponible | 96,56 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el contenedor IQ3R retirado pesaba 176,27 GiB; el repositorio ocupa 378,5 GB de tamano total en disco. La release activa ocupa 165,60 GiB en VRAM.
-- GPU recomendadas: el autor documenta ejecucion en 4x AMD R9700 (32 GB cada una, 210 W) con Tensor Parallel 4, ABI 53 y Radiance v2.13.0. GPUs NVIDIA (A100, H100) no estan documentadas en la informacion disponible.
-- Cabe en GPU de consumo: no se dispone de datos que confirmen ejecucion en una unica GPU de consumo; los datos publicados implican 4 GPU de 32 GB (128 GB combinados) con TP4.
-- Opciones de despliegue: runtime Radiance (libreria `radiance`, ABI 53, version v2.13.0), con configuraciones de servicio TP4, TP2 y streaming de 1M. vLLM, llama.cpp, Ollama y TGI no estan mencionados para este formato.
-- Latencia y throughput: 162,0 tok/s de decodificacion ponderada y 371,6 tok/s con concurrencia 8; 4.668,4 tok/s en prefill de 64K (datos de la release podada en TP4).
+- VRAM estimada para inferencia: alrededor de 176,27 GiB de pesos en GPU para el contenedor IQ3R sin podar (mas overhead de KV cache y activaciones). No es ejecutable en una sola GPU de 80 GB.
+- GPU recomendadas: cuatro GPU de 32 GB (perfil TP4, por ejemplo R9700 de 32 GB) segun las mediciones del autor en el repositorio sucesor; también contempla TP2 en el repositorio sucesor.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) de forma unitaria; requiere agregación multi-GPU de al menos cuatro tarjetas de 32 GB.
+- Opciones de despliegue: runtime Radiance (librería `radiance`, ABI 53) con TP4-Lab y configuración de 1M-streaming. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles para este repositorio. Como referencia, el repositorio sucesor en 4x R9700 reporta 162,0 tok/s de decode ponderado, 371,6 tok/s a c=8 y 4.668,4 tok/s de prefill en frío de 64K.
+- Alternativa de menor huella: la model card enlaza `Pearcenator/NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD` (54,93 GiB, 100 % residente en VRAM en 4x 32 GB) para el modelo Mistral 5 Nano 95B-A7B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD (este) | 422B / 24B activos | no disponible | Radiance (.rad) | Mistral 5 Ecosystem Open Weight License | Deprecado, redirige |
-| Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD | 422B / 24B activos | no disponible | Radiance (IQ3R GPTQ) | Mistral 5 Ecosystem Open Weight License | Activo, 165,60 GiB |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B / 24B activos | no disponible | no disponible | Mistral 5 Ecosystem Open Weight License | Modelo base |
-| Pearcenator/NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD | 95B / 7B activos | no disponible | Radiance (IQ8R) | no disponible | Activo, 54,93 GiB, 100% VRAM en 4x 32 GB |
+| NemoChonk-Flash-422B-IQ3R-RAD (este) | 422B totales, 24B activos | No disponible | Radiance IQ3R, ~176,27 GiB | Mistral 5 Ecosystem Open Weight | Deprecado; contenedor retirado |
+| NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD | 422B totales, 24B activos | 64K prefill; 1M streaming | Radiance IQ3R GPTQ, 165,60 GiB | Mistral 5 Ecosystem Open Weight | Activo, recomendado |
+| NemoChonk-Flash-422B-Pruned-IQ3R-4R-3.60bpw-Radiance | 422B totales, 24B activos | No disponible | Radiance 3,60 bpw, 173,56 GB | Mistral 5 Ecosystem Open Weight | Activo (v2) |
+| NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD | Modelo Mistral 5 Nano 95B-A7B | No disponible | Radiance IQ8R, 54,93 GiB | Mistral 5 Ecosystem Open Weight | Activo |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales, 24B activos | No disponible | Pesos sin cuantizar del autor original | Mistral 5 Ecosystem Open Weight | Modelo base |
 
-El modelo base es mistralai/NemoChonk-Flash-422B-A24B-Preview. La alternativa mas directamente comparable es la release podada de la misma cuantizacion, que es la que recomienda el propio autor. La variante Nano 95B-A7B es un modelo mucho menor (54,93 GiB) pensado para el mismo hardware de 4x 32 GB; su contexto y benchmarks de calidad no estan disponibles.
+No hay disponibles datos comparativos de benchmark entre estas variantes en la información proporcionada, salvo las métricas de KLD y Top-1 de la v2 ya recogidas.
 
 ## Limitaciones y advertencias
 
-- Repositorio deprecado: la model card lo marca como retirado y redirige a Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD. Usar este contenedor implica mantenimiento obsoleto y posibles enlaces rotos a ficheros auxiliares (`nemochonk-draft-vocab.txt`, `mistrallarge5.jinja`, `SHA256SUMS.txt`), que ahora residen en la release activa.
-- Contenedor sin podar: 176,27 GiB frente a 165,60 GiB del podado, con mayor huella de VRAM.
-- Cuantizacion IQ3R de baja precision: es una cuantizacion agresiva sobre un modelo de 422B; el autor no publica evaluaciones de degradacion de calidad frente al modelo base.
-- Licencia: Mistral 5 Ecosystem Open Weight License (license: other). Es necesario leer `LICENSE.md` antes de cualquier uso comercial; restricciones concretas no disponibles en la informacion proporcionada.
-- Idiomas soportados no documentados, por lo que el comportamiento multilingue no puede garantizarse.
-- Contexto maximo no documentado; la referencia a "1M-streaming" proviene de la release activa y no de este repositorio.
-- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas en la informacion disponible.
-- Requiere runtime especifico: libreria Radiance y ABI 53; no hay soporte documentado para vLLM, llama.cpp u Ollama.
+- Repositorio deprecado: la model card indica explícitamente que está superseded y que el contenedor unpruned de 176,27 GiB ha sido eliminado para evitar almacenamiento duplicado. Es previsible que la descarga no esté disponible o quede huérfana.
+- Licencia restrictiva: `mistral-5-ecosystem-open-weight-license` con `license: other`. No es una licencia permisiva tipo Apache 2.0; el uso comercial está sujeto a los términos del fichero LICENSE.md y a las políticas de la licencia de ecosistema de Mistral. Debe revisarse antes de cualquier despliegue en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual para este contenedor; la cuantización IQ3R a ~3 bits introduce degradación adicional frente a los pesos originales.
+- Idiomas soportados: no disponibles; no puede asumirse cobertura multilingüe verificada.
+- Longitud de contexto: no disponible para este contenedor; las cifras de 64K de prefill y 1M de streaming proceden del repositorio sucesor y no deben extrapolarse sin validación.
+- Requisitos de memoria: 176,27 GiB de pesos implican hardware multi-GPU especializado; el despliegue en una sola tarjeta no es viable.
+- Ecosistema de inferencia: el formato `.rad` depende del runtime Radiance; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad.
+- Datos de rendimiento no verificados en este repositorio: las cifras de 162,0 tok/s y 4.668,4 tok/s corresponden al repositorio sucesor en 4x R9700, no a este checkpoint.
+- Sesgos: no hay información sobre sesgos evaluados ni sobre la composición del dataset de entrenamiento del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD
-- Release activa: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD
-- Variante Nano 95B: https://huggingface.co/Pearcenator/NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD
-- Modelo base: mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Licencia: LICENSE.md (referenciado en el repositorio)
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Repositorio sucesor (IQ3R GPTQ podado, recomendado): https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD
+- Repositorio v2 (3,60 bpw): https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-4R-3.60bpw-Radiance
+- Variante Nano 95B-A7B: https://huggingface.co/Pearcenator/NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD
+- Licencia (referenciada en la model card como `LICENSE.md` del repositorio sucesor): https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD/blob/main/LICENSE.md

@@ -2,91 +2,110 @@
 
 ## Resumen
 
-H3-Dials es una colección de archivos de direccionamiento (steering) de aproximadamente 14 KB cada uno, diseñados para el modelo de generación de vídeo MiniMax-H3. No se trata de un modelo en sí, sino de un conjunto de "dials" que permiten modificar el comportamiento de MiniMax-H3 en tiempo de inferencia sin necesidad de reentrenamiento. Cada dial representa una dirección en el espacio de prompts procesados del modelo base y actúa como un control deslizante: valores negativos empujan la generación hacia un extremo del par de prompts, mientras que los positivos la empujan hacia el otro.
+H3-Dials es una colección de ficheros de "steering" (direcciones de control) sin entrenamiento para MiniMax H3, el modelo de generación de vídeo de MiniMaxAI. Cada fichero (los "dials") ocupa aproximadamente 14 KB y se construye a partir de pares de prompts contrastados, definiendo una dirección en el espacio de prompts procesados de H3. La intensidad de cada dial funciona como un deslizador: valores negativos empujan la generación hacia el lado A del par y valores positivos hacia el lado B.
 
-El desarrollo corre a cargo de MATLOWAI y se integra en el ecosistema ComfyUI a través de los paquetes ComfyUI-MAINodes y ComfyUI-Dials. La propuesta resuelve un problema práctico: ajustar el estilo, el movimiento o el tono de un vídeo generado sin reentrenar el modelo ni modificar los pesos originales, simplemente cargando un archivo de pocos kilobytes y aplicándolo con una fuerza ajustable. Los dials se construyen a partir de pares de prompts contrastados y no requieren entrenamiento, lo que reduce drásticamente el coste de personalización.
+El repositorio lo mantiene MATLOWAI y se integra con extensiones de ComfyUI (ComfyUI-MAINodes y ComfyUI-Dials). Incluye dials como movimiento (de congelado a movimiento energético), estilos de villano (ocho direcciones de "maldad"), y un hook experimental para transiciones de bordes duros/suaves en movimiento. Los dials pueden aplicarse de forma constante o mediante curvas temporales, permitiendo cambiar el efecto a lo largo del clip.
 
-El modelo base, MiniMax-H3, es un generador de vídeo de MiniMaxAI con capacidad de audio integrado, y H3-Dials actúa como una capa de control sobre él. La relevancia actual reside en que ofrece control fino y barato sobre la generación de vídeo, con soporte para curvas temporales que modulan la fuerza del dial a lo largo del clip.
+Su relevancia radica en que permiten control creativo y estilístico sobre un modelo de vídeo grande sin reentrenar, con ficheros ligeros y reversibles. Es un mecanismo de interpretación y control que reduce la necesidad de ajustes finos costosos y facilita el prototipado de efectos concretos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Archivos de direccionamiento (steering) sobre MiniMax-H3; no es un modelo independiente |
-| Parámetros totales | No disponible (los dials pesan ~14 KB cada uno; el modelo base no declara parámetros en la información disponible) |
+| Arquitectura | No es un modelo base; son ficheros de steering (diales) aplicados sobre MiniMax H3 (arquitectura subyacente no disponible en la información) |
+| Parámetros totales | No disponible (peso del repo: 0,1 GB; cada dial ~14 KB) |
 | Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
+| Longitud de contexto | No disponible (generación de vídeo por frames; no aplica un contexto textual de tokens estándar) |
 | Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponible (depende del modelo base MiniMax H3) |
 | Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | safetensors (dials y hooks); también archivos LoRA (`condition_proj` bias diff) |
+| Formato de pesos | safetensors (hooks y ficheros LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Los dials no son un transformer ni un modelo generativo autónomo. Son vectores de dirección calculados a partir de pares de prompts contrastados (por ejemplo, "quieto/posando/congelado" frente a "corriendo/saltando/moviéndose con energía") en el espacio de prompts procesados de MiniMax-H3. No hay entrenamiento: la dirección se extrae directamente de la diferencia entre las representaciones de ambos prompts. Cada dial se aplica como un hook posterior al refinador de texto de H3 o, en el caso de `h3_motion_lora.safetensors`, como un archivo LoRA que modifica el sesgo de `condition_proj`.
+Los dials no son modelos entrenados. Se construyen a partir de pares de prompts que contrastan dos conceptos (por ejemplo, "quieto/posando/congelado" frente a "corriendo/saltando/moviéndose con energía") y se materializan como direcciones en el espacio de prompts procesados del modelo base. No hay gradient descent ni ajuste supervisado: el proceso es "training-free". Cada hook se aplica típicamente tras el refinador de texto de H3 (post-refiner hook), y también se ofrece una versión LoRA con el mismo efecto (diferencia de sesgo en `condition_proj`, con unos 0,6× de eficacia por unidad).
 
-La innovación principal es el control temporal: en ComfyUI-MAINodes, cada dial puede seguir una curva de tiempo a lo largo del clip, de modo que su fuerza varíe fotograma a fotograma. El ejemplo documentado de `h3_impact_frame` a fuerza 4.5 muestra que mantener el valor constante durante todo el clip transforma la escena en un dibujo a tinta, mientras que aplicarlo como un pulso de 0.5 s en el momento del impacto produce unos seis fotogramas de siluetas negras en un estallido de tinta y luego devuelve la escena al dojo. Los pares de prompts están disponibles en `example_pairs/` y algunos dials declaran métricas de concordancia entre pares (por ejemplo, 0.78 para el dial de movimiento construido con 24 pares).
+La versión de movimiento se construyó con 24 pares (8 sujetos × 3 formulaciones), con una concordancia entre pares de 0,78. También existe un hook experimental de bordes construido a partir de ocho pares contrastados. Los dials pueden componerse: se aplican varios a la vez en una pila (Dial Rack), cada uno con su propia intensidad y, si se desea, con una curva temporal sobre la duración del clip.
 
 ## Capacidades
 
-- Control de movimiento: el dial `h3_motion` permite desde un movimiento casi congelado (valor −2, aproximadamente 0.05× del movimiento base) hasta un zoom generalizado (valor +2, aproximadamente 2.7× del movimiento base).
-- Control de estilo y tono: el paquete "Villainy" ofrece ocho direcciones de maldad (siniestro, inquietante, frío, desquiciado, seductor, entre otras) con punto óptimo entre +1 y +2.
-- Control de bordes en movimiento: `h3_blur_moving_edges_hook` permite pasar de bordes duros y nítidos (negativo) a bordes suaves y difuminados (positivo) en elementos en movimiento.
-- Modulación temporal: cada dial puede seguir una curva de tiempo sobre el clip mediante el Dial Rack de MAINodes.
-- Compatibilidad con LoRA: la variante `h3_motion_lora` se carga con el nodo estándar Load LoRA (model only) y produce aproximadamente 0.6× del efecto por unidad, requiriendo ~1.6× de fuerza para igualar al hook.
-- Integración con ComfyUI: los dials se colocan en `ComfyUI/models/loras/dials/` y se aplican con Load Dial → Apply Dial o con una fila del Dial Rack.
-- No requiere entrenamiento ni ajuste de pesos del modelo base.
+- Control estilístico y de intensidad de la generación de vídeo mediante deslizador continuo (negativo/positivo).
+- Aplicación de múltiples direcciones simultáneamente (Dial Rack) con intensidad independiente.
+- Variación de la intensidad mediante curva temporal a lo largo del clip (pulso, rampa, valores variables).
+- Efecto de movimiento: desde congelado/cinemagráfico (−2, ~0,05× movimiento base) hasta zoom/movimiento acelerado (+2, ~2,7× movimiento base).
+- Paquete de estilo "villainy" con ocho direcciones de "maldad" (amenaza, inquietud, frialdad, desquiciado, seductor, etc.) con control de intensidad.
+- Hook experimental de transición de bordes en movimiento (duros ↔ suaves).
+- Integración con ComfyUI-MAINodes (Make Dial, Dial Rack, Render Preset) y ComfyUI-Dials (Load Dial → Apply Dial).
+- Compatibilidad con MiniMax H3 y variantes como Pika H3 Flex.
+- Soporte de aplicación mediante LoRA estándar (Load LoRA) en una variante del dial de movimiento.
 
 ## Casos de uso
 
-- Ajuste de intensidad de movimiento en clips generados: aplicar `h3_motion` con valores negativos para obtener cinemagraphs o planos casi estáticos, o con valores positivos para escenas de acción con mayor dinamismo, sin regenerar el vídeo desde cero.
-- Dirección de arte en postproducción: usar el dial de bordes (`h3_blur_moving_edges_hook`) para suavizar o endurecer los contornos de elementos en movimiento según el look deseado, con control fino mediante el valor del dial.
-- Creación de atmósferas narrativas: aplicar los dials del paquete Villainy para inclinar una escena hacia tonos siniestros, inquietantes o fríos en proyectos de ficción, ajustando la fuerza entre +1 y +2 para evitar extremos.
-- Efectos puntuales sincronizados: emplear curvas temporales con `h3_impact_frame` para insertar un estallido visual de pocos fotogramas en el momento de un impacto, manteniendo la escena original en el resto del clip.
-- Iteración rápida en flujos ComfyUI: cargar varios dials en una misma fila del Dial Rack para combinar direcciones (por ejemplo, movimiento y tono) sobre un mismo render, reduciendo el número de generaciones necesarias para explorar variantes.
-- Prototipado de estilos para clientes: generar una misma toma con distintos valores de un dial para presentar opciones de estilo o intensidad sin reentrenar ni duplicar el modelo base, gracias al reducido tamaño de los archivos (~14 KB).
+- Dirección creativa de piezas de vídeo: aplicar un dial de movimiento para pasar de una toma estática a una acción dinámica sin cambiar el prompt base, ajustando el deslizador según la intención.
+- Narrativa cinematográfica con cambios graduales: usar curvas temporales para intensificar una emoción de forma progresiva a lo largo del clip (por ejemplo, de ritmo normal a intranquilidad creciente).
+- Efectos puntuales en un momento concreto: un pulso corto de un dial de impacto para efectos de golpe o transformación que aparecen y desaparecen en pocos frames.
+- Prototipado rápido de estilos visuales: probar ocho variaciones de tono "villainy" sobre una misma frase y semilla para elegir el tono deseado antes de un render definitivo.
+- Control de consistencia con LoRA: exportar un dial en formato LoRA para usar en pipelines estándar de ComfyUI sin instalar extensiones específicas.
+- Investigación sobre representaciones internas: usar los pares de prompts como sondas para estudiar direcciones semánticas en el espacio procesado del modelo base.
+- Producción con requisitos de eficiencia: como los ficheros pesan ~14 KB y no requieren entrenamiento, es viable distribuir y versionar bibliotecas de efectos para distintos proyectos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye métricas cualitativas y de medición interna: el dial de movimiento declara una concordancia entre pares de 0.78 sobre 24 pares; el dial siniestro reporta un error de palabra de Whisper de 0.84 a fuerza +2 frente a 0.00 en base; y se documenta que un clip de Pika H3 Flex con de-rope tarda aproximadamente lo mismo que un render base de 25 pasos (unos 6 minutos a 1280×704 en una RTX PRO 6000 Max-Q).
+No se han publicado resultados de benchmarks en la información disponible. La model card reporta observaciones cualitativas y medidas puntuales:
+
+| Observación | Dato reportado |
+|---|---|
+| Efecto del dial de movimiento (−2 / +2) | 0,05× / 2,7× movimiento base |
+| Eficacia de la variante LoRA del dial de movimiento | ~0,6× del efecto por unidad (usar ~1,6× de fuerza) |
+| Concordancia entre pares del dial de movimiento | 0,78 |
+| Tiempo de render (Pika H3 Flex, 6 pasos, con de-rope, 1280×704, RTX PRO 6000 Max-Q) | ~6 min, similar a un render base de 25 pasos |
+| Impacto del dial de amenaza en audio (WER de Whisper a +2) | 0,84 frente a 0,00 en base |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para los dials (son archivos de ~14 KB); depende del modelo base MiniMax-H3, cuyos requisitos no se detallan en la información proporcionada.
-- GPU recomendadas: la model card menciona una RTX PRO 6000 Max-Q para renders de ejemplo a 1280×704; no se especifican otras GPU.
-- ¿Cabe en GPU de consumo? No disponible.
-- Opciones de despliegue: ComfyUI con los paquetes ComfyUI-MAINodes o ComfyUI-Dials; los dials se colocan en `ComfyUI/models/loras/dials/`.
-- Latencia y throughput: se documenta un render de Pika H3 Flex (6 pasos) con de-rope de aproximadamente 6 minutos a 1280×704 en una RTX PRO 6000 Max-Q, comparable a un render base de 25 pasos.
+- Los dials en sí ocupan pocos kilobytes (~14 KB por fichero), por lo que no añaden requisitos de VRAM hasta el modelo base MiniMax H3.
+- La VRAM de inferencia depende de MiniMax H3: no disponible en la información; en la model card se menciona una RTX PRO 6000 Max-Q como GPU usada en las pruebas.
+- Requiere ComfyUI con los nodos ComfyUI-Dials o ComfyUI-MAINodes (o un cargador LoRA estándar para la variante LoRA).
+- Opciones de despliegue: ComfyUI (con Load Dial → Apply Dial o Dial Rack), o Load LoRA (model only) para la variante LoRA.
+- Rendimiento: en el ejemplo reportado, un render con Pika H3 Flex de 6 pasos con de-rope de 39 frames a 768×512 tarda ~6 min en RTX PRO 6000 Max-Q a 1280×704; los dials no modifican significativamente el tiempo por ser hooks ligeros.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (archivos de steering para generación de vídeo).
+| Método | Formato | Entrenamiento | Tamaño | Controles | Integración |
+|---|---|---|---|---|---|
+| H3-Dials (este repo) | safetensors (hook / LoRA) | No requiere | ~14 KB por dial | Múltiples direcciones y curvas temporales | ComfyUI-MAINodes, ComfyUI-Dials, Load LoRA |
+| LoRA estándar para H3 | safetensors | Sí (fine-tuning) | Mayor, típicamente MB–GB | Estilo/objeto fijo | ComfyUI estándar |
+| Prompt engineering | N/A | No | N/A | Solo texto | Cualquiera |
+| Otros modelos de vídeo (por ejemplo Pika H3 Flex como variante de H3) | Modelo base | Distilado / variante | No disponible | Combina con dials | ComfyUI |
+
+No se dispone de comparativas cuantitativas con otros métodos de steering.
 
 ## Limitaciones y advertencias
 
-- Los dials son experimentales y no están calibrados como controles precisos: el dial de bordes se describe explícitamente como "no un control calibrado de desenfoque de movimiento".
-- Valores extremos pueden alterar la identidad del sujeto o desplazar el estilo hacia un render pictórico.
-- El dial `h3_evil_sinister` tiende a romper el audio: la voz se degrada (error de palabra de Whisper de 0.84 a +2 frente a 0.00 en base).
-- El dial `h3_evil_unhinged` inclina la escena hacia agresividad e intimidación incluso a +2; la model card advierte de su comportamiento.
-- La pose, el tiempo y el estilo pueden cambiar con la aplicación de un dial, incluso en valores moderados.
-- La licencia es la minimax-h3-community-license-agreement, cuyos términos para uso comercial no se detallan en la información disponible; es necesario consultar el enlace de licencia.
-- No se declaran idiomas soportados ni sesgos conocidos en la información proporcionada.
-- La fuerza recomendada es específica de cada dial y de cada configuración; los valores probados (como −6 en el dial de bordes) son sondas de prueba, no recomendaciones universales.
+- Los dials dependen estrictamente de MiniMax H3 y de su versión de prompts procesados; pueden dejar de funcionar o cambiar de comportamiento con actualizaciones del modelo base.
+- Los dials de estilo "villainy" pueden alterar personajes, pose, tiempo y estilo; valores altos pueden cambiar la identidad de los sujetos.
+- El dial de amenaza (`h3_evil_sinister`) degrada el audio: WER de Whisper de 0,84 a +2 frente a 0,00 en base; usar intensidades bajas si hay diálogo claro.
+- El dial "unhinged" produce contenido agresivo e intimidante ya a +2; se advierte explícitamente.
+- El hook de bordes es experimental: no es un control calibrado de motion blur y en valores extremos puede dar resultados pictóricos.
+- La licencia minimax-h3-community-license-agreement impone restricciones de uso; hay que revisarla para uso comercial y redistribución.
+- No hay información sobre sesgos ni idiomas soportados del modelo base en esta ficha; para producción conviene validar el comportamiento del dial en el idioma y dominio concretos.
+- Los ficheros LoRA tienen menor efecto por unidad (~0,6×), hay que compensar con mayor fuerza.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MATLOWAI/H3-Dials
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Repositorio ComfyUI-MAINodes: https://github.com/matlowai/ComfyUI-MAINodes
-- Directorio de dials en MAINodes: https://github.com/matlowai/ComfyUI-MAINodes/tree/main/dials
-- Guía de Dials: https://github.com/matlowai/ComfyUI-MAINodes/blob/main/dials/README.md
+- Repo ComfyUI-MAINodes: https://github.com/matlowai/ComfyUI-MAINodes
+- Dials en MAINodes: https://github.com/matlowai/ComfyUI-MAINodes/tree/main/dials
+- Guía Dials: https://github.com/matlowai/ComfyUI-MAINodes/blob/main/dials/README.md
 - Ejemplo simple: https://github.com/matlowai/ComfyUI-MAINodes/blob/main/examples/dials/dials_simple_pika_derope.json
-- ComfyUI-Dials: https://github.com/matlowai/ComfyUI-Dials
-- Páginas de Dials: https://matlowai.github.io/ComfyUI-Dials/
-- Dials on a Curve: https://matlowai.github.io/ComfyUI-Dials/curves.html
+- ComfyUI-Dials (pack original): https://github.com/matlowai/ComfyUI-Dials
+- Páginas Dials: https://matlowai.github.io/ComfyUI-Dials/
+- Dials en curva: https://matlowai.github.io/ComfyUI-Dials/curves.html
 - Lab: https://matlowai.github.io/ComfyUI-Dials/lab.html
 - Word Dials: https://matlowai.github.io/ComfyUI-Dials/words.html
 - First Frame: https://matlowai.github.io/ComfyUI-Dials/firstframe.html
 - MOSS-Image: https://matlowai.github.io/ComfyUI-Dials/moss.html
 - Pika H3 Flex: https://huggingface.co/Pika-Labs/Pika-H3-Flex
+- Ejemplo de pares (bordes): https://huggingface.co/MATLOWAI/H3-Dials/tree/main/example_pairs

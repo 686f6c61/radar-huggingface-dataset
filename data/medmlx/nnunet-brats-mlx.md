@@ -2,114 +2,105 @@
 
 ## Resumen
 
-nnunet-brats-mlx es un repositorio de Hugging Face desarrollado por MedMLX que empaqueta los pesos publicados del modelo nnU-Net entrenado sobre el conjunto BraTS 2021 para la segmentación de tumores cerebrales en resonancia magnética (MRI). No es un modelo de lenguaje, sino una red convolucional de segmentación de imagen médica cuya innovación principal es su portabilidad a Apple Silicon mediante MLX y Metal, permitiendo inferencia en dispositivo local.
+MedMLX/nnunet-brats-mlx es un repositorio de pesos del checkpoint BraTS de nnU-Net, reempaquetado por MedMLX para su ejecución nativa con MLX sobre Apple Silicon. El modelo original lo desarrollaron Gowtham Krishnan Murugesan, Jeff Van Oss y Diana McCrumb, y se entrenó con el framework nnU-Net de Fabian Isensee y colaboradores; MedMLX no lo entrena, solo adapta los pesos liberados en Zenodo (registro 11582627) al formato MLX.
 
-El modelo original procede del trabajo de nnU-Net (Isensee et al., Nature Methods 2021) y del checkpoint BraTS de Krishnan Murugesan, Van Oss y McCrumb. MedMLX se limita a recompilar los pesos liberados en Zenodo (11582627) en formato nativo MLX, con un CLI y un servidor MCP para su ejecución en macOS con Python 3.13.
+Resuelve la segmentación de tumores cerebrales a partir de resonancia magnética multimodal: recibe las cuatro secuencias BraTS (T1, T1ce, T2 y FLAIR) en NIfTI y devuelve la máscara de segmentación de las regiones tumorales y el edema circundante. Su relevancia radica en que permite ejecutar inferencia médica de forma local en ordenadores con chip Apple (unified memory y Metal) sin depender de GPU NVIDIA ni de infraestructura en la nube, con un tamaño de repositorio de 0,6 GB.
 
-Su relevancia radica en habilitar pipelines de imagen médica exploratoria en hardware de consumo Apple sin depender de GPU dedicadas ni entornos CUDA, algo útil en investigación, docencia y prototipado. El repositorio ocupa 0,6 GB y se distribuye bajo licencia CC-BY-4.0.
+Es un modelo de segmentación de imágenes (pipeline `image-segmentation`), no un modelo de lenguaje: no tiene ventana de contexto de tokens, capacidades generativas ni soporte multilingüe más allá del inglés en la documentación. Licencia CC-BY-4.0 y declarado para investigación y educación, sin validación clínica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net convolucional auto-configurada (nnU-Net) para segmentación de imagen médica |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en formato MLX nativo) |
-| Idiomas soportados | en (ingles; etiquetas y documentacion) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | MLX nativo (library_name: mlx); pesos originales en Zenodo 11582627 |
-
-| Parametro adicional | Valor |
-|---|---|
-| Nombre del checkpoint | nnUNet BraTS 2021 / nnunet-brats2021 |
-| Modificad de imagen | Image segmentation (MRI cerebral) |
-| Entradas | Cuatro secuencias MRI en NIfTI: T1, T1ce, T2 y FLAIR |
-| Salida | Mascara de segmentacion de tumores (outputs["mask"]) |
-| Plataforma de inferencia | Apple Silicon, Metal, Python 3.13 |
-| Tamano del repositorio | 0,6 GB |
-| Revision pineada | c361d42c15d4623a59b0c1090ece1c5c462fe243 |
-| Descargas registradas | 164 |
-| Likes | 0 |
-| Fecha de creacion | 2026-10-13 |
-| Ultima actualizacion | 2026-12-24 |
+| Arquitectura | nnU-Net (CNN U-Net configurada automáticamente), reempaquetada para MLX |
+| Parametros totales | no disponible (el repositorio ocupa 0,6 GB, pero no se indica el número de parámetros) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de segmentación de imágenes; entra una RM 3D con sus cuatro canales) |
+| Tipos de cuantizacion | no disponible (pesos en formato MLX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | en (documentación e idioma declarado) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | pesos MLX descargables de Hugging Face (revisión fijada `c361d42c15d4623a59b0c1090ece1c5c462fe243`); no se detalla el sufijo de fichero |
+| Entrada | Volúmenes NIfTI con claves `t1`, `t1ce`, `t2`, `flair`, todas en la misma rejilla de vóxeles |
+| Salida | Máscara de segmentación de tumor cerebral (`result["outputs"]["mask"]`) |
+| Librería / runtime | mlx (native-mlx), Python 3.13, Metal, Apple Silicon |
+| Tarea | image-segmentation |
+| Tamaño del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-nnU-Net (self-configuring medical image segmentation) es una arquitectura U-Net convolucional completa sin atención ni transformers, diseñada para adaptarse automáticamente a las propiedades del dataset (espaciado, padding, profundidad de red, esquema de augmentación). El checkpoint BraTS 2021 segmenta regiones tumorales y edema perilesional a partir de cuatro secuencias MRI referenciadas con los mismos voxeles (T1, T1ce, T2 y FLAIR). No hay datos disponibles en la información proporcionada sobre el volumen concreto de datos de entrenamiento, la composición del dataset BraTS utilizado, ni sobre el uso de RLHF o DPO, que en este tipo de modelo supervisado no aplican.
+La arquitectura base es nnU-Net, el framework de auto-configuración publicado por Isensee et al. (Nature Methods, 2021): una red convolutional de tipo U-Net cuyos hiperparámetros (preprocesado, resolución, profundidad, esquema de parches y aumentos de datos) se derivan automáticamente de la huella del dataset. El checkpoint está entrenado sobre BraTS2021 y espera las cuatro secuencias habituales de ese desafío: T1, T1ce, T2 y FLAIR, que deben aportarse como canales de un mismo volumen NIfTI alineado en la misma rejilla de vóxeles.
 
-La única aportación de MedMLX es la recompilación de pesos para MLX, la librería de Apple para computo en Apple Silicon. La modelación en sí, el entrenamiento y los pesos originales pertenecen a los autores originales, citados en la model card: nnU-Net (Isensee et al., Nature Methods 2021) y el checkpoint BraTS de Krishnan Murugesan, Van Oss y McCrumb. No se detallan en la información disponible innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.), ya que el modelo no es autorregresivo.
+No se documentan en la información disponible el número de tokens-parche, la composición detallada del dataset de entrenamiento ni si hubo fases de ajuste adicional; el trabajo original de nnU-Net, y el del checkpoint BraTS, no detalla aquí estos extremos. La innovación propia de este repositorio no es arquitectónica sino de portabilidad: la traducción de los pesos originales a MLX para ejecutarse en GPU integradas de Apple mediante Metal, con descarga automática de pesos en una revisión fijada y una API `run(...)` de alto nivel. Tampoco se documentan técnicas de decodificación especulativa, atención lineal ni aceleraciones equivalentes, que no aplican a un modelo de segmentación de imágenes.
 
 ## Capacidades
 
-- Segmentación automática de tumores cerebrales en MRI a partir de cuatro secuencias (T1, T1ce, T2, FLAIR) en formato NIfTI.
-- Delimitación de regiones tumorales y edema perilesional, según la ilustración de la model card.
-- Inferencia en dispositivo sobre Apple Silicon mediante MLX y Metal.
-- Integración con un CLI (`medmlx run nnunet-brats2021 ...`) y con un servidor MCP de MedMLX.
-- API de Python: `from nnunet_mlx.named_models.brats import run`.
-- Descarga automática de pesos desde el repositorio de Hugging Face en una revisión fijada.
-- No soporta generación de texto, razonamiento lingüístico, código, matemáticas, ni capacidades conversacionales; no dispone de tool calling ni de agentes. El pipeline es exclusivamente `image-segmentation`.
+- Segmentación de tumores cerebrales sobre RM multimodal con las secuencias T1, T1ce, T2 y FLAIR.
+- Delimitación de regiones tumorales y del edema circundante (según la imagen de ejemplo de la model card).
+- Procesamiento de volúmenes 3D en formato NIfTI.
+- Ejecución local en Apple Silicon mediante MLX y Metal, con memoria unificada y sin GPU NVIDIA.
+- Descarga gestionada de pesos desde Hugging Face en una revisión fijada.
+- Uso vía CLI de MedMLX (`medmlx run nnunet-brats2021 ...`), servidor MCP, o paquete Python `nnunet-mlx` con la función `run(image_paths=..., output_dir=...)`.
+- Soporte de integración programática: devuelve rutas de salida (`result["outputs"]["mask"]`).
+- No es un modelo de lenguaje: no genera texto, no hace razonamiento simbólico, no soporta tool calling, ni agentes, ni capacidades multilingües, ni modalidad de visión general (solo segmentación médica).
 
 ## Casos de uso
 
-- Investigación en neuroimagen: uso del modelo como línea base reproducible para comparar nuevos métodos de segmentación de tumores cerebrales, aprovechando la disponibilidad de pesos nnU-Net BraTS en MLX sobre portátiles Mac.
-- Prototipado clínico supervisado: desarrollo de visores o scripts de previsualización de volúmenes segmentados en un entorno local con Apple Silicon, sin infraestructura CUDA.
-- Docencia y formación: ejecución en aulas con equipos Mac para explicar pipelines end to end de segmentación de imagen médica con datos BraTS.
-- Integración en aplicaciones Mac de escritorio: uso de la librería `nnunet-mlx` dentro de apps nativas para Mac que consumen volúmenes NIfTI y generan máscaras locales.
-- Agentes de investigación con MCP: exposición del modelo a través del servidor MCP de MedMLX para que otros flujos (por ejemplo, pipelines automatizados de experimentación) lancen segmentaciones sin salir del entorno.
-- Análisis previo a visualización 3D: generación de máscaras que alimenten herramientas de renderizado o cuantificación volumétrica en flujos de investigación.
-- Validación de robustez de pipelines: uso del checkpoint como referencia fija para pruebas de preprocesado (reorientación, remuestreo) sobre las cuatro secuencias MRI.
+- Investigación académica en segmentación de tumores cerebrales: el modelo permite reproducir y comparar resultados sobre imágenes propias o de conjuntos públicos BraTS sin depender de clústeres con GPU NVIDIA, gracias a su ejecución en Apple Silicon.
+- Evaluación de pipelines de preprocesado en laboratorio: al cargar cuatro volúmenes NIfTI desde un notebook o script de Python (`run(image_paths={...})`) se puede comprobar rápidamente si la rejilla de vóxeles y las secuencias son correctas antes de enviar datos a un flujo de experimentación mayor.
+- Integración en herramientas de anotación con MCP: el servidor MCP de MedMLX permite exponer la segmentación a un agente o asistente local que, con permisos del investigador, lance segmentaciones desde una interfaz conversacional.
+- Reproducción de experimentos publicados: al ser el checkpoint original de nnU-Net BraTS, sirve como línea base fiable para comparativas frente a otros métodos en trabajos de investigación que citen nnU-Net.
+- Prototipado de aplicaciones médicas de escritorio: con un Mac Apple Silicon y la CLI `medmlx`, se puede montar una demo local que reciba un estudio de RM y devuelva la máscara para revisión manual por parte del investigador.
+- Generación de máscaras para análisis volumétrico en estudios retrospectivos: la salida de segmentación permite medir volúmenes de tumor y edema en cohortes de investigación, siempre bajo revisión cualificada y con la advertencia de que no está validado clínicamente.
+- Educación y formación en imagen médica: la model card y la ejecución local facilitan demostrar cómo funciona nnU-Net sobre RM cerebral en sesiones docentes sin infraestructura de nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (Dice, sensibilidad, etc.) del checkpoint BraTS ni comparaciones con otros métodos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple Silicon con soporte Metal (Python 3.13).
-- Peso del repositorio: 0,6 GB; la memoria de trabajo efectiva para inferencia 3D sobre cuatro volúmenes NIfTI depende del tamaño de los volúmenes y del esquema de parches de nnU-Net, y no se detalla en la información disponible.
-- GPU recomendadas: no disponible en la información proporcionada; la intención de MedMLX es ejecución en Apple Silicon. No está admitida (por la vía MLX aquí distribuida) la ejecución sobre CUDA.
-- Compatibilidad con GPU de consumo: sí, sobre Apple Silicon; no se indica soporte ni rutas de ejecución para RTX 4090, A100 ni H100 en la información disponible.
-- Opciones de despliegue: paquete `nnunet-mlx>=0.13.0`, CLI `medmlx` con extra `segment,mcp`, servidor MCP de MedMLX y `huggingface-hub` para descarga manual de pesos. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- Apple Silicon obligatorio en la práctica: la librería MLX y la model card declaran Apple Silicon, Metal y Python 3.13, por lo que no hay soporte documentado para GPU NVIDIA ni CPU x86 en este repositorio.
+- Tamaño de pesos: 0,6 GB de repositorio, por lo que encaja con holgura en la memoria unificada de cualquier Mac con chip M-series.
+- VRAM/memoria unificada estimada para inferencia: no disponible (depende del tamaño del volumen NIfTI y del esquema de parches de nnU-Net); conviene reservar al menos varios GB adicionales al tamaño de los pesos para el volumen y las activaciones.
+- Cabe en GPU de consumo: sí, en el sentido de que se ejecuta en GPU integradas de Apple Silicon (M1 en adelante, presumiblemente); no está documentado para RTX 4090 ni similares.
+- Opciones de despliegue documentadas: paquete `nnunet-mlx>=0.13.1` en un entorno virtual con Python 3.13 (`uv`), CLI de MedMLX (`uv tool install "medmlx[segment,mcp]"`) y servidor MCP; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de segmentación.
+- Descarga de pesos: `hf download MedMLX/nnunet-brats-mlx --revision c361d42c15d4623a59b0c1090ece1c5c462fe243 --local-dir models`, o descarga automática en el primer uso.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Plataforma | Pesos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nnunet-brats-mlx (este) | nnU-Net BraTS 2021 (segmentación MRI) | Apple Silicon vía MLX | Sí, en este repo | CC-BY-4.0 | Hugging Face MedMLX |
-| nnU-Net original (MIC-DKFZ/nnUNet) | nnU-Net genérico | PyTorch (CUDA/CPU) | Repositorio oficial | Segun repo original (no detallada aqui) | GitHub MIC-DKFZ |
-| Checkpoint BraTS original | nnU-Net BraTS | PyTorch | Zenodo 11582627 | Segun Zenodo (no detallada aqui) | Zenodo 11582627 |
-| Otros segmentadores BraTS (p. ej. mri_segmenters en MONAI) | Redes varias (U-Net, V-Net, etc.) | PyTorch | Repositorios varios | Diversas | no disponible en la informacion proporcionada |
-
-Nota: los datos de rendimiento comparativo entre estos modelos no estan disponibles en la informacion proporcionada.
+| Modelo | Tipo | Entrada | Licencia | Runtime / plataforma | Disponibilidad | Comentario |
+|---|---|---|---|---|---|---|
+| MedMLX/nnunet-brats-mlx | Segmentación 3D (nnU-Net BraTS) | T1, T1ce, T2, FLAIR (NIfTI) | CC-BY-4.0 | MLX sobre Apple Silicon | Hugging Face (0,6 GB) | Reempaquetado del checkpoint BraTS de nnU-Net para MLX |
+| nnU-Net BraTS original (MIC-DKFZ / Zenodo 11582627) | Segmentación 3D (nnU-Net BraTS) | T1, T1ce, T2, FLAIR | Según el repositorio original (no detallada aquí) | PyTorch / GPU NVIDIA | Zenodo y GitHub | Fuente original de los pesos; misma calidad que este paquete |
+| nnU-Net framework (MIC-DKFZ/nnUNet) | Framework de segmentación auto-configurable | Volúmenes NIfTI multicanales | Según el repositorio original | PyTorch | GitHub | Permite entrenar con otros datasets, no solo BraTS |
+| Otros modelos de segmentación de tumores cerebrales (p. ej. variantes de U-Net o transformers) | Segmentación 3D | RM multimodal | Variable | Variable | Variable | No disponible en la información proporcionada; sin datos concretos para comparar |
 
 ## Limitaciones y advertencias
 
-- No validado para uso clínico: la model card indica explícitamente "For research and education. Not validated for clinical use."
-- Riesgo de mala segmentación: al ser un modelo de segmentación no autorregresivo no "alucina" texto, pero puede producir máscaras incorrectas en casos fuera de la distribución de entrenamiento (secuencias ponderadas distintas, artefactos, tumores atípicos).
-- Requisitos de entrada: las cuatro secuencias MRI (T1, T1ce, T2 y FLAIR) deben estar en la misma rejilla de voxeles; las claves del diccionario nombran cada canal.
-- Plataforma: la vía de inferencia publicada asume Apple Silicon, Metal y Python 3.13; en otros entornos puede no ser directamente ejecutable.
-- Licencia: CC-BY-4.0 exige atribución; cumplir los avisos del fichero NOTICE y citar los autores originales del checkpoint y de nnU-Net.
-- Sesgos conocidos: no disponibles en la información proporcionada; se desconoce la distribución demográfica y de protocolos de adquisición del dataset BraTS utilizado.
-- Idiomas: solo inglés en la documentación y etiquetas; el modelo no es lingüístico.
-- Idiomas o contexto: no aplica más allá de la ausencia de capacidades textuales.
-- En producción: cualquier uso que asuma fiabilidad diagnóstica o clasificación precisa del grado tumoral requiere validación propia y supervisión experta.
+- No validado para uso clínico: la propia model card indica "For research and education. Not validated for clinical use." No debe usarse para diagnóstico ni decisiones terapéuticas.
+- Riesgo de error de segmentación y de alucinación visual: como toda red convolucional, puede producir máscaras plausibles pero incorrectas en casos atípicos, artefactos de imagen o distribuciones distintas a BraTS; requiere revisión humana cualificada.
+- Entrada estricta: exige las cuatro secuencias T1, T1ce, T2 y FLAIR alineadas en la misma rejilla de vóxeles; faltar una, reordenar canales o usar rejillas distintas provoca fallos o resultados inválidos.
+- Plataforma restringida: solo Apple Silicon con MLX y Python 3.13; no hay soporte documentado en NVIDIA, x86 o ARM Linux.
+- Licencia: CC-BY-4.0 obliga a atribuir autoría (Isensee et al. y los autores del checkpoint BraTS) y conservar el aviso; es compatible con uso comercial en términos de licencia, pero la advertencia clínica impide utilizar los resultados en entornos asistenciales sin validación adicional.
+- Repositorio de terceros: MedMLX no entrena el modelo, solo repaqueta pesos ajenos; los problemas o mejoras deben reportarse contra el proyecto original o MedMLX, y la corresponsabilidad sobre el comportamiento del modelo recae en el checkpoint original.
+- Idioma limitado al inglés en la documentación y metadatos; el modelo en sí no procesa texto, así que no hay capacidades multilingües que evaluar.
+- Sin cuantizaciones oficiales documentadas: el uso de tamaños reducidos o menor precisión no está avalado por la model card.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/MedMLX/nnunet-brats-mlx
+- Repositorio del modelo: https://huggingface.co/MedMLX/nnunet-brats-mlx
 - Ficheros del repositorio: https://huggingface.co/MedMLX/nnunet-brats-mlx/tree/main
-- Licencia (CC-BY-4.0): https://huggingface.co/MedMLX/nnunet-brats-mlx/blob/main/LICENSE
-- Avisos: https://huggingface.co/MedMLX/nnunet-brats-mlx/blob/main/NOTICE
+- Licencia: https://huggingface.co/MedMLX/nnunet-brats-mlx/blob/main/LICENSE
+- Notices: https://huggingface.co/MedMLX/nnunet-brats-mlx/blob/main/NOTICE
+- Revisión de pesos fijada: https://huggingface.co/MedMLX/nnunet-brats-mlx/tree/c361d42c15d4623a59b0c1090ece1c5c462fe243
 - Página del modelo en MedMLX: https://medmlx.org/models/nnunet-mlx/
-- Guía de inicio de MedMLX: https://medmlx.org/get-started/
-- GitHub de nnunet-mlx (MedMLX): https://github.com/MedMLX/nnunet-mlx
-- Documentación de ejecución de MedMLX: https://github.com/MedMLX/nnunet-mlx/blob/main/README.md#run
-- Repositorio original de nnU-Net (MIC-DKFZ): https://github.com/MIC-DKFZ/nnUNet
-- Artículo original de nnU-Net (arXiv): https://arxiv.org/abs/1809.10486
-- Artículo original de nnU-Net (Nature Methods, 2021): https://doi.org/10.1038/s41592-020-01008-z
+- Primeros pasos con MedMLX: https://medmlx.org/get-started/
+- Repositorio GitHub de nnunet-mlx: https://github.com/MedMLX/nnunet-mlx
+- Documentación de ejecución: https://github.com/MedMLX/nnunet-mlx/blob/main/README.md#run
+- Repositorio GitHub de MedMLX (CLI y MCP): https://github.com/MedMLX/medmlx
+- Artículo MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Artículo nnU-Net (arXiv): https://arxiv.org/abs/1809.10486
+- Artículo nnU-Net (Nature Methods, 2021): https://doi.org/10.1038/s41592-020-01008-z
+- Repositorio original nnU-Net: https://github.com/MIC-DKFZ/nnUNet
 - Pesos originales en Zenodo: https://zenodo.org/records/11582627
-- Artículo de MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
-- Preprint de MedMLX: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1

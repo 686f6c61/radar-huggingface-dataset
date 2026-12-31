@@ -5,7 +5,7 @@
   "author": "alphawolfdev",
   "url": "https://huggingface.co/alphawolfdev/Sundance-E2B-it-qat-DPO-GGUF",
   "created_at": "2026-12-25T12:38:55.000Z",
-  "updated_at": "2026-12-25T14:32:20.000Z",
+  "updated_at": "2026-12-31T03:28:07.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -26,6 +26,7 @@
     "es",
     "base_model:alphawolfdev/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-GGUF",
     "base_model:quantized:alphawolfdev/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-GGUF",
+    "model-index",
     "endpoints_compatible",
     "region:us",
     "conversational",
@@ -36,8 +37,8 @@
   "trending_score": 0,
   "parameters": 4628569635,
   "parameters_human": "4.63B",
-  "storage_bytes": 9405526491,
-  "storage_human": "9.4 GB",
+  "storage_bytes": 17022347419,
+  "storage_human": "17.0 GB",
   "context_length": 131072,
   "base_model": "alphawolfdev/Huihui-gemma-4-E2B-it-qat-q4_0-unquantized-abliterated-GGUF",
   "formats": [
@@ -51,6 +52,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy",
+      "value": 73.57
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt_level_strict_acc_stderr,none",
+      "value": 1.9
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Strict Accuracy",
+      "value": 80.94
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Loose Accuracy",
+      "value": 77.45
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt_level_loose_acc_stderr,none",
+      "value": 1.8
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "Instruction-Level Loose Accuracy",
+      "value": 84.17
+    }
+  ],
   "sources": []
 }

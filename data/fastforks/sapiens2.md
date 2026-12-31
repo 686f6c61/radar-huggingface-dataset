@@ -2,126 +2,112 @@
 
 ## Resumen
 
-Sapiens2 es un modelo de segmentación semántica de partes del cuerpo humano desarrollado por Meta (publicado en 2026). Se trata de un Vision Transformer (ViT) que incorpora RoPE, atención de consultas agrupadas (grouped-query attention) y SwiGLU, preentrenado sobre 1.000 millones de imágenes humanas y afinado con una cabeza de deconvolución para clasificar 29 clases de partes del cuerpo (cara, pelo, gafas, extremidades izquierda y derecha, ropa, labios, dientes, lengua, entre otras). Trabaja con entradas de 1024 x 768 píxeles y produce logits a resolución completa de la imagen de entrada.
+Sapiens2 es un modelo de segmentación semántica de partes del cuerpo humano desarrollado por Meta. Emplea una arquitectura ViT (Vision Transformer) con RoPE, atención por grupos de consultas (grouped-query attention) y activaciones SwiGLU, preentrenada sobre 1.000 millones de imágenes humanas (conjunto interno Humans-1B de Meta, no publicado) y afinada con una cabeza de deconvolución sobre 29 clases (rostro, pelo, gafas, extremidades izquierda y derecha, ropa, labios, dientes, lengua, etc.).
 
-El repositorio `fastforks/sapiens2` no es un modelo con pesos propios, sino una model card que actúa como envoltorio del proyecto fastforks: descarga los pesos originales de Meta desde sus repositorios de autor y los verifica mediante SHA-256. Ofrece dos variantes, `sapiens2-seg-0.4b` y `sapiens2-seg-1b`, con distintos compromisos de velocidad y memoria. La librería `fastforks` proporciona dos backends de ejecución, `portable` y `kernels`, con kernels CUDA optimizados.
+El modelo se distribuye en dos variantes, de 0,4 y 1 mil millones de parámetros, con entrada de 1024 x 768 píxeles y salida de logits a resolución completa de entrada. Este repositorio concreto (fastforks/sapiens2) no aloja los pesos: es una tarjeta de modelo que facilita la descarga de los pesos originales de Meta desde enlaces externos con verificación de hash SHA-256, y ofrece dos backends (`portable` y `kernels`) para inferencia en PyTorch y CUDA.
 
-La relevancia actual del modelo reside en su especialización: la segmentación de partes del cuerpo a nivel de píxel con 29 clases y resolución completa es una tarea poco cubierta por los modelos de segmentación genéricos, y resulta útil en aplicaciones de análisis de imagen, edición, realidad aumentada o investigación en visión por computador. La licencia es personalizada de Meta, con restricciones de uso notables.
+Su relevancia radica en el rendimiento de los kernels propios, que según la tarjeta aceleran la inferencia entre 1,9 y 2,0 veces respecto al backend portable, con consumos de memoria que permiten ejecutar el modelo de 1.000 millones de parámetros en una GPU de consumo de 16 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con RoPE, grouped-query attention y SwiGLU; cabeza de deconvolución para segmentación |
-| Parametros totales | 0,4 B (`sapiens2-seg-0.4b`) y 1 B (`sapiens2-seg-1b`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de imagen de cualquier H x W >= 1, resized o padded internamente; probado hasta 3000x4000) |
-| Tipos de cuantizacion | No disponible (los benchmarks usan fp16 y fp32; no se documentan cuantizaciones de pesos) |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Other (Sapiens2 License, personalizada de Meta; uso comercial permitido con restricciones) |
-| Formato de pesos | safetensors (`sapiens2_0.4b_seg.safetensors`, `sapiens2_1b_seg.safetensors`) |
+| Arquitectura | ViT con RoPE, grouped-query attention y SwiGLU; cabeza de deconvolución para segmentación |
+| Parámetros totales | 0,4 B (`sapiens2-seg-0.4b`) y 1 B (`sapiens2-seg-1b`) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión por imagen); entrada RGB de cualquier H x W >= 1, redimensionada o rellenada internamente; probado hasta 3000x4000 |
+| Tipos de cuantización | no disponible (la tarjeta menciona ejecución en fp16 y fp32; no enumera cuantizaciones GGUF/INT8) |
+| Idiomas soportados | no disponible |
+| Licencia | other (Sapiens2 License); uso comercial permitido con restricciones |
+| Formato de pesos | safetensors (pesos alojados en los repositorios de Meta, no en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura ViT con innovaciones propias de los transformers modernos: codificación posicional rotatoria (RoPE), atención de consultas agrupadas (grouped-query attention) para reducir el coste de atención, y activación SwiGLU en las capas feed-forward. Sobre el tronco ViT se añade una cabeza de deconvolución que produce logits de segmentación a la resolución completa de la imagen de entrada, con 29 clases de partes del cuerpo. La entrada de referencia es 1024 x 768, aunque el modelo admite cualquier tamaño H x W >= 1, redimensionando o rellenando internamente.
+Sapiens2 se basa en un Vision Transformer con embeddings posicionales rotatorios (RoPE), atención grouped-query y capas feed-forward con SwiGLU. Para la tarea de segmentación se añade una cabeza de deconvolución que produce logits por píxel a la resolución de la imagen de entrada, con salida por defecto de 29 clases correspondientes a partes anatómicas y elementos asociados (rostro, pelo, gafas, extremidades izquierda y derecha, ropa, labios, dientes, lengua).
 
-El preentrenamiento se realizó sobre Humans-1B, un dataset interno de Meta con 1.000 millones de imágenes humanas que no se ha publicado. El afinamiento para segmentación utilizó anotaciones de partes del cuerpo de Shutterstock y Goliath, también de Meta y no liberadas. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO (técnicas no aplicables a un modelo de segmentación). La innovación técnica destacable es la combinación de RoPE y grouped-query attention en un ViT de segmentación de alta resolución, junto con los kernels CUDA del backend `kernels` de fastforks, que aceleran la inferencia respecto al código original.
+El preentrenamiento se realizó sobre Humans-1B, un conjunto interno de Meta con 1.000 millones de imágenes humanas que no se ha publicado. El afinamiento para segmentación se hizo sobre anotaciones de partes corporales de Shutterstock y Goliath, también propiedad de Meta y no distribuidas. La entrada de referencia es de 1024 x 768 píxeles. La tarjeta no detalla si se empleó RLHF, DPO ni otros métodos de alineación.
+
+El repositorio de fastforks no contiene los pesos originales: descarga los ficheros safetensors desde los repositorios de Meta y los valida contra hashes SHA-256. Ofrece dos backends, `portable` (PyTorch) y `kernels` (CUDA), este último con kernels propios en un repositorio aparte. Los datos de memoria y latencia indican que el backend `kernels` consume ligeramente menos memoria y reduce la latencia aproximadamente a la mitad.
 
 ## Capacidades
 
-- Segmentación semántica de partes del cuerpo humano con 29 clases: cara, pelo, gafas, extremidades izquierda y derecha, ropa, labios, dientes, lengua, entre otras.
-- Salida de logits por píxel a resolución completa de la imagen de entrada (o etiquetas de clase por píxel con `logits=True`).
-- Procesamiento de una imagen RGB por inferencia.
-- Entrada de tamaño flexible: cualquier H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000 píxeles.
-- Dos backends de ejecución: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
-- Compatibilidad con `torch.compile` y exportación a ONNX y TensorRT (fp16).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
-- No dispone de modo de razonamiento (thinking mode), visión generativa, audio ni generación de texto.
+- Segmentación semántica por píxel de partes del cuerpo humano: 29 clases (rostro, pelo, gafas, extremidades izquierda y derecha, ropa, labios, dientes, lengua, entre otras).
+- Entrada de una imagen RGB única; salida de logits de segmentación a resolución completa (o etiquetas por píxel con `logits=True`).
+- Resolución de entrada flexible (cualquier H x W >= 1, con redimensionado o relleno interno); probado hasta 3000x4000 en fp16.
+- Soporte de dos backends de inferencia: `portable` y `kernels` (CUDA).
+- No dispone de generación de texto, razonamiento, código, tool calling ni capacidades de agente: es un modelo puramente visual de segmentación.
+- No se documentan capacidades multilingües (la tarea no implica procesamiento de lenguaje).
 
 ## Casos de uso
 
-- Análisis de imagen de moda y comercio electrónico: el modelo segmenta ropa, pelo, cara y extremidades en fotografías de productos o modelos, lo que permite recortes precisos, pruebas virtuales de prendas o etiquetado automático de catálogo; su resolución completa de salida (hasta 3000x4000 probados) conserva el detalle en imágenes de alta calidad.
-- Edición fotográfica asistida: la segmentación por partes del cuerpo (labios, dientes, lengua, pelo, gafas) permite aplicar retoques localizados, como blanqueamiento dental o cambio de color de pelo, sin intervención manual; el modelo devuelve logits por píxel que se pueden umbralizar por clase.
-- Realidad aumentada y filtros: la identificación de partes del cuerpo en tiempo real (con el backend `kernels`, que procesa 2048x1536 en 102 ms para la variante 0.4b) facilita el anclaje de elementos virtuales sobre cara, gafas o extremidades.
-- Investigación en visión por computador: el modelo sirve como base o punto de comparación para estudios de segmentación de partes del cuerpo, con pesos verificados por SHA-256 y reproducibilidad garantizada por fastforks.
-- Anonimización selectiva en vídeo o imagen: la segmentación de cara y pelo permite aplicar desenfoque o pixelado solo sobre regiones identificadas, útil en pipelines de privacidad; debe tenerse en cuenta la restricción de licencia sobre identificación biométrica.
-- Generación de máscaras para pipelines de posproducción: la salida a resolución completa (logits por píxel) se integra en herramientas de composición (After Effects, Nuke) para rotoscopia automatizada de personas.
-- Control de calidad en captura de imagen: la detección de partes del cuerpo permite verificar encuadres, oclusiones o presencia de personas en flujos de fotografía automatizada.
+- Segmentación de partes del cuerpo en imágenes de moda: el modelo puede etiquetar ropa, pelo y extremidades en fotografías de producto, facilitando búsqueda visual por prenda o filtros automáticos. Es adecuado porque ofrece 29 clases orientadas a cuerpo humano y funciona a resoluciones altas.
+- Edición fotográfica automática: permitir la selección y retoque independiente de regiones como rostro, pelo o ropa mediante máscaras generadas por el modelo. Su entrada de hasta 3000x4000 permite trabajar con imágenes de alta resolución.
+- Análisis de datos de vídeo o imagen en investigación: extracción de métricas de composición corporal o proporciones en conjuntos de imágenes, aprovechando la detección por píxel de extremidades y regiones.
+- Anonimización de rostros en pipelines de privacidad: usar la máscara de la clase «rostro» para aplicar desenfoque antes de almacenar o publicar imágenes.
+- Prototipado rápido de aplicaciones de visión: el repositorio fastforks descarga y verifica los pesos automáticamente, y los dos backends permiten ejecutar en una GPU de consumo, lo que reduce la fricción inicial para desarrolladores.
+- Generación de datasets de reetiquetado (pseudoetiquetas): aplicar el modelo a imágenes sin anotar para producir máscaras de entrenamiento de modelos downstream. Los kernels propios reducen el tiempo por imagen a 61,7 ms (0,4 B) o 173 ms (1 B) a 2048x1536 en una RTX 5060 Ti.
+- Estimación de atributos para sistemas de recomendación: clasificar piezas de ropa y accesorios detectados sobre fotografías de usuario en entornos de comercio electrónico.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de velocidad y memoria, no de precisión (métricas como mIoU no se incluyen en la información proporcionada). Se presentan a continuación los resultados de latencia y memoria en una RTX 5060 Ti de 16 GB (sm_120).
+No se han publicado resultados de precisión detallados en la información disponible (la sección de accuracy aparece truncada). Los datos publicados son de latencia y memoria en una RTX 5060 Ti 16 GB (sm_120):
 
-Segmentación sobre imagen de COCO val2017 (000000003156.jpg, una persona) redimensionada a 2048x1536:
-
-| Modelo | Tiempo original fp32 (ms) | Tiempo original (ms) | Tiempo portable (ms) | Memoria pico original (MiB, alloc/reserved) | Memoria pico portable (MiB, alloc/reserved) |
+| Variante | Entrada | Backend | Tiempo (ms) | Memoria pico asignada (MiB) | Memoria reservada (MiB) |
 |---|---|---|---|---|---|
-| `sapiens2-seg-0.4b` | 479 | 137 | 122 | 2670 / 3206 | 1082 / 1264 |
-| `sapiens2-seg-1b` | 1520 | 396 | 333 | 8766 / 9664 | 3111 / 3412 |
+| sapiens2-seg-0.4b | 1024x768 | portable | 120 | 1045 | 1140 |
+| sapiens2-seg-0.4b | 1024x768 | compile | 95,0 | 1044 | 1142 |
+| sapiens2-seg-0.4b | 1024x768 | kernels | 59,0 | 989 | 1160 |
+| sapiens2-seg-0.4b | 2048x1536 | portable | 123 | 1072 | 1180 |
+| sapiens2-seg-0.4b | 2048x1536 | kernels | 61,7 | 1016 | 1200 |
+| sapiens2-seg-1b | 1024x768 | portable | 334 | 3075 | 3166 |
+| sapiens2-seg-1b | 1024x768 | kernels | 169 | 3020 | 3168 |
+| sapiens2-seg-1b | 2048x1536 | portable | 337 | 3102 | 3206 |
+| sapiens2-seg-1b | 2048x1536 | kernels | 173 | 3047 | 3228 |
 
-Segmentación sintética a 2048x1536 con backend `kernels`:
-
-| Modelo | Tiempo (ms) | Memoria pico (MiB, alloc/reserved) |
-|---|---|---|
-| `sapiens2-seg-0.4b` | 102 | 1045 / 1200 |
-| `sapiens2-seg-1b` | 287 | 3075 / 3206 |
-
-Comparativa de `torch.compile` y TensorRT a 1024x768:
-
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Memoria pico portable (MiB) | Memoria pico TensorRT (MiB) |
-|---|---|---|---|---|---|---|
-| `sapiens2-seg-0.4b` | 119 | 95,0 | 291 | 98,2 | 1055 / 1264 | 1928 / 1958 |
-| `sapiens2-seg-1b` | 331 | 282 | 403 | 284 | 3084 / 3412 | 5974 / 6020 |
-
-Tiempos de carga y primera llamada:
-
-| Modelo | Carga original (s) | Carga portable (s) | Primera llamada original (s) | Primera llamada portable (s) |
-|---|---|---|---|---|
-| `sapiens2-seg-0.4b` | 4,17 (2048x1536) | 0,48 (2048x1536) | 0,27 (2048x1536) | 0,25 (2048x1536) |
-| `sapiens2-seg-1b` | 4,78 (2048x1536) | 1,19 (2048x1536) | 0,54 (2048x1536) | 0,46 (2048x1536) |
-
-No se han publicado resultados de benchmarks de precisión (mIoU, accuracy por clase) en la información disponible.
+Mejoras de latencia del backend `kernels` frente a `portable`: 2,0x en el modelo de 0,4 B y 1,9x en el de 1 B (entrada 2048x1536). La ruta TensorRT empeora la latencia en esta plataforma (291-405 ms) y exige costo de preparación de 47-130 s. En la prueba de entrada máxima 3000x4000, el pico asignado fue de 1,4 GiB (0,4 B) y 3,4 GiB (1 B).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: `sapiens2-seg-0.4b` requiere unos 1,0-1,1 GiB de memoria pico con backend `kernels` a 2048x1536, y unos 1,05 GiB con portable a 1024x768; `sapiens2-seg-1b` requiere unos 3,0-3,1 GiB con `kernels` a 2048x1536 y unos 3,08 GiB con portable a 1024x768.
-- Entradas grandes: a 3000x4000, `sapiens2-seg-0.4b` alcanza 1,4 GiB pico asignados (1,5 reservados) y `sapiens2-seg-1b` 3,4 GiB pico (3,6 reservados), en fp16 con backend portable.
-- GPU recomendadas: los benchmarks se realizaron en una RTX 5060 Ti de 16 GB (sm_120). Cualquier GPU consumer con al menos 4-6 GB de VRAM puede ejecutar la variante 0.4b; la variante 1b necesita al menos 8 GB para entradas grandes.
-- Cabe en GPU consumer: sí, ambas variantes, en tarjetas como RTX 3060, RTX 4060, RTX 5060 Ti o superiores.
-- Opciones de despliegue: librería `fastforks` (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, exportación a ONNX y TensorRT (fp16). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: a 2048x1536, la variante 0.4b tarda 102 ms con `kernels` y la 1b 287 ms; a 1024x768, 98,2 ms y 284 ms respectivamente. La compilación con `torch.compile` tarda 37,8 s (0.4b) y 50,5 s (1b); la construcción de ONNX + engine de TensorRT, 47,4 s y 122 s respectivamente.
+- VRAM estimada en inferencia (fp16): aproximadamente 1,0-1,2 GiB para el modelo de 0,4 B y 3,0-3,3 GiB para el de 1 B a resoluciones de hasta 2048x1536; 1,4 GiB y 3,4 GiB respectivamente a 3000x4000.
+- GPU de referencia de las pruebas: RTX 5060 Ti 16 GB (sm_120). Cabe holgadamente en GPUs de consumo de 8 GB o más, incluido el modelo de 1 B.
+- GPU de centro de datos (A100, H100) no han sido probadas explícitamente en la documentación disponible.
+- Opciones de despliegue: librería `fastforks` con backends `portable` (PyTorch) y `kernels` (CUDA); soporte de `torch.compile`; exportación a ONNX y motor TensorRT (con la advertencia de que TensorRT resultó más lento en esta plataforma).
+- Latencia: 59-123 ms por imagen a 2048x1536 con el modelo de 0,4 B según backend; 169-337 ms con el de 1 B.
+- Tiempo de carga: 0,34-0,45 s para 0,4 B; 7,46-54,50 s para 1 B en los backends portable y kernels.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos de segmentación de partes del cuerpo en la información proporcionada para establecer una comparativa rigurosa. Se ofrece una comparación interna entre las dos variantes del propio modelo:
+No se han proporcionado datos de benchmarks de precisión para comparar con alternativas como SAM (Segment Anything) o DensePose. La única comparación documentada es entre las dos propias variantes:
 
-| Modelo | Parametros | Entrada de referencia | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `sapiens2-seg-0.4b` | 0,4 B | 1024 x 768 (probado hasta 3000x4000) | No aplica (visión) | Sapiens2 License (Meta) | Pesos en `facebook/sapiens2-seg-0.4b` |
-| `sapiens2-seg-1b` | 1 B | 1024 x 768 (probado hasta 3000x4000) | No aplica (visión) | Sapiens2 License (Meta) | Pesos en `facebook/sapiens2-seg-1b` |
+| Aspecto | sapiens2-seg-0.4b | sapiens2-seg-1b |
+|---|---|---|
+| Parámetros | 0,4 B | 1 B |
+| Latencia (2048x1536, kernels) | 61,7 ms | 173 ms |
+| Memoria pico (2048x1536, kernels) | 1016 MiB | 3047 MiB |
+| Precisión | no disponible | no disponible |
+| Licencia | other (Sapiens2 License) | other (Sapiens2 License) |
 
-La variante 0.4b es aproximadamente 2,8 veces más rápida y usa aproximadamente un tercio de la memoria de la 1b en los benchmarks disponibles, a costa de una capacidad de representación presumiblemente menor (no se aportan métricas de precisión para cuantificar la diferencia). Para alternativas de otros autores (por ejemplo, modelos de segmentación genérica como SAM), no hay datos en la información proporcionada.
+Para modelos comparables de segmentación general (SAM, SAM 2, Mask2Former), la información disponible no incluye cifras de precisión ni comparación directa; debe tratarse como no disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia: Sapiens2 License personalizada de Meta. Permite uso comercial pero con restricciones explícitas: prohibido el uso para vigilancia, identificación biométrica, deepfakes, inferencia de atributos sensibles y uso militar. La redistribución debe incluir la licencia. El repositorio fastforks marca el uso comercial como "unclear (treat as no)" para los pesos, por lo que conviene verificar la licencia antes de cualquier despliegue comercial.
-- Los datos de preentrenamiento (Humans-1B) y de afinamiento (Shutterstock, Goliath) son internos de Meta y no se han liberado, lo que impide auditar sesgos de composición del dataset.
-- Riesgo de sesgo: al entrenarse sobre imágenes humanas de origen no público, puede presentar sesgos demográficos, de vestimenta o de contexto no documentados.
-- Riesgo de error en la segmentación: la precisión por clase no se ha publicado; en imágenes con oclusiones, ropa poco habitual o personas parcialmente visibles, la segmentación de partes del cuerpo puede fallar.
-- Restricciones de uso: la prohibición de identificación biométrica limita aplicaciones de reconocimiento de personas, aunque la segmentación de partes del cuerpo no sea identificación per se; debe evaluarse caso por caso.
-- Modelo puramente de visión: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- El repositorio `fastforks/sapiens2` no aloja pesos: depende de la descarga desde los repositorios de Meta y de la verificación SHA-256; si los enlaces cambian, el flujo de descarga puede romperse.
-- El backend `kernels` requiere compilación y tiene un tiempo de carga mayor (38,20 s para la variante 1b en la primera llamada), lo que puede penalizar despliegues con arranques frecuentes.
-- TensorRT no aporta ventajas de latencia frente a `portable` o `kernels` en los benchmarks disponibles (291 ms frente a 119 ms y 98,2 ms para la 0.4b), y además incrementa el consumo de memoria.
+- Licencia: Sapiens2 License (personalizada de Meta). El uso comercial está permitido, pero con restricciones: prohibido para vigilancia, identificación biométrica, deepfakes, inferencia de atributos sensibles y uso militar. La redistribución debe incluir la licencia. La tarjeta de fastforks marca el uso comercial como «unclear (treat as no)», por lo que conviene revisar la licencia original antes de producción.
+- Los conjuntos de entrenamiento (Humans-1B, Shutterstock, Goliath) no se han publicado, lo que impide auditar la composición de los datos y los sesgos asociados.
+- La sección de precisión en datasets públicos aparece incompleta en la información disponible; no hay métricas verificadas de exactitud.
+- No se documentan sesgos específicos, pero el preentrenamiento sobre 1.000 millones de imágenes humanas de origen no publicado obliga a evaluar sesgos de representación en los casos de uso propios.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto; sin embargo, en segmentación pueden aparecer máscaras falsas en regiones ocultas o anómalas.
+- La documentación no indica compatibilidad con cuantizaciones de bajo bit ni con otros formatos de pesos distintos de safetensors.
+- La versión de este repositorio es «experimental» y sin pesos propios: depende de la disponibilidad y estabilidad de los enlaces de Meta.
+- La latencia TensorRT resultó superior a la de los kernels propios en las pruebas, por lo que no es la ruta recomendada en esa plataforma.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/sapiens2
-- Pesos originales 0.4b: https://huggingface.co/facebook/sapiens2-seg-0.4b
-- Pesos originales 1b: https://huggingface.co/facebook/sapiens2-seg-1b
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernels
+- Repositorio Hugging Face de este proyecto: https://huggingface.co/fastforks/sapiens2
+- Pesos originales (Meta, 0,4 B): https://huggingface.co/facebook/sapiens2-seg-0.4b
+- Pesos originales (Meta, 1 B): https://huggingface.co/facebook/sapiens2-seg-1b
 - Código original de Meta: https://github.com/facebookresearch/sapiens2 (commit `7e5bae88456a`)
 - Licencia Sapiens2: https://github.com/facebookresearch/sapiens2/blob/main/LICENSE.md
+- Librería fastforks: https://github.com/kleinicke/fastforks
+- Kernels CUDA: https://huggingface.co/fastforks/kernel-libs
 - Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Fichero de especificación de la variante: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/segmentation/models/sapiens2/card.toml
+- Fichero de definición de modelo: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/segmentation/models/sapiens2/card.toml

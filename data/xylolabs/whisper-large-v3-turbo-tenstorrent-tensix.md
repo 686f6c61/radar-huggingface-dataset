@@ -1,98 +1,85 @@
 # Xylolabs/whisper-large-v3-turbo-Tenstorrent-Tensix
 
 ## Resumen
+Xylolabs/whisper-large-v3-turbo-Tenstorrent-Tensix es una exportación cuantizada de openai/whisper-large-v3-turbo optimizada para los aceleradores Tensix de Tenstorrent, publicada por Xylolabs el 6 de diciembre de 2026. El modelo resuelve la transcripción automática de voz (ASR) sobre hardware NPU de Tenstorrent en lugar de GPU convencional, empaquetando los pesos en formatos bloque-flotante `bfloat4_b` y `bfloat8_b` compatibles con la pila TT-NN / tt-metal.
 
-`Xylolabs/whisper-large-v3-turbo-Tenstorrent-Tensix` es un export cuantizado de `openai/whisper-large-v3-turbo` preparado especificamente para los NPU Tensix de Tenstorrent (arquitectura Blackhole y Wormhole). Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y su proposito es permitir la ejecucion de reconocimiento automatico del habla (ASR) directamente sobre aceleradores Tenstorrent usando el runtime `tensix-runner` en lugar de GPU o CPU convencionales.
+Se distribuyen dos variantes: `bfp4-packed` (691,20 MiB), con el FFN del encoder en BFP4 y el resto de capas en BFP8 o bf16, y `bfp8-packed` (891,20 MiB), con todas las capas de atención y FFN en BFP8. Sobre un chip Blackhole p300c, la variante BFP4 alcanza un RTF de 0,0142 en ventana caliente de 30 s (70,6x tiempo real) y un WER del 1,38 % en LibriSpeech test-clean, con un consumo de 60,4 W.
 
-El modelo conserva la arquitectura encoder-decoder transformer de Whisper large-v3-turbo, con aproximadamente 809 millones de parametros, pero almacena las matrices cuantizadas como tiles nativos TT-NN en formatos de bloque de coma flotante (`bfloat4_b` y `bfloat8_b`). El repositorio ocupa 1,4 GB e incluye dos variantes empaquetadas: `bfp4-packed/` (691,20 MiB) y `bfp8-packed/` (891,20 MiB).
-
-Su relevancia actual es doble: por un lado, demuestra que la cuantizacion a 4 y 8 bits en formato BFP de Tenstorrent puede mantener una calidad de transcripcion equivalente a la del modelo base (1,38 % de WER en LibriSpeech test-clean en ambas variantes); por otro, ofrece tasas de procesamiento en tiempo real de hasta 70,6x sobre un unico chip Blackhole p300c con un consumo de 60,4 W.
+Es relevante para desarrolladores que evalúan alternativas de inferencia en NPUs de Tenstorrent y necesitan ASR de calidad con un footprint inferior a 1 GiB de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
-| Parametros totales | No disponible en la informacion proporcionada (el modelo base Whisper large-v3-turbo tiene ~809 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 30 s por segmento en Whisper) |
-| Tipos de cuantizacion | `bfloat4_b` y `bfloat8_b` (block floating point, empaquetado en tiles Tensix); LM head y normas en `bf16` |
-| Idiomas soportados | No disponibles (la inferencia admite `--language CODE` o deteccion automatica por ventana de 30 s) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), exportado a tiles Tensix |
+| Parametros totales | no disponible (base: whisper-large-v3-turbo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 s por segmento (detección de idioma por ventana de 30 s) |
+| Tipos de cuantizacion | `bfloat4_b` (encoder FFN), `bfloat8_b` (resto), `bf16` (LM head y norms), block floating point |
+| Idiomas soportados | no disponible en la información proporcionada |
 | Licencia | MIT |
-| Formato de pesos | safetensors empaquetados en tiles TT-NN (`tensix_pack.json`, `quant4.json`) |
+| Formato de pesos | Tensix tiles (`tensix_pack.json`, `quant4.json`), safetensors en el repo |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer encoder-decoder de OpenAI para reconocimiento automático de voz. Xylolabs no reentrena el modelo: realiza una exportación cuantizada con empaquetado en tiles Tensix propios de la NPU. En `bfp4-packed`, el FFN del encoder usa `bfloat4_b`, mientras que la atención del encoder y la atención y FFN del decoder emplean `bfloat8_b`; la LM head y las capas de normalización permanecen en `bf16`. En `bfp8-packed` toda la atención y los FFN de encoder y decoder están en `bfloat8_b`, con LM head y norms en `bf16`.
 
-El modelo parte de `openai/whisper-large-v3-turbo` en FP16, un transformer encoder-decoder disenado para reconocimiento automatico del habla con ventanas de audio de 30 segundos y decodificacion autoregresiva. Xylolabs no reentrena el modelo: aplica cuantizacion post-entrenamiento (GPTQ para la variante `bfp4-packed/`, calibrada con 17 clips de desarrollo del dataset FLEURS bajo licencia CC BY 4.0) y reempaqueta las matrices en tiles nativos Tensix.
-
-La variante `bfp4-packed/` cuantiza las FFN del encoder a `bfloat4_b` y mantiene atencion del encoder y atencion/FFN del decoder en `bfloat8_b`; la variante `bfp8-packed/` usa `bfloat8_b` en todo el encoder y decoder. En ambas, la LM head y las capas de normalizacion permanecen en `bf16`. Las matrices cuantizadas se desempaquetan a `bf16` en tiempo de carga mediante `tensix_bfp.packed` del repositorio `tensix-bfp-gptq`. No se documenta en la informacion disponible ningun ajuste por RLHF, DPO ni datos adicionales de entrenamiento.
+La cuantización de `bfp4-packed` emplea calibración GPTQ con 17 clips de desarrollo de FLEURS (CC BY 4.0). Las matrices cuantizadas se almacenan como tiles TT-NN (`tensix_pack.json`, `quant4.json`) y se desempaquetan a `bf16` mediante `tensix_bfp.packed` del repositorio `tensix-bfp-gptq`. La ejecución requiere `tensix-runner` v0.4.0 o superior y los kernels en `tensix-kernels`.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en ventanas de 30 segundos.
-- Deteccion automatica del idioma por ventana de 30 segundos, o seleccion manual mediante el parametro `--language CODE`.
-- Ejecucion en decodificacion trazada (`--kernels`) sobre NPU Tensix mediante `tensix-runner`.
-- Inferencia con dos niveles de precision intercambiables (`bfp4-packed/` y `bfp8-packed/`) sin cambio de API.
-- No se documentan en la informacion disponible capacidades de traduccion, tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento explicito.
+- Transcripción de audio a texto con Whisper large-v3-turbo como base.
+- Detección de idioma automática por ventana de 30 s; opción `--language` para fijar idioma.
+- Ejecución en NPUs Tensix de Tenstorrent (p. ej., Blackhole p300c) mediante `tensix-runner`.
+- Decodificación traced con `--kernels` para reducir latencia.
+- Uso desde el entorno oTensix con el alias corto `whisper:large-v3-turbo`.
+- No se documentan capacidades de tool calling, agentes, visión, audio synthesis ni etiquetas think.
 
 ## Casos de uso
-
-- Transcripcion de reuniones y notas de voz en local: el modelo procesa audio a 70,6x tiempo real en un chip Blackhole p300c, lo que permite transcribir una hora de audio en menos de un minuto sin depender de servicios en la nube.
-- Subtitulado batch en pipelines de medios: la decodificacion trazada con `tensix-runner` y la inferencia por ventanas de 30 s facilitan el procesamiento por lotes de ficheros WAV en un servidor con NPU Tenstorrent.
-- Despliegue en entornos con restricciones de consumo energetico: 60,4 W de consumo de chip para la variante `bfp4-packed/` lo hacen adecuado para edge o racks de baja potencia donde una GPU no es viable.
-- Evaluacion y prototipado de hardware Tenstorrent: el repositorio sirve como referencia reproducible (WER de 1,38 % en LibriSpeech test-clean) para validar el rendimiento de nuevos firmwares o versiones de `ttnn` y `tensix-runner`.
-- Integracion en flujos de accesibilidad: transcripcion de audio en tiempo real para subtitulado de eventos o contenidos grabados con hardware de bajo coste y licencia MIT.
-- Investigacion en cuantizacion de bloques: las dos variantes permiten comparar el impacto de `bfloat4_b` frente a `bfloat8_b` en calidad ASR y en tamano de pesos (691,20 MiB frente a 891,20 MiB) con el mismo modelo base.
+- Transcripción por lotes en servidores con NPU Tenstorrent: el modelo procesa clips por ventanas de 30 s con RTF 0,0142 en caliente, lo que permite transcribir horas de audio con un único chip a 60 W.
+- Pipelines de ASR en el borde o en centros de datos con presupuesto térmico ajustado: sustituye a una GPU convencional sobre TT-QuietBox 2.
+- Evaluación de calidad de ASR en herramientas propias: el WER de 1,38 % en LibriSpeech test-clean sirve como referencia reproducible.
+- Subtitulado de medios: la opción `--language` y la detección automática permiten fijar o descubrir el idioma por ventana.
+- Integración en aplicaciones Python con oTensix usando el alias `whisper:large-v3-turbo`.
+- Experimentación con cuantización bloque-flotante: permite comparar `bfp4-packed` frente a `bfp8-packed` en el mismo runner para medir impacto de precisión y latencia.
 
 ## Benchmarks y rendimiento
+Mediciones sobre un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, `ttnn 0.83.0`, `tensix-runner` 2026-12-18 + `tensix-kernels` 2026-12-17), 40 clips LibriSpeech test-clean (362,0 s), decodificación traced `--kernels`, RTF en ventana caliente de 30 s y potencia medida por `hwmon`:
 
-Resultados medidos por el autor en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, `ttnn 0.83.0`, `tensix-runner` del 2026-12-18 y `tensix-kernels` del 2026-12-17) sobre 40 clips de LibriSpeech `test-clean` (362,0 s de audio), decodificacion trazada con `--kernels`, RTF en ventana caliente de 30 s y potencia medida con TT-KMD `hwmon`:
-
-| Carpeta | RTF trazado (40 clips) | RTF ventana caliente 30 s | WER LibriSpeech | Potencia de chip | Carga (s) |
+| Variante | RTF 40 clips | RTF 30 s | WER LibriSpeech | Potencia | Carga (s) |
 |---|---:|---:|---:|---:|---:|
-| `bfp4-packed/` | 0,0266 | 0,0142 (70,6x RT) | 1,38 % | 60,4 W | 7,7 |
-| `bfp8-packed/` | 0,0273 | 0,0144 (69,4x RT) | 1,38 % | 60,6 W | 8,1 |
-
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos o frente al Whisper large-v3-turbo original en FP16.
+| `bfp4-packed` | 0,0266 | 0,0142 (70,6x RT) | 1,38 % | 60,4 W | 7,7 |
+| `bfp8-packed` | 0,0273 | 0,0144 (69,4x RT) | 1,38 % | 60,6 W | 8,1 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible como VRAM porque el modelo se ejecuta en memoria de chip NPU Tenstorrent, no en GPU; el paquete `bfp4-packed/` ocupa 691,20 MiB en disco y el `bfp8-packed/` 891,20 MiB.
-- GPU recomendadas: no aplica; el export esta empaquetado para NPU Tensix (Blackhole p300c y, segun los tags, tambien Wormhole) y requiere el runtime `tensix-runner` v0.2.0 o superior.
-- Compatibilidad en GPU de consumo: no documentada en la informacion proporcionada; los pesos no estan en formato estandar safetensors de PyTorch, por lo que no son cargables directamente con `transformers`, `llama.cpp` ni `Ollama`.
-- Opciones de despliegue: `tensix-runner` (linea de comandos: `tensix-runner transcribe <carpeta> FILE.wav [--language CODE]`), con soporte de decodificacion trazada `--kernels`. No se documentan vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput: 70,6x tiempo real en ventana caliente de 30 s con `bfp4-packed/` y 69,4x con `bfp8-packed/`; tiempo de carga de 7,7 s y 8,1 s respectivamente.
-- Consumo: 60,4 W y 60,6 W de chip respectivamente.
+- Hardware objetivo: NPUs Tensix de Tenstorrent (Blackhole p300c validado; otras generaciones no documentadas).
+- Memoria de pesos: 691,20 MiB (`bfp4-packed`) o 891,20 MiB (`bfp8-packed`).
+- No cabe en GPU consumer: los pesos están empaquetados en tiles TT-NN, no en formato ejecutable por CUDA/ROCm.
+- Software: `tensix-runner` v0.4.0 o superior, `tensix-kernels` rama v0.4.0, `ttnn 0.83.0`.
+- Despliegue: `tensix-runner transcribe <ruta>/bfp4-packed FILE.wav --trace --kernels tensix-kernels`.
+- Latencia: primera ejecución compila kernels y es más lenta; en caliente, RTF 0,0142–0,0144 en ventana de 30 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Hardware objetivo | Licencia | WER LibriSpeech test-clean |
-|---|---|---|---|---|---|---|
-| Xylolabs whisper-large-v3-turbo-Tenstorrent-Tensix (`bfp4-packed/`) | no disponible (base ~809 M) | 30 s por ventana | Tiles TT-NN `bfloat4_b`/`bfloat8_b` | NPU Tenstorrent Tensix | MIT | 1,38 % |
-| Xylolabs whisper-large-v3-turbo-Tenstorrent-Tensix (`bfp8-packed/`) | no disponible (base ~809 M) | 30 s por ventana | Tiles TT-NN `bfloat8_b` | NPU Tenstorrent Tensix | MIT | 1,38 % |
-| openai/whisper-large-v3-turbo (FP16) | ~809 M (no verificado en la informacion proporcionada) | 30 s por ventana | safetensors estandar | GPU/CPU | MIT | no disponible en la informacion proporcionada |
-| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La informacion proporcionada no incluye comparativas con modelos ASR alternativos (por ejemplo, distil-whisper o variantes cuantizadas en GGUF), por lo que el contraste se limita a las dos variantes del propio export y al modelo base.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs whisper-large-v3-turbo-Tenstorrent-Tensix (bfp4) | no disponible (691,20 MiB en disco) | 30 s/ventana | WER 1,38 %, RTF 0,0142 | MIT | HF + tensix-runner |
+| openai/whisper-large-v3-turbo (FP16) | no disponible | 30 s/ventana | WER no disponible en la ficha | MIT | HF |
+| whisper-large-v3 (FP16) | no disponible | 30 s/ventana | no disponible | MIT | HF |
 
 ## Limitaciones y advertencias
-
-- El modelo solo puede ejecutarse en NPU Tenstorrent Tensix; no es compatible de forma directa con GPU, CPU ni runtimes estandar como `transformers`, `llama.cpp` o `Ollama`.
-- Requiere `tensix-runner` v0.2.0 o superior y versiones concretas de `ttnn` y kernels; los benchmarks se midieron con versiones especificas (2026-12-17 y 2026-12-18), por lo que los resultados pueden variar con otras versiones.
-- Los pesos cuantizados en `bfloat4_b` provienen de calibracion GPTQ con solo 17 clips de desarrollo de FLEURS, una muestra reducida que puede no representar dominios acusticos diversos (ruido, acentos fuertes, jerga).
-- El WER de 1,38 % se ha medido exclusivamente en LibriSpeech `test-clean`, un corpus de lectura en ingles; no hay datos publicados en la informacion disponible sobre otros idiomas o condiciones ruidosas.
-- Sesgos: no se documentan analisis de sesgos en la informacion proporcionada; hereda los del modelo base Whisper, cuyo dataset de entrenamiento no se detalla en esta ficha.
-- Riesgo de alucinacion: el modelo puede generar transcripciones plausibles pero incorrectas en audio de baja calidad o silencios, comportamiento conocido de la familia Whisper y no evaluado en este export.
-- La licencia MIT permite uso comercial sin restricciones, siempre que se mantengan los avisos de copyright y la lista de cambios en `NOTICE`.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- No se dispone de datos de descargas ni de adopcion de la comunidad (0 descargas, 0 likes en el momento de la consulta), lo que limita la evidencia de uso en produccion.
+- Solo ejecutable en hardware Tenstorrent Tensix: no es utilizable en GPU o CPU estándar con `tensix-runner`.
+- Requiere `tensix-runner` v0.4.0 o superior y compilación inicial de kernels (primera ejecución lenta).
+- La lista de idiomas soportados no está documentada en la ficha; la detección es por ventana de 30 s.
+- Solo se publica rendimiento de ASR en LibriSpeech test-clean; no hay benchmarks de otros dominios ni idiomas.
+- La cuantización a `bfloat4_b` en el FFN del encoder puede degradar calidad en audio con ruido o dominios alejados de FLEURS.
+- No es un proyecto oficial de Tenstorrent: las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Licencia MIT heredada del modelo base; se recomienda revisar `NOTICE` para los cambios respecto al original.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/whisper-large-v3-turbo-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/whisper-large-v3-turbo-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Revision concreta del modelo base referenciada: https://huggingface.co/openai/whisper-large-v3-turbo/tree/41f01f3fe87f28c78e2fbf8b568835947dd65ed9
-- Runtime de ejecucion: https://github.com/XylolabsInc/tensix-runner
-- Herramientas de cuantizacion y desempaquetado BFP: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/whisper-large-v3-turbo-tenstorrent-tensix/
-- Dataset de calibracion (FLEURS): https://huggingface.co/datasets/google/fleurs
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Kernels: https://github.com/XylolabsInc/tensix-kernels
+- Empaquetado BFP GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
+- oTensix: https://github.com/XylolabsInc/oTensix
+- Guía Model Zoo: https://modelzoo.xylolabs.com/m/whisper-large-v3-turbo-tenstorrent-tensix/
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs

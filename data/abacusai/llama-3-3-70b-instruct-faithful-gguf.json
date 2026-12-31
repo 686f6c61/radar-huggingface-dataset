@@ -5,10 +5,10 @@
   "author": "abacusai",
   "url": "https://huggingface.co/abacusai/Llama-3.3-70B-Instruct-Faithful-GGUF",
   "created_at": "2026-12-29T19:46:13.000Z",
-  "updated_at": "2026-12-29T20:10:01.000Z",
+  "updated_at": "2026-12-30T17:14:58.000Z",
   "license": "llama3.3",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "gguf",
   "languages": [],
   "tags": [
@@ -16,15 +16,16 @@
     "llama.cpp",
     "dial",
     "abacusai",
-    "base_model:abacusai/Llama-3.3-70B-Instruct-Faithful",
-    "base_model:quantized:abacusai/Llama-3.3-70B-Instruct-Faithful",
+    "text-generation",
+    "base_model:abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful",
+    "base_model:quantized:abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful",
     "license:llama3.3",
     "endpoints_compatible",
     "region:us",
     "imatrix",
     "conversational"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 70553706560,
@@ -32,7 +33,7 @@
   "storage_bytes": 263286085280,
   "storage_human": "263.3 GB",
   "context_length": 131072,
-  "base_model": "abacusai/Llama-3.3-70B-Instruct-Faithful",
+  "base_model": "abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful",
   "formats": [
     "gguf"
   ],
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abacusai/Smaug-Llama-3.3-70B-Instruct-Faithful-GGUF",
+  "renamed_at": "2026-12-31T07:36:48.740Z",
   "benchmarks": [],
   "sources": []
 }

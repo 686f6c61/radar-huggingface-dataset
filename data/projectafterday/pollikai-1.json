@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "PollikLabs/PollikAI-1",
+  "renamed_at": "2026-12-31T05:50:16.755Z",
   "benchmarks": [],
   "sources": []
 }

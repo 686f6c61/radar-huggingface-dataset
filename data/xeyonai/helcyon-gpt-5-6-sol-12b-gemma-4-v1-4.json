@@ -5,7 +5,7 @@
   "author": "XeyonAI",
   "url": "https://huggingface.co/XeyonAI/Helcyon-GPT-5.6-Sol-12b-Gemma-4-v1.4",
   "created_at": "2026-12-29T10:14:28.000Z",
-  "updated_at": "2026-12-29T16:01:11.000Z",
+  "updated_at": "2026-12-30T21:10:26.000Z",
   "license": "helcyon-personal-use",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -25,8 +25,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 2,
-  "downloads_30d": 0,
+  "likes": 4,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",
@@ -38,13 +38,13 @@
     "gguf"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "XeyonAI/Helcyon-GPT-5.6-Sol-12b-Gemma-4-v1.4-GGUF",
+  "renamed_at": "2026-12-31T07:16:56.932Z",
   "benchmarks": [],
   "sources": []
 }

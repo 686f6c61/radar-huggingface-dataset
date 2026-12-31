@@ -2,116 +2,111 @@
 
 ## Resumen
 
-HIP-kazakh-64k-v2 es un tokenizador BPE de nivel de byte (ByteLevel BPE) especializado en kazajo (kk, alfabeto cirílico) con un vocabulario de 64.000 tokens, desarrollado por PiotrSty y publicado bajo licencia Apache-2.0. No es un modelo de lenguaje, sino un componente de tokenización: convierte texto en secuencias de identificadores y viceversa, con la propiedad de ser reversible sin pérdida sobre cualquier secuencia UTF-8 válida.
+HIP-kazakh-64k-v2 es un tokenizador byte-level BPE para kazajo (kk, alfabeto cirílico) con un vocabulario de 64.000 entradas, publicado por el usuario PiotrSty (Piotr Styla) bajo licencia Apache-2.0. No es un modelo de lenguaje, sino el componente de tokenización que convierte texto UTF-8 en secuencias de identificadores para modelos entrenados sobre kazajo. Su objetivo es reducir la fertilidad (tokens por palabra) frente a los tokenizadores genéricos multilingües, que fragmentan agresivamente el cirílico kazajo.
 
-La versión v2 es la sucesora mejorada de `PiotrSty/HIP-kazakh-64k` y se entrenó sobre una mezcla equilibrada de datos abiertos en kazajo (132.730.992 caracteres, 108.563 documentos). Según las mediciones del autor, supera al mejor tokenizador previo (`kk-bpe-32k`) en ambos conjuntos de prueba en kazajo, con reducciones de tokens del 13,85 % y del 25,60 %, y frente al tokenizador `o200k_base` de OpenAI las reducciones alcanzan el 44,3 % y el 50,0 %.
+La versión v2 es la sucesora mejorada de PiotrSty/HIP-kazakh-64k y se entrena sobre una mezcla equilibrada de datos abiertos en kazajo (132.730.992 caracteres, 108.563 documentos). Frente al mejor resultado previo del benchmark, kk-bpe-32k, reduce el número de tokens un 13,85% en la validación de Abzalbek89/corpus_clean y un 25,60% en el conjunto de test reservado de PiotrSty/kazakh-open-corpus. Frente a o200k_base (el tokenizador de la familia GPT-4o/5) la reducción alcanza el 44,3% y el 50,0% respectivamente.
 
-Es relevante porque la fertilidad (tokens por palabra) de un tokenizador condiciona directamente el coste de entrenamiento e inferencia, la longitud efectiva de contexto disponible y la calidad de los modelos en idiomas de recursos medios como el kazajo. Un tokenizador específico con menor fertilidad permite procesar más texto dentro de la misma ventana de contexto y reduce el gasto computacional por documento.
+Es relevante ahora porque la tokenización sigue siendo el cuello de botella de coste y contexto para lenguas de bajos recursos: con una fertilidad de 1,2815 frente a 2,5621 del tokenizador de OpenAI, el mismo texto kazajo ocupa aproximadamente la mitad de tokens, lo que se traduce directamente en menor coste por petición y mayor contenido útil dentro de una ventana de contexto fija. El repositorio incluye scripts reproducibles (train.py, benchmark.py) y resultados en JSON con intervalos de confianza bootstrap.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ByteLevel BPE (tokenizador, no modelo de lenguaje) |
-| Parametros totales | No aplica (64.000 entradas de vocabulario: 256 simbolos de byte + 63.744 merges) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (el pre-tokenizador divide en fragmentos de hasta 16.384 caracteres mediante `(?m:.{1,16384})`) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | kk (kazajo), en (ingles) |
+| Arquitectura | Tokenizador ByteLevel BPE (no es un modelo neuronal; no dispone de arquitectura transformer) |
+| Parametros totales | No disponible (no aplica; se trata de un tokenizador con vocabulario de 64.000 entradas: 256 simbolos de byte + 63.744 fusiones) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica a un tokenizador) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | kazajo (kk) y ingles (en); cobertura completa de todos los bytes UTF-8 |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `tokenizer.json` (formato de la libreria `tokenizers` de Hugging Face), mas `tokenizer_config.json` |
+| Formato de pesos | tokenizer.json y tokenizer_config.json (formato de la libreria Hugging Face tokenizers) |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador usa ByteLevel BPE con un alfabeto inicial completo de 256 símbolos de byte (`initial_alphabet=ByteLevel.alphabet()`), `min_frequency=2`, sin normalizador y sin tokens especiales añadidos. El pre-tokenizador es idéntico al de v1: una división `(?m:.{1,16384})` seguida de ByteLevel con `add_prefix_space=False` y `use_regex=False`. Esta configuración es determinísticamente reversible sobre bytes UTF-8 en bruto.
+El tokenizador emplea ByteLevel BPE con un vocabulario de 64.000 entradas: 256 símbolos de byte que cubren el alfabeto ByteLevel completo y 63.744 fusiones aprendidas. La configuración fija min_frequency=2, no define tokens especiales, usa initial_alphabet=ByteLevel.alphabet() y no aplica normalizador. El pre-tokenizador es idéntico al de v1: una división con la expresión regular (?m:.{1,16384}) seguida de ByteLevel con add_prefix_space=False y use_regex=False, lo que garantiza que la tokenización sea determinísticamente reversible sobre bytes UTF-8 sin pérdida.
 
-El entrenamiento se realizó sobre 132.730.992 caracteres (108.563 documentos) procedentes de dos fuentes: `Abzalbek89/corpus_clean` (split de entrenamiento, 9 fragmentos parquet muestreados de forma uniforme, 50.067.005 caracteres, 32.152 documentos, Apache-2.0) y `PiotrSty/kazakh-open-corpus` (split de entrenamiento, muestreo estratificado sobre 50 fuentes con las fuentes legales limitadas a 10 millones de caracteres, 82.663.987 caracteres, 76.411 documentos, licencias abiertas por registro). Los splits de test y validación no se tocaron. El ajuste de BPE tardó 850 segundos en 12 núcleos de CPU.
-
-La propiedad de ausencia de pérdida se verificó explícitamente: 0 símbolos de byte ausentes, 0 documentos con pérdida en todos los documentos de benchmark y 8 de 8 casos límite correctos (bytes NUL y de control, alfabeto cirílico kazajo, emoji, ZWJ, banderas, U+07FF, U+40000, U+100000, espacios en blanco y saltos de línea). El SHA-256 del archivo del tokenizador es `9f288acc929cb61bf338db2d448486651e5817b0e16dd526079328350e72c62f`.
+El entrenamiento se realizó sobre 132.730.992 caracteres y 108.563 documentos de datos abiertos en kazajo, sin tocar los splits de test y validación. Las fuentes son Abzalbek89/corpus_clean (split train, 9 shards parquet muestreados de forma uniforme a unos 5,56 M de caracteres por shard, 50.067.005 caracteres y 32.152 documentos, Apache-2.0) y PiotrSty/kazakh-open-corpus (split train, estratificado sobre 50 fuentes, con las fuentes legales limitadas a 10 M de caracteres, 82.663.987 caracteres y 76.411 documentos, con licencias abiertas por registro). El ajuste del BPE tardó 850 segundos en 12 núcleos de CPU. El procedimiento completo está documentado en train.py.
 
 ## Capacidades
 
-- Codificación y decodificación de texto kazajo (cirílico) y de cualquier texto UTF-8 sin pérdida de información.
-- Tokenización reversible a nivel de byte: cualquier secuencia de bytes, incluidos bytes de control, NUL y puntos de código fuera del BMP, se reconstruye exactamente.
-- Manejo de emoji, secuencias ZWJ y banderas sin documentos con pérdida.
-- Cobertura de inglés como idioma secundario, con fertilidad peor que v1 pero mejor que `kk-bpe-32k`.
-- Sin tokens especiales añadidos: el usuario debe definir sus propios tokens de control (BOS, EOS, PAD) si los necesita.
-- No dispone de tool calling, razonamiento, visión, audio ni modo de pensamiento: es un componente de tokenización, no un modelo generativo.
+- Codificación y decodificación sin pérdida de texto UTF-8, verificada con 0 documentos con pérdida en todos los corpus del benchmark y en 8/8 casos límite (bytes NUL y de control, alfabeto cirílico kazajo, emoji con ZWJ y banderas, U+07FF, U+40000, U+100000, espacios en blanco y saltos de línea).
+- Segmentación eficiente de kazajo escrito en cirílico, con fertilidad de 1,2815 tokens por palabra en el test de PiotrSty/kazakh-open-corpus.
+- Cobertura del alfabeto ByteLevel completo: 0 símbolos de byte ausentes, lo que permite codificar cualquier secuencia UTF-8 arbitraria sin tokens desconocidos.
+- Uso en inglés con calidad inferior a la especializada pero mejor que las alternativas kazajas evaluadas: fertilidad de 1,7601 en WikiText-103 raw test frente a 2,2888 de kk-bpe-32k y 1,1901 de o200k_base.
+- Integración con la librería tokenizers de Hugging Face mediante Tokenizer.from_file("tokenizer.json").
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: no es un modelo generativo.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje en kazajo: usar el tokenizador como base para modelos desde cero o para adaptar modelos multilingües existentes, reduciendo entre un 13,85 % y un 25,60 % el número de tokens respecto a `kk-bpe-32k` y, por tanto, el coste de entrenamiento y el consumo de contexto.
-- Ampliación de vocabulario en modelos multilingües: sustituir o fusionar el vocabulario kazajo de un modelo existente por el de HIP-kazakh-64k-v2 para mejorar la eficiencia en kazajo sin romper la cobertura de bytes UTF-8.
-- Indexación y búsqueda documental en kazajo: al reducir tokens por documento, un índice vectorial o un motor de búsqueda léxica almacena menos unidades y puede cubrir más corpus dentro de los límites de contexto de un modelo de embeddings.
-- Análisis de corpus y estadísticas lingüísticas: la propiedad de reversibilidad sin pérdida permite tokenizar y reconstruir textos legales, administrativos o periodísticos en kazajo sin corrupción de caracteres, algo crítico en pipelines de datos.
-- Preprocesamiento de datasets para fine-tuning: integrar el tokenizador en un pipeline de Hugging Face `datasets` para preparar corpus kazajos con menor longitud media de secuencia, lo que permite lotes más grandes y menor uso de memoria.
-- Evaluación comparativa de tokenizadores: usar los scripts incluidos (`benchmark.py`, `benchmark_results.json`) para reproducir las métricas de fertilidad, tokens por 1.000 bytes y bytes por token con intervalos de confianza bootstrap del 95 %.
-- Sistemas de atención al cliente o clasificación de texto en kazajo: al reducir la longitud de las secuencias de entrada, se abarata la inferencia de cualquier modelo que use este tokenizador como capa de entrada.
+- Entrenamiento de modelos de lenguaje en kazajo: usar el tokenizador como capa de entrada reduce la longitud de las secuencias un 25,6% frente a kk-bpe-32k en el corpus de test, lo que permite entrenar con la misma ventana de contexto sobre más contenido real o reducir la ventana necesaria.
+- Reducción de coste en APIs de inferencia: al ocupar aproximadamente la mitad de tokens que o200k_base para el mismo texto kazajo (96,44 frente a 192,81 tokens por 1.000 bytes), el coste por petición en servicios facturados por token cae en la misma proporción.
+- Sistemas de búsqueda y recuperación (RAG) sobre documentos en kazajo: la menor fertilidad permite indexar más documentos en el mismo espacio de vectores dispersos o dentro de la ventana del modelo generador, y la reversibilidad byte a byte garantiza que los pasajes recuperados se reconstruyan exactamente.
+- Procesamiento de corpus y estadísticas léxicas: con 10,369 bytes por token de media y 0 documentos con pérdida, es adecuado para pipelines de conteo, deduplicación y análisis de frecuencia sobre corpus kazajos a gran escala.
+- Preprocesado de voz a texto para kazajo: los transcripts de ASR en cirílico se tokenizan con menos fragmentación, lo que reduce la longitud de las secuencias de entrenamiento de modelos de corrección o resumen posteriores.
+- Clasificación de texto y moderación de contenido en kazajo: al reducir la longitud de entrada, los clasificadores basados en transformers caben en ventanas más cortas y con menor latencia, manteniendo el texto íntegro gracias a la codificación sin pérdida.
+- Reproducibilidad de investigación: el repositorio publica train.py, benchmark.py, benchmark_results.json y benchmark_report.md con commits fijados de los corpus y del tokenizador base, lo que permite replicar exactamente las métricas publicadas.
 
 ## Benchmarks y rendimiento
 
-Métricas: fertilidad = tokens / palabras separadas por espacios; tokens/1k bytes = 1000 × tokens / bytes UTF-8; bytes/token = bytes UTF-8 / tokens. Menor fertilidad y menor tokens/1k bytes son mejores; mayor bytes/token es mejor. Intervalos de confianza bootstrap del 95 % con 1.000 remuestreos y semilla fija.
+Conjunto de test reservado de PiotrSty/kazakh-open-corpus (6.853 documentos, 24,99 MB, 1,88 M palabras):
 
-Conjunto `PiotrSty/kazakh-open-corpus`, split `test` reservado (6.853 documentos, 24,99 MB, 1,88 M palabras):
-
-| Tokenizador | Tokens | Fertilidad (IC 95 %) | Tokens/1k bytes | Bytes/token | Documentos con pérdida |
+| Tokenizador | Tokens | Fertilidad (IC 95%) | Tokens/1k bytes | Bytes/token | Documentos con pérdida |
 |---|---:|---:|---:|---:|---:|
 | HIP-kazakh-64k-v2 | 2.410.130 | 1,2815 [1,2307; 1,3330] | 96,44 | 10,369 | 0 |
-| kk-bpe-32k (mejor previo) | 3.239.397 | 1,7224 [1,6767; 1,7777] | 129,63 | 7,715 | 0 |
+| kk-bpe-32k (referencia previa) | 3.239.397 | 1,7224 [1,6767; 1,7777] | 129,63 | 7,715 | 0 |
 | o200k_base (GPT-4o/5) | 4.818.515 | 2,5621 [2,5132; 2,6085] | 192,81 | 5,186 | 0 |
 
-Conjunto `Abzalbek89/corpus_clean`, validación (15.177 documentos, 42,14 MB, 2,97 M palabras):
+Validación de Abzalbek89/corpus_clean (15.177 documentos, 42,14 MB, 2,97 M palabras):
 
-| Tokenizador | Tokens | Fertilidad (IC 95 %) | Tokens/1k bytes | Bytes/token | Documentos con pérdida |
+| Tokenizador | Tokens | Fertilidad (IC 95%) | Tokens/1k bytes | Bytes/token | Documentos con pérdida |
 |---|---:|---:|---:|---:|---:|
 | HIP-kazakh-64k-v2 | 4.291.448 | 1,4468 [1,4309; 1,4650] | 101,84 | 9,820 | 0 |
-| kk-bpe-32k (mejor previo) | 4.981.192 | 1,6793 [1,6652; 1,6944] | 118,20 | 8,460 | 0 |
+| kk-bpe-32k (referencia previa) | 4.981.192 | 1,6793 [1,6652; 1,6944] | 118,20 | 8,460 | 0 |
 | o200k_base (GPT-4o/5) | 7.707.849 | 2,5986 [2,5833; 2,6143] | 182,91 | 5,467 | 0 |
 
-Contexto en inglés, WikiText-103 raw test (2.891 líneas no vacías):
+WikiText-103 raw test, contexto en inglés (2.891 líneas no vacías):
 
-| Tokenizador | Tokens | Fertilidad en inglés (IC 95 %) | Tokens/1k bytes | Bytes/token |
+| Tokenizador | Tokens | Fertilidad en inglés (IC 95%) | Tokens/1k bytes | Bytes/token |
 |---|---:|---:|---:|---:|
 | HIP-kazakh-64k-v2 | 424.557 | 1,7601 [1,7530; 1,7676] | 329,71 | 3,033 |
 | kk-bpe-32k | 552.089 | 2,2888 [2,2813; 2,2974] | 428,76 | 2,332 |
 | o200k_base | 287.070 | 1,1901 [1,1859; 1,1950] | 222,94 | 4,486 |
 
-Reducciones declaradas frente a `kk-bpe-32k`: −13,85 % de tokens en la validación de `Abzalbek89/corpus_clean` (ratio 0,8615, IC 95 % 0,8577–0,8661) y −25,60 % en el test de `PiotrSty/kazakh-open-corpus` (ratio 0,7440, IC 95 % 0,7296–0,7580). Frente a `o200k_base`: −44,3 % en la validación y −50,0 % en el test. La fertilidad en inglés de v2 (1,7601) es peor que la de v1 (1,0911) pero mejor que la de `kk-bpe-32k`.
+Reducción de tokens frente a kk-bpe-32k: −13,85% en la validación de Abzalbek89/corpus_clean (ratio 0,8615, IC 95% 0,8577–0,8661) y −25,60% en el test de PiotrSty/kazakh-open-corpus (ratio 0,7440, IC 95% 0,7296–0,7580). Frente a o200k_base: −44,3% y −50,0% respectivamente. Para referencia, la fertilidad en inglés de la versión v1 era 1,0911.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; el tokenizador se ejecuta en CPU y ocupa del orden de unos pocos megabytes en memoria (vocabulario de 64.000 entradas y tabla de merges).
-- GPU recomendadas: no aplica; no requiere GPU. El entrenamiento del tokenizador se realizó en 12 núcleos de CPU en 850 segundos.
-- Cabe en cualquier máquina, incluidos entornos sin acelerador.
-- Opciones de despliegue: librería `tokenizers` de Hugging Face (`Tokenizer.from_file("tokenizer.json")`), y por interoperabilidad con el formato `tokenizer.json`, cargadores compatibles de Hugging Face Transformers.
-- Latencia y throughput: no disponibles como cifras publicadas; al ser un BPE de nivel de byte en CPU, el coste por documento es bajo en comparación con la inferencia de un modelo de lenguaje.
+- VRAM: no disponible; el artefacto es un tokenizer.json de vocabulario 64.000 y no requiere GPU. La carga en memoria es de unos pocos megabytes, acorde al tamaño del fichero de vocabulario.
+- GPU recomendadas: no aplica; se ejecuta en CPU.
+- Cabe en cualquier equipo: el ajuste del BPE tardó 850 segundos en 12 núcleos de CPU, y la inferencia de tokenización es una operación de CPU sin requisitos de memoria significativos.
+- Despliegue: librería tokenizers de Hugging Face (Tokenizer.from_file), con carga directa del tokenizer.json; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible; el autor no publica mediciones de velocidad de codificación, solo tiempos de entrenamiento (850 s en 12 núcleos de CPU).
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Fertilidad kazajo (test `kazakh-open-corpus`) | Fertilidad inglés (WikiText-103) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| HIP-kazakh-64k-v2 | 64.000 | 1,2815 | 1,7601 | Apache-2.0 | Hugging Face |
-| kk-bpe-32k (`Abzalbek89/kk-tokenizer-bpe-32k`) | 32.000 | 1,7224 | 2,2888 | no disponible en la información proporcionada | Hugging Face |
-| o200k_base (OpenAI, GPT-4o/5) | 200.000 | 2,5621 | 1,1901 | no disponible en la información proporcionada | Uso mediante `tiktoken` |
-| HIP-kazakh-64k (v1, `PiotrSty/HIP-kazakh-64k`) | 64.000 | no disponible | 1,0911 | Apache-2.0 | Hugging Face |
+| Tokenizador | Tipo | Vocabulario | Idiomas | Licencia | Fertilidad kazaja (validación corpus_clean) | Fertilidad kazaja (test kazakh-open-corpus) | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| HIP-kazakh-64k-v2 | ByteLevel BPE | 64.000 | kk, en | Apache-2.0 | 1,4468 | 1,2815 | Hugging Face (PiotrSty) |
+| HIP-kazakh-64k (v1) | ByteLevel BPE | 64.000 | kk, en | Apache-2.0 | No disponible | No disponible | Hugging Face (PiotrSty) |
+| kk-bpe-32k | BPE | 32.000 | kk | No disponible en esta ficha | 1,6793 | 1,7224 | Hugging Face (Abzalbek89) |
+| o200k_base | BPE | 200.000 aprox. | multilingüe | No disponible en esta ficha | 2,5986 | 2,5621 | Distribuido con la familia GPT-4o/5 |
 
 ## Limitaciones y advertencias
 
-- Es un tokenizador, no un modelo de lenguaje: no genera texto, no razona y no tiene capacidades de tool calling ni de agentes.
-- La fertilidad en inglés de v2 (1,7601) es notablemente peor que la de v1 (1,0911) y que la de `o200k_base` (1,1901); si el caso de uso es mayoritariamente inglés, este tokenizador no es la opción adecuada.
-- No incluye tokens especiales: es responsabilidad del usuario añadir BOS, EOS, PAD o tokens de chat, y hacerlo modifica el vocabulario y el SHA-256 documentado.
-- El pre-tokenizador divide en fragmentos de hasta 16.384 caracteres; textos más largos se procesan en varios fragmentos, lo que puede afectar a la segmentación de secuencias muy largas.
-- El modelo está orientado al kazajo en alfabeto cirílico; no se han publicado métricas para kazajo en alfabeto latino ni para otras lenguas túrquicas.
-- La licencia Apache-2.0 permite uso comercial, pero las licencias de los datos de entrenamiento son por registro en el caso de `PiotrSty/kazakh-open-corpus`; conviene revisar las condiciones de las fuentes originales si se redistribuyen datos derivados.
-- No se han publicado métricas de rendimiento de modelos de lenguaje entrenados con este tokenizador; las ganancias de fertilidad no garantizan por sí solas mejoras equivalentes en tareas posteriores.
-- El repositorio no registra descargas ni "likes" en el momento de la consulta, por lo que la validación por parte de la comunidad es inexistente.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes. Su uso se limita a codificar y decodificar texto.
+- El rendimiento en inglés es notablemente peor que el de v1 (fertilidad 1,7601 frente a 1,0911) y que el de o200k_base (1,1901). Para cargas de trabajo mixtas con predominio de inglés, v2 puede no ser la mejor opción.
+- Solo está optimizado para kazajo y, de forma secundaria, inglés; no se han publicado evaluaciones en otras lenguas túrquicas ni en ruso, pese a la prominencia del ruso en la región.
+- No define tokens especiales (BOS, EOS, PAD, máscara de relleno): cualquier pipeline que los necesite debe añadirlos y reentrenar o reconfigurar el vocabulario, lo que invalida la compatibilidad con modelos preentrenados sobre este tokenizador.
+- El pre-tokenizador divide con (?m:.{1,16384}), lo que introduce dependencia de los límites de fragmento en secuencias muy largas; el comportamiento en documentos de más de 16.384 caracteres sin espacios no está validado en la información disponible.
+- Las métricas publicadas provienen del propio autor del tokenizador y de su script de benchmark; no se han encontrado evaluaciones independientes.
+- Aunque la licencia Apache-2.0 permite uso comercial, las fuentes de entrenamiento son de "licencias abiertas por registro" en PiotrSty/kazakh-open-corpus, sin un listado desglosado por registro en la información disponible; conviene auditar las obligaciones de atribución de las fuentes subyacentes antes de un uso comercial a gran escala.
+- El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, por lo que no existe validación de la comunidad sobre su comportamiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PiotrSty/HIP-kazakh-64k-v2
+- Hugging Face: https://huggingface.co/PiotrSty/HIP-kazakh-64k-v2
 - Versión anterior: https://huggingface.co/PiotrSty/HIP-kazakh-64k
-- Corpus abierto en kazajo: https://huggingface.co/datasets/PiotrSty/kazakh-open-corpus
-- Corpus de referencia: https://huggingface.co/datasets/Abzalbek89/corpus_clean
-- Tokenizador base previo: https://huggingface.co/Abzalbek89/kk-tokenizer-bpe-32k
-- WikiText-103: https://huggingface.co/datasets/Salesforce/wikitext
-- Archivos del repositorio: `tokenizer.json`, `tokenizer_config.json`, `benchmark_report.md`, `benchmark_results.json`, `benchmark.py`, `train.py`, `LICENSE`
+- Corpus de entrenamiento y test: PiotrSty/kazakh-open-corpus (commit c5f7b8f8)
+- Corpus de validación: Abzalbek89/corpus_clean (commit ef295ff9) y Abzalbek89/kk-tokenizer-bpe-32k (commit a75d8c67)
+- DOI: doi:10.57967/hf/12894
+- Ficheros incluidos en el repositorio: tokenizer.json (SHA-256 9f288acc929cb61bf338db2d448486651e5817b0e16dd526079328350e72c62f), tokenizer_config.json, benchmark_report.md, benchmark_results.json, benchmark.py, train.py, LICENSE

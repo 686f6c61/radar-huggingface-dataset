@@ -40,10 +40,10 @@
     "region:us"
   ],
   "likes": 15,
-  "downloads_30d": 1240,
+  "downloads_30d": 1014,
   "trending_score": 0,
-  "parameters": 15617946352,
-  "parameters_human": "15.62B",
+  "parameters": 27781427952,
+  "parameters_human": "27.78B",
   "storage_bytes": 20605956784,
   "storage_human": "20.6 GB",
   "context_length": null,

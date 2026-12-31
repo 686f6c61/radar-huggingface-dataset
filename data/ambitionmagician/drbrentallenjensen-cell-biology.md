@@ -2,92 +2,87 @@
 
 ## Resumen
 
-`drbrentallenjensen-cell-biology` es un modelo de lenguaje especializado en biología celular, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye a partir de SmolLM3-3B de Hugging Face TB, al que se le ha integrado un adaptador especializado y posteriormente se ha cuantizado a GGUF en formato Q4_K_M. El resultado es un modelo de 3.075.098.624 parámetros (aproximadamente 3,1 mil millones) con licencia Apache-2.0 y soporte exclusivo para inglés.
+El repositorio `ambitionmagician/drbrentallenjensen-cell-biology` es una cuantizacion GGUF Q4_K_M de un ajuste especializado en biologia celular derivado de SmolLM3-3B, un modelo de 3.075.098.624 parametros con arquitectura transformer y decodificacion autoregresiva. Lo publica Dr. Brent Allen Jensen, investigador independiente de Radical Blueprinting Research, dentro de una coleccion de modelos especializados que funcionan en local. Su proposito es responder preguntas sobre division celular, cascadas de senalizacion, dinamica de membranas y funcion de organulos con un tamano apto para equipos cotidianos.
 
-El modelo está diseñado para responder consultas sobre división celular, cascadas de señalización, dinámica de membranas y función de orgánulos, con el objetivo de servir como herramienta de estudio y referencia offline. Su relevancia radica en que se distribuye como un archivo GGUF de aproximadamente 1,9 GB, lo que permite ejecutarlo localmente en equipos de consumo sin depender de servicios en la nube ni de cuentas de usuario.
+El modelo se presenta como una demostracion gratuita: el autor indica que el adaptador especializado en biologia celular se ha fusionado sobre la base y que los pesos distribuidos son la version cuantizada Q4_K_M (unos 1,9 GB). El repo tiene 465 descargas al momento de la consulta, una licencia Apache-2.0 y soporte para ejecucion via Ollama o cualquier runner compatible con llama.cpp, sin backend en la nube ni cuenta de usuario.
 
-Se trata de una iteración de demostración gratuita, según indica el autor, y no de un modelo de producción. El propio autor advierte de que puede ser fluido pero incorrecto, por lo que debe emplearse como apoyo al estudio y no como sustituto del juicio profesional.
+La relevancia practica esta en su naturaleza offline y de bajo consumo: permisos individuales en examen, estudio de rutas metabolicas o consulta rapida de conceptos sin conexion. Es un modelo de proposito acotado, no un generalista competitivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de SmolLM3-3B, con adaptador especializado fusionado; detalles de la arquitectura base no disponibles) |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
+| Arquitectura | Transformer autoregresivo (SmolLM3-3B) |
+| Parametros totales | 3.075.098.624 (3B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica distribucion indicada) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM3-3B, un transformer de 3.075.098.624 parámetros desarrollado por Hugging Face TB. Sobre esa base, el autor ha integrado un adaptador especializado en biología celular que posteriormente se fusiona con el modelo base y se cuantiza a GGUF Q4_K_M. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset del adaptador ni sobre si se emplearon técnicas de RLHF o DPO.
+El modelo base es SmolLM3-3B de HuggingFaceTB, un transformer autoregresivo de 3B parametros; el repo no detalla el numero de capas, dimensiones o cabezas. Sobre esa base se ha incorporado un adaptador especializado en biologia celular y los pesos resultantes se han cuantizado a GGUF Q4_K_M, generando el fichero de ~1,9 GB que se distribuye.
 
-El autor reporta una mejora de +0,7304 en F1 medio de conjuntos de tokens (token-set F1) sobre el modelo base en un examen de biología celular mantenido fuera del conjunto de entrenamiento, compuesto por ejercicios con plantilla dentro de la distribución. El propio autor matiza que esta métrica de ejercicio no garantiza el rendimiento en un contexto real. No se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El autor reporta una evaluacion propia: un delta de +0,7304 en F1 de conjunto de tokens (media) respecto al modelo base sobre su examen de biologia celular retenido, con ejercicios fuera de distribucion plantillados. No hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se describen innovaciones de inferencia como decodificacion especulativa o atencion lineal, mas alla de las que ya incorpore SmolLM3-3B por defecto.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a biología celular: división celular, cascadas de señalización, dinámica de membranas y función de orgánulos.
-- Explicación de conceptos de forma sencilla, comparación entre opciones y resolución de ejemplos paso a paso.
-- Generación de preguntas de estudio y simulación de cuestionarios de examen.
-- Conversación multi-turno (el modelo está etiquetado como conversacional).
-- Ejecución local y offline mediante llama.cpp u Ollama, sin backend en la nube.
-- No se especifica soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales (visión, audio).
+- Generacion de texto en ingles con tono conversacional (tag `conversational`).
+- Explicaciones y resumenes sobre biologia celular: division celular, cascadas de senalizacion, dinamica de membranas y funcion de organulos.
+- Apoyo de estudio: comparar dos opciones, mostrar ejemplos resueltos, plantear preguntas de examen.
+- Uso offline mediante Ollama o llama.cpp sin backend en la nube.
+- Compatible con endpoints (`endpoints_compatible`), lo que permite integrarlo en servidores compatibles con la API de Hugging Face.
+- No se documentan capacidades de vision, audio, tool calling, uso de agentes ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Estudio para exámenes: el modelo puede explicar conceptos de biología celular de forma simplificada y generar preguntas de práctica, lo que resulta adecuado para un modelo especializado en esta materia con 3,1 mil millones de parámetros.
-- Repaso de orgánulos y rutas metabólicas: sirve para comparar funciones de orgánulos o recorrer cascadas de señalización paso a paso en sesiones conversacionales.
-- Consulta offline en campo o en vuelo: al ejecutarse localmente como GGUF de 1,9 GB, permite consultar conceptos sin conexión a internet.
-- Apoyo a la docencia: el modelo puede ayudar a redactar preguntas para un experto real o a preparar material de repaso, según indica el autor.
-- Conexión de fallos celulares con enfermedad: el modelo está orientado a relacionar alteraciones celulares con patologías, como apoyo conceptual.
-- Integración en flujos de estudio con Ollama: el comando `ollama run ambitionmagician/drbrentallenjensen-cell-biology` permite desplegarlo como asistente local en un equipo personal.
-- Generación de borradores de texto técnico en inglés sobre biología celular: útil para primeros borradores que después deben verificarse contra fuentes primarias.
+- **Estudio individual de biologia celular**: sesiones de pregunta-respuesta sobre organulos y vias con un modelo de 3B que corre en local, adecuado para repasar en cualquier lugar sin conexion.
+- **Preparacion de examenes**: el modelo puede plantear preguntas, explicar conceptos y proponer ejemplos resueltos, aprovechando la cuantizacion Q4_K_M para uso en portatiles.
+- **Repaso de cascadas de senalizacion**: pedir resumenes concisos de ruta con listado de actores y puntos de control; util para sintesis antes de leer la fuente primaria.
+- **Comparativa rapida de conceptos**: el modelo genera comparaciones (por ejemplo, mitosis frente a meiosis o endocitosis frente a exocitosis) como ayuda mnemotecnica inicial.
+- **Generacion de preguntas para un especialista**: redactar preguntas y guiones que el estudiante lleve a tutor o profesor para resolver dudas puntuales.
+- **Integracion via endpoints en un servidor local**: desplegar el modelo detras de una API compatible y ofrecer consultas a un pequeno grupo dentro de un entorno aislado (laboratorio, aula con red restringida).
 
 ## Benchmarks y rendimiento
 
-El único dato de rendimiento disponible es el proporcionado por el autor en la model card:
+| Evaluacion | Modelo | Base (SmolLM3-3B) | Delta |
+|---|---|---|---|
+| Examen de biologia celular del autor (F1 medio de conjunto de tokens) | +0,7304 sobre la base | No disponible valor absoluto | +0,7304 |
 
-| Metrica | Resultado |
-|---|---|
-| Token-set F1 medio sobre el modelo base en examen de biología celular mantenido (ejercicios con plantilla, dentro de la distribución) | +0,7304 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Los datos proceden del autor y son ejercicios de examen plantillados en distribucion. No hay cifras publicadas de MMLU, HumanEval ni GSM8K para este modelo en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,9 GB en cuantización GGUF Q4_K_M (tamaño del archivo); el uso real de memoria depende del runner y de la longitud de contexto.
-- GPU recomendadas: no se especifican; por tamaño, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores, así como en GPUs de datacenter (A100, H100) sin necesidad de ellas.
-- Cabe en GPU de consumo: sí, gracias a la cuantización Q4_K_M de ~1,9 GB.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-cell-biology`) y cualquier runner compatible con llama.cpp; también es compatible con endpoints (etiqueta `endpoints_compatible`).
-- Latencia y throughput estimados: no disponible.
+- Cuantizacion Q4_K_M con un fichero de ~1,9 GB: cabe en GPU de consumo a partir de ~4-6 GB de VRAM si se carga el modelo completo en memoria; en el limite con 4 GB conviene limitar el contexto.
+- Despliegue en CPU: viable en portatiles modernos y equipos de escritorio con 8-16 GB de RAM, aunque la latencia sera mayor.
+- GPU recomendadas: idealmente RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores; funcional tambien en RTX 3060 8 GB o RTX 3050 8 GB con contexto reducido. No requiere A100/H100 para uso interactivo.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-cell-biology`), llama.cpp y cualquier runner compatible con GGUF; los repositorios con tag `endpoints_compatible` pueden exponerse detras de servidores compatibles con la API de HF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| drbrentallenjensen-cell-biology | 3.075.098.624 | no disponible | +0,7304 token-set F1 sobre base en examen propio | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM3-3B (modelo base) | 3.075.098.624 (según metadatos del Hub) | no disponible | referencia base del examen del autor | no disponible en la información | Hugging Face |
-| Otros modelos especializados de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa se limita al modelo base declarado por el autor; no se dispone de datos de alternativas especializadas equivalentes en la información proporcionada.
+| ambitionmagician/drbrentallenjensen-cell-biology | 3,07B | no disponible | en | Apache-2.0 | Ajuste en biologia celular, GGUF Q4_K_M |
+| HuggingFaceTB/SmolLM3-3B (base) | 3,07B | no disponible en este analisis | multi-idioma (base) | Apache-2.0 | Generico; el autor reporta delta +0,7304 F1 en su examen a favor del especializado |
+| Otros modelos de dominio 3B en GGUF | no disponible | no disponible | en | variable | No hay comparativas publicadas en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que es un modelo de demostración pequeño que "puede ser fluido y estar equivocado"; no debe usarse como sustituto del juicio profesional, normativas vigentes ni procedimientos de campo.
-- Riesgo de alucinación: el propio autor recomienda verificar cualquier dato crítico contra fuentes primarias.
-- La métrica de rendimiento procede de ejercicios con plantilla dentro de la distribución y no garantiza el rendimiento en un contexto real.
-- Soporte exclusivo de inglés; no se declaran capacidades multilingües.
-- Longitud de contexto no disponible, lo que limita la planificación de conversaciones largas.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes; no obstante, el autor la presenta como demo gratuita y la versión Pro se distribuye por separado.
-- Especialización estrecha en biología celular: fuera de ese dominio el rendimiento no está respaldado por datos.
-- No se especifican sesgos conocidos ni datos de entrenamiento que permitan evaluarlos.
+- El autor advierte que el modelo es una demostracion pequena y puede ser fluido y estar equivocado: los datos biomedicos requieren verificacion frente a fuentes primarias.
+- El delta de benchmark procede de un examen plantillado en distribucion; no es una garantia de rendimiento en condiciones reales.
+- Solo soporta ingles y no hay informacion sobre la longitud de contexto, lo que limita conversaciones largas o documentos extensos.
+- Sesgos y riesgos de alucinacion propios de un modelo de 3B ajustado sobre datos acotados.
+- Es un apoyo de estudio y referencia, no sustituye juicio profesional, normativa vigente ni procedimientos de laboratorio.
+- Licencia Apache-2.0 permite uso comercial segun los terminos del modelo base; no obstante, verificar las condiciones de SmolLM3-3B y de cualquier conjunto de datos de entrenamiento del adaptador antes de un despliegue productivo.
+- La model card incluye enlaces a una "Pro kit" de pago y solicitud de donaciones; revisar las condiciones de la licencia del modelo en el repositorio antes de integrarlo en productos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-cell-biology
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-cell-biology
-- Pro kit del autor (Gumroad): https://drbrentallenjensen.gumroad.com/l/zevymj
-- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Pro kit del autor: https://drbrentallenjensen.gumroad.com/l/zevymj
+- Paper o blog tecnico del ajuste: no disponible en la informacion proporcionada.

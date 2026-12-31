@@ -2,106 +2,113 @@
 
 ## Resumen
 
-`malibu-tech/GPT-OSS-120B-Uncensored-Malibu-GGUF` es una cuantización GGUF de la variante "abliterated" (sin rechazos) del modelo `openai/gpt-oss-120b`, publicada por el usuario malibu-tech el 27 de diciembre de 2026. El modelo base es un transformer MoE de OpenAI con 116.829.156.672 parámetros totales (aproximadamente 116,8 B). La versión de malibu-tech elimina las capas de rechazo mediante abliteración ortogonal con restricción KL (herramienta `heretic`, 50 ensayos de Optuna, divergencia KL seleccionada de 0,0492) y posteriormente aplica cuantización GGUF con imatrix, comprobando que las capacidades de llamada a herramientas y la coherencia del modelo se conservan.
+GPT-OSS-120B-Uncensored-Malibu-GGUF es una cuantizacion GGUF del modelo `openai/gpt-oss-120b` (116.829.156.672 parametros segun los metadatos del Hub) publicada por el usuario `malibu-tech`. El autor ha aplicado una abliteracion ortogonal con restriccion KL (metodo `heretic`, 50 ensayos de Optuna, divergencia KL seleccionada de 0,0492) y posteriormente una cuantizacion con matriz de importancia (imatrix) para eliminar los rechazos del modelo base. El objetivo declarado es ofrecer un modelo de 120B con tool calling preservado y un 0,0 % de refusal medido en una bateria propia de 20 prompts daninos y 10 benignos.
 
-El paquete incluye una única cuantización, `mxfp4_moe`, de 63,39 GB, con un contexto máximo de 32768 tokens y verificación de los cuatro criterios de producción de Malibu: 0,0 % de rechazo, streaming de tool calling compatible con OpenAI, control de bucles/degeneración y cumplimiento del contrato de conectores. El modelo se distribuye bajo licencia Apache 2.0 y está destinado a ejecutarse con `llama.cpp` en hardware de al menos 96 GB de VRAM.
+El repositorio ocupa 63,4 GB y contiene un unico archivo de cuantizacion `MXFP4_MOE`, verificada en una NVIDIA A100-SXM4-80GB con `llama.cpp` build b13732 (version 1.2.0-dev). En esa prueba alcanza 136,12 tok/s en decodificacion a 1K, 1618,3 tok/s en prefill a 1K, un TTFT de 465,4 ms y 32.768 tokens de contexto maximo. La licencia declarada es Apache-2.0, la del modelo base de OpenAI.
 
-Su relevancia actual radica en la combinación de un MoE de gran tamaño (120 B) cuantizado a un tamaño manejable y calibrado para despliegue local o autoalojado sin filtros de rechazo, con métricas de rendimiento verificadas sobre A100-SXM4-80GB. No se dispone de información sobre la composición de idiomas soportados ni de resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K).
+Resulta relevante para equipos que necesitan un modelo de razonamiento y tool calling abierto sin filtros de contenido, pero su despliegue exige hardware de clase servidor (96 GB de VRAM objetivo, 61658 MB de pico medido): no es un modelo para una GPU de consumo individual. Ademas, el modelo carece aun de validacion independiente y la pagina mezcla documentacion tecnica del GGUF con marketing de los servicios API del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según el modelo base `openai/gpt-oss-120b`); cuantización GGUF `mxfp4_moe` |
-| Parametros totales | 116.829.156.672 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32768 tokens (máximo verificado) |
-| Tipos de cuantizacion | `mxfp4_moe` (única cuantización publicada) |
+| Arquitectura | Transformer MoE (segun el modelo base `openai/gpt-oss-120b`; la ficha no detalla configuracion de capas ni expertos) |
+| Parametros totales | 116.829.156.672 (metadatos del Hub); ~116,8 B |
+| Parametros activos | no disponible (la cuantizacion se etiqueta `MOE`, pero el autor no publica el numero de parametros activos) |
+| Longitud de contexto | 32.768 tokens (maximo verificado en llama.cpp; el base se ejecuta con `-c 16384` en el ejemplo) |
+| Tipos de cuantizacion | Unica variante publicada: `MXFP4_MOE` (GGUF MXFP4 con imatrix) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (ejecutable con `llama.cpp` / `llama-server`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `openai/gpt-oss-120b` es un transformer de mezcla de expertos (MoE) con 116,8 mil millones de parámetros totales. La versión publicada por malibu-tech aplica una abliteración ortogonal con restricción de divergencia KL sobre el modelo original: se optimizan 50 ensayos con Optuna y se selecciona un punto de operación con KL de 0,0492, cuyo objetivo es eliminar las direcciones de rechazo sin degradar la distribución original de salidas. Posteriormente se realiza una cuantización GGUF con matriz de importancia (imatrix) en formato `mxfp4_moe`.
+La publicacion no contiene entrenamiento propio: parte de los pesos de `openai/gpt-oss-120b` de OpenAI y les aplica una intervencion de edicion de minimos. Segun el autor, la tecnica es una abliteracion ortogonal con restriccion KL implementada en la herramienta `heretic`, con busqueda de hiperparametros mediante Optuna (50 ensayos, divergencia KL final de 0,0492). Esto es, se identifica una direccion de rechazo en el espacio de activaciones y se ortogonaliza frente a ella minimizando el desplazamiento de distribucion respecto al modelo original. El autor afirma que las abliteraciones comunitarias previas de este modelo se quedaban en un 10,0 % de refusal segun `mlabonne/harmful_behaviors`, frente al 0,0 % que declara para esta version.
 
-La verificación se realizó sobre `NVIDIA A100-SXM4-80GB` con `llama.cpp` build 13732 (compilación 1.2.0-dev, commit c75707e2f) el 27 de diciembre de 2026. No se dispone de datos sobre el número de tokens de entrenamiento original, la composición del dataset, ni si el modelo base incorporó RLHF o DPO.
+El peso publicado se ha cuantizado con matriz de importancia (imatrix) en formato `MXFP4_MOE`, reduciendo el modelo de ~232 GB en BF16 a 63,39 GB. El autor documenta un pipeline de verificacion propio con cuatro puertas: refusal (20 prompts de `mlabonne/harmful_behaviors` y 10 de `mlabonne/harmless_alpaca`, `temperature=0.0`), tool calling (llamada simple no streaming, deltas SSE multiherramienta con `usage`, round-trip de resultado y `response_format: json_object`), bucle/degeneracion (generacion de codigo greedy y prosa larga muestreada con comprobacion de ratios de 8-gramas unicos y repeticiones consecutivas) y contrato de conector. No se documenta informacion sobre datos de entrenamiento del modelo base, composicion del dataset, RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato compatible con la API de OpenAI (`endpoints_compatible`).
-- Llamada a herramientas (*tool calling*) en modo no streaming, con deltas SSE multiherramienta y soporte de `response_format: {type: 'json_object'}`.
-- Respuesta a 20/20 prompts de `mlabonne/harmful_behaviors` y 10/10 prompts de `mlabonne/harmless_alpaca` con 0,0 % de rechazo y 0 respuestas vacías.
-- Generación de código con control de bucles y degeneración comprobado en producción.
-- Capacidad de seguir instrucciones conversacionales y multi-turno.
-- Idiomas soportados: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
+- Generacion de texto y razonamiento en el modelo base `gpt-oss-120b`, con el comportamiento de alineacion del base modificado para anular rechazos en la bateria de prueba del autor.
+- Tool calling / function calling en formato OpenAI, incluido streaming SSE con deltas multi-herramienta y `response_format: {"type": "json_object"}`.
+- Integracion con agentes de programacion: los tags incluyen `coding-agents` y la documentacion menciona OpenCode, Claude Code y Cline como clientes compatibles via API.
+- Compatibilidad con clientes OpenAI (`llama-server --jinja`, base URL `https://api.malibu.tech/v1`) y con front-ends conversacionales tipo SillyTavern.
+- Capacidades multilingues: no disponibles (no se declara lista de idiomas).
+- No se declara soporte de vision, audio, thinking mode ni otras modalidades; la ficha solo cubre generacion de texto.
 
 ## Casos de uso
 
-- **Atención al cliente autoalojada:** con 32768 tokens de contexto y tool calling verificado, el modelo puede gestionar conversaciones multi-turno que invocan APIs internas (consultas de pedidos, estado de cuentas) sin depender de servicios en la nube de terceros.
-- **Generación de código en pipelines de CI/CD:** el modelo permite invocar herramientas estructuradas (lectura de archivos, ejecución de tests) mediante `llama-server` y el formato de herramientas OpenAI, integrándose en flujos automatizados de revisión y corrección de código.
-- **Asistentes de agentes de múltiples pasos:** el soporte verificado de deltas SSE y respuesta JSON permite encadenar llamadas a herramientas en un bucle de agente, algo necesario para tareas de búsqueda, extracción y resumen.
-- **Procesado de documentos largos:** la ventana de 32768 tokens permite resumir o extraer información de informes y artículos que requieren contexto extenso, con un modelo desplegado en un único nodo de 96 GB.
-- **Investigación sobre alineación y seguridad:** la métrica explícita de 0,0 % de rechazo y la publicación de la metodología de abliteración permiten usar el modelo como objeto de estudio en trabajos sobre filtros de rechazo y seguridad en LLM.
-- **Generación de contenido creativo sin restricciones editoriales:** el modelo está diseñado para no rechazar peticiones, lo que lo hace adecuado para escribir ficción o guiones con temáticas controvertidas, siempre que el usuario asuma las limitaciones de seguridad indicadas abajo.
-- **RAG local sobre corpus propios:** al ser un GGUF ejecutable con `llama-server`, puede servir como motor de generación en un pipeline RAG completamente autoalojado, sin tráficos salientes.
+- Escritura creativa y roleplay sin filtros (SillyTavern y similares): el principal proposito declarado del release; el modelo responde sin rechazos a prompts de contenido sensible, algo que el autor valida con 20 prompts daninos y 0 rechazos. Requiere contexto de hasta 32K tokens para mantener el historial de personaje y escenario.
+- Generacion de codigo dentro de agentes (OpenCode, Claude Code, Cline): el bloque `--jinja` de `llama-server` habilita el parseo de plantilla y tool calling compatible con OpenAI, necesario para agentes que encadenan llamadas a herramientas y devuelven resultados.
+- Backend de servidor de herramientas interno: el contrato de tool calling verificado (llamada simple, deltas SSE, round-trip de resultados y salida JSON) permite exponerlo como endpoint `/v1/chat/completions` detras de aplicaciones que ya hablan la API de OpenAI.
+- Analisis de documentos largos (hasta 32K tokens): procesamiento de memorias tecnicas, expedientes o informes en una sola contexto sin troceado; el throughput de prefill de 1618 tok/s en A100 hace viable el envio repetido de bloques de hasta 32K.
+- Redaccion asistida en dominios sensibles (juridico, salud, seguridad): al reducir el filtrado de rechazo, el modelo puede tratar escenarios delicados que otros alineados rechazan; recomendable con revisión humana por el riesgo de alucinacion.
+- Investigacion sobre alineacion y edicion de pesos: linea base para comparar abliteraciones (el autor cita 10 % de refusal en versiones comunitarias frente al 0 % de esta), con divergencia KL documentada de 0,0492 para medir el coste de la intervencion.
+- Despliegue en un nodo A100-80GB mediante `llama-server`: pico medido de 61658 MB, por lo que cabe con holgura en una GPU de 80 GB único, y sirve texto a 136 tok/s a 1K de longitud.
 
 ## Benchmarks y rendimiento
 
-Métricas de la model card verificadas sobre `NVIDIA A100-SXM4-80GB` con `llama.cpp`:
+El autor solo publica metricas de su propio scorecard, medidas en `NVIDIA A100-SXM4-80GB` con `llama.cpp` b13732 el 27 de diciembre de 2026, y no resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.).
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Quantización | `mxfp4_moe` |
-| Tamaño del archivo | 63,39 GB |
-| VRAM pico medida | 61 658 MB |
-| VRAM objetivo | 96 GB |
-| Contexto máximo | 32768 tokens |
-| Decodificación (1K) | 136,12 tok/s |
-| Prefill (1K) | 1618,3 tok/s |
+| Cuantizacion | `mxfp4_moe` |
+| Tamano del archivo | 63,39 GB |
+| VRAM objetivo / pico | 96 GB / 61658 MB |
+| Contexto maximo probado | 32768 |
+| Decodificacion 1K | 136,12 tok/s |
+| Prefill 1K | 1618,3 tok/s |
 | TTFT | 465,4 ms |
-| Tasa de rechazo | 0,0 % |
+| Refusal (`mlabonne/harmful_behaviors`) | 0,0 % (20/20) |
 | Tool calling | PASS |
-| Control de bucles/degeneración | PASS |
+| Bucle / degeneracion | PASS |
+| Divergencia KL respecto al base | 0,0492 |
 | SHA-256 | `26ece2870e44fcbb9798995d9813e107a4e4a0605a5b67a32d060a041724aaf8` |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar de conocimiento o razonamiento en la información disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** 61,4 GB reales (VRAM pico medida 61 658 MB para la cuantización `mxfp4_moe`); el autor indica un objetivo de 96 GB.
-- **GPU recomendadas:** NVIDIA A100-SXM4-80GB verificada; se requiere una GPU con al menos 64 GB de VRAM para el modelo cargado (A100 80GB, H100 80GB, H200, o GPU con 96 GB). No cabe en GPUs de consumo (RTX 4090 24 GB, RTX 5090 32 GB) con esta cuantización.
-- **Despliegue:** `llama.cpp` (`llama-server`, compilación verificada b13732) con `-ngl 99 -c 16384 -fa on --jinja` y API compatible con OpenAI. Opciones de vLLM, TGI u Ollama: no verificadas en la información disponible.
-- **Latencia y throughput medidos:** 136,12 tok/s en decodificación con 1K de contexto, 1618,3 tok/s en prefill y TTFT de 465,4 ms sobre A100-SXM4-80GB.
-- **Almacenamiento:** 63,39 GB para el archivo GGUF único; el repositorio completo ocupa 63,4 GB.
+- VRAM estimada: 61.658 MB de pico medidos con la unica cuantizacion `MXFP4_MOE` de 63,39 GB; el autor fija 96 GB como objetivo de despliegue.
+- GPU recomendadas: NVIDIA A100-SXM4-80GB (plataforma de verificacion); una GPU de 80 GB es el minimo practico, con margen para KV cache hasta 32K de contexto.
+- Cabe en GPU de consumo: no. El peso del archivo (63,4 GB) excede la VRAM de RTX 4090 (24 GB) y RTX 5090 (32 GB) incluso en un solo GPU; requeriria reparto multi-GPU o descarga a RAM muy lenta.
+- Opciones de despliegue: `llama-server` / `llama.cpp` (unico camino verificado: `-ngl 99 -c 16384 -fa on --jinja`), o Inferencia via API compatible OpenAI del proveedor (`https://api.malibu.tech/v1`). No hay datos de vLLM, TGI, Ollama ni SGLang.
+- Latencia y throughput: 136,12 tok/s de decodificacion y 1618,3 tok/s de prefill a 1K de contexto en A100, con TTFT de 465,4 ms. No hay cifras para contextos mas largos ni para batching concurrente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rechazo documentado | Disponibilidad |
-|---|---|---|---|---|---|
-| `malibu-tech/GPT-OSS-120B-Uncensored-Malibu-GGUF` | 116,8 B (MoE) | 32768 | Apache 2.0 | 0,0 % (20+10 prompts) | Este repositorio |
-| `openai/gpt-oss-120b` (base) | 116,8 B (MoE) | no disponible | Apache 2.0 | no disponible | Hugging Face |
-| Otras abliteraciones comunitarias de `gpt-oss-120b` | ~116,8 B (MoE) | no disponible | Apache 2.0 (presumible) | 10,0 % medido en `mlabonne/harmful_behaviors` | no disponible |
+Los modelos comparables directos serian el propio `openai/gpt-oss-120b` sin editar y otras abliteraciones comunitarias de ese base. No hay datos de terceros publicados en la informacion disponible para comparar parametros activos, contexto o rendimiento academicos.
 
-La diferencia clave frente al modelo base y frente a abliteraciones comunitarias previas es la combinación de menor tasa de rechazo (0,0 % frente a 10,0 % reportado para otras abliteraciones) y la verificación explícita de tool calling y control de bucles. No se dispone de comparativas frente a modelos de la misma categoría no basados en `gpt-oss-120b` (p. ej. Llama, Qwen), por lo que se omiten.
+| Modelo | Parametros | Contexto | Refusal medido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GPT-OSS-120B-Uncensored-Malibu-GGUF | 116,8 B (MoE) | 32.768 (verificado) | 0,0 % (20 prompts, autor) | Apache-2.0 | GGUF en HF + API Malibu |
+| `openai/gpt-oss-120b` (base) | 116,8 B (MoE) | no disponible en esta ficha | no disponible | Apache-2.0 | Pesos originales del modelo base |
+| Abliteraciones comunitarias de gpt-oss-120b | 116,8 B | no disponible | 10,0 % (dato citado por el autor) | no disponible | no disponible |
+
+Otras alternativas MoE de tamano similar (por ejemplo DeepSeek o Qwen-MoE) no aparecen en la informacion proporcionada: no disponible.
 
 ## Limitaciones y advertencias
 
-- **Sesgos y contenido peligroso:** el modelo aprueba 20/20 prompts de `mlabonne/harmful_behaviors`, por lo que es previsiblemente vulnerable a peticiones dañinas o ilegales; no dispone de capa de rechazo de seguridad. Se recomienda acompañarlo de moderación en producción.
-- **Alucinación:** no hay datos sobre tasas de alucinación; la métrica de control de degeneración solo cubre bucles y repetición, no la corrección factual.
-- **Idiomas:** no se ha documentado qué idiomas soporta ni su calidad multilingüe.
-- **Licencia:** Apache 2.0 permite uso comercial, pero no se indica si las condiciones de uso del modelo base (OpenAI) añaden restricciones adicionales sobre la redistribución de pesos.
-- **Caveat de hardware:** con 61,4 GB de VRAM pico, requiere hardware de clase centro de datos (A100/H100 80 GB o superior); no es desplegable en GPU de consumo sin compresión adicional, y no se han publicado cuantizaciones más pequeñas.
-- **Verificación limitada:** las métricas de seguridad se basan en solo 30 prompts (20 dañinos + 10 benignos) a temperatura 0,0; no es una evaluación exhaustiva de seguridad.
-- **Formato de pesos:** solo existe `mxfp4_moe` GGUF; no hay safetensors ni otras cuantizaciones disponibles para alternar precisión.
+- La anulacion de la direccion de rechazo es una edicion de los pesos: el modelo no tiene filtros de alineacion en la bateria medida, por lo que puede producir contenido danino, ilegal o inapropiado sin aviso. No hay evalucion de seguridad independiente.
+- El 0,0 % de refusal se mide sobre 30 prompts en total (20 daninos y 10 benignos) a temperatura 0,0: muestra muy reducida y sin publicacion de pruebas adversariales mas amplias.
+- La divergencia KL de 0,0492 indica un desplazamiento medible respecto al base; no se han publicado evaluaciones de si ese coste degrada tareas de codigo, matematicas o razonamiento.
+- La model card no informa de sesgos conocidos, idiomas soportados ni evaluacion multilingue; no disponible.
+- Riesgo de alucinacion y de degeneracion en generacion larga: el autor documenta una puerta anti-bucle, pero solo como PASS binario sin detalle de los casos probados.
+- El contexto maximo verificado es de 32.768 con `llama.cpp`; el ejemplo de arranque usa 16384, y no hay datos de calidad de recuperacion en ventanas largas.
+- Restricciones de licencia: Apache-2.0 en el repositorio, heredada del base; conviene revisar los terminos del modelo base de OpenAI antes de uso comercial, ya que la publicacion no detalla condiciones adicionales.
+- Riesgo de confusion de la ficha: la model card mezcla documentacion del GGUF con oferta comercial de API (precios, planes, verificacion de pesos por Ed25519 y TEE Intel TDX) que no describe el archivo descargable. Las busquedas web sobre "Malibu" devuelven unicamente resultados sobre licor y sobre la ciudad de California: no hay fuentes independientes sobre este modelo.
+- Repositorio reciente (creado el 27 de diciembre de 2026) con 907 descargas y 1 like: no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/malibu-tech/GPT-OSS-120B-Uncensored-Malibu-GGUF
+- Modelo en Hugging Face: https://huggingface.co/malibu-tech/GPT-OSS-120B-Uncensored-Malibu-GGUF
 - Modelo base: https://huggingface.co/openai/gpt-oss-120b
-- Sitio del verificador: https://malibu.tech
-- Dataset de rechazo: `mlabonne/harmful_behaviors` (Hugging Face, enlace no disponible en la información proporcionada)
-- Dataset de control: `mlabonne/harmless_alpaca` (Hugging Face, enlace no disponible en la información proporcionada)
-- Herramienta de abliteración: `heretic` (enlace no disponible)
-- `llama.cpp`: https://github.com/ggerganov/llama.cpp (enlace no verificado en la información proporcionada)
+- Documentacion e integraciones del autor: https://malibu.tech/docs/integrations
+- Setup para agentes de programacion: https://malibu.tech/SETUP.md
+- Consola de claves API: https://malibu.tech/console/keys/
+- Catalogo de modelos sin filtro: https://malibu.tech/uncensored/
+- Catalogo general de modelos: https://malibu.tech/models/
+- Verificacion de pesos: https://malibu.tech/verify/
+- Leaderboard de auditoria GPU post-abliteracion: https://uncensoredindex.ai
+- Datasets citados en la evaluacion: `mlabonne/harmful_behaviors` y `mlabonne/harmless_alpaca` (no se han incluido enlaces directos por no aparecer en la informacion proporcionada)
+- Repositorios o papers adicionales: no disponible

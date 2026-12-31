@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Laya multilingual Glint d1q es una conversion cuantizada en formato entero de 8 bits (`d1q`) del modelo `convaiinnovations/laya-multilingual`, publicada por NeuralNotwerk para su uso exclusivo dentro de Glint Decision Server (`gds`), un servidor pequeño que responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. No es un modelo de generacion de texto general: es un decision model empaquetado en un runtime propietario que ejecuta sobre matrices enteras en hardware de Intel, AMD y NVIDIA, o en CPU.
+`laya-multilingual-Glint-d1q` es una conversión cuantizada del modelo `convaiinnovations/laya-multilingual`, un modelo de decisión y clasificación de texto orientado a responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. Lo publica NeuralNotwerk bajo licencia Apache 2.0 y su propósito no es generar texto libre, sino servir como motor de decisión dentro del Glint Decision Server (`gds`), un servidor pequeño que ejecuta estas consultas sobre hardware de matrices enteras de Intel, AMD y NVIDIA, o sobre CPU.
 
-El artefacto contiene 96 matrices del encoder y su cabeza (almacenadas como 118 linears enteros) re-codificadas como codigos enteros de 8 bits, con pesos y activaciones a 8 bits (w8a8). Cada codigo se obtuvo mediante GPTQ frente a estadisticas de activacion de 237 peticiones reales (794 preguntas, 329.542 tokens), sin redondeo de pesos. El fichero principal `laya-multilingual-w8a8.d1q.safetensors` ocupa 914 MB.
-
-Su relevancia es acotada: no hay descargas ni likes, la model card no reporta calidad absoluta del modelo base, solo la distancia numerica respecto al original en float32, y el propio autor admite que algunosornos de evaluacion quedan fuera de sus limites de tolerancia. Es util como caso de estudio de cuantizacion entera calibrated (GPTQ) con integracion en un servidor de inferencia especializado, no como modelo de proposito general.
+La relevancia de esta ficha radica en la estrategia de cuantización: 96 matrices del codificador y su cabeza (almacenadas como 118 capas lineales enteras) se recodifican en códigos de 8 y 4 bits, tanto enteros como de coma flotante, con calibración GPTQ sobre estadísticas de activación de peticiones reales. El repositorio ocupa 9,0 GB e incluye múltiples variantes (`w8a8`, `int4`, `mxfp4`, `nvfp4`, entre otras) con métricas de degradación frente a float32. El modelo base es multilingüe, aunque el propio repositorio no declara la lista concreta de idiomas. A fecha de creación (28 de diciembre de 2026) registra 0 descargas y 1 like, por lo que es un artefacto de publicación muy reciente y de adopción aún nula.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder con cabeza de decision (22 capas de encoder y 2 capas de cabeza, segun la model card); pesos enteros con capas float |
+| Arquitectura | No disponible (modelo base `laya-multilingual`; ficha orientada a decisión/clasificación con codificador y cabeza, 118 capas lineales enteras) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens por pregunta, incluida la pregunta y sus opciones |
-| Tipos de cuantizacion | Solo int8 w8a8 (`d1q`, 8 bits pesos x 8 bits activaciones); no se ofrecen otras variantes |
-| Idiomas soportados | No disponible (el modelo base es multilingual, pero la card no lista idiomas) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8/int4 (`w8a8`, `int4`, `int4-all`), FP8, MXFP4 (`mxfp4`, `mxfp4-ffn`), NVFP4 (`nvfp4`, `nvfp4-ffn`); códigos de 8 y 4 bits calibrados |
+| Idiomas soportados | No disponible (el modelo base se describe como multilingüe, sin lista explícita) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors con codificacion entera `d1q` (914 MB) + directorio `release/` con ficheros del original |
+| Formato de pesos | safetensors (`.d1q.safetensors`) y carpeta `release/` con los ficheros originales que lee `gds` |
+
+Tamaño de referencia: la variante `laya-multilingual-w8a8.d1q.safetensors` (8 bits pesos x 8 bits activaciones) ocupa 914 MB. El repositorio completo mide 9,0 GB.
 
 ## Arquitectura y entrenamiento
 
-La model card describe que las cuatro matrices de cada una de las 22 capas del encoder y las 2 capas de cabeza se almacenan como codigos enteros de 8 bits (118 linears enteros en total). Permanecen en float la embedding, todos los LayerNorm, los sesgos, las activaciones, los productos de atencion, los vectores de tipo y el scorer. Los codigos se resolvieron uno a uno con GPTQ contra estadisticas de activacion de 237 peticiones reales (794 preguntas, 329.542 tokens) y ningun peso se redondeo.
+La información disponible describe el artefacto como una conversión del modelo base `convaiinnovations/laya-multilingual` a los formatos `d1q` (entero y coma flotante pequeño) del Glint Decision Server. El proceso transforma 96 matrices del codificador y su cabeza, almacenadas como 118 capas lineales enteras, en códigos de 8 y 4 bits. La cuantización está calibrada: GPTQ resuelve cada código de peso frente a estadísticas de activación obtenidas de peticiones reales, y las escalas de peso proceden de una búsqueda sobre esas mismas estadísticas, de modo que ningún peso se redondea sin más. En los ficheros enteros, el factor de paso de las entradas se calibra por matriz; en los de coma flotante, cada fila toma su paso del valor máximo en tiempo de ejecución y los pesos se resuelven contabilizando el ruido que ello introduce.
 
-El modelo base `convaiinnovations/laya-multilingual` se ejecutaba con transformers 5.7.0 y torch 2.11.0 en la revision `d271d5625fc09acfb6e28398584275fdbec9134f`. La conversion no entrena: solo re-codifica pesos. No hay informacion en la card sobre datos de entrenamiento del modelo original, composicion del dataset ni uso de RLHF o DPO.
+Las variantes de 4 bits siguen un criterio explícito: las matrices pasan a 4 bits desde la última capa hacia atrás, sin selección basada en una medición individual de cada matriz de este modelo. Las versiones `int4`, `mxfp4` y `nvfp4` mantienen todas las matrices de atención en 8 bits (int8 o FP8) y asignan a 4 bits el 16 %, 16 % y 27 % del trabajo de multiplicación, respectivamente; las variantes `-ffn` ponen en 4 bits todas las matrices feed-forward (55 % del trabajo). El autor recomienda evitar `int4-all` (cambia 40 de 314 respuestas, 12,7 %) y `nvfp4-ffn` (36 de 314, 11,5 %).
+
+No se dispone de datos sobre el número de tokens, la composición del dataset de entrenamiento del modelo base ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion y decision sobre un texto de estado: responde preguntas tipadas `noul` (si/no), `choice` (seleccion entre opciones) y `score` (nivel de 2 a 10).
-- Inferencia de un solo paso: no genera texto ni mantiene conversaciones.
-- No se sirve `act_probability` (la segunda salida del modelo original) ni entradas multimedia.
-- No hay soporte documentado de tool calling, agentes, vision, audio ni thinking mode.
-- Capacidad multilingue: el modelo base es multilingual, pero la card no detalla pares de idiomas ni evaluaciones por idioma.
-- En `score`, `gds` devuelve el nivel mediano; el original devuelve el valor esperado.
-- Sin estado entre preguntas: diez preguntas requieren diez lecturas completas; no hay cache de contexto compartido.
-- Almacenamiento entero exacto en la simulacion de Python: los 118 productos de una peticion golden coinciden bit a bit.
+- Clasificación y decisión tipada: responde preguntas de tipo `noul`, `choice` y `score` sobre un estado, orientadas a tomar decisiones más que a generar texto libre.
+- Modelo de decisión: pensado como motor de inferencia para decisiones con salida estructurada y comparable frente a una referencia float32.
+- Multilingüe heredado del modelo base, aunque la lista concreta de idiomas no está disponible.
+- Ejecución en hardware de matrices enteras de Intel, AMD y NVIDIA, además de CPU, a través del Glint Decision Server.
+- Formatos cuantizados seleccionables según el hardware disponible (int8 nativo, FP8, MXFP4, NVFP4), con distintos niveles de trabajo en 4 bits.
+- No se documentan capacidades de generación de texto abierta, razonamiento libre, código, matemáticas, visión ni tool calling/function calling en la información proporcionada.
 
 ## Casos de uso
 
-- Clasificacion binaria de estado en backend de decision: preguntas `noul` sobre un texto de estado para decidir si procede una accion en un flujo automatizado. Adecuado porque el formato `d1q` evita aritmetica float en las matrices de encoder y reduce el coste en hardware entero, con una tasa de cambio de decision del 1,3-2,2 % frente al original en la evaluacion.
-- Seleccion entre 11 y 23 opciones: despacho de opciones discretas (categorias, destinos, planes) mediante tipo `choice`. Conviene usar la opcion elegida, no la probabilidad, porque la temperatura baja del original amplifica el error; en esta tarea el autor midio desviaciones fuera de sus propios limites en 7 de 7 ejecuciones.
-- Puntuacion ordinal de 2 a 10 niveles: priorizacion de tickets, severidad o sentimiento medio con tipo `score`. En las 40 peticiones inventadas evaluadas, la desviacion media queda entre 0,0100 y 0,0115 en GPU y 0,0106 en CPU.
-- Despliegue en servidor sin GPU: el servidor corre en CPU (12 hilos de un EPYC 7532 a 933 tokens/s) y permite colocar un clasificador dentro de una maquina sin acelerador dedicado, con un modelo de 0,9 GB.
-- Inferencia sobre hardware Intel (Arc Pro B70 via SYCL o Vulkan) y AMD (Radeon R9700 via HIP o Vulkan): throughput de 42.276 a 78.512 tokens/s por peticion en tarjetas, lo que permite usar una sola tarjeta de gama profesional para colas de clasificacion por lotes secuenciales.
-- Inferencia de baja latencia en RTX 4090 via CUDA (70.914 tokens/s) en un ensamblaje de un solo nodo: util si ya existe un pipeline CUDA y se quiere resolver clasificacion tipada sin salir del ecosistema de la tarjeta.
-- Reproducibilidad de cuantizacion: el repo incluye `RECIPE.md` con los comandos que generaron el fichero y la simulacion entera exacta, lo que sirve como referencia para validar pipelines GPTQ de 8 bits sobre capas seleccionadas.
+- Clasificación de peticiones en pipelines de producción: el modelo responde preguntas `choice` sobre un estado con cuantización int8 y una desviación media de 0,0132 frente a float32, adecuada para enrutado de decisiones en servidores con hardware de matrices enteras.
+- Puntuación de estados (`score`) en sistemas de recomendación o priorización: la salida numérica calibrada permite ordenar candidatos con un coste de inferencia reducido (variante `w8a8` de 914 MB).
+- Enrutado de conversaciones multilingües: el modelo base es multilingüe, de modo que puede clasificar el estado de una conversación antes de derivar la petición a un modelo generativo mayor.
+- Despliegue en CPU de baja latencia: `gds` puede ejecutar estos ficheros sobre CPU, lo que permite servir decisiones en entornos sin GPU dedicada.
+- Evaluación comparativa de cuantización: el repositorio incluye múltiples formatos con métricas frente a float32 (por ejemplo, `int4` con 7 de 314 respuestas cambiadas frente a `int4-all` con 40), útil para estudios internos de tolerancia a cuantización en modelos de decisión.
+- Inferencia en GPU NVIDIA Blackwell con NVFP4 nativo: aunque el autor advierte de que nunca ha ejecutado NVFP4 en Blackwell, la variante `nvfp4` (27 % del trabajo en 4 bits, 11 de 314 respuestas cambiadas) está disponible para quien quiera probar esa ruta.
+- Selección de formato según límites de precisión: equipos con requisitos estrictos pueden usar `w8a8` (0,0132 de distancia media, 2,2 % de respuestas cambiadas) y degradar a 4 bits solo en las matrices feed-forward cuando el hardware lo justifique.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica evaluacion publicada mide la fidelidad numerica frente al modelo original en float32 sobre 102 peticiones reales (314 respuestas: 243 `noul`, 71 `choice`; 219.834 tokens) mas peticiones inventadas:
+Los únicos datos de rendimiento disponibles son las mediciones de degradación frente a float32 sobre 314 respuestas (conjunto completo) y 163 respuestas reservadas (held out), ejecutadas en tarjetas Intel Arc Pro con SYCL. Se reportan distancia media / percentil 99 / distancia máxima y respuestas cambiadas. Los límites declarados por el autor para este modelo son 0,018 / 0,08 / 0,28 y 4 % de respuestas cambiadas.
 
-| Ejecucion | Respuestas | Media | P99 | Maximo | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint, CPU, peticiones held-out | 314 | 0,0124 | 0,069 | 0,112 | 4 (1,3 %) |
-| Arc Pro B70, SYCL | 314 | 0,0132 | 0,083 | 0,148 | 7 (2,2 %) |
-| Arc Pro B70, Vulkan | 314 | 0,0122 | 0,077 | 0,151 | 4 (1,3 %) |
-| Radeon R9700, HIP | 314 | 0,0117 | 0,065 | 0,095 | 7 (2,2 %) |
-| Radeon R9700, Vulkan | 314 | 0,0124 | 0,064 | 0,100 | 7 (2,2 %) |
-| RTX 4090, CUDA | 314 | 0,0136 | 0,068 | 0,089 | 7 (2,2 %) |
-| RTX 4090, Vulkan | 314 | 0,0128 | 0,073 | 0,088 | 5 (1,6 %) |
-| Simulacion entera exacta (muestra) | 131 | 0,0145 | 0,054 | 0,060 | 5 (3,8 %) |
-| CPU, `score`, 40 peticiones inventadas | 120 | 0,0106 | 0,037 | 0,045 | 1 (0,8 %) |
-| CPU, `choice` de 11 a 23 opciones, 30 inventadas | 60 | 0,0159 | 0,087 | 0,087 | 0 (0,0 %) |
-| Tarjetas (6 ejecuciones), `score` | 120 | 0,0100 a 0,0115 | 0,031 a 0,054 | 0,032 a 0,056 | 1 a 2 |
-| Tarjetas (6 ejecuciones), `choice` 11-23 opciones | 60 | 0,0172 a 0,0203 | 0,109 a 0,214 | 0,109 a 0,214 | 1 a 3 |
+| Formato | Trabajo en 4 bits | Conjunto completo (314) | Held out (163) |
+|---|---|---|---|
+| `w8a8` | 0 % | 0,0132 / 0,083 / 0,148 · 7 (2,2 %) | 0,0145 / 0,083 / 0,148 · 5 (3,1 %) |
+| `int4` | 16 % | 0,0161 / 0,099 / 0,148 · 7 (2,2 %) | 0,0183 / 0,100 / 0,148 · 5 (3,1 %) |
+| Intermedio | 27 % | 0,0298 / 0,166 / 0,220 · 14 (4,5 %) | 0,0299 / 0,160 / 0,166 · 7 (4,3 %) |
+| `fp8` (base flotante) | 0 % | 0,0297 / 0,184 / 0,270 · 11 (3,5 %) | 0,0327 / 0,196 / 0,200 · 5 (3,1 %) |
+| `mxfp4` | 16 % | 0,0299 / 0,172 / 0,297 · 12 (3,8 %) | 0,0328 / 0,201 / 0,202 · 5 (3,1 %) |
+| `nvfp4` | 27 % | 0,0342 / 0,183 / 0,270 · 11 (3,5 %) | 0,0377 / 0,183 / 0,213 · 4 (2,5 %) |
+| `int4-all` (no recomendado) | 40 de 314 cambiadas (12,7 %) | No disponible | No disponible |
+| `nvfp4-ffn` (no recomendado) | 55 % | 0,0768 / 0,356 / 0,575 · 36 (11,5 %) | 0,0798 / 0,326 / 0,452 · 18 (11,0 %) |
 
-Limites declarados por el autor: media 0,018; P99 0,08; maximo 0,28; 4 % de decisiones cambiadas. Quedan fuera en 1 de 7 ejecuciones sobre peticiones reales (SYCL en Arc B70, P99 0,083) y en 7 de 7 ejecuciones en `choice` de 11 a 23 opciones (peor caso: media 0,0203, P99 0,214, 5,0 % de decisiones cambiadas con Vulkan en la R9700).
+El autor describe `mxfp4` y `nvfp4` como equivalentes a `fp8` por respuestas cambiadas, y `int4` como el mayor nivel probado que respeta el límite del 4 % de respuestas cambiadas. Recomienda usar `w8a8` cuando el hardware disponga de int8.
 
-Rendimiento publicado (una peticion a la vez, tokens por segundo): Arc Pro B70 SYCL 47.790; Arc Pro B70 Vulkan 42.276; Radeon R9700 HIP 78.512; Radeon R9700 Vulkan 53.618; RTX 4090 CUDA 70.914; RTX 4090 Vulkan 44.864; CPU, 12 hilos de EPYC 7532 ocupado, 933.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de pesos ocupa 914 MB; no se publica el pico de memoria en ejecucion, solo el tamano del artefacto.
-- GPU recomendadas por el autor: Intel Arc Pro B70 (SYCL, Vulkan), AMD Radeon R9700 (HIP, Vulkan), NVIDIA RTX 4090 (CUDA, Vulkan).
-- CPU: funcional, con backend CPU compilado con `make -C kernels/cpu`; 933 tokens/s con 12 hilos en EPYC 7532 bajo carga.
-- Cabe en GPU consumer: si, por tamano de pesos (0,9 GB), pero solo se ha verificado en RTX 4090 y tarjetas profesionales/estacion de trabajo; no hay resultados publicados para gamas inferiores.
-- Opciones de despliegue: exclusivamente Glint Decision Server (`gds serve`), compilado en Rust con backends `cpu`, `sycl`, `hip`, `cuda` y `vulkan`. No es compatible con vLLM, llama.cpp, Ollama ni TGI: el formato `d1q` solo se ejecuta en Glint.
-- API: `POST /v1/systemone`.
-- Latencia y throughput: publicados en tokens/s para una peticion concurrente; no se reportan latencias en milisegundos ni throughput con batching o concurrencia.
+- VRAM estimada: la variante `w8a8` pesa 914 MB en disco; no se proporcionan cifras de VRAM en ejecución para el resto de formatos. El repositorio completo, con todas las variantes, ocupa 9,0 GB.
+- GPU recomendadas: tarjetas con hardware de matrices enteras de Intel, AMD y NVIDIA, según el propio servidor; las mediciones se realizaron en tarjetas Intel Arc Pro con SYCL. Para NVFP4 nativo se requieren GPU NVIDIA Blackwell, aunque el autor indica que nunca ha ejecutado NVFP4 en esa arquitectura.
+- Consumer GPU: no se detallan modelos concretos; el tamaño de 914 MB de `w8a8` sugiere que cabe en GPUs consumer con suficiente VRAM, pero no hay cifras publicadas.
+- CPU: soportado, ya que `gds` puede ejecutar los ficheros sobre CPU.
+- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`, repo `github.com/NeuralNotwerk/Glint-Decision-Server`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria; la unica referencia es el modelo base en float32 `convaiinnovations/laya-multilingual`, frente al cual se miden las desviaciones numericas de la tabla anterior.
+No se dispone de comparativas externas en la información proporcionada. La comparación interna entre variantes de cuantización se detalla en la tabla de la sección de benchmarks.
+
+| Variante | Licencia | Formato | Trabajo en 4 bits | Respuestas cambiadas (held out) |
+|---|---|---|---|---|
+| `w8a8` | Apache 2.0 | int8 x int8 (safetensors) | 0 % | 5 de 163 (3,1 %) |
+| `int4` | Apache 2.0 | int4/int8 (safetensors) | 16 % | 5 de 163 (3,1 %) |
+| `mxfp4` | Apache 2.0 | MXFP4/FP8 (safetensors) | 16 % | 5 de 163 (3,1 %) |
+| `nvfp4` | Apache 2.0 | NVFP4/FP8 (safetensors) | 27 % | 4 de 163 (2,5 %) |
 
 ## Limitaciones y advertencias
 
-- Lectura truncada silenciosa: el modelo solo lee 1.024 tokens por pregunta (incluidas opciones) y corta un estado mas largo sin avisar al cliente, igual que el original.
-- `choice` con 11 o mas opciones: el original aplica temperatura baja y el modelo se vuelve sensible al ruido; la card recomienda usar la opcion elegida y no la probabilidad. Las desviaciones en esta tarea excedieron los limites del autor en las 7 ejecuciones evaluadas.
-- Sin estado compartido: cada pregunta se procesa por separado; no hay reutilizacion de prefijo ni cache de contexto.
-- Calidad absoluta no medida: el autor declara explicitamente que no ha medido la bondad de las respuestas del original, solo la distancia respecto a el.
-- Diferencias funcionales respecto al original: no se sirve `act_probability` ni entradas multimedia; en `score`, `gds` devuelve la mediana y el original el valor esperado.
-- Dependencia de runtime propietario: el artefacto solo funciona dentro de Glint Decision Server; no es cargable en transformers, vLLM o llama.cpp.
-- Datos de evaluacion privados: ni los vectores golden ni las peticiones de calibracion y evaluacion estan incluidos, por lo que la evaluacion no es reproducible por terceros.
-- No probado fuera del trafico del autor: la card afirma que no se han probado peticiones ajenas a su distribucion; la seccion de idiomas aparece cortada en la informacion disponible.
-- Sin senales de adopcion: 0 descargas y 0 likes en el momento de la consulta; modelo publicado el mismo dia de la ficha.
-- Licencia Apache 2.0: permitiria uso comercial del artefacto, pero el uso practico queda limitado por la dependencia del servidor Glint; conviene revisar la licencia del modelo base y del repositorio Glint por separado.
-- No se documentan sesgos del modelo base ni tasas de alucinacion; al ser un decision model, el riesgo principal es el cambio de decision (hasta 5,0 % medido en el peor caso) y no la generacion de texto inventado.
+- Solo funciona dentro de Glint: el autor indica explícitamente que el modelo "runs only in Glint"; no es un checkpoint estándar de transformers.
+- Las variantes `int4-all` (12,7 % de respuestas cambiadas) y `nvfp4-ffn` (11,5 %) no se recomiendan; están incluidas solo para pruebas y comparación.
+- El orden de paso a 4 bits (desde la última capa hacia atrás) no se eligió midiendo cada matriz de este modelo, por lo que la asignación de bits no es óptima por matriz.
+- Las métricas cuentan con muestras pequeñas (314 y 163 respuestas); el autor advierte de que la diferencia de unas pocas respuestas demuestra poco y que el conjunto held out participó en la selección del porcentaje de trabajo en 4 bits, por lo que no es una validación completamente independiente.
+- NVFP4 nunca se ha ejecutado en NVIDIA Blackwell por el autor; las cifras provienen de hardware que ensancha el formato antes de multiplicar.
+- Riesgo de alucinación en el modelo base: no evaluado ni documentado en la información disponible.
+- Sesgos: no se documentan sesgos conocidos ni evaluación por subgrupos.
+- Idiomas: aunque el modelo base es multilingüe, la lista concreta de idiomas soportados no está disponible, lo que impide garantizar cobertura lingüística.
+- Licencia Apache 2.0: permite uso comercial, con las obligaciones habituales de atribución y aviso de cambios; conviene conservar la nota de que los ficheros son modificados respecto al original.
+- Contexto y parámetros: no disponibles, por lo que no se pueden planificar límites de ventana ni estimar costes exactos de inferencia.
+- Adopción mínima: 0 descargas y 1 like en el momento de la consulta; el artefacto no está validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/laya-multilingual-Glint-d1q
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Repositorio Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Perfil del autor: https://huggingface.co/NeuralNotwerk

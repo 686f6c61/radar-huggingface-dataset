@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-4B-SGWealth-v2-AWQ-4bit es la cuantización de 4 bits (formato AWQ W4A16, empaquetada con `compressed-tensors`) del modelo ajustado `mundasuto/Qwen3.5-4B-SGWealth-v2`, publicado por el usuario `mundasuto`. El modelo base deriva de Qwen3.5-4B y está especializado en dominios de riqueza privada y cumplimiento normativo en Singapur: conversaciones multiturno de compliance, procesos KYC y tablas financieras. La versión cuantizada se ha calibrado con datos de ese dominio y está pensada para servirse en vLLM con un peso aproximado de 3,55 GiB.
+Qwen3.5-4B-SGWealth-v2-AWQ-4bit es la cuantizacion en 4 bits (W4A16, formato `compressed-tensors` con kernels Marlin) del modelo ajustado `mundasuto/Qwen3.5-4B-SGWealth-v2`, publicado por el autor independiente mundasuto. Deriva de la familia Qwen3.5, de la que hereda su arquitectura hibrida con modulos `GatedDeltaNet` y capas de atencion, y esta especializado en finanzas, gestion de patrimonio privado, cumplimiento regulatorio y conversaciones multi-turno con tablas financieras en el contexto de Singapur (KYC, cumplimiento, requisitos MAS/ABS/SDIC, etc.).
 
-La relevancia de esta variante es práctica: permite desplegar un modelo especializado de 4B en GPU con memoria reducida manteniendo el pipeline de tool calling de vLLM y el comportamiento de abstención ante alucinaciones que el autor tagüea como `hallucination-abstention`. Se distribuye bajo licencia Apache-2.0 y está etiquetada para inglés y chino.
+El objetivo del ajuste es cubrir dominios financieros estrechos donde los modelos generalistas de 4B tienden a alucinar cifras o citar normativa inexistente; para ello el autor enfatiza un comportamiento de "hallucination-abstention" (abstenerse cuando no hay base), soporte de *tool use* y el uso del benchmark propio `SGWealthBench`. La publicacion aporta una version cuantizada a 4 bits con un peso aproximado de 3,55 GiB, pensada para servir con `vLLM >= 0.21.0` y alinear con las tiles Marlin 64x128. Es relevante porque demuestra un caso real de especializacion vertical (dominio regulatorio de Singapur) sobre un modelo de 4B y su empaquetado en 4 bits para despliegue en GPU.
 
-El repositorio tiene un tamaño de 3,8 GB, con librería `vllm` y formato `safetensors`. El recuento de parámetros no está verificado en la información disponible, por lo que no se infiere tamaño de pesos ni VRAM a partir de ese dato.
+La ficha se centra en la version AWQ-4bit; el modelo base BF16, la version GGUF y un adaptador LoRA se distribuyen por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5 (familias `qwen3_5`), con capas `GatedDeltaNet` de enrutamiento de 32 dimensiones según la model card |
-| Parametros totales | no disponible (recuento sin verificar; el nombre del modelo indica 4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | AWQ 4-bit W4A16 con `compressed-tensors` (Marlin); `lm_head`, capas de visión y puertas `in_proj_a/b` de `GatedDeltaNet` mantenidas en BF16 |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Arquitectura | Transformer hibrido de la familia Qwen3.5, con modulos `GatedDeltaNet` (compuertas de enrutado de 32 dimensiones `in_proj_a/b`), capas de vision y `lm_head` |
+| Parametros totales | Etiquetado como 4B en el nombre; recuento de parametros del repo Hugging Face sin verificar |
+| Parametros activos | No disponible (no se declara como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit AWQ / W4A16 (`compressed-tensors`, kernels Marlin); pesos cuantizados a 4 bits, activaciones en FP16/BF16; `lm_head`, capas de vision y puertas `GatedDeltaNet` mantenidos en BF16 |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 3,8 GB; ~3,55 GiB de pesos servidos en vLLM) |
+| Formato de pesos | `safetensors` con `compressed-tensors`; libreria `vllm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización de 4 bits del modelo ajustado `mundasuto/Qwen3.5-4B-SGWealth-v2`, que a su vez parte de Qwen3.5-4B. La cuantización emplea AWQ en configuración W4A16 (pesos de 4 bits, activaciones de 16 bits) con el formato `compressed-tensors` y kernels Marlin de vLLM. Según la model card, se preservan en BF16 el `lm_head`, las capas de visión y las puertas de enrutamiento `in_proj_a/b` de 32 dimensiones de `GatedDeltaNet`, de modo que los tensores lineales cuantizados se alinean con los mosaicos Marlin de 64×128 de vLLM.
+El modelo base pertenece a la familia Qwen3.5 y presenta una arquitectura hibrida: combina atencion clasica con modulos `GatedDeltaNet` (un mecanismo de estado recurrente/lineal con compuertas de enrutado de 32 dimensiones en `in_proj_a/b`), ademas de capas de vision y `lm_head`. La cuantizacion AWQ 4-bit W4A16 se aplica sobre las capas lineales, dejando `lm_head`, capas de vision y las puertas `in_proj_a/b` en BF16 para no degradar la ruta recurrente ni la proyeccion de salida; segun la model card, esto permite alinear cada tensor cuantizado con las tiles Marlin 64x128 de `vLLM`.
 
-La calibración de la cuantización se realizó sobre conversaciones multiturno de cumplimiento normativo, KYC y tablas financieras de Singapur. No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset del ajuste fino ni sobre el uso de RLHF o DPO. El dataset asociado es `mundasuto/SGWealthBench`, y el modelo incluye etiquetas de abstención ante alucinaciones y de uso de herramientas.
+El proceso de calibracion de la cuantizacion se declara realizado sobre conversaciones multi-turno de cumplimiento financiero, KYC y tablas financieras de Singapur. No se informa en la informacion disponible del numero de tokens de entrenamiento del modelo base, de la composicion del dataset de ajuste ni de si se emplearon tecnicas como RLHF o DPO. La model card si menciona el uso del conjunto `mundasuto/SGWealthBench` como benchmark asociado y la presencia de un adaptador LoRA independiente, lo que sugiere un ajuste fino parametrizado eficiente, aunque los detalles no se explicitan.
 
 ## Capacidades
 
-- Generación de texto y conversación multiturno en el dominio de riqueza privada y cumplimiento normativo en Singapur.
-- Razonamiento sobre tablas financieras y documentos regulatorios.
-- Tool calling y function calling, con soporte en vLLM mediante `--enable-auto-tool-choice` y el parser `qwen3_coder`.
-- Comportamiento de abstención ante alucinaciones en el dominio financiero (etiqueta `hallucination-abstention`).
-- Capacidades de visión: la model card menciona que se preservan las capas de visión en BF16, aunque el modelo se sirve con `--language-model-only` en el ejemplo de vLLM.
-- Multilingüe limitado a inglés y chino.
-- Modo de pensamiento configurable mediante `enable_thinking` en los kwargs de la plantilla de chat (ejemplo de la model card con `enable_thinking: false`).
+- Generacion de texto en dominios financieros regulados: cumplimiento, KYC, gestion de patrimonio privado.
+- Razonamiento conversacional multi-turno con tablas financieras en el contexto.
+- Comportamiento de *abstencion ante falta de base* ("hallucination-abstention"), orientado a evitar cifras inventadas o normativa incierta.
+- Soporte de *tool calling / function calling* (el quickstart de `vLLM` habilita `--enable-auto-tool-choice` y el parser `qwen3_coder`).
+- Capacidades multilingues limitadas a ingles y chino.
+- Capas de vision heredadas del Qwen3.5 base, aunque el lanzamiento de `vLLM` sugerido usa `--language-model-only` (modo solo texto).
+- Soporte en `vLLM >= 0.21.0` con cuantizacion `compressed-tensors` y kernels Marlin.
+- No se declara un modo de razonamiento explicito; el quickstart pasa `"enable_thinking": false` por defecto, pero no se documenta el comportamiento del modo de pensamiento.
 
 ## Casos de uso
 
-- Atención al cliente en entidades de riqueza privada: el modelo puede mantener conversaciones multiturno sobre productos y requisitos de compliance, con el parser de tool calling de vLLM para consultar sistemas internos.
-- KYC y verificación de cliente: el ajuste sobre conversaciones KYC permetría guiar la recogida de documentación y detectar información incompleta en flujos estructurados.
-- Revisión de tablas financieras: el modelo está calibrado sobre tablas financieras, por lo que puede resumir o extraer datos de informes de cartera en conversaciones de análisis.
-- Asistente de cumplimiento regulatorio: responder consultas sobre requisitos de Singapur (MAS, ABS, SDIC, CPF) con el comportamiento de abstención cuando falte información segura.
-- Extracción y clasificación con tool calling: integrado en un orquestador que invoque funciones de consulta de bases de datos regulatorias mediante el parser `qwen3_coder` de vLLM.
-- Despliegue en entornos con GPU limitada: el peso de ~3,55 GiB permite servir el modelo en tarjetas de gama media con vLLM, útil para prototipos o despliegues internos.
-- Evaluación comparativa con SGWealthBench: el modelo sirve como referencia cuantizada para comparar contra el BF16 en la suite `SGWealthBench`.
+- Atencion al cliente en banca privada: el modelo puede mantener conversaciones multi-turno con contexto financiero e historial de cliente, respondiendo con abstenerse cuando los datos no estan disponibles, lo cual es preferible a inventar saldos o referencias regulatorias.
+- Flujos de onboarding KYC: soporta *tool calling* para consultar sistemas externos (listas de sanciones, registros de identidad) y combinar la respuesta de la herramienta con el texto, integrandose en un pipeline de backoffice.
+- Soporte de cumplimiento en Singapur: consultas sobre MAS, ABS, SDIC o CPF Board en contextos de verificacion; el ajuste especifico reduce el riesgo de alucinar requisitos o clausulas inexistentes.
+- Analisis de estados y tablas financieros: el modelo esta calibrado para conversaciones con tablas, util en tareas de lectura de portafolios, transacciones y extractos con encabezados.
+- Asistente interno para analistas: desplegado en `vLLM` detras de una API compatible con OpenAI, permite a equipos internos consultar procedimientos con trazas de herramientas y citas explicitas de abstenerse.
+- Prototipos de hipotesis en investigacion financiera: el modelo puede generar consultas o borradores en dominio de riqueza privada, actuando como primer paso de un flujo con verificacion humana.
+- Integracion en pipelines de CI/CD de evaluacion de registros de *compliance*: al ser un modelo de 4B en 4 bits y con `vLLM`, sirve para ejecutar pruebas automatizadas de robustez de respuestas regulatorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor referencia el conjunto `mundasuto/SGWealthBench` v2.0, pero no se adjuntan tablas de resultados numericos (MMLU, HumanEval, GSM8K u otros) en la model card proporcionada ni en los metadatos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 3,55 GiB solo para pesos en el formato servido por vLLM, más memoria para la caché KV (no se indica la longitud de contexto, por lo que el consumo de KV no se puede estimar).
-- GPU recomendadas: cualquier GPU compatible con kernels Marlin de vLLM; la model card no enumera modelos concretos.
-- Encaje en GPU de consumo: los pesos de ~3,55 GiB caben en tarjetas consumer con 6-8 GB o más de VRAM, siempre que el backend soporte `compressed-tensors` y AWQ (no se aportan medidas concretas).
-- Opciones de despliegue: vLLM >= 0.21.0 como opción principal, con el comando de la model card y `--language-model-only`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder` y `--default-chat-template-kwargs '{"enable_thinking": false}'`. La model card enlaza además una variante GGUF para Ollama/Mac y un adaptador LoRA de 163 MB.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: segun la model card, los pesos en 4 bits ocupan aproximadamente 3,55 GiB; a eso hay que anadir el cache KV, las capas en BF16 (`lm_head`, vision, `in_proj_a/b`) y el overhead de activaciones. Estimacion razonable en `vLLM` con contexto moderado: entre 5 y 7 GiB de VRAM.
+- GPU recomendadas: tarjetas NVIDIA con soporte de kernels Marlin 64x128, como A100, H100, L40S, RTX 4090 y RTX 3090. Cualquier GPU Ampere o superior con al menos 8 GiB suele ser suficiente para una instancia.
+- Caben en GPU de consumo: si, incluyendo RTX 4090, RTX 3090 y GPUs de 8 GiB en modo solo texto; se recomienda desactivar las capas de vision si el escenario es solo textual.
+- Opciones de despliegue: `vLLM >= 0.21.0` es la opcion documentada por el autor; existe una version GGUF para Ollama/Mac, un adaptador LoRA (163 MB) y el modelo base BF16 en el mismo repositorio del autor. El despliegue en TGI o llama.cpp no esta documentado para esta variante AWQ.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-4B-SGWealth-v2-AWQ-4bit | 4B (sin verificar) | no disponible | Apache-2.0 | Hugging Face (vLLM, 4-bit AWQ) |
-| Qwen3.5-4B-SGWealth-v2 (BF16) | 4B (sin verificar) | no disponible | Apache-2.0 | Hugging Face |
-| Qwen3.5-4B-SGWealth-v2-GGUF | no disponible | no disponible | Apache-2.0 (según base) | Hugging Face (Ollama/Mac) |
-| Qwen3.5-4B-SGWealth-v2-LoRA | adaptador de 163 MB | no disponible | Apache-2.0 (según base) | Hugging Face |
-| Qwen3.5-4B base | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-SGWealth-v2-AWQ-4bit | 4B (nominal), 4-bit | No disponible | Finanzas y cumplimiento Singapur | Apache-2.0 | Hugging Face, `vLLM` |
+| Qwen3.5-4B-SGWealth-v2 (base BF16) | 4B (nominal) | No disponible | Mismo dominio | Apache-2.0 | Hugging Face |
+| Qwen3.5-4B (base original) | 4B (nominal) | No disponible | Proposito general | Se asume Apache-2.0, no verificado en la informacion | Hugging Face |
+| Modelos financieros genericos de 7B-8B (p. ej., Llama o Mistral afinados) | 7B-8B | No disponible | Finanzas generales | Variable segun autor | Hugging Face |
+
+La comparativa cuantitativa de rendimiento no puede realizarse: la informacion disponible no incluye metricas comparativas frente a modelos base ni frente a otros ajustes financieros, y no se declara el contexto efectivo del modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado en finanzas y compliance de Singapur; fuera de ese dominio el rendimiento puede degradarse respecto al modelo base.
-- Idiomas limitados a inglés y chino; no se declara soporte de español.
-- Riesgo de alucinación en consultas regulatorias o financieras: el autor incluye etiquetas y calibración de abstención, pero no se documentan métricas de tasa de error.
-- La cuantización de 4 bits AWQ puede introducir pérdida de calidad frente al BF16; no se publican comparativas cuantitativas.
-- Exención de responsabilidad explícita: el autor declara que es una investigación abierta independiente y no está afiliada a MAS, ABS, SDIC, CPF Board, SGX ni a ninguna institución financiera.
-- No se indica la longitud de contexto ni la arquitectura completa del modelo base; deben verificarse antes de usarlo en producción con entradas largas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin historial de validación por terceros.
-- Licencia Apache-2.0: permite uso comercial con atribución y avisos, pero el uso en asesoramiento financiero real requiere validación regulatoria independiente.
+- Sesgos: al estar calibrado en cumplimiento y riqueza privada de Singapur, puede sobrerrepresentar normativa local (MAS, ABS, SDIC, CPF) y mostrar menor calidad en otros marcos regulatorios o jurisdicciones.
+- Alucinacion: aunque el autor enfatiza comportamiento de *abstencion*, ningun modelo de 4B elimina el riesgo de citar normativa o cifras ficticias; en produccion regulatoria se requiere verificacion humana.
+- Contexto e idioma: solo se declaran ingles y chino; no hay evidencia de calidad en castellano. La longitud de contexto no esta documentada.
+- Cuantizacion: la cuantizacion AWQ 4-bit puede introducir regresiones en tareas de calculo numerico fino (extraccion de importes, fechas, identificadores), especialmente sensibles en finanzas; conviene validar frente al modelo BF16.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo es una publicacion de investigacion independiente y no esta afiliada a MAS, ABS, SDIC, CPF Board, SGX ni a ninguna institucion financiera; no debe presentarse como guia regulatoria oficial.
+- Produccion: el repositorio es muy reciente (creado el 28 de diciembre de 2026) y tiene un recuento bajo de descargas y likes; conviene auditar el comportamiento en trazas reales antes de desplegarlo en un flujo con obligaciones regulatorias.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-AWQ-4bit
+- Hugging Face (este modelo 4-bit AWQ): https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-AWQ-4bit
 - Modelo base BF16: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2
-- Variante GGUF: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-GGUF
+- Version GGUF (Ollama/Mac): https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-GGUF
 - Adaptador LoRA: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-LoRA
-- Dataset de evaluación: https://huggingface.co/datasets/mundasuto/SGWealthBench
+- Benchmark SGWealthBench: https://huggingface.co/datasets/mundasuto/SGWealthBench

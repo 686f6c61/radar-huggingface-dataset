@@ -27,13 +27,13 @@
     "deploy:azure",
     "region:us"
   ],
-  "likes": 4560,
+  "likes": 4563,
   "downloads_30d": 3947453,
-  "trending_score": 19,
+  "trending_score": 20,
   "parameters": 31273088876,
   "parameters_human": "31.27B",
-  "storage_bytes": 175739734665,
-  "storage_human": "175.7 GB",
+  "storage_bytes": 175771864875,
+  "storage_human": "175.8 GB",
   "context_length": null,
   "base_model": "google/gemma-4-31B",
   "formats": [

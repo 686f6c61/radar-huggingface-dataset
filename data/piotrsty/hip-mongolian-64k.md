@@ -2,111 +2,94 @@
 
 ## Resumen
 
-HIP-mongolian-64k es un tokenizador BPE a nivel de byte (byte-level BPE) desarrollado por PiotrSty y publicado en Hugging Face bajo licencia Apache-2.0. Su propósito es resolver un problema concreto de eficiencia computacional: los tokenizadores generalistas de última generación (como o200k, empleado por GPT-4o y GPT-5) fragmentan el texto en mongol cirílico con una fertilidad media de 2,69 tokens por palabra, mientras que este tokenizador la reduce a 1,44, un 46 % menos de tokens para el mismo contenido.
+HIP-mongolian-64k es un tokenizador byte-level BPE con un vocabulario de 64.000 tokens, disenado especificamente para mongol (mn) en cirilico como idioma principal, con un diseno sin perdidas (lossless) para el alfabeto tradicional mongol. Lo desarrolla PiotrSty y se publica en Hugging Face bajo licencia Apache 2.0.
 
-El artefacto está orientado específicamente a mongol (mn), con soporte secundario de inglés (en). Incluye el alfabeto completo de 256 bytes de ByteLevel, lo que garantiza que cualquier secuencia UTF-8 pueda codificarse y decodificarse sin pérdida, incluyendo el alfabeto mongol tradicional (rango U+1800–U+18AF). Tiene un vocabulario de 64 000 unidades y no es un modelo de lenguaje entrenado: es el componente de tokenización que se acopla a un modelo base para reducir el coste de preentrenamiento, inferencia y longitud de contexto efectiva en textos mongoles.
+El problema que aborda es la ineficiencia de los tokenizadores generalistas (como o200k, utilizado en GPT-4o/5) sobre mongol: segun los datos de la model card, o200k genera una fertilidad de 2,69 tokens por palabra en mongol frente a 1,35 en ingles, lo que supone una penalizacion de aproximadamente 2x. HIP-mongolian-64k reduce la fertilidad en mongol a 1,44 y la prima mongol/ingles a 1,08x, lo que representa una reduccion del 46 % en tokens emitidos para mongol respecto a o200k.
 
-Su relevancia ahora es práctica: en idiomas de bajos recursos como el mongol, la fertilidad de un tokenizador generalista infla los costes de entrenamiento y consume ventana de contexto en tareas que no lo necesitan. Este tokenizador reduce esa penalización a un sobrecoste del 1,08× frente al inglés, lo que acerca el rendimiento por token del mongol al de los idiomas de altos recursos.
+Es relevante ahora porque el texto mongol es un idioma de bajos recursos en la mayoria de los vocabularios multimodales y multilingues, y un tokenizador especializado con alfabeto completo de 256 bytes asegura la re-codificacion exacta de cualquier secuencia UTF-8, incluido el script tradicional. No se trata de un modelo de lenguaje con pesos: es un artefacto de tokenizacion, por lo que las filas de arquitectura y parametros de la tabla siguiente se refieren a su naturaleza de vocabulario BPE y no a un transformer.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador BPE (byte-level BPE) |
-| Parametros totales | No aplica (tokenizador, sin pesos de modelo) |
+| Arquitectura | Tokenizador byte-level BPE (`use_regex=False`, `initial_alphabet=ByteLevel.alphabet()`) |
+| Parametros totales | No aplica (tokenizador, no modelo de lenguaje); vocabulario de 64.000 tokens |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (el contexto lo define el modelo que lo consuma) |
-| Tipos de cuantizacion | No aplica (artefacto de tokenización) |
-| Idiomas soportados | Mongol (mn) e inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Ficheros de tokenizador (no disponibles en detalle; no se publican pesos en safetensors ni GGUF) |
+| Longitud de contexto | No aplica (tokenizador) |
+| Tipos de cuantizacion | No disponible (los tokenizadores no se cuantizan) |
+| Idiomas soportados | Mongol (mn), ingles (en); cobertura lossless de Unicode completo via alfabeto de 256 bytes |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (artefacto de tokenizador; commit `000d2c4ed677460ebcee3ac9dc41f9ada69b7a3c`) |
 
-| Parametro adicional | Valor |
-|---|---|
-| Tamano de vocabulario | 64 000 tokens |
-| Alfabeto | ByteLevel completo (256 bytes) |
-| Regex de pre-tokenización | Desactivada (`use_regex=False`) |
-| Scripts cubiertos | Cirílico mongol (principal), mongol tradicional U+1800–U+18AF |
-| Commit verificado | `000d2c4ed677460ebcee3ac9dc41f9ada69b7a3c` |
-| Fecha de creación | 16 de diciembre de 2026 |
-| Última actualización | 17 de diciembre de 2026 |
-| Descargas / likes | 0 / 0 |
+Datos adicionales: tamano de vocabulario 64.000; `use_regex=False`; alfabeto inicial completo de `ByteLevel.alphabet()` (256 bytes); DOI `10.57967/hf/12892`; descargas y likes registrados en el momento de la consulta: 0 y 0.
 
 ## Arquitectura y entrenamiento
 
-HIP-mongolian-64k es un tokenizador BPE de nivel de byte generado con la librería `tokenizers` de Hugging Face, con `initial_alphabet=ByteLevel.alphabet()` y `use_regex=False`. El vocabulario de 64 000 tokens se construye sobre el repertorio completo de 256 bytes, lo que asegura cobertura total de cualquier secuencia UTF-8 independientemente de si el corpus de entrenamiento la contenía.
+El componente es un tokenizador byte-level BPE con un vocabulario de 64.000 tokens, configurado con `use_regex=False` y con el alfabeto completo de ByteLevel (`initial_alphabet=ByteLevel.alphabet()`). La consecuencia tecnica de esa configuracion es que los 256 bytes posibles quedan representados de forma directa, por lo que cualquier secuencia UTF-8 puede codificarse y decodificarse sin perdida: la model card indica que la verificacion round-trip cubre DEL, U+07FF, U+40000, U+100000, emojis y ZWJ, con 0 bytes perdidos, y que el script tradicional mongol (rango U+1800-U+18AF) tambien hace round-trip sin perdidas.
 
-La propiedad destacada es la ausencia de pérdida (lossless): según la model card, el round-trip (codificar y decodificar) se verificó en todas las clases de UTF-8, incluyendo el carácter DEL, U+07FF, U+40000, U+100000, emojis y secuencias con ZWJ, con 0 bytes perdidos. El script mongol tradicional (U+1800–U+18AF) también round-trip lossless. Esto contrasta con tokenizadores que aplican normalizaciones o filtran caracteres raros durante la construcción del vocabulario.
-
-No se publican en la información disponible datos sobre el corpus de entrenamiento del tokenizador (tamaño, composición, procedencia de los textos), número de tokens empleados para ajustar los merges, ni procesos de RLHF o DPO, que no aplican a un tokenizador.
+No se especifica en la informacion disponible el corpus de entrenamiento del tokenizador (volumen de texto, composicion del dataset ni proporciones entre cirilico mongol, script tradicional e ingles), ni si se aplico alguna tecnica de regularizacion o filtrado del corpus. Tampoco se detalla el algoritmo de fusiones posterior al byte-level. El documento de referencia es la model card y el DOI `10.57967/hf/12892`.
 
 ## Capacidades
 
-- Tokenización byte-level BPE con un vocabulario de 64 000 unidades.
-- Cobertura completa del alfabeto UTF-8 de 256 bytes, sin bytes ausentes.
-- Round-trip lossless verificado: decodificar el texto codificado devuelve la secuencia original.
-- Codificación del mongol cirílico con una fertilidad de 1,44 en el conjunto de evaluación de Wikipedia; para el inglés, 1,34.
-- Soporte lossless del script mongol tradicional (U+1800–U+18AF).
-- Relación de premium mn/en de 1,08× (frente a ~2,0× en o200k).
-- Sin regex de pre-tokenización (`use_regex=False`), lo que evita la fragmentación por patrones de espacios y puntuación que introduce el pre-tokenizador estándar.
+- Tokenizacion byte-level BPE sin perdidas sobre cualquier entrada UTF-8, gracias al alfabeto completo de 256 bytes.
+- Compatibilidad con el alfabeto cirilico mongol como idioma principal y con el script tradicional mongol (U+1800-U+18AF) sin perdidas.
+- Codificacion de texto en ingles (fertilidad reportada de 1,34 en Wikipedia held-out).
+- Reduccion de la fertilidad en mongol a 1,44, frente a 2,69 de o200k en el mismo benchmark.
+- Reduccion de la prima de tokens mongol/ingles a 1,08x, frente a 1,99x de o200k.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes, razonamiento, vision ni audio.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje en mongol: usar este tokenizador en lugar de uno generalista reduce el número de tokens procesados en un 46 % respecto a o200k, lo que se traduce directamente en menos pasos de entrenamiento y menor consumo de GPU para el mismo corpus.
-- Extensión de vocabulario de un modelo base multilingüe: se puede fusionar o sustituir el tokenizador del modelo base por este para dar soporte real al mongol, ajustando después los embeddings nuevos, con la ventaja de que la cobertura byte-level evita que aparezcan tokens `[unk]`.
-- Aplicaciones de OCR o transcripción de textos en mongol tradicional: al ser lossless en U+1800–U+18AF, el texto codificado puede decodificarse y almacenarse sin modificación, lo que es importante en edición de documentos, archivística y publicación.
-- Compresión y almacenamiento de corpus: la menor fertilidad reduce el tamaño de los ficheros tokenizados en disco (arrays de enteros) en aproximadamente un 46 % frente a o200k, útil en pipelines de datos de gran volumen.
-- Modelos con ventana de contexto limitada: al consumir menos tokens por palabra, un modelo de contexto fijo puede procesar aproximadamente el doble de texto mongol que con un tokenizador generalista.
-- Sistemas de búsqueda y recuperación en mongol: tokenizar consultas y documentos con este vocabulario mejora la coherencia entre la longitud de la consulta y los pasajes recuperados, reduciendo el truncamiento de contextos largos.
-- Investigación sobre tokenizadores de bajos recursos: sirve como referencia reproducible (con commit fijado) para estudios comparativos de fertilidad y compresión en idiomas con scripts no latinos.
+- Preentrenamiento de modelos de lenguaje en mongol: usar el tokenizador reduce el numero de tokens necesarios para un mismo corpus en cursiva mongol en torno al 46 % respecto a o200k, lo que se traduce en menos pasos de entrenamiento o mayor cobertura de datos para el mismo presupuesto de tokens.
+- Sistemas RAG sobre documentos oficiales mongoles: al codificar circulares, actas y normativa en cirilico mongol con menos tokens, se amplia el numero de documentos indexados dentro de un mismo limite de ventana del modelo generador.
+- Motores de busqueda y recuperacion lexica: el vocabulario de 64.000 tokens y el soporte lossless permiten construir indices de bigramas o de tokens sin destrozar el texto original al recuperar los documentos.
+- Procesamiento de documentos historicos en script tradicional mongol: el round-trip sin perdidas en el rango U+1800-U+18AF hace viable un pipeline de OCR + tokenizacion + recuperacion sin corrupcion de caracteres.
+- Inferencia aplicada en produccion para sistemas bilingues mn/en: la prima de tokens de 1,08x evita reservar ventanas desproporcionadas a la parte en mongol respecto a la parte en ingles, lo que abarata el coste por peticion en APIs de generacion con mezcla de idiomas.
+- Analisis comparativo de vocabularios: el benchmark de fertilidad sobre Wikipedia held-out (1,44 mn frente a 2,69 de o200k) sirve como linea base para evaluar futuros tokenizadores multilingues o construidos desde cero.
+- Traduccion automatica mn-en: menos tokens por palabra en el lado mongol reduce la longitud de la secuencia fuente y, con ello, la carga de atencion del modelo traductor.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a fertilities medidas sobre un conjunto de evaluación de Wikipedia:
+Resultados de fertilidad reportados en la model card, sobre Wikipedia held-out:
 
-| Tokenizador | Fertilidad mn | Fertilidad en | Premium mn/en |
+| Tokenizador | Fertilidad mongol | Fertilidad ingles | Prima mn/en |
 |---|---|---|---|
-| HIP-mongolian-64k | 1,44 | 1,34 | 1,08× |
-| o200k (GPT-4o/5) | 2,69 | 1,35 | 1,99× |
+| HIP-mongolian-64k | 1,44 | 1,34 | 1,08x |
+| o200k (GPT-4o/5) | 2,69 | 1,35 | 1,99x |
 
-La diferencia principal es una reducción del 46 % en el número de tokens para mongol respecto a o200k, y una bajada del sobrecoste de codificación del mongol frente al inglés de ~2,0× a 1,08×.
-
-No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que este artefacto es un tokenizador y no un modelo.
+La reduccion de tokens en mongol frente a o200k se cifra en el 46 %. No se han publicado en la informacion disponible otros benchmarks (FERT de otros idiomas, compresion, evaluacion sobre corpus distintos de Wikipedia). No hay datos de rendimiento en tareas de modelado de lenguaje propiamente dichas.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica. Un tokenizador de 64 000 tokens ocupa del orden de megabytes en CPU (conjunción de vocabulario y reglas de merges); no requiere GPU para funcionar.
-- GPU recomendadas: ninguna; la tokenización y la decodificación se ejecutan en CPU.
-- Ejecución en GPU de consumo: no procede; el cuello de botella es siempre el modelo que consume los tokens.
-- Opciones de despliegue: librería `tokenizers` de Hugging Face, `transformers`, vLLM, TGI, llama.cpp (a través de la conversión a GGUF del modelo que lo use) y cualquier runtime que acepte un `tokenizer.json` de Hugging Face.
-- Latencia y throughput: no se publican cifras medidas. Con 64 000 entradas y BPE estándar, la tokenización por lotes en CPU es habitual en el orden de millones de tokens por segundo, pero no hay dato experimental en la información disponible.
+- VRAM: no aplica como modelo de inferencia; el tokenizador es un artefacto ligero que se carga en CPU.
+- GPU recomendadas: ninguna; la tokenizacion se ejecuta en CPU en el proceso que aloje al modelo generador que use este vocabulario.
+- Cabe en cualquier consumer GPU, y en cualquier CPU, al no requerir pesos ni cuantizacion.
+- Opciones de despliegue: se integra como tokenizador de modelos basados en la libreria `tokenizers`/`transformers` y puede sustituir al tokenizador por defecto en pipelines compatibles con BPE byte-level; no se especifican instrucciones concretas de integracion en la informacion disponible.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Tipo | Vocabulario | Fertilidad mn (Wikipedia) | Fertilidad en (Wikipedia) | Licencia |
-|---|---|---|---|---|---|
-| HIP-mongolian-64k | Byte-level BPE | 64 000 | 1,44 | 1,34 | Apache-2.0 |
-| o200k (GPT-4o/5) | BPE con pre-tokenizador | ~200 000 | 2,69 | 1,35 | Propietaria |
-| Llama 2 / 3 (comparación de referencia) | BPE | 32 000 / 128 000 | No disponible | No disponible | Licencia Llama |
-| Tokenizador estándar de SentencePiece en mongol | Unigram o BPE | No disponible | No disponible | No disponible | Variable según origen |
+| Tokenizador | Vocabulario | Idiomas objetivo | Fert. mongol | Fert. ingles | Prima mn/en | Licencia |
+|---|---|---|---|---|---|---|
+| HIP-mongolian-64k | 64.000 | mn, en | 1,44 | 1,34 | 1,08x | Apache 2.0 |
+| o200k (GPT-4o/5) | 200.000 | multilingue | 2,69 | 1,35 | 1,99x | Propietaria, no disponible en abierto |
+| Otros tokenizadores abiertos para mongol | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación directa disponible en la información proporcionada es frente a o200k. Para el resto de tokenizadores no hay datos de fertilidad publicados en esta ficha. Tanto o200k como los tokenizadores de la familia Llama tienen la limitación de no estar orientados a un idioma concreto; HIP-mongolian-64k prioriza explícitamente la eficiencia en mongol con un vocabulario más pequeño.
+No hay datos en la informacion disponible que permitan comparar con otros tokenizadores especializados en mongol (por ejemplo, tokenizadores de proyectos como Fabryka AI/Slayer, mencionados en los agradecimientos pero sin cifras publicadas en la ficha).
 
 ## Limitaciones y advertencias
 
-- Sesgo de idioma: el tokenizador está optimizado para mongol y para inglés como lengua secundaria; el rendimiento en otros idiomas no está documentado y probablemente sea inferior al de tokenizadores generalistas.
-- No es un modelo: no genera texto, no razona y no puede usarse por sí solo; requiere un modelo de lenguaje que consuma su vocabulario.
-- Compatibilidad con modelos preentrenados: los embeddings y la capa de salida de un modelo existente están dimensionados para su propio vocabulario; usar este tokenizador con un modelo ya entrenado exige redimensionar y reentrenar esos parámetros.
-- Riesgo de alucinación: no aplica al tokenizador, pero sí al modelo que se le acople; un vocabulario inusual puede afectar a la estabilidad de la generación si el ajuste no se realiza correctamente.
-- Datos de entrenamiento desconocidos: no se documentan la composición ni el tamaño del corpus usado para construir los merges, lo que dificulta reproducir o auditar el vocabulario.
-- Comportamiento en secuencias largas no documentado: no hay datos publicados sobre la longitud máxima de prefijo que el vocabulario codifica de forma óptima.
-- Adopción nula verificable: el repositorio figura con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de evaluación de terceros.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución; no impone restricciones adicionales más allá de las del texto de la licencia, pero conviene conservar el aviso de copyright y el fichero de licencia.
-- El commit verificado en la model card (`000d2c4ed677460ebcee3ac9dc41f9ada69b7a3c`) debe usarse al fijar versiones, dado que el repositorio se actualizó el 17 de diciembre de 2026.
+- No es un modelo generativo: no produce texto, embeddings de tarea ni respuestas; solo codifica y decodifica.
+- Los benchmarks se limitan a un unico dominio (Wikipedia held-out) y a dos idiomas; no se ha reportado la fertilidad en otros generos textuales (redes sociales, codigo, dominios tecnicos) ni frente a otros vocabularios abiertos.
+- No se documenta el corpus ni el procedimiento de entrenamiento del tokenizador, por lo que no puede evaluarse la cobertura efectiva de vocabulario tecnico o terminologia especializada en mongol.
+- La compatibilidad con el script tradicional es a nivel de round-trip lossless, no necesariamente de eficiencia de compresion: no se reportan cifras de fertilidad para el alfabeto U+1800-U+18AF.
+- Distribucion sin uso real: el fichero registra 0 descargas y 0 likes en el momento de la consulta, aunque fue creado el 16 de diciembre de 2026 y actualizado el 30 de diciembre de 2026.
+- Licencia Apache 2.0: uso comercial y redistribucion permitidos, pero exige conservar el fichero `NOTICE` y la atribucion indicada en la model card.
+- No hay garantia de compatibilidad directa con modelos entrenados con otros vocabularios: sustituir el tokenizador en un modelo preentrenado invalida la matriz de embeddings.
+- No se ha especificado el formato de guardado (`tokenizer.json`, `tokenizer.model`, etc.) en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PiotrSty/HIP-mongolian-64k
-- Commit verificado: `000d2c4ed677460ebcee3ac9dc41f9ada69b7a3c`
-- Fichero de licencia Apache-2.0 en el propio repositorio (no se ha podido verificar el enlace directo).
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- DOI: https://doi.org/10.57967/hf/12892
+- Fabryka AI (agradecimientos, proyecto Slayer y benchmarks de tokenizadores): https://fabryka.ai/

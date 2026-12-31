@@ -2,121 +2,124 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B-GGUF es la version cuantizada en formato GGUF del modelo MiMo-V2.6-Distill-Qwen-9B, desarrollado por Xiaomi MiMo. Se trata de un ajuste fino supervisado (SFT) de Qwen3.5-9B con datos generados por MiMo, orientado a tareas agénticas: programación, tareas generales de agente, codificación visual y ciberseguridad. El checkpoint se publica como punto de partida para investigación abierta en aprendizaje por refuerzo agéntico.
+MiMo-V2.6-Distill-Qwen-9B-GGUF es la version cuantizada en formato GGUF del modelo MiMo-V2.6-Distill-Qwen-9B, desarrollado por Xiaomi MiMo mediante ajuste supervisado (SFT) sobre el modelo base Qwen3.5-9B de Alibaba Cloud. Esta publicacion concreta la mantiene Xylolabs y ofrece pesos cuantizados con imatrix listos para ejecutarse en llama.cpp y en cualquier runtime compatible con GGUF.
 
-La versión GGUF la publica Xylolabs con cuantización asistida por matriz de importancia (imatrix), con 10 ficheros que van desde Q8_0 (9,53 GB) hasta Q2_K (3,92 GB), con métricas de divergencia KL frente a BF16 medidas en llama.cpp. El modelo base tiene 8.953.803.264 parámetros y licencia MIT, y el repo acumula 6.080 descargas desde su creación el 20 de diciembre de 2026.
+El modelo original es un modelo agentico de 9B parametros orientado a tareas de codigo, agentes generales, codigo visual y ciberseguridad. Xiaomi lo publica como punto de partida para investigacion abierta en aprendizaje por refuerzo agentico. La version GGUF de Xylolabs anade cuantizaciones desde Q2_K hasta Q8_0 con metricas de divergencia KL frente a BF16, lo que permite elegir el equilibrio entre tamano y fidelidad.
 
-Su relevancia actual radica en que permite ejecutar un modelo agéntico de 9B en hardware de consumo (Q8_0 cabe en una GPU de 12 GB con 32K de contexto) sin depender de APIs externas, con cuantizaciones calibradas y métricas de degradación publicadas.
+Su relevancia actual radica en que permite ejecutar un modelo agentico de 9B en GPUs de consumo (Q8_0 cabe en una GPU de 12 GB con contexto de 32K) y en que la licencia MIT del paquete de cuantizacion facilita su uso comercial, siempre que se respeten las condiciones de la licencia Apache 2.0 del modelo upstream Qwen3.5-9B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-9B, ajustado via SFT) |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B, no disponible el detalle interno) |
 | Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona soporte de 32K de contexto en Q8_0 para GPU de 12 GB) |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K (imatrix) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF (repo de 58,8 GB con todos los ficheros) y safetensors en el modelo base |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32K mencionado en la seccion de hardware; no se especifica el maximo oficial |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K (imatrix) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (paquete GGUF); modelo base Qwen3.5-9B bajo Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiMo-V2.6-Distill-Qwen-9B es un ajuste fino supervisado (SFT) de Qwen3.5-9B desarrollado por Xiaomi MiMo sobre datos generados por MiMo. No es un modelo MoE: tiene ~9B de parámetros densos. El entrenamiento SFT utilizó una mezcla ponderada de 77,4B tokens totales, de los cuales 27,2B son tokens con pérdida (loss-bearing): código (23,2B totales, 7,3B con pérdida, 29,9% del share), ciberseguridad (11,0B, 4,8B, 14,2%), general (22,0B, 5,7B, 28,5%) y visual (21,2B, 9,4B, 27,4%). El checkpoint se libera como punto de partida para investigación en RL agéntico; no se mencionan fases de RLHF o DPO en la información disponible.
+El modelo base MiMo-V2.6-Distill-Qwen-9B parte de Qwen3.5-9B y se obtiene mediante SFT sobre datos generados por MiMo. La mezcla de datos de entrenamiento ponderada contiene 77.4B tokens totales, de los cuales 27.2B son tokens con perdida (loss-bearing). La distribucion por dominio es: codigo 23.2B tokens (29.9%, 7.3B con perdida), ciberseguridad 11.0B (14.2%, 4.8B con perdida), general 22.0B (28.5%, 5.7B con perdida) y visual 21.2B (27.4%, 9.4B con perdida).
 
-La versión GGUF de Xylolabs aplica cuantización con matriz de importancia (imatrix) sobre el checkpoint `4ebd504350`. Se publican métricas de divergencia KL frente a BF16 en WikiText-2, chat y texto reservado, con el mejor resultado en Q8_0 (KL medio 0,00242, Top-1 98,25%) y degradación progresiva hasta Q2_K (KL medio 0,24778, Top-1 79,52%). Las cuantizaciones por debajo de 4,5 bpw (IQ4_XS, Q3_K_M, Q3_K_S, Q2_K) están marcadas como destinadas a entornos con memoria limitada.
+La cuantizacion GGUF de Xylolabs emplea imatrix y se evalua frente a BF16 en WikiText-2, chat y texto reservado (held-out), midiendo divergencia KL y acuerdo Top-1. El checkpoint incluye tokenizer y plantilla de chat MiMo v2.6. Para el modelo original se recomienda SGLang con soporte Qwen3.5 y el parser de razonamiento `mimo`; no se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat propia de MiMo v2.6.
-- Razonamiento con modo de pensamiento explícito: la model card del modelo base muestra `enable_thinking` en el ejemplo de SGLang, que activa las etiquetas think en la salida.
-- Programación: el modelo base reporta resultados en SWE Verified (61,1 avg@3) y SWE Pro (44,6 avg@3) frente a 60,0 y 32,0 de Qwen3.5-9B.
-- Tareas agénticas generales: AutomationBench v1.0.6 (30,3), Terminal Bench 2.1 (37,1), Toolathlon-Verified (35,2), OfficeQA (19,5) y JobBench (18,3), todos avg@1.
-- Ciberseguridad: MiMo Cyber (mini) con 31,3 avg@3 frente a 5,7 de Qwen3.5-9B.
-- Codificación visual: MiMo Visual Coding (mini) con 64,0 avg@1 frente a 61,7.
-- Las capacidades de tool calling y function calling no se detallan explícitamente en la información disponible, aunque los benchmarks de agente (Toolathlon, Terminal Bench) sugieren soporte.
-- Idiomas soportados no disponibles en los metadatos del Hub.
+- Generacion de texto conversacional y razonamiento con modo de pensamiento (etiquetas think gestionadas mediante el parser `mimo`).
+- Codigo: resolucion de tareas de ingenieria de software (SWE Verified, SWE Pro) y coding visual.
+- Tareas agenticas generales: automatizacion, uso de terminal, tool calling y flujos multi-paso.
+- Ciberseguridad: evaluacion en MiMo Cyber (mini).
+- Capacidades visuales de codigo (MiMo Visual Coding).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Compatible con endpoints y runtimes GGUF (llama.cpp, entre otros).
 
 ## Casos de uso
 
-- Asistente de programación en local: el modelo puede ejecutarse con `llama-cli -hf Xylolabs/MiMo-V2.6-Distill-Qwen-9B-GGUF:Q4_K_M` y generar o revisar código en un equipo con GPU de consumo, aprovechando los 61,1 de SWE Verified del modelo base.
-- Agente de terminal y automatización de tareas: con 37,1 en Terminal Bench 2.1, es adecuado para flujos agénticos de varios pasos en entornos de línea de comandos, ejecutado sobre llama.cpp sin API externa.
-- Análisis de seguridad y triaje de vulnerabilidades: el modelo base mejora de 5,7 a 31,3 en MiMo Cyber (mini), por lo que puede usarse en revisión de código y auditorías internas con datos que no deben salir de la organización.
-- Investigación en RL agéntico: el checkpoint SFT se publica explícitamente como punto de partida para RL; con licencia MIT y pesos GGUF se puede montar un entorno de entrenamiento reproducible.
-- Prototipado de agentes de oficina: con 19,5 en OfficeQA y 18,3 en JobBench, puede aplicarse a tareas de extracción documental y gestión de correo en intranet con contexto de 32K.
-- Ejecución en estaciones de trabajo sin conexión: al ofrecer cuantizaciones desde 3,92 GB (Q2_K) hasta 9,53 GB (Q8_0), permite desplegar un agente 9B en portátiles con 8-16 GB de VRAM o en CPU.
-- Generación de contenido asistida en entornos con memoria restringida: las variantes Q4_K_S (5,36 GB) permiten ejecutar el modelo en GPUs de 8 GB con contexto reducido.
+- Agentes de codigo en local: el modelo resuelve tareas de SWE (61.1 en SWE Verified) y puede integrarse en flujos de edicion de repositorio ejecutados en una GPU de consumo con la cuantizacion Q4_K_M o Q5_K_M.
+- Automatizacion de terminal y tareas de sistema: con 37.1 en Terminal Bench 2.1, es adecuado para agentes que ejecutan comandos y encadenan pasos en entornos controlados.
+- Tool calling en pipelines internos: el soporte de function calling y agentes permite orquestar APIs en backends propios servidos con llama.cpp o SGLang.
+- Asistencia de ciberseguridad defensiva: el entrenamiento especifico en dominio cyber (31.3 en MiMo Cyber mini) lo hace util para analisis de configuraciones y tareas de auditoria en entornos aislados.
+- Generacion de codigo visual: tareas que combinan capturas o diagramas con codigo (64.0 en MiMo Visual Coding mini) para prototipado de interfaces.
+- Despliegue en equipos sin GPU dedicada de gama alta: las cuantizaciones Q3_K_M o IQ4_XS (4.68 GB y 5.26 GB) permiten inferencia en memorias limitadas con perdida de fidelidad acotada (KL medio 0.11 y 0.037 respectivamente).
+- Investigacion en RL agentico: al ser un checkpoint SFT publicado explicitamente como punto de partida, sirve para experimentos de refuerzo sobre tareas de codigo y agentes.
 
 ## Benchmarks y rendimiento
 
-Resultados del checkpoint SFT base reportados en el informe técnico de MiMo-V2.6, comparados con Qwen3.5-9B. Todos los benchmarks son del modelo base en BF16; la versión GGUF añade métricas de degradación por cuantización.
+Resultados del checkpoint SFT original (informe tecnico MiMo-V2.6), comparados con Qwen3.5-9B:
 
 | Dominio | Benchmark | Metrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
-|---|---|---|---|---|
-| Codigo | SWE Verified | avg@3 | 60,0 | 61,1 |
-| Codigo | SWE Pro | avg@3 | 32,0 | 44,6 |
-| Codigo | MiMo Code (mini) | avg@3 | 19,5 | 51,6 |
-| Cyber | MiMo Cyber (mini) | avg@3 | 5,7 | 31,3 |
-| General | AutomationBench v1.0.6 | avg@1 | 5,0 | 30,3 |
-| General | Terminal Bench 2.1 | avg@1 | 27,0 | 37,1 |
-| General | Toolathlon-Verified | avg@1 | 25,9 | 35,2 |
-| General | OfficeQA | avg@1 | 9,0 | 19,5 |
-| General | JobBench | avg@1 | 2,6 | 18,3 |
-| General | MiMo General (mini) | avg@1 | 28,5 | 62,2 |
-| Visual | MiMo Visual Coding (mini) | avg@1 | 61,7 | 64,0 |
+|---|---|---|---:|---:|
+| Codigo | SWE Verified | avg@3 | 60.0 | 61.1 |
+| Codigo | SWE Pro | avg@3 | 32.0 | 44.6 |
+| Codigo | MiMo Code (mini) | avg@3 | 19.5 | 51.6 |
+| Cyber | MiMo Cyber (mini) | avg@3 | 5.7 | 31.3 |
+| General | AutomationBench v1.0.6 | avg@1 | 5.0 | 30.3 |
+| General | Terminal Bench 2.1 | avg@1 | 27.0 | 37.1 |
+| General | Toolathlon-Verified | avg@1 | 25.9 | 35.2 |
+| General | OfficeQA | avg@1 | 9.0 | 19.5 |
+| General | JobBench | avg@1 | 2.6 | 18.3 |
+| General | MiMo General (mini) | avg@1 | 28.5 | 62.2 |
+| Visual | MiMo Visual Coding (mini) | avg@1 | 61.7 | 64.0 |
 
-Métricas de cuantización GGUF frente a BF16 (llama.cpp b13270, CUDA, `-ngl 99`):
+Los conjuntos marcados como (mini) son evaluaciones internas.
 
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
+Fidelidad de las cuantizaciones GGUF frente a BF16 (llama.cpp b13270, `-ngl 99`, GPU NVIDIA CUDA):
+
+| Quant | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 9,53 GB | 0,00364 | 0,00200 | 0,00162 | 0,00242 | 98,25% |
-| Q6_K | 7,36 GB | 0,00932 | 0,00445 | 0,00479 | 0,00619 | 96,97% |
-| Q5_K_M | 6,49 GB | 0,01089 | 0,00715 | 0,00878 | 0,00894 | 95,95% |
-| Q5_K_S | 6,31 GB | 0,01335 | 0,00839 | 0,01025 | 0,01066 | 95,68% |
-| Q4_K_M | 5,68 GB | 0,02819 | 0,02576 | 0,02675 | 0,02690 | 93,38% |
-| Q4_K_S | 5,36 GB | 0,03180 | 0,02926 | 0,03014 | 0,03040 | 92,85% |
-| IQ4_XS | 5,26 GB | 0,04318 | 0,03019 | 0,03797 | 0,03712 | 92,29% |
-| Q3_K_M | 4,68 GB | 0,12275 | 0,09863 | 0,10798 | 0,10978 | 86,50% |
-| Q3_K_S | 4,26 GB | 0,19613 | 0,17566 | 0,18663 | 0,18614 | 82,29% |
-| Q2_K | 3,92 GB | 0,27284 | 0,21752 | 0,25297 | 0,24778 | 79,52% |
+| Q8_0 | 9.53 GB | 0.00364 | 0.00200 | 0.00162 | 0.00242 | 98.25% |
+| Q6_K | 7.36 GB | 0.00932 | 0.00445 | 0.00479 | 0.00619 | 96.97% |
+| Q5_K_M | 6.49 GB | 0.01089 | 0.00715 | 0.00878 | 0.00894 | 95.95% |
+| Q5_K_S | 6.31 GB | 0.01335 | 0.00839 | 0.01025 | 0.01066 | 95.68% |
+| Q4_K_M | 5.68 GB | 0.02819 | 0.02576 | 0.02675 | 0.02690 | 93.38% |
+| Q4_K_S | 5.36 GB | 0.03180 | 0.02926 | 0.03014 | 0.03040 | 92.85% |
+| IQ4_XS | 5.26 GB | 0.04318 | 0.03019 | 0.03797 | 0.03712 | 92.29% |
+| Q3_K_M | 4.68 GB | 0.12275 | 0.09863 | 0.10798 | 0.10978 | 86.50% |
+| Q3_K_S | 4.26 GB | 0.19613 | 0.17566 | 0.18663 | 0.18614 | 82.29% |
+| Q2_K | 3.92 GB | 0.27284 | 0.21752 | 0.25297 | 0.24778 | 79.52% |
+
+Las cuantizaciones por debajo de 4.5 bpw estan pensadas para entornos con memoria limitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q8_0 ocupa 9,53 GB y, segun la model card, cabe en una GPU de 12 GB con contexto de 32K. Q6_K requiere ~7,4 GB, Q5_K_M ~6,5 GB, Q4_K_M ~5,7 GB y Q2_K ~3,9 GB.
-- GPU recomendadas: el modelo base se sirve con SGLang sobre GPU de datacenter (A100, H100) con soporte CUDA; la versión GGUF se ha medido con llama.cpp y `-ngl 99` sobre NVIDIA CUDA.
-- Consumer GPU: sí cabe en GPUs de consumo; la model card confirma Q8_0 en 12 GB (RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080, RTX 4090) con 32K de contexto. Las variantes Q4/Q5 permiten GPUs de 8 GB con contexto menor.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y SGLang con `--reasoning-parser mimo` para el modelo base (documentación de la model card). No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada; solo se publican métricas de calidad de cuantización, no de velocidad.
+- VRAM estimada: Q8_0 ocupa 9.53 GB de pesos y, segun la model card, cabe en una GPU de 12 GB con contexto de 32K. Q4_K_M (5.68 GB) y Q5_K_M (6.49 GB) encajan en GPUs de 8-10 GB con contexto moderado. Q3_K_M (4.68 GB) y Q2_K (3.92 GB) permiten ejecucion en GPUs de 6-8 GB o en CPU con RAM suficiente.
+- GPUs recomendadas: cualquier GPU NVIDIA con soporte CUDA (la evaluacion se hizo con `-ngl 99`); el modelo original se sirve con SGLang, lo que favorece A100/H100 o GPUs de datacenter para produccion.
+- GPU de consumo: si, Q8_0 en 12 GB (p. ej. RTX 3060 12 GB, RTX 4070 Ti, RTX 4080); Q4_K_M y Q5_K_M en GPUs de 8 GB (RTX 3060 Ti, RTX 4060 Ti 8 GB) con contexto reducido.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), runtimes GGUF compatibles con endpoints; el modelo original con SGLang y `--reasoning-parser mimo`.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B (base, BF16) | ~9B densos | No disponible (soporte 32K en GGUF Q8_0) | SWE Verified 61,1; Terminal Bench 2.1 37,1 | MIT | Hugging Face |
-| MiMo-V2.6-Distill-Qwen-9B-GGUF (esta ficha) | ~9B densos | No disponible | Mismos benchmarks con KL medio 0,00242 en Q8_0 | MIT | Hugging Face |
-| Qwen3.5-9B | ~9B densos | No disponible | SWE Verified 60,0; Terminal Bench 2.1 27,0 | No disponible en esta ficha | Hugging Face |
+| MiMo-V2.6-Distill-Qwen-9B-GGUF (este) | ~9B | 32K (mencionado) | MIT (GGUF); Apache 2.0 upstream | GGUF cuantizado | SFT agentico sobre Qwen3.5-9B, con evaluaciones en codigo, cyber y agentes |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | ~9B | no disponible | no disponible | safetensors (checkpoint SFT) | Modelo original sin cuantizar; requiere SGLang con soporte Qwen3.5 |
+| Qwen/Qwen3.5-9B | ~9B | no disponible | Apache 2.0 | safetensors | Modelo base; peor rendimiento en los benchmarks agenticos reportados (p. ej. SWE Pro 32.0 frente a 44.6) |
 
-No se dispone de comparativas frente a otros modelos GGUF de tamaño similar en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: es un modelo SFT sin fase post-entrenamiento de alineamiento descrita (RLHF/DPO no mencionados); en tareas agénticas como OfficeQA (19,5) o JobBench (18,3), los resultados absolutos son bajos, lo que indica margen amplio de error en tareas de razonamiento documental.
-- Cuantizaciones agresivas: por debajo de 4,5 bpw (IQ4_XS, Q3_K_M, Q3_K_S, Q2_K) la divergencia KL crece hasta 0,24778 en Q2_K con Top-1 del 79,52%, lo que degrada de forma sustancial la calidad. La model card las restringe a setups con memoria limitada.
-- Sesgos: no disponibles en la información proporcionada.
-- Idioma: los metadatos del Hub y la model card no listan los idiomas soportados; el modelo base se sirve con su propia plantilla de chat MiMo v2.6, lo que puede introducir incompatibilidades con clientes que esperan la plantilla de Qwen3.5.
-- Contexto: la longitud máxima de contexto del modelo base no se indica explícitamente; solo se mencionan 32K de contexto en Q8_0 dentro de una GPU de 12 GB, lo que limita su uso en escenarios que exijan ventanas más largas.
-- Modo pensamiento: el modelo base recomienda invocar `enable_thinking=True` explícitamente en el ejemplo de SGLang; si el cliente no maneja las etiquetas think, las salidas pueden contaminarse con trazas de razonamiento.
-- Licencia MIT: permisiva para uso comercial, pero el repo incluye avisos en `LICENSE` y `NOTICE` que conviene revisar antes de redistribuir.
-- Dependencias de runtime: para el modelo base se recomienda una build reciente de SGLang con soporte de Qwen3.5; la versión GGUF está pensada para llama.cpp reciente.
+- Riesgo de alucinacion: no se documenta en la informacion disponible; como modelo de 9B en tareas agenticas, conviene validar salidas en produccion.
+- Sesgos conocidos: no disponibles.
+- Idiomas: no se especifica la cobertura linguistica; la model card del paquete GGUF no lista idiomas.
+- Cuantizaciones agresivas: por debajo de 4.5 bpw (IQ4_XS, Q3_K_M, Q3_K_S, Q2_K) la divergencia KL crece de forma notable (hasta 0.248 en Q2_K, con Top-1 del 79.52%); no recomendadas para tareas sensibles a precision.
+- Licencia: el paquete GGUF es MIT, pero el modelo deriva de Qwen3.5-9B bajo Apache 2.0; deben respetarse ambas licencias y las notas de NOTICE y UPSTREAM_QWEN_LICENSE.
+- Contexto: el unico dato de contexto es el mencionado para Q8_0 en 12 GB (32K); no se confirma el maximo oficial del modelo.
+- Uso de modo de pensamiento: requiere parser `mimo` en SGLang o plantilla de chat compatible para gestionar las etiquetas think correctamente.
+- El checkpoint es un SFT, no un modelo final con RL; Xiaomi lo publica como base para investigacion, por lo que su comportamiento en produccion puede requerir ajuste adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-GGUF
+- Hugging Face (este paquete): https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-GGUF
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/mimo-v2.6-distill-qwen-9b-gguf/
+- Modelo Qwen3.5-9B upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/mimo-v2.6-distill-qwen-9b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Documentación de instalación de SGLang: https://docs.sglang.io/get_started/install.html
-- Repositorio de Xylolabs tensix-bfp-gptq (activos de marca): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentacion de SGLang: https://docs.sglang.io/get_started/install.html
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-GGUF/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/MiMo-V2.6-Distill-Qwen-9B-GGUF/blob/main/accuracy-by-size.csv

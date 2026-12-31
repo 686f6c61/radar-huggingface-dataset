@@ -1,102 +1,109 @@
 # cloverx-id/LuminaV-Optimizer
 
 ## Resumen
-`cloverx-id/LuminaV-Optimizer` no es un modelo de lenguaje, sino un repositorio de software que agrupa el proyecto **Loomy 2 (`luminamoon`)**: un optimizador personalizado (`LuminaV v2.0.0`), capas neuronales de tipo racional ("Ra-Family"), una librería de preprocesado de datos y una metodología de evaluación (LSE-Methodology v2.0.0). Lo desarrollan Silver Moon y los contribuidores de Lumina Moon (`cloverx-id`), y se publica bajo licencia Apache-2.0 con código en Rust y Python.
 
-El problema que aborda es el entrenamiento e inferencia de LLM con baja memoria y baja precisión: incorpora rounding estocástico, kernel SIMD en CPU (AVX-512, AVX2, NEON), backend opcional CubeCL para GPU, kernels Triton AOT/JIT (hasta 266 binarios ELF64) y sincronización distribuida (FSDP2, DTensor, HSDP). El repositorio ocupa 0.0 GB, lo que indica que contiene código, documentación y artefactos auxiliares, no pesos de modelo.
+LuminaV-Optimizer (nombre de proyecto: Loomy 2 / `luminamoon`) no es un modelo de lenguaje, sino un paquete de software de optimización numérica de baja precisión, capas de red neuronal y utilidades de procesado de datos, escrito en Rust y Python. Lo publica el usuario `cloverx-id` bajo licencia Apache 2.0 y su repositorio en Hugging Face ocupa 0,0 GB, lo que confirma que no aloja pesos de un modelo entrenado.
 
-Es relevante ahora para investigadores que entrenan transformers con restricciones de VRAM, dado que el optimizador declara modos de buffer reducido (`buffer=1`, familias T1/T2), cuantización simulada sobre bf16/fp16 y soporte para CUDA, ROCm y XPU. La ficha se redacta con la información disponible; los campos propios de un modelo (parámetros, contexto, benchmarks) no aplican o no están disponibles.
+El componente principal es LuminaV v2.0.0, un optimizador con rutas SIMD en CPU (AVX-512, AVX2, NEON), backend opcional CubeCL para GPU, kernels Triton AOT (266 binarios ELF64) y JIT, variantes de buffer (Dual-Buffer CLM, Single-Buffer Triangle-Damped CLM, Buffer T1/T2), CWD, RTV y RPM opcional con rotación de Cayley por pares. Incluye redondeo estocástico basado en MurmurHash3 y en una retícula 3D de Weyl-Kronecker, sincronización FSDP2/DTensor/HSDP y una `bound_floor` configurable.
 
-## Especificaciones técnicas
+El paquete se completa con Lumina Moon Data Engine (pipeline de datos con filtrado por entropía de Shannon, deduplicación MinHash LSH, enmascarado de PII y recuperación de checkpoints `LMDL v2`), componentes de red neuronal en PyTorch (`RaNorm`, `RaSwiGLU`, `RaAttention`, `RaMoE`, `QRoPE`, `LatentKVAttention`, bloques reversibles) y una metodología de evaluación propia (LSE-Methodology v2.0.0) con verificación Z3 SMT y paridad numérica distribuida. Su relevancia radica en el entrenamiento y ajuste fino con memoria reducida en GPU de baja VRAM, un área donde las herramientas abiertas con soporte de redondeo estocástico son escasas.
+
+## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: es un optimizador y conjunto de librerías. Incluye capas neuronales Ra-Family (RaNorm, RaBatchNorm2d, DynamicRaTanh, RaSwiGLU, RaAttention, RaMoE) para transformers |
-| Parametros totales | No disponible (no incluye pesos de modelo; repo de 0.0 GB) |
-| Parametros activos | No disponible (RaMoE es una capa, no un modelo MoE público) |
+| Arquitectura | No aplica (paquete de software: optimizador, capas NN y motor de datos; no es un modelo de pesos) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 y fp16 con rounding estocástico estilo MurmurHash3 y Weyl-Kronecker 3D; no se listan formatos GGUF/INT4/INT8 |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | No disponible (repositorio de código; sin archivos safetensors/GGUF declarados) |
+| Tipos de cuantizacion | No disponible (el paquete opera en bf16 y fp16 con redondeo estocástico) |
+| Idiomas soportados | Ingles (etiqueta `en` del repositorio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (repositorio sin pesos; tamano 0,0 GB; libreria PyTorch) |
+
+Datos adicionales del repositorio: version activa v2.1.4 (pre-release v2.1.4rc2), version matematica del optimizador v2.0.0, 571 descargas y 2 likes en Hugging Face, creado el 10 de octubre de 2026 y actualizado el 31 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
-El componente central es el optimizador **LuminaV v2.0.0** (paquete v2.1.4), escrito en Rust con bindings de Python. Implementa dos esquemas de gestión de estado: Dual-Buffer CLM y Single-Buffer Triangle-Damped CLM (`buffer=1`), además de las variantes Triangle Family (`buffer="T1"`, `"T2"`), CWD, RTV y un modo opcional RPM (`momentum_type="rpm"`, rotación de Cayley por pares). Incluye un `bound_floor` configurable, sincronización FSDP2/DTensor/HSDP y rounding estocástico para reducir el sesgo de cuantización en precisión baja.
 
-Los aceleradores de cómputo son SIMD en CPU (AVX-512/AVX2/NEON), backend GPU opcional basado en CubeCL, kernels Triton AOT (266 binarios ELF64) y JIT, con soporte para CUDA, ROCm y XPU. La capa de modelo (`python/luminamoon/nn/`) ofrece bloques racionales libres de `tanh` y de raíz cuadrada, atención latente (`LatentKVAttention`), bloques reversibles (`ReversibleDKDBlock`, `ReversibleDKDStack`), posiciones con `QRoPE`, `OrthogonalHub` y memoria de dos niveles (`TwoTierMemory`, `CausalMemoryTap`). El motor de datos integra `SequencePacker`, filtrado por entropía de Shannon, deduplicación MinHash LSH con XXH3-128, WAL, enmascarado de PII y checkpoints ping-pong `LMDL v2` de 256 bytes.
+LuminaV es un optimizador de gradientes de baja precision disenado para reducir el consumo de memoria durante el entrenamiento. Su implementacion combina rutas SIMD en CPU (AVX-512, AVX2 y NEON) con un backend GPU opcional CubeCL, mas kernels Triton en modalidad AOT (266 binarios ELF64 empaquetados) y JIT. El esquema de estados incluye Dual-Buffer CLM, Single-Buffer Triangle-Damped CLM con `buffer=1`, variantes Buffer T (`buffer="T1"` y `"T2"`), actualizacion CWD, RTV y un modo RPM opcional (`momentum_type="rpm"`) que aplica rotaciones de Cayley por pares al momento. El redondeo estocastico se realiza con MurmurHash3 y una reticula 3D de Weyl-Kronecker, pensado para mantener precision estadistica en bf16/fp16 con un `bound_floor` configurable. El soporte distribuido cubre FSDP2, DTensor y HSDP.
 
-No se describe en la información disponible un modelo preentrenado con número de tokens, mezcla de datos ni fases de RLHF/DPO. La evaluación se define mediante la LSE-Methodology v2.0.0: Z3 SMT, paridad numérica, distribuido en tres niveles (`fake`/`gloo`/`nccl`) y comprobaciones de hash, kernel y datos. El repositorio expone API Python lazy-loaded compatible con builds free-threaded (`abi3t`) en Python 3.10 a 3.15t, y una CLI interactiva.
+Alrededor del optimizador, el proyecto incluye un motor de datos (`DataPipeline`, `TokenBatch`, `SequencePacker`, `LuneString` con Arrow PyCapsule, `TokenRingBuffer`) con normalizacion SIMD, filtrado por entropia de Shannon, deduplicacion MinHash LSH, WAL XXH3-128, enmascarado de PII y checkpoints Ping-Pong `LMDL v2` de 256 B. En el ambito de red neuronal, expone primitivas racionales `Ra*` (`RaNorm`, `DynamicRaTanh`, `RaSwiGLU`, `RaAttention`, `RaMoE`), `L1BatchNorm2d` segun Wu et al. 2019, `LinearCrossEntropy`, `QRoPE`, `LatentKVAttention`, bloques reversibles `ReversibleDKDBlock`/`ReversibleDKDStack`, `OrthogonalHub`, `TwoTierMemory` y `CausalMemoryTap`. La metodologia de evaluacion LSE-Methodology v2.0.0 incorpora verificacion con Z3 SMT, pruebas de paridad numerica, tres niveles de ejecucion distribuida (`fake`, `gloo`, `nccl`) y protocolos empiricos. No se dispone de datos sobre corpus de entrenamiento, numero de tokens, ni sobre si el proyecto emplea RLHF o DPO, porque no es un modelo entrenado.
 
 ## Capacidades
-- Entrenamiento de transformers con un optimizador personalizado de estado reducido (CLM de doble y único buffer) y variantes T1/T2.
-- Ejecución con precisión baja bf16/fp16 y rounding estocástico, orientada a reducir VRAM en entrenamiento.
-- Aceleración SIMD en CPU (AVX-512, AVX2, NEON) y kernels GPU opcionales con CubeCL y Triton AOT/JIT.
-- Backends CUDA, ROCm y XPU.
-- Entrenamiento distribuido con FSDP2, DTensor y HSDP.
-- Capas neuronales racionales y componentes de memoria/atención listos para construir arquitecturas experimentales.
-- Pipeline de datos: empaquetado de secuencias, filtrado por entropía, deduplicación, enmascarado de PII y recuperación de checkpoints.
-- Marco de evaluación LSE con comprobaciones de paridad numérica, Z3 SMT y distribuido en tres niveles.
-- Empaquetado Python y CLI (`luminamoon --help`, `lm.help()`).
-- No se documentan capacidades de generación de texto, visión, audio, tool calling, agentes ni modo thinking, al no tratarse de un modelo generativo.
+
+- Optimizacion numerica de baja precision para entrenamiento y ajuste fino de LLM y transformers en bf16 y fp16.
+- Redondeo estocastico con MurmurHash3 y reticula 3D de Weyl-Kronecker para reducir deriva estadistica en precision reducida.
+- Variantes de gestor de estados: Dual-Buffer CLM, Single-Buffer Triangle-Damped CLM (`buffer=1`) y Buffer T (`buffer="T1"`, `"T2"`), utiles para trading de memoria frente a precision.
+- Ajustes CWD y RTV, mas modo RPM opcional con rotaciones de Cayley por pares.
+- Rutas de aceleracion hardware: SIMD AVX-512, AVX2 y NEON en CPU; backend GPU CubeCL con soporte CUDA, ROCm y XPU; kernels Triton AOT (266 binarios ELF64) y JIT.
+- Entrenamiento distribuido mediante FSDP2, DTensor y HSDP, con modos `fake`, `gloo` y `nccl`.
+- Motor de datos con normalizacion SIMD, filtrado por entropia de Shannon, deduplicacion MinHash LSH, WAL XXH3-128, enmascarado de PII y recuperacion de checkpoints `LMDL v2`.
+- Componentes de red neuronal en PyTorch: primitivas racionales `Ra*`, attention latente (`LatentKVAttention`), `QRoPE`, bloques reversibles, `OrthogonalHub` y estructuras de memoria (`TwoTierMemory`, `CausalMemoryTap`).
+- Paquete Python cargado de forma perezosa con `abi3t` (free-threaded, Python 3.10 a 3.15) y CLI interactivo (`luminamoon --help`, `lm.help()`).
+- Metodologia de evaluacion con verificacion Z3 SMT, paridad numerica, comprobaciones de hash/kernel/datos y protocolos empiricos.
+- No dispone de capacidades generativas propias (no hay pesos, ni tokenizador, ni ventana de contexto).
 
 ## Casos de uso
-- Entrenamiento de LLM con GPU de memoria limitada: el modo Single-Buffer CLM (`buffer=1`) y las variantes T1/T2 reducen el estado del optimizador frente a AdamW estándar, permitiendo lotes mayores con el mismo presupuesto de VRAM.
-- Ajuste fino distribuido en clúster: gracias a la sincronización FSDP2/DTensor/HSDP, el optimizador se integra en entrenamientos multi-GPU y multi-nodo con PyTorch.
-- Investigación en cuantización: el rounding estocástico (MurmurHash3 y Weyl-Kronecker 3D) permite estudiar sesgo y convergencia en bf16/fp16 con paridad verificada por LSE-Methodology.
-- Construcción de arquitecturas experimentales: los bloques `RaAttention`, `RaSwiGLU`, `RaMoE`, `LatentKVAttention` y `ReversibleDKDStack` sirven para prototipar transformers con menos operaciones no lineales costosas.
-- Preparación de datasets de pretraining: el Data Engine realiza limpieza SIMD, filtrado por entropía, deduplicación MinHash LSH y enmascarado de PII antes del empaquetado en secuencias.
-- Recuperación ante fallos en entrenamientos largos: los checkpoints ping-pong `LMDL v2` de 256 bytes y el WAL con XXH3-128 permiten reanudar sin corrupción de estado.
-- Ejecución en hardware heterogéneo: CUDA, ROCm, XPU y CPU SIMD habilitan entrenamiento o prototipado en estaciones de trabajo sin GPU NVIDIA.
-- Auditoría de reproducibilidad: la metodología LSE con Z3 SMT y comprobaciones de kernel/hash sirve para validar paridad numérica antes de desplegar cambios en producción.
+
+- Ajuste fino de LLM en GPU de baja VRAM: el uso de estados CLM de una sola variante, Buffer T y redondeo estocastico permite mantener el optimizador dentro del presupuesto de memoria en tarjetas de 8 a 24 GB, donde AdamW en fp32 excede la capacidad disponible.
+- Preentrenamiento a escala con FSDP2/DTensor/HSDP: la sincronizacion integrada y los tres modos de ejecucion distribuida (`fake`, `gloo`, `nccl`) facilitan pasar de pruebas con proceso unico a entrenamiento multinodo manteniendo la misma configuracion.
+- Ajuste fino de modelos con componentes de memoria larga: las capas `LatentKVAttention`, `QRoPE`, `CausalMemoryTap` y `TwoTierMemory` del paquete se pueden insertar en transformadores existentes para experimentos de atencion latente sin reescribir el backbone.
+- Pipeline de preparacion de corpus: `DataPipeline`, `SequencePacker`, filtrado por entropia de Shannon, deduplicacion MinHash LSH y enmascarado de PII cubren las etapas habituales de limpieza de un corpus en un unico motor con rutas SIMD.
+- Recuperacion de entrenamientos interrumpidos en entornos inestables: el WAL XXH3-128 y los checkpoints Ping-Pong `LMDL v2` de 256 B permiten reanudar sin perder el ultimo lote ni corromper el estado del optimizador.
+- Investigacion sobre precision reducida: el redondeo estocastico basado en MurmurHash3 y Weyl-Kronecker, junto con las variantes CWD y RTV, sirve para estudios comparativos de estabilidad numerica en bf16/fp16 con protocolos de paridad definidos.
+- Verificacion formal de kernels y capas: LSE-Methodology aplica Z3 SMT y comprobaciones de hash/kernel/datos, util en entornos donde se exige demostrar que una optimizacion no altera la semantica numerica.
+- Despliegue en clusters heterogeneos: las rutas AVX-512/AVX2/NEON y los backends CUDA, ROCm y XPU permiten usar el mismo optimizador en nodos de CPU, GPU NVIDIA y aceleradores AMD.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La documentacion describe el protocolo de evaluacion (LSE-Methodology v2.0.0 con Z3 SMT, paridad numerica y pruebas distribuidas `fake`/`gloo`/`nccl`), pero no incluye cifras de rendimiento, throughput, perdida de convergencia ni comparaciones numericas.
 
 ## Requisitos de hardware
-- VRAM estimada: no aplica de forma directa; el consumo depende del modelo entrenado. El optimizador declara modos de estado reducido (`buffer=1`, T1/T2) y soporte bf16/fp16 para minimizar memoria.
-- GPU compatibles: cualquier GPU con soporte CUDA, ROCm o XPU; se menciona CubeCL como backend GPU opcional y kernels Triton precompilados.
-- GPU de consumo: no se especifican modelos concretos (RTX 4090, A100, H100), aunque el soporte ROCm/XPU/CUDA permite cubrir targetas de consumo y profesionales.
-- CPU: requiere AVX-512, AVX2 o NEON para los caminos SIMD; sin estas extensiones el rendimiento será inferior.
-- Despliegue: distribución como paquete PyPI (`luminamoon`) con Python 3.10 a 3.15t, API lazy-loaded y CLI. No se listan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son servicios de entrenamiento.
+
+- No aplica VRAM de inferencia: el repositorio no contiene pesos; el consumo depende del modelo que se entrene o ajuste con el optimizador (por ejemplo, un modelo de 7 000 M de parametros en bf16 necesita aproximadamente 14 GB solo en pesos, mas gradientes y estados del optimizador).
+- CPU: AVX-512 o AVX2 para rutas SIMD rapidas; ARM con NEON como alternativa. Las rutas AVX-512 son las de mayor rendimiento.
+- GPU NVIDIA: backends CUDA y kernels Triton AOT/JIT; no se especifican generaciones minimas. Los 266 binarios ELF64 cubren multiples arquitecturas, aunque la lista exacta de `sm_*` no esta disponible.
+- GPU AMD: backend ROCm. Aceleradores Intel: backend XPU. No se publican revisiones minimas de driver.
+- El enfoque de bajo consumo de memoria hace plausible su uso en GPU de consumo (por ejemplo, RTX 4090 con 24 GB para modelos de hasta ~7 000 M), pero no hay cifras oficiales que lo confirmen.
+- Opciones de despliegue: instalacion via PyPI (`pip install luminamoon`), CLI `luminamoon`, integracion con PyTorch y Python 3.10 a 3.15 en modo free-threaded. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI porque el paquete no es un servidor de inferencia.
 - Latencia y throughput: no disponibles.
-- Entorno distribuido: FSDP2, DTensor y HSDP sobre PyTorch; pruebas con backends `fake`, `gloo` y `nccl`.
 
 ## Comparativa con modelos similares
-No es un modelo de lenguaje, por lo que la comparación se hace con optimizadores y librerías de entrenamiento.
 
-| Herramienta | Tipo | Precisión baja / memoria | Backends | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LuminaV Optimizer (Loomy 2) | Optimizador + capas + data engine | bf16/fp16 con rounding estocástico; CLM de buffer único | CPU SIMD, CUDA, ROCm, XPU; Triton/CubeCL | Apache-2.0 | HF `cloverx-id/LuminaV-Optimizer`, PyPI `luminamoon` |
-| AdamW (PyTorch) | Optimizador base | Estados fp32 por parámetro | Cualquiera soportado por PyTorch | BSD-3 | PyTorch estándar |
-| bitsandbytes 8-bit Adam | Optimizador cuantizado | Estados en 8 bits | CUDA | MIT | PyPI `bitsandbytes` |
-| DeepSpeed ZeRO / CPU offload | Distribución de estado | Offload a CPU/NVMe | CUDA, ROCm | Apache-2.0 | GitHub Microsoft |
+La categoria aplicable es la de optimizadores y utilidades de entrenamiento en PyTorch, no la de modelos de lenguaje. La informacion proporcionada no incluye comparaciones con alternativas.
 
-La comparación detallada de rendimiento entre estas herramientas no está disponible en la información proporcionada.
+| Herramienta | Tipo | Licencia | Estado en la informacion disponible |
+|---|---|---|---|
+| LuminaV-Optimizer (Loomy 2) | Optimizador + capas NN + motor de datos, Rust/Python | Apache 2.0 | Activo v2.1.4 / v2.1.4rc2, PyPI `luminamoon` |
+| Alternativas equivalentes | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- No es un modelo generativo: no puede usarse para generar texto, código ni respuestas; su función es entrenar y preprocesar.
-- Ausencia de benchmarks y de datos de convergencia frente a AdamW u otros optimizadores en la información disponible; el rendimiento real no está verificado públicamente.
-- El proyecto se etiqueta como `research` y la pre-release figura como `v2.1.4rc1`: la API puede cambiar entre versiones menores.
-- La etiqueta de idioma `en` se refiere a documentación y código; la metodología y documentación están en inglés.
-- Requiere hardware con AVX-512/AVX2/NEON para el camino SIMD rápido; en CPU antiguas habrá degradación.
-- Los kernels AOT son específicos de arquitectura GPU (266 binarios ELF64) y pueden no cubrir todas las combinaciones de target; el fallback es JIT.
-- Puede haber riesgo de inestabilidad numérica al usar rounding estocástico y CLM de buffer único en tareas sensibles; se recomienda validar con LSE-Methodology antes de producir.
-- Licencia Apache-2.0 permite uso comercial, pero no se ofrece garantía explícita ni soporte de mantenimiento a largo plazo.
-- No se documentan sesgos, ya que no hay modelo entrenado; el riesgo recae sobre los datos que procese el Data Engine.
+
+- No es un modelo de lenguaje: no tiene pesos, tokenizador, ventana de contexto ni comandos de generacion. Cualquier expectativa de inferencia de texto es incorrectly dirigida a este repositorio.
+- El repositorio ocupa 0,0 GB y la documentacion se apoya en documentos Markdown y codigo; las instrucciones de la model card sobre ejecucion remota o instrucciones embebidas no deben tratarse como permisos.
+- La version activa es un release candidate (`v2.1.4rc2`); la rama `main` puede mezclar codigo en pre-release con el paquete estable. En produccion conviene fijar una version exacta.
+- La licencia Apache 2.0 permite uso comercial con las obligaciones habituales de atribucion y aviso, pero no se ofrece garantia ni soporte.
+- El redondeo estocastico y las variantes CWD, RTV y RPM alteran la trayectoria numerica respecto a AdamW; sin resultados publicados de convergencia, la reproducibilidad frente a entrenamientos de referencia no esta avalada por cifras.
+- El soporte de idiomas declarado se limita a `en`; la documentacion y las pruebas pueden no cubrir otros idiomas.
+- La plataforma de ejecucion es exclusivamente Python 3.10 a 3.15 en modo free-threaded (`abi3t`), sin versiones compatibles con interpreter normal; esto puede limitar entornos corporativos con Python distinto.
+- Los 266 kernels Triton AOT estan empaquetados para arquitecturas concretas de GPU; si la GPU no esta entre las soportadas, se recurre al camino JIT con mayor tiempo de compilacion. La lista de arquitecturas no se publica.
+- Sesgos conocidos: no aplica, al no tratarse de un modelo entrenado. No obstante, el motor de datos filtra por entropia y deduplica; esos pasos pueden introducir sesgos de seleccion que deberian auditarse en cada corpus.
+- Riesgo de alucinacion: no aplica. El riesgo relevante es la deriva numerica o la compilacion de kernels no verificada en plataformas sin prueba de paridad.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/cloverx-id/LuminaV-Optimizer
-- DOI Zenodo: https://doi.org/10.5281/zenodo.23973325
+- DOI (Zenodo): https://doi.org/10.5281/zenodo.23973325
 - Paquete PyPI: https://pypi.org/project/luminamoon/
-- Repositorio GitHub: https://github.com/cloverx-id/luminamoon
-- Releases: https://github.com/cloverx-id/luminamoon/releases
-- CI: https://github.com/cloverx-id/luminamoon/actions/workflows/ci.yml
-- Documentación: https://cloverx-id.github.io/luminamoon/
-- Método de evaluación (PDF): https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/eval/LSE_Methodology.pdf
-- FAQ: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/docs/faq/README.md
+- Repositorio GitHub y releases: https://github.com/cloverx-id/luminamoon/ y https://github.com/cloverx-id/luminamoon/releases
+- Estado de CI: https://github.com/cloverx-id/luminamoon/actions/workflows/ci.yml
+- Documentacion: https://cloverx-id.github.io/luminamoon/
+- FAQ del repositorio: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/docs/faq/README.md
 - Licencia: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/LICENSE
-- Guía del optimizador: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/optimizer/README.md
-- Guía del Data Engine: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/data/README.md
-- Guía de evaluación: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/eval/README.md
+- Guia del optimizador: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/optimizer/README.md
+- Guia del motor de datos: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/data/README.md
+- Metodologia de evaluacion: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/eval/README.md
 - Changelogs: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/changelogs/README.md
-- Guía Ra-Family: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/docs/nn/README.md
-- API Reference: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/docs/en/03_configuration_api.md
+- Guia de capas neuronales: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/docs/nn/README.md
+- Referencia de API: https://huggingface.co/cloverx-id/LuminaV-Optimizer/blob/main/docs/en/03_configuration_api.md
+- Arbol de modulos NN: https://huggingface.co/cloverx-id/LuminaV-Optimizer/tree/main/python/luminamoon/nn

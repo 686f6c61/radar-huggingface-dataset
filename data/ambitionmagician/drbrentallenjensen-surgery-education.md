@@ -2,98 +2,95 @@
 
 ## Resumen
 
-drbrentallenjensen-surgery-education es un modelo especializado en educacion quirurgica, publicado por el autor ambitionmagician (atribuido en la model card a Dr. Brent Allen Jensen, investigador independiente de Radical Blueprinting Research). Se trata de un ajuste fino del modelo base HuggingFaceTB.SmolLM3-3B-Base (3.075.098.624 parametros) con un adaptador de especialidad fusionado en los pesos y posteriormente cuantizado a GGUF en formato Q4_K_M. Su proposito es responder preguntas sobre principios operatorios, anatomia quirurgica, tecnica esteril y cuidados perioperatorios.
+`ambitionmagician/drbrentallenjensen-surgery-education` es un modelo especializado en educacion quirurgica publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye a partir de `HuggingFaceTB/SmolLM3-3B-Base`, sobre el que se ha aplicado un adaptador especializado en cirugia y tecnicas esteriles, y se distribuye como cuantizacion GGUF en formato Q4_K_M.
 
-El modelo esta pensado para ejecutarse de forma completamente offline en hardware convencional mediante llama.cpp u Ollama, sin dependencia de la nube ni de cuentas de usuario. Su interes practico radica en que es un ejemplo de ajuste fino hiperespecifico de un modelo pequeno: la model card reporta una mejora de F1 en un examen sintetico cerrado de educacion quirurgica (de 0,1593 en el modelo base a 0,3062 en el ajustado, delta +0,1469), con la advertencia explicita del autor de que dicha mejora demuestra aprendizaje sobre esa distribucion sintetica y no dominio real de la materia.
+El modelo cubre principios operatorios, anatomia quirurgica, tecnica esteril y cuidados perioperatorios, con orientacion practica (preparacion del campo esteril, hemostasia, manejo de tejidos, pausa de seguridad quirurgica al estilo de la OMS). El autor reporta un aumento de F1 en su examen sintetico reservado, de 0,1593 en la base a 0,3062 tras el ajuste (delta +0,1469 en F1 de conjunto de tokens), lo que indica mejora medible sobre la distribucion sintetica de entrenamiento.
 
-El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 25 de diciembre de 2026. Su idioma declarado es unicamente ingles y su licencia es Apache-2.0.
+Su relevancia practica es la de un modelo de 3B parametros que se ejecuta completamente offline en hardware de consumo (el repositorio ocupa 1,9 GB en Q4_K_M), pensado para consulta educativa sin conexion y sin dependencia de servicios en la nube. La licencia Apache-2.0 permite uso comercial y redistribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM3-3B-Base; no se detalla en la informacion disponible si conserva atencion hibrida o decodificacion especulativa del modelo base) |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer (familia SmolLM3, modelo base SmolLM3-3B-Base); no se detallan capas ni configuracion interna en la informacion disponible |
+| Parametros totales | 3.075.098.624 (3,075 mil millones) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada en la informacion disponible) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tamano del repositorio: 1,9 GB) |
-| Modelo base | HuggingFaceTB/SmolLM3-3B-Base |
-| Relacion con el modelo base | quantized (adaptador fusionado y cuantizado) |
-| Libreria | gguf |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B-Base, un transformer de 3.075.098.624 parametros. Sobre ese modelo base se ha fusionado un adaptador especializado en educacion quirurgica y el resultado se ha cuantizado a GGUF Q4_K_M (aproximadamente 1,9 GB de pesos). La model card no detalla la arquitectura interna del modelo base ni el procedimiento exacto de fusion del adaptador.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B-Base`, un transformer de 3B parametros de la familia SmolLM3 de Hugging Face. La adaptacion se ha realizado mediante un adaptador especializado ("Surgery Education specialist adapter") fusionado sobre el modelo base, que posteriormente se convierte a GGUF con cuantizacion Q4_K_M. La informacion disponible no detalla hiperparametros de entrenamiento, numero de tokens de ajuste, ni la composicion exacta del dataset mas alla de describirlo como "variado Q&A sintetico, no plantillas de ejercicios repetitivas".
 
-En cuanto al entrenamiento, la unica informacion disponible es la proporcionada por el autor: el conjunto de datos consistia en preguntas y respuestas sinteticas variadas, no en ejercicios con plantilla, y la evaluacion se realizo sobre un examen de educacion quirurgica cerrado, congelado y sellado antes del entrenamiento. El resultado reportado es una F1 de conjunto de tokens (token-set F1) de 0,1593 para el modelo base y 0,3062 para el ajustado, con un delta de +0,1469 (el umbral fijado era un delta mayor o igual a +0,05). El autor advierte que no se indica el uso de RLHF, DPO u otros metodos de alineacion, y que el delta acredita aprendizaje sobre la distribucion sintetica empleada, no maestria real en la materia.
+El autor documenta una evaluacion de tipo "examen reservado" ("sealed exam") congelada antes del entrenamiento, sobre la que se observa una mejora de F1 de conjunto de tokens de 0,1593 (base) a 0,3062 (ajustado), con un delta de +0,1469 y un umbral de aceptacion de delta >= +0,05. El propio autor advierte de que este delta demuestra aprendizaje sobre la distribucion sintetica, no dominio real de la materia. No se reportan detalles sobre el uso de RLHF, DPO ni innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre temas de educacion quirurgica.
-- Explicacion de conceptos de campo esteril: preparacion, lavado quirurgico, campo operatorio, cierre.
-- Descripcion de hemostasia, manejo de tejidos y cicatrizacion de heridas.
-- Desarrollo de la pausa de seguridad quirurgica de estilo OMS (timeout, recuento de instrumentos, verificacion).
-- Respuestas en modo pregunta-respuesta, por ejemplo: "Why are instrument counts done out loud, twice?", "What makes a surgical incision heal well or badly?" o "How do surgeons control bleeding without cautery?".
-- Ejecucion local y offline sin conexion a servicios externos.
-- Compatibilidad con endpoints de Hugging Face (etiqueta endpoints_compatible).
-- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso para agentes, vision, audio ni modo de pensamiento. No hay informacion sobre soporte multilingue aparte del ingles.
+- Generacion de texto en ingles sobre principios operatorios, anatomia quirurgica y tecnica esteril.
+- Explicacion guiada de procesos como la preparacion del campo esteril, hemostasia, manejo de tejidos y cicatrizacion de heridas.
+- Simulacion o ensayo de pausas de seguridad quirurgica al estilo de la OMS.
+- Formulacion de preguntas de repeticion educativa en el dominio quirurgico (ejemplos en la model card: recuento de instrumental en voz alta, factores de cicatrizacion de una incision, control de hemorragias sin electrocauterio).
+- Ejecucion local y offline mediante Ollama o cualquier runner compatible con llama.cpp.
+- No se documentan capacidades de tool calling, funcion calling, uso como agente, razonamiento multi-paso formal, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Apoyo al estudio de estudiantes de medicina o personal en formacion quirurgica: el modelo puede responder preguntas conceptuales sobre tecnica esteril, hemostasia y cierre de heridas de forma local y sin coste de API, con la salvedad de que todo contenido debe verificarse frente a fuentes primarias.
-- Simulacion de preguntas de repaso tipo examen: dado que el autor menciona un examen sintetico de referencia, el modelo puede usarse como generador de preguntas y respuestas de refuerzo para practicar conceptos basicos de educacion quirurgica.
-- Rehearsal de la pausa de seguridad quirurgica de estilo OMS: el modelo puede explicar y desglosar los pasos de la pausa, util como material de repaso previo a simulaciones de equipo.
-- Despliegue en entornos con conectividad restringida o sin acceso a la nube: al ejecutarse en llama.cpp u Ollama con un GGUF de 1,9 GB, puede correr en portatiles modestos para consulta de conceptos en aulas o talleres sin infraestructura externa.
-- Base para experimentacion con ajuste fino especializado: investigadores que quieran reproducir el flujo adaptador + fusion + cuantizacion GGUF pueden usar este modelo como referencia de un caso real de especializacion de SmolLM3-3B, aunque sin resultados reproducibles publicados mas alla del examen sintetico.
-- Prototipado de tutores conversacionales especificos de dominio en ingles: sirve como punto de partida para evaluar si un modelo de 3B cuantizado a Q4_K_M ofrece fluency suficiente en un nicho tecnico antes de invertir en modelos mayores o en mayor calidad de cuantizacion.
+- Material de repeticion para estudiantes de medicina y enfermeria quirurgica: el modelo puede generar explicaciones paso a paso sobre tecnica esteril y hemostasia, usable en entornos sin conexion como aulas o simulaciones offline.
+- Simulacion de ensayos docentes: el modelo responde a preguntas frecuentes sobre pausas de seguridad quirurgica y protocolos de recuento de instrumental, util en talleres presenciales sin acceso a red.
+- Apoyo a residentes en repaso previo a rotaciones: genera recordatorios estructurados sobre anatomia quirurgica y manejo de tejidos, con la precaucion de que todo dato debe verificarse contra fuentes primarias.
+- Prototipado de asistentes locales de bajo coste: al usar Q4_K_M de 1,9 GB, puede integrarse en una Raspberry Pi o portatil modesto como modulo de consulta en una aplicacion sanitaria de demostracion.
+- Generacion de preguntas de examen sinteticas para docentes: el modelo produce variaciones sobre los temas cubiertos, utiles como borrador inicial de bancos de preguntas.
+- Ensayo de comunicacion clinica: preparar explicaciones divulgativas sobre cicatrizacion o cuidados perioperatorios que despues revise un profesional sanitario antes de su uso.
+- Fine-tuning posterior o investigacion metodologica: el autor plantea el modelo como ejemplo reproducido de "un tema por modelo" con adaptador fusionado y evaluacion sellada, util como plantilla para experimentos de especializacion en dominios concretos.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada es el resultado del examen sintetico cerrado de educacion quirurgica descrito en la model card:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Metrica | Modelo base (SmolLM3-3B-Base) | Modelo ajustado | Delta |
+La unica metrica reportada es la evaluacion propia del autor sobre un examen sintetico reservado de cirugia:
+
+| Metrica | Base (SmolLM3-3B-Base) | Ajustado (surgery-education) | Delta |
 |---|---|---|---|
-| F1 de conjunto de tokens (examen sintetico sellado de Surgery Education) | 0,1593 | 0,3062 | +0,1469 |
+| F1 de conjunto de tokens (examen reservado sintetico) | 0,1593 | 0,3062 | +0,1469 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Tampoco se reportan comparaciones frente a otros modelos.
+El autor indica que la barra de aceptacion era delta >= +0,05 y advierte que esta mejora no mide dominio real de la materia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB, por lo que se puede inferir con alrededor de 2,5-4 GB de VRAM o de memoria RAM en modo CPU.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM efectivos para este archivo, como GTX 1650, RTX 3050, RTX 3060 o superiores. Tambien funciona en modo CPU puro via llama.cpp.
-- GPU profesionales: no aplica como requisito; el modelo cabe holgadamente en A100, H100 o cualquier GPU de centro de datos, pero no las necesita.
-- Opciones de despliegue: llama.cpp y cualquier runner compatible con GGUF; Ollama (el autor ofrece el comando `ollama run ambitionmagician/drbrentallenjensen-surgery-education`); la etiqueta endpoints_compatible indica compatibilidad con endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en la cuantizacion publicada (Q4_K_M, 1,9 GB en disco): aproximadamente 2-3 GB de VRAM o memoria combinada GPU+RAM para el modelo mas contexto, sin cifras oficiales publicadas.
+- GPU recomendadas: cualquier GPU con >= 4 GB de VRAM; tarjetas como RTX 3050/3060, RTX 4060, RTX 4090 o A100 funcionan; tambien es viable en GPU integrada con suficiente memoria asignada o en modo CPU puro.
+- Cabe en GPU de consumo: si, siempre que haya al menos unos 4 GB de VRAM disponibles.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-surgery-education`), llama.cpp y cualquier runner compatible con GGUF. La informacion disponible no menciona vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles; el autor solo indica ejecucion "completamente offline en hardware ordinario".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-surgery-education | 3,075 B | no disponible | GGUF Q4_K_M | Apache-2.0 | Especializado en educacion quirurgica, solo ingles, autor independiente |
-| HuggingFaceTB/SmolLM3-3B-Base | 3,075 B | no disponible | safetensors | no disponible en esta ficha | Modelo base generalista sobre el que se construye el anterior |
-| Alternativas especializadas en dominio clinico | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada para comparar |
+| ambitionmagician/drbrentallenjensen-surgery-education | 3,075B | No disponible | Cirugia y educacion quirurgica (adaptador sobre SmolLM3-3B-Base) | Apache-2.0 | Hugging Face, Ollama |
+| HuggingFaceTB/SmolLM3-3B-Base (modelo base) | 3B | No disponible en la informacion proporcionada | Generacion de texto general | Apache-2.0 | Hugging Face |
+| Otros modelos de 3B GGUF de proposito general (p. ej. Llama 3.2 3B o Qwen2.5 3B, no evaluados aqui) | ~3B | No disponible | Generales | Segun modelo | Segun modelo |
 
-No hay datos suficientes en la informacion disponible para comparar el rendimiento frente a otros modelos de la misma categoria o tamano.
+La informacion disponible no permite comparar benchmarks frente a alternativas; la comparativa se limita a tamano, licencia y origen.
 
 ## Limitaciones y advertencias
 
-- **Riesgo de alucinacion elevado en dominio critico**: el propio autor advierte que el modelo "puede ser fluido y equivocado" (_"It can be fluent and wrong"_). No debe usarse como fuente de verdad medica.
-- **Uso educacion, no consejo medico**: la model card indica explicitamente que el modelo es solo para educacion y no sustituye al entrenamiento quirurgico ni al juicio clinico. No debe emplearse en decisiones de atencion a pacientes.
-- **Evaluacion limitada**: la unica metrica publicada (delta de F1 sobre un examen sintetico) demuestra aprendizaje sobre la distribucion sintetica, no dominio real de la materia. No hay benchmarks estandar ni evaluacion independiente.
-- **Monolingue**: solo soporta ingles, lo que limita su uso en contextos hispanohablantes sin traduccion intermedia.
-- **Longitud de contexto no documentada**: al no especificarse, no es seguro asumir el contexto del modelo base de 3B para tareas de contexto largo.
-- **Cuantizacion Q4_K_M agresiva**: reduce el espacio en disco (1,9 GB) a costa de precision; puede degradar calidad frente a pesos originales en dominios con terminologia tecnica.
-- **Sin datos de contacto real con la autoria**: el autor se presenta como investigador independiente, no como institucion medica acreditada; no se incluyen avales academicos o revision por pares.
-- **Licencia Apache-2.0**: permite uso comercial y modificacion con las obligaciones habituales (incluir aviso de licencia y cambios); no obstante, el uso comercial en ambito clinico sin validacion independiente es responsabilidad del desplegador.
-- **Sin descargas ni comunidad**: 0 descargas y 0 likes en el momento de la consulta implican ausencia de validacion comunitaria o issues reportados.
+- El propio autor declara que el modelo "puede ser fluido y equivocado" y que cualquier dato critico debe verificarse frente a fuentes primarias.
+- Uso educativo exclusivamente: no es consejo medico ni sustituto de formacion quirurgica o juicio clinico. No debe usarse para decisiones clinicas.
+- La mejora medida en F1 se ha calculado sobre un examen sintetico reservado generado por el propio autor; no hay evidencia publicada de rendimiento en contextos reales.
+- Entrenado solo en ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- No se documentan capacidades de tool calling, razonamiento formal ni uso seguro como agente.
+- Longitud de contexto desconocida en la informacion disponible, lo que limita la planificacion de aplicaciones con conversaciones largas.
+- Licencia Apache-2.0, por lo que no hay restricciones de uso comercial documentadas; aun asi, es responsabilidad del usuario cumplir con la normativa sanitaria aplicable si integra el modelo en un producto.
+- El repositorio incluye direcciones cripto para donaciones; este contenido no afecta al modelo, pero conviene tenerlo en cuenta al citar la model card.
+- La model card no detalla la composicion exacta del dataset sintetico; existe riesgo de sesgos derivados de datos generados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-surgery-education
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-surgery-education
-- Pro kits (Gumroad del autor): https://drbrentallenjensen.gumroad.com
+- Kits del autor: https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base

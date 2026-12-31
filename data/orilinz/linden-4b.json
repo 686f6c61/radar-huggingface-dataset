@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": 4547291949,
   "parameters_human": "4.55B",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hypervolve-ai/Linden-4B",
+  "renamed_at": "2026-12-31T05:33:33.294Z",
   "benchmarks": [],
   "sources": []
 }

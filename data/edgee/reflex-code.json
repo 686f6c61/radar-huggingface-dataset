@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 104,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",
@@ -53,12 +53,12 @@
     {
       "title": "Edgee",
       "url": "https://www.edgee.fr/",
-      "snippet": "edgEE, l’agence qui embras (s)e vos événements Depuis plus de 8 ans nous créons des univers pour les entreprises qui osent et …Read more"
+      "snippet": "edgEE, l’agence qui embras (s)e vos événements Depuis plus de 8 ans nous créons des univers pour les entreprises qui osent et …"
     },
     {
       "title": "Edgee | AI agents can reason. Now they need reflexes.",
       "url": "https://www.edgee.ai/",
-      "snippet": "Your infrastructure. Your models. Your intelligence. From fully managed cloud to air-gapped environments, Edgee gives enterprises …Read more"
+      "snippet": "Your infrastructure. Your models. Your intelligence. From fully managed cloud to air-gapped environments, Edgee gives enterprises …"
     }
   ]
 }

@@ -2,97 +2,105 @@
 
 ## Resumen
 
-ThoxWave-8B es un ajuste fino de chat publicado por Thox-ai (THOX.ai), construido como un adaptador LoRA de rango 8 sobre Meta-Llama-3-8B. El repositorio incluye tanto el adaptador en safetensors (83,9 MB) como un GGUF cuantizado en Q4_K_M (4,92 GB), de modo que el modelo es directamente ejecutable sin necesidad de convertir pesos. El contexto de entrenamiento es de 8192 tokens y utiliza la plantilla ChatML. La relevancia de esta publicacion es limitada: se trata de un derivado de un modelo base de 2024, sin datos de benchmarks publicados y con una comunidad practicamente inexistente (228 descargas y 0 likes en el momento de la consulta).
+ThoxWave-8B es un ajuste fino mediante LoRA de rango 8 sobre dphn/dolphin-2.9-llama3-8b, un modelo de chat de 8.000 millones de parámetros construido a su vez sobre Meta-Llama-3-8B. Lo desarrolla THOX.ai (organización Thox-ai en Hugging Face) con el objetivo de disponer de un modelo de chat de tamano medio pensado para ejecutarse en dispositivos propios con recursos limitados (ThoxMini, ThoxClip y ThoxKey), con despliegue "local-first" mediante GGUF y Ollama.
 
-El modelo hereda la arquitectura transformer decoder-only de Llama 3 8B, con 8.030.277.632 parametros totales segun los metadatos de safetensors. El ajuste se realizo mediante SFT con LoRA, segun indican las etiquetas del repositorio. No se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La model card esta dominada por notas editoriales del fundador y de la "Chief Agentic Officer" de la empresa, con escasa informacion tecnica verificable.
+El repositorio publica dos artefactos: el adaptador LoRA en safetensors (84 MB) y una cuantización GGUF Q4_K_M lista para ejecutar (4,92 GB). El modelo hereda el comportamiento conversacional de Dolphin 2.9 y anade un ajuste ligero de SFT orientado a respuestas mas breves: en la evaluacion estandar de THOX reduce la longitud mediana de respuesta (por ejemplo, 164 a 138 tokens en GSM8K) manteniendo una precision practicamente identica en GSM8K (74,0% a 74,7%) y ARC-Challenge (72,7% a 72,0%), aunque empeora de forma notable en MATH niveles 1-4 (34,7% a 26,7%).
 
-La licencia es la Meta Llama 3 Community License, que impone restricciones de uso comercial y obligaciones de atribucion. El modelo solo declara soporte para ingles. Para cualquier evaluacion en produccion, conviene tratarlo como un fine-tune de nicho sin validacion externa y considerar directamente el modelo base o alternativas con benchmarks publicados.
+Es relevante porque documenta un perfil de consumo muy concreto: 5.974 MB de RAM pico medidos en un Allwinner A733 con 12 GB, contexto de 8.192 tokens y ejecucion verificada en Ollama 0.40.26. No es un asistente alineado para seguridad ni soporta tool calling nativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3), ajuste mediante LoRA de rango 8 |
-| Parametros totales | 8.030.277.632 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens (contexto de entrenamiento del adaptador) |
-| Tipos de cuantizacion | Q4_K_M (GGUF incluido); otras cuantizaciones no disponibles |
-| Idiomas soportados | en (ingles) |
-| Licencia | Meta Llama 3 Community License |
-| Formato de pesos | safetensors (adaptador LoRA) y GGUF (Q4_K_M) |
-| Modelo base | meta-llama/Meta-Llama-3-8B |
-| Plantilla de chat | ChatML |
-| Tamano del repositorio | 5,0 GB |
-| Libreria | PEFT |
+| Arquitectura | Transformer (Llama 3), ajuste fino LoRA de rango 8 sobre dphn/dolphin-2.9-llama3-8b |
+| Parametros totales | 8B (heredados del modelo base Llama 3 8B; el adaptador LoRA anade 84 MB en safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (configurado en las variantes Ollama/GGUF de THOX) |
+| Tipos de cuantizacion | Q4_K_M (unico publicado en el repositorio, 4,92 GB) |
+| Idiomas soportados | Ingles (en); evaluaciones realizadas unicamente en ingles |
+| Licencia | llama3 (Meta Llama 3 Community License) |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 8 aplicado sobre Meta-Llama-3-8B, un transformer decoder-only con atencion causal estandar, RoPE y tokenizador BPE de 128 256 tokens. No se introduce ninguna modificacion arquitectonica respecto al modelo base: el adaptador anade matrices de bajo rango en las proyecciones del transformer, con un fichero de 83,9 MB que representa aproximadamente el 1 % del tamano del modelo completo.
+ThoxWave-8B no es un entrenamiento desde cero: es un adaptador LoRA de rango 8 aplicado sobre dphn/dolphin-2.9-llama3-8b, que a su vez es un modelo de chat derivado de Meta-Llama-3-8B. La mayor parte del comportamiento conversacional proviene del modelo base; THOX aporta un ajuste fino ligero de tipo SFT que, segun sus propios resultados, acorta las respuestas sin alterar sustancialmente la precision en razonamiento aritmetico basico (GSM8K) y conocimiento (ARC-Challenge). THOX realizo tanto el ajuste como la conversion a GGUF.
 
-El entrenamiento consistio en SFT (supervised fine-tuning) con la plantilla ChatML y un contexto de 8192 tokens. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, la mezcla de idiomas ni si se aplicaron etapas posteriores de alineacion como RLHF o DPO. Tampoco se documentan hiperparametros de entrenamiento mas alla del rango del adaptador. No hay innovaciones tecnicas destacables: no se mencionan decodificacion especulativa, atencion lineal ni tecnicas de eficiencia adicionales.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales. El modelo base Dolphin 2.9 procede de una linea de modelos sin alineamiento de seguridad y con datos de entrenamiento propios de su autor, no documentados aqui. No se mencionan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal; las etiquetas del repositorio incluyen "meshstack" y "thoxos" sin descripcion tecnica asociada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla ChatML.
-- Razonamiento basico y respuesta a instrucciones heredados del modelo base Llama 3 8B.
-- Generacion de codigo y matematicas a nivel del modelo base (sin mejoras documentadas por el ajuste).
-- Ejecucion local en dispositivos con al menos 8 GB de RAM gracias al GGUF Q4_K_M incluido.
-- Compatibilidad con Ollama mediante la build publicada como thox-ai/thoxwave-8b.
-- Soporte de tool calling y function calling: no documentado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Modo thinking, vision o audio: no disponibles.
-- Multilingue: limitado a ingles segun la model card.
+- Generacion de texto conversacional en ingles, heredada de Dolphin 2.9.
+- Razonamiento aritmetico elemental y problemas de varios pasos: GSM8K con 74,7% de precision.
+- Conocimiento y razonamiento de sentido comun: ARC-Challenge con 72,0% de precision.
+- Razonamiento matematico de nivel 1-4: 26,7% de precision (por debajo del modelo base).
+- No soporta tool calling ni function calling: el modelo Ollama no declara la capacidad de herramientas y no se han publicado resultados de las 146 pruebas de function calling; el documento indica explicitamente "not supported".
+- Sin modo "thinking" (la evaluacion se realiza sin thinking mode).
+- No hay capacidades declaradas de vision, audio ni multimodalidad.
+- Multilingue limitado: solo ingles declarado.
+- Orientado a ejecucion on-device en hardware THOX y a despliegues local-first.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: el GGUF Q4_K_M permite arrancar un chatbot en un portatil con 8 GB de RAM usando Ollama, sin depender de APIs externas, lo que facilita pruebas de concepto con datos sensibles.
-- Despliegue en entornos con conectividad limitada: al ejecutarse en local con llama.cpp u Ollama, el modelo sirve para asistentes en dispositivos sin acceso a internet, aunque solo en ingles.
-- Fine-tuning incremental sobre el adaptador: al ser un LoRA de rango 8, sirve como punto de partida para ajustes adicionales especificos de dominio con coste computacional reducido.
-- Generacion de texto en ingles para tareas de redaccion y resumen: adecuado para pipelines de procesamiento de documentos en ingles donde no se requiera maxima calidad.
-- Base para experimentacion academica con PEFT: util para comparar el efecto de un SFT ligero sobre Llama 3 8B en tareas de chat.
-- Evaluacion comparativa de tecnicas de cuantizacion: el par adaptador + GGUF Q4_K_M permite estudiar la degradacion de calidad respecto al modelo base en fp16.
+- Asistente de chat embebido en dispositivos THOX: el modelo esta dimensionado para ThoxMini, ThoxClip y ThoxKey con 5.974 MB de RAM pico y Ollama, de modo que puede ofrecer conversacion con 8.192 tokens de contexto sin salida a la nube.
+- Generacion de texto local con requisitos de privacidad: al ejecutarse en local via Ollama o llama.cpp, los datos no salen del dispositivo, adecuado para entornos donde no se permite enviar texto a servicios externos.
+- Prototipado rapido de aplicaciones de chat en ingles: el adaptador safetensors (84 MB) se carga con PEFT sobre el modelo base en Python, lo que permite experimentar con el ajuste en cuestas sin descargar pesos duplicados.
+- Sustitucion de un modelo de chat en dispositivos con 8-12 GB de RAM: la cuantizacion Q4_K_M (4,92 GB) cabe en placas Allwinner A733 y similares, con respuestas mas cortas que el base (138 tokens medianos frente a 164 en GSM8K), lo que reduce tiempo de generacion.
+- Evaluacion academica de tecnicas LoRA: el repositorio documenta la receta y los resultados exactos de un LoRA de rango 8 sobre Dolphin 2.9, util como caso de estudio de ajuste ligero y conversion a GGUF.
+- Escenarios de razonamiento aritmetico conversacional de baja exigencia: la precision en GSM8K (74,7%) lo hace apto para tareas de tipo calculo verbal con supervision humana, pero no para problemas matematicos complejos donde el base ya supera ampliamente al ajuste.
+- No recomendado como asistente generalista en produccion sin revision: la propia model card excluye su uso para decisiones medicas, legales, financieras o de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mediciones de MMLU, HumanEval, GSM8K ni ninguna otra evaluacion, y senala explicitamente que los resultados se imprimen cuando se miden y se marcan como pendientes hasta entonces.
+Evaluacion estandar de THOX (150 elementos por conjunto, semilla por elemento, Ollama 0.40.26, sin thinking mode, prompt de sistema plano). El modelo base se evaluo por separado en un Apple M4 Pro Mac.
+
+| Test | Base (dolphin-2.9-llama3-8b) | ThoxWave-8B |
+|---|---|---|
+| GSM8K accuracy | 74,0% | 74,7% |
+| MATH L1-4 accuracy | 34,7% | 26,7% |
+| ARC-Challenge accuracy | 72,7% | 72,0% |
+| GSM8K tokens medianos de respuesta | 164 | 138 |
+| MATH tokens medianos de respuesta | 253 | 192 |
+| ARC tokens medianos de respuesta | 9 | 8 |
+| Tool calls (nativo / exacto) | no disponible | no soportado |
+
+Lectura de los resultados segun el autor: el ajuste obtiene peor puntuacion que el base en MATH L1-4 (8 puntos menos) y ligeramente peor en ARC-Challenge (0,7 puntos, dentro del margen de ruido). Las diferencias en GSM8K y ARC se consideran no significativas con 150 elementos (+/-4 puntos) y 50 elementos (+/-7 puntos). La principal mejora medible es la reduccion de longitud de respuesta.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para el GGUF Q4_K_M: aproximadamente 5 GB de pesos mas overhead de contexto; la model card indica hosts con al menos 8 GB de RAM.
-- VRAM para el adaptador en fp16 sobre el modelo base: en torno a 16 GB para pesos completos de Llama 3 8B en bf16/fp16, mas cache KV.
-- GPU recomendadas: A100 40 GB o H100 para inferencia en precision completa con lotes grandes; RTX 4090 (24 GB) para fp16 con contexto moderado; GPUs consumer de 8-12 GB para el GGUF Q4_K_M.
-- Cabe en GPU consumer: si, con el GGUF Q4_K_M en tarjetas de 8 GB o superiores (RTX 3060 Ti, RTX 4060, RTX 3070), y en CPU con 8 GB de RAM.
-- Opciones de despliegue: Ollama (build oficial thox-ai/thoxwave-8b), llama.cpp con el GGUF, Transformers + PEFT con el adaptador, y potencialmente vLLM o TGI cargando el adaptador sobre el modelo base.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM/RAM estimada para inferencia: 5.974 MB de RAM pico medidos con la cuantizacion Q4_K_M (4,92 GB en disco). No se publican requisitos para otras cuantizaciones.
+- Dispositivos de referencia: Allwinner A733 con 12 GB (ThoxMini y ThoxClip) y host PC con 8 GB asumidos para ThoxKey, todos con Ollama 0.40.26.
+- GPU consumer: no hay datos publicados especificos; un modelo de 8B en Q4_K_M suele caber en GPUs consumer de 8 GB o mas, pero la informacion disponible no lo confirma.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxwave-8b:Q4_K_M`), llama.cpp (etiqueta incluida en el repositorio) y Transformers + PEFT para el adaptador sobre el modelo base.
+- Latencia y throughput: no disponibles. Solo se documenta que las respuestas son mas breves que las del base, sin datos de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Benchmarks publicados | Disponibilidad |
+| Modelo | Parametros | Contexto | Grafico de benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxWave-8B | 8B (LoRA r8) | 8192 | Llama 3 Community | No | HF + Ollama |
-| Meta-Llama-3-8B-Instruct | 8B | 8192 | Llama 3 Community | Si (model card de Meta) | HF + ecosistema amplio |
-| Mistral-7B-Instruct-v0.3 | 7B | 32768 | Apache 2.0 | Si | HF + Ollama |
-| Qwen2.5-7B-Instruct | 7B | 32768 (128K en variantes) | Apache 2.0 | Si | HF + Ollama |
+| ThoxWave-8B | 8B (LoRA r8 sobre Dolphin 2.9) | 8.192 | GSM8K 74,7%, MATH L1-4 26,7%, ARC-C 72,0% | llama3 | Hugging Face (GGUF Q4_K_M y adaptador) |
+| dphn/dolphin-2.9-llama3-8b (modelo base) | 8B | no disponible | GSM8K 74,0%, MATH L1-4 34,7%, ARC-C 72,7% | llama3 | Hugging Face |
+| Meta-Llama-3-8B | 8B | 8.192 | no disponible | llama3 | Hugging Face y distribucion amplia |
 
-Frente al modelo base Instruct de Meta, ThoxWave-8B no aporta mejoras documentadas y anade una dependencia de un adaptador sin evaluacion. Frente a Mistral-7B-Instruct y Qwen2.5-7B-Instruct, pierde en contexto (8192 frente a 32K), licencia (Llama 3 frente a Apache 2.0) y evidencia de rendimiento.
+No se dispone de datos de benchmarks de otros modelos 8B comparados en la informacion proporcionada; la comparativa se limita a los tres modelos anteriores. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia de que el ajuste mejore al modelo base; podria degradarlo en algunas tareas.
-- Solo ingles: inadecuado para aplicaciones en castellano u otros idiomas sin un ajuste adicional.
-- Contexto limitado a 8192 tokens, inferior a alternativas contemporaneas con 32K o mas.
-- Riesgo de alucinacion inherente a Llama 3 8B, sin mitigaciones documentadas en el ajuste.
-- Sesgos del modelo base no evaluados ni corregidos de forma documentada.
-- Licencia Llama 3 Community: restricciones para empresas con mas de 700 millones de usuarios mensuales, obligacion de atribucion ("Built with Meta Llama 3") y sujecion a la Acceptable Use Policy.
-- Documentacion tecnica escasa: la model card dedica mas espacio a notas corporativas que a detalles de entrenamiento, lo que dificulta la reproducibilidad.
-- Comunidad minima (228 descargas, 0 likes): sin validacion independiente ni soporte.
-- El adaptador requiere cargar el modelo base completo, lo que anula parte de la ventaja de tamano del fichero LoRA.
+- Alineamiento de seguridad: la model card advierte explicitamente de que no es un asistente publico alineado para seguridad y desaconseja su uso en decisiones medicas, legales, financieras o de seguridad sin revision humana.
+- Control de dispositivos fisicos: no debe usarse para controlar dispositivos sin un paso de confirmacion.
+- Politica de uso: queda prohibido cualquier uso que infrinja la Meta Llama 3 Acceptable Use Policy.
+- Regresion de rendimiento: empeora 8 puntos frente al base en MATH niveles 1-4 y 0,7 puntos en ARC-Challenge.
+- Sin tool calling: no soporta llamadas a funciones, lo que limita su uso en pipelines de agentes.
+- Idioma: solo ingles; no se ha evaluado en otros idiomas.
+- Tamano de las evaluaciones: 150 elementos por conjunto (+/-4 puntos de margen), por lo que diferencias pequenas deben interpretarse como empates.
+- Contexto: 8.192 tokens configurados en las variantes THOX, menor que otras ventanas de algunos modelos de la misma categoria.
+- Riesgo de alucinacion: no hay medicion de tasas de alucinacion en la documentacion; al derivar de un modelo sin alineamiento de seguridad, conviene verificar respuestas en produccion.
+- Herencia de Dolphin 2.9: la composicion del dataset y los sesgos del modelo base no estan documentados en esta ficha.
+- Licencia: la Meta Llama 3 Community License impone obligaciones adicionales sobre uso comercial y redistribucion; deben revisarse antes de desplegar en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxWave-8B
-- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B
-- Build en Ollama: thox-ai/thoxwave-8b (libreria de Ollama)
-- Licencia Llama 3: https://llama.meta.com/llama3/license/
-- Acceptable Use Policy de Llama 3: https://llama.meta.com/llama3/use-policy/
-- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.
+- Repositorio del modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxWave-8B
+- Modelo base: https://huggingface.co/dphn/dolphin-2.9-llama3-8b
+- Instrucciones Ollama: `ollama run Thox-ai/thoxwave-8b:Q4_K_M`
+- Meta Llama 3 Acceptable Use Policy: no disponible como URL en la informacion proporcionada.
+- Paper, blog, demo o repositorio adicionales: no disponibles.

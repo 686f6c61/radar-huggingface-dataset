@@ -2,96 +2,100 @@
 
 ## Resumen
 
-El modelo `ambitionmagician/drbrentallenjensen-ev-charging-technician` es un ajuste fino especializado del modelo base SmolLM2-1.7B de Hugging Face, orientado a tareas de tecnico de carga de vehiculos electricos (EV). Lo publica el usuario ambitionmagician bajo el nombre de Dr. Brent Allen Jensen (Radical Blueprinting Research) y se distribuye como un unico archivo GGUF cuantizado en Q4_K_M de aproximadamente 1,0 GB, pensado para ejecutarse en local en un portatil sin necesidad de servicios en la nube.
+El modelo `ambitionmagician/drbrentallenjensen-ev-charging-technician` es un ajuste especializado y cuantizado en GGUF (Q4_K_M) del modelo base `HuggingFaceTB/SmolLM2-1.7B`, publicado por el investigador independiente Dr. Brent Allen Jensen bajo el paraguas de Radical Blueprinting Research. Su objetivo declarado es ser un asistente de estudio y consulta rapida sobre tecnicas de carga de vehiculos electricos: niveles de carga (Level 1 y Level 2), conectores de carga rapida DC, estrategias de gestion de carga, capacidad de cuadro electrico, puesta a tierra, proteccion, curva de carga y estado de carga de la bateria.
 
-El modelo resuelve consultas educativas sobre carga de nivel 1 y nivel 2, conectores de carga rapida DC, estrategias de gestion de carga, capacidad de cuadro electrico, puesta a tierra, protecciones, estado de carga de la bateria y curvas de carga. Se presenta explicitamente como una demo gratuita y como material de estudio, no como sustitucion de la instruccion de un electricista autorizado.
+Se trata de una version gratuita de demostracion, orientada a ejecutarse localmente en un portatil sin dependencia de la nube ni de cuentas de usuario, lo que permite su uso en campo o sin conectividad. Por su tamano (aproximadamente 1.700 millones de parametros) y su cuantizacion Q4_K_M, es un modelo adecuado para entornos con recursos muy limitados y para la consulta puntual, no para tareas generalistas.
 
-Es relevante ahora porque ejemplifica el patron de modelos especializados de bolsillo: un modelo base pequeno (1,7 mil millones de parametros) con un adaptador de dominio fusionado y cuantizado para distribucion offline. El autor publica un "recibo" de evaluacion sellada que reporta una mejora de F1 de 0,2466 a 0,6996 en un examen propio de 160 preguntas, aunque advierte que dicha mejora demuestra aprendizaje de plantillas sinteticas mas que dominio real de la materia.
+El autor declara una mejora medida en su propio conjunto de evaluacion interno: F1 por conjunto de tokens pasa de 0,2466 en el base a 0,6996 en el ajustado, una diferencia de +0,4530. No obstante, el propio autor advierte que esa evaluacion se basa en ejercicios sinteticos con plantillas, por lo que mide principalmente aprendizaje de plantillas y no dominio real del tema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM2-1.7B; no se detalla configuracion interna) |
+| Arquitectura | Transformer decoder-only (derivada de SmolLM2-1.7B), con adaptador especializado fusionado |
 | Parametros totales | 1.711.376.384 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 1,1 GB |
-| Modelo base | HuggingFaceTB/SmolLM2-1.7B |
-| Pipeline | text-generation |
-| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-1.7B, un transformer de 1.711.376.384 parametros desarrollado por Hugging Face. Segun la model card, sobre ese base se fusiono un adaptador especializado en "EV Charging Technician" y el resultado se cuantizo a GGUF Q4_K_M. No se detalla la arquitectura interna del base (numero de capas, dimensiones, mecanismo de atencion, tipo de posicional encoding) ni si el adaptador fue de tipo LoRA u otro.
+El modelo sigue la arquitectura del modelo base `HuggingFaceTB/SmolLM2-1.7B`, un transformer decoder-only de aproximadamente 1.700 millones de parametros. Sobre ese base se ha fusionado un adaptador entrenado especificamente para el dominio de tecnicas de carga de vehiculos electricos, y el resultado se ha exportado a GGUF con cuantizacion Q4_K_M (aproximadamente 1,0 GB, segun indica la model card, y 1,1 GB de tamano total del repositorio en el Hub).
 
-El entrenamiento se realizo con "drills sinteticos con plantillas" (templated synthetic drills), segun la propia model card. El autor declara una evaluacion sellada sobre un examen propio de 160 preguntas de tecnico de carga de EV: F1 base de 0,2466 y F1 ajustado de 0,6996, con un delta de +0,4530 en F1 medio de conjuntos de tokens. El criterio de aceptacion declarado era un delta mayor o igual a +0,05. El propio autor advierte que los prompts sellados no aparecen literalmente en el entrenamiento, pero las plantillas de respuesta si se repiten, por lo que el delta prueba aprendizaje de plantillas y drills, no dominio real de la materia. No se informa del numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO. El autor si describe que los datos de ajuste incluyen ejercicios sinteticos con plantillas ("templated synthetic drills"), y que su evaluacion interna se realizo sobre un examen de 160 preguntas de tecnicas de carga de vehiculos electricos. La propia model card aclara que las plantillas de respuesta recurrentes en el conjunto de entrenamiento invalidan una interpretacion optimista de la mejora medida.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre temas de carga de vehiculos electricos.
-- Explicacion de conceptos: carga de nivel 1 y nivel 2, conectores DC de carga rapida, gestion de carga, capacidad de cuadro, puesta a tierra y protecciones.
-- Estimacion de energia, coste y tiempo de carga (segun la model card).
-- Comparacion de opciones de carga domestica y en el lugar de trabajo.
-- Elaboracion de preguntas para electricistas autorizados o anfitriones de sitio.
-- Modo de estudio: explicar de forma sencilla, recorrer ejemplos resueltos y formular preguntas tipo examen.
-- Ejecucion offline en portatil mediante Ollama o cualquier runner compatible con llama.cpp.
-- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto en ingles centrada en el dominio de tecnicas de carga de vehiculos electricos.
+- Explicacion de conceptos de carga: carga Level 1 y Level 2, conectores de carga rapida DC y curva de carga.
+- Estimacion de energia, coste y tiempo de carga a partir de parametros basicos introducidos por el usuario.
+- Comparacion de opciones de carga domestica y en el puesto de trabajo.
+- Ayuda para comprender conceptos de cuadro electrico, puesta a tierra y proteccion.
+- Preparacion de preguntas para un electricista cualificado o para el responsable de la instalacion.
+- Uso como asistente de estudio: formular cuestionarios, recorrer ejemplos resueltos y explicar ideas de forma sencilla.
+- Uso offline en portatil mediante GGUF y cualquier runner compatible con llama.cpp.
+- No se documentan capacidades de tool calling, function calling, razonamiento en multiples pasos, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Estudio previo a certificaciones de tecnico de carga de EV: el modelo puede generar preguntas tipo examen y recorrer ejemplos resueltos sobre nivel 1, nivel 2 y conectores DC, gracias a su ajuste con drills sinteticos de ese dominio.
-- Consulta en campo sin conexion: al ejecutarse offline en un portatil con Ollama, permite resolver dudas sobre curvas de carga o estado de carga en lugares sin cobertura, como un garaje subterraneo o un avion.
-- Estimacion rapida de coste y tiempo de carga: el modelo puede calcular aproximaciones de energia, coste y duracion para comparar opciones de carga domestica frente a carga en el lugar de trabajo.
-- Preparacion de preguntas para un profesional: el modelo ayuda a redactar una lista de preguntas concretas para un electricista autorizado o un anfitrion de sitio antes de una instalacion.
-- Formacion interna de personal no tecnico: un equipo de gestion de flotas o de instalaciones puede usar el modelo como material de estudio introductorio sobre gestion de carga y capacidad de cuadro.
-- Prototipado de asistentes de dominio: desarrolladores que quieran evaluar el patron de adaptador fusionado mas cuantizacion Q4_K_M pueden usar este repositorio como referencia tecnica de un pipeline de especializacion de bajo coste.
+- Asistencia de estudio para tecnicos de carga de vehiculos electricos en formacion: el modelo responde preguntas sobre niveles de carga, conectores y proteccion sin necesidad de conexion a Internet, lo que resulta adecuado para estudio en campo o sin acceso a la red.
+- Explicacion de la ralentizacion de una sesion de carga: dado un escenario descrito por el usuario, el modelo puede articular la relacion entre curva de carga, estado de carga de la bateria y potencia disponible en el punto, orientando al usuario hacia las causas mas habituales.
+- Estimacion de coste, energia y tiempo de carga: a partir de datos de potencia del inversor o del cuadro, capacidad de la bateria y tarifa local, puede servir para hacer un calculo aproximado de referencia antes de consultar fuentes primarias.
+- Comparativa de opciones de carga domestica frente a carga en puesto de trabajo: el modelo puede enumerar ventajas e inconvenientes que ayuden al usuario a elaborar su propia lista de criterios antes de decidir o consultar a un profesional.
+- Preparacion de preguntas para un electricista cualificado: al describir una instalacion domestica, el modelo puede sugerir que preguntas concretas formular sobre cuadro electrico, protecciones, puesta a tierra y normativa aplicable.
+- Generacion de cuestionarios de repaso para autoevaluacion: el modelo puede proponer preguntas sobre nomenclatura, conectores y curvas de carga y corregir las respuestas dadas por el estudiante, con la advertencia de que puede cometer errores.
+- Apoyo documental sin conectividad: en un portatil sin acceso a Internet, el modelo funciona como ficha tecnica de bolsillo para resolver dudas terminologicas, util en entornos con conectividad limitada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base | Ajustado | Delta |
-|---|---|---|---|
-| F1 medio de conjuntos de tokens (examen propio de 160 preguntas) | 0,2466 | 0,6996 | +0,4530 |
+La unica metrica publicada por el autor es su evaluacion propia:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de evaluacion es el examen propio del autor, con la advertencia explicita de que las plantillas de respuesta se repiten entre entrenamiento y evaluacion.
+| Evaluacion | Base | Modelo ajustado | Delta |
+|---|---|---|---|
+| F1 media de conjunto de tokens sobre examen interno de 160 preguntas | 0,2466 | 0,6996 | +0,4530 |
+
+Segun la model card, el umbral exigido era un delta mayor o igual a +0,05. El autor advierte que las plantillas de respuesta recurrentes entre entrenamiento y evaluacion hacen que estas cifras midan aprendizaje de plantillas y no dominio especifico real.
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0 a 1,2 GB con la cuantizacion GGUF Q4_K_M publicada (archivo de unos 1,0 GB mas overhead de contexto y runtime).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM libre; el modelo esta pensado para ejecutarse en portatil, por lo que tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050 Ti, RTX 3050, RTX 4090, etc.) e incluso en CPU con llama.cpp.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-ev-charging-technician`), llama.cpp y cualquier runner compatible con GGUF. No se menciona soporte de vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un modelo de 1,7B en Q4_K_M, se espera una generacion fluida en CPU moderna y muy rapida en GPU consumer, pero no hay cifras publicadas.
+- Tamano del archivo GGUF Q4_K_M: aproximadamente 1,0 GB, segun la model card; el repositorio del Hub ocupa 1,1 GB.
+- VRAM estimada para inferencia: alrededor de 1,2 - 1,5 GB para el GGUF Q4_K_M, lo que deja margen para bucles de generacion y contexto. No se ha publicado un calculo exacto.
+- GPU recomendadas: no hay requisitos especificos publicados; al ser un modelo de alrededor de 1.700 millones de parametros en cuantizacion Q4, funciona en GPU de nivel consumidor como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, y tambien se recomienda ejecutarlo en CPU.
+- Cabe en GPU de nivel consumidor: si, en la practica totalidad de GPU con al menos 2 GB de VRAM libres y en portatiles modernos con CPU de varias decenas de miles de millones de operaciones por segundo.
+- Despliegue: Ollama (comando documentado en la model card), cualquier runner compatible con llama.cpp y, en general, herramientas que consuman ficheros GGUF.
+- Latencia y throughput estimados: no disponibles. Por el tamano y la cuantizacion, la generacion en CPU en un portatil habitual puede ser de decenas de tokens por segundo; no hay cifras publicadas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Metrica publicada | Licencia | Disponible en |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-ev-charging-technician | 1,7B | No disponible | Apache-2.0 | GGUF Q4_K_M | Especializado en carga de EV, demo educativa |
-| HuggingFaceTB/SmolLM2-1.7B | 1,7B | No disponible en esta ficha | Apache-2.0 | Safetensors / GGUF | Modelo base generalista del que deriva |
-| SmolLM2-360M | 360M | No disponible en esta ficha | Apache-2.0 | Safetensors / GGUF | Variante mas pequena del mismo family, menor calidad |
-| Qwen2.5-1.5B | 1,5B | No disponible en esta ficha | Apache-2.0 | Safetensors / GGUF | Alternativa generalista multilingue de tamano similar |
+| ambitionmagician/drbrentallenjensen-ev-charging-technician | 1.711.376.384 | no disponible | F1 0,6996 en examen interno de 160 preguntas (base 0,2466) | Apache-2.0 | Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM2-1.7B (modelo base) | aproximadamente 1.700 millones | no disponible en esta informacion | no disponible | Apache-2.0 | Hugging Face |
+| Llama 3.2 3B | aproximadamente 3.200 millones | no disponible en esta informacion | no disponible en esta informacion | Llama 3.2 Community License | Hugging Face y Ollama |
+| Gemma 2 2B | aproximadamente 2.000 millones | no disponible en esta informacion | no disponible en esta informacion | Gemma Terms of Use | Hugging Face |
 
-La comparativa se limita al mismo rango de tamano; no se conocen modelos publicados equivalentes especializados en carga de vehiculos electricos en este rango de parametros.
+Nota: para las alternativas comparativas, el autor de esta ficha no dispone de datos de benchmark verificados en la informacion proporcionada; la comparativa debe leerse como orientativa por tamano, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que es un modelo demo pequeno que "puede ser fluido y estar equivocado" (fluent and wrong); requiere verificacion contra fuentes primarias.
-- Riesgo de alucinacion elevado en un modelo de 1,7B ajustado con datos sinteticos: no debe usarse como fuente de verdad para decisiones de instalacion o seguridad.
-- La evaluacion reportada mide aprendizaje de plantillas sinteticas, no dominio real de la materia; el delta de F1 no debe interpretarse como competencia profesional.
-- Uso previsto exclusivamente educativo y como ayuda de estudio; no es instruccion electrica autorizada. Hay que seguir las instrucciones del fabricante, la NEC Article 625 adoptada, las normas de la AHJ y de la utility, y solo electricistas autorizados deben realizar instalaciones o servicios.
-- Solo soporta ingles; no hay soporte multilingue declarado.
-- Longitud de contexto no disponible; no se recomienda para conversaciones largas o documentos extensos.
-- Licencia Apache-2.0: permite uso comercial con atribucion y sin garantia; el autor no ofrece garantia de idoneidad para produccion.
-- El modelo se distribuye como demo gratuita y el autor promociona kits "Pro" de pago en Gumroad; no hay informacion sobre soporte ni mantenimiento del repositorio.
+- Sesgos: no se han publicado estudios de sesgo. Al estar entrenado con datos sinteticos de dominio muy reducido, puede reproducir sesgos propios de los ejercicios con plantilla con los que se ajusto.
+- Riesgo de alucinacion: el autor lo declara explicitamente ("it can be fluent and wrong"). Este modelo puede generar afirmaciones tecnicas plausibles pero incorrectas en instalaciones electricas y en calculos de carga.
+- Limitaciones de contexto: la longitud de contexto no ha sido publicada en la informacion disponible; no se recomienda asumir ventanas amplias.
+- Idioma: soporta unicamente ingles.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificacion; la unica obligacion es conservar los avisos de copyright y licencia. No se han documentado restricciones adicionales.
+- Caveat de produccion: es una demostracion educativa, no una instruccion electrica licenciada. La model card pide seguir las instrucciones del fabricante, la NEC Articulo 625, la autoridad competente (AHJ) y las reglas de la compania electrica; las instalaciones y reparaciones solo deben realizarlas electricistas cualificados.
+- Advertencia metodologica: la mejora reportada en F1 se obtuvo sobre preguntas con plantillas recurrentes respecto a los ejercicios de entrenamiento; no debe interpretarse como evidencia de dominio general.
+- Limitacion de dominio: fuera de los temas de carga de vehiculos electricos las respuestas seran de mucha menor calidad que las de un modelo generalista del mismo tamano.
+- Recomendacion: cualquier dato que se utilice para decisiones tecnicas debe verificarse en fuentes primarias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-ev-charging-technician
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-ev-charging-technician
+- Kim de kits Pro del autor: https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Kits Pro del autor: https://drbrentallenjensen.gumroad.com

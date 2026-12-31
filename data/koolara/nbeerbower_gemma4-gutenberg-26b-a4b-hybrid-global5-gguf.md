@@ -2,91 +2,92 @@
 
 ## Resumen
 
-`koolara/nbeerbower_Gemma4-Gutenberg-26B-A4B-Hybrid-Global5-GGUF` es una cuantización GGUF híbrida de un fine-tune de escritura creativa sobre Gemma 4 26B-A4B. El modelo subyacente es Gemma4-Gutenberg 26B-A4B, un ajuste ORPO de nbeerbower (entrenado con Merlina sobre `schneewolflabs/Alembic-DPO`) orientado a ficción y narrativa, que zeroxjason200 fusionó en `google/gemma-4-26B-A4B-it` y convirtió a GGUF en Q8_0 y Q4_K_M.
+`koolara/nbeerbower_Gemma4-Gutenberg-26B-A4B-Hybrid-Global5-GGUF` es una cuantización GGUF híbrida del modelo Gemma4-Gutenberg 26B-A4B, un fine-tune ORPO orientado a escritura creativa y ficción desarrollado por nbeerbower y fusionado sobre `google/gemma-4-26B-A4B-it` por zeroxjason200. La variante Hybrid-Global5 aplica el método de Sunny (repositorio `Sunny6938/boulesis-gemma4-moe-hybrid`) para empalmar byte a byte dos GGUFs del mismo modelo: mantiene todos los tensores densos (atención, FFN compartida, embedding y expertos globales) en Q8_0 y solo degrada los expertos enrutados de las 25 capas de ventana deslizante a la fuente Q4_K_M.
 
-Este repositorio no re-cuantiza: aplica el método Hybrid-Global5 de Sunny (tensor splicing byte a byte) para combinar los tensores densos del Q8_0 con los expertos enrutados de las 25 capas de ventana deslizante del Q4_K_M. El resultado pesa 17,69 GiB frente a los 25,02 GiB del Q8_0 completo, manteniendo atención, FFN compartida, embedding y expertos de las capas globales en Q8_0.
+El modelo tiene 25.233.142.046 parámetros totales, arquitectura MoE con 30 bloques de atención (25 de ventana deslizante y 5 globales con atención completa) y una ventana de contexto de 64K con caché KV en f16. El archivo ocupa 17,69 GiB (frente a 25,02 GiB del Q8_0 completo, un ahorro de unos 7,3 GiB), lo que permite ejecutarlo con una caché MoE razonable en GPU de portátil con 8 GB de VRAM.
 
-Es relevante porque permite ejecutar un MoE de 26B con contexto de 64K y caché KV en f16 en una GPU de portátil de 8 GB, con una velocidad medida de ~49,6–50,5 tok/s en decodificación. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a la Gemma 4 License de Google, lo que conviene verificar antes de uso comercial.
+Es relevante porque demuestra una técnica de cuantización selectiva que preserva la calidad de prosa de los tensores densos mientras reduce drásticamente el peso de los expertos dispersos, con una velocidad medida de 49,6–50,5 tok/s en decodificación a 64K de contexto sobre una RTX 3070 Laptop de 8 GB. La licencia declarada en los metadatos del Hub es Apache 2.0, aunque la model card enlaza adicionalmente la licencia de Gemma 4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (Gemma 4 26B-A4B): 30 bloques de atención, 25 capas de ventana deslizante y 5 capas globales de atención completa (`blk.5, 11, 17, 23, 29`) con V=K atado |
-| Parametros totales | 25.233.142.046 (~25,2B) |
-| Parametros activos | ~4B (A4B, segun la nomenclatura del modelo base) |
-| Longitud de contexto | 64K (recomendado con caché KV en f16, sin cuantizar) |
-| Tipos de cuantizacion | Híbrida: Q8_0 (216 tensores) y F32 (392) para atención, FFN compartida, embedding atado, routers, normas y expertos de capas globales; Q4_K para `ffn_gate_up_exps` y Q5_0/Q8_0 mixto para `ffn_down_exps` de las 25 capas de ventana deslizante |
-| Idiomas soportados | No disponible (los metadatos del Hub indican "no disponibles") |
-| Licencia | Apache 2.0 (con enlace a la Gemma 4 License de Google; verificar condiciones) |
-| Formato de pesos | GGUF v3, 658 tensores, alineación 32; archivo único de 18.993.442.304 bytes (17,69 GiB), SHA-256 `f4242638e1be21e06d08425b20ec9fe74c054c49944189bec32633eb407fb11b` |
+| Arquitectura | Transformer MoE híbrido (Gemma 4 26B-A4B): 30 bloques, 25 capas de atención de ventana deslizante y 5 capas globales de atención completa |
+| Parametros totales | 25.233.142.046 (26B) |
+| Parametros activos | 4B (según la nomenclatura A4B del modelo base; el detalle exacto de activación no se publica en la ficha) |
+| Longitud de contexto | 64K (recomendado con caché KV en f16) |
+| Tipos de cuantizacion | Esquema híbrido Q8Dense + Q4KMoE: Q8_0 en embedding, atención, FFN compartida, routers, normas y expertos enrutados de las 5 capas globales; Q4_K (gate_up) y Q5_0/Q8_0 mixto (down) en los expertos enrutados de las 25 capas de ventana deslizante; escalas F32 (392 tensores F32, 216 Q8_0) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (metadatos del Hub); la model card enlaza además la licencia de Gemma 4 |
+| Formato de pesos | GGUF v3 (llama.cpp), 658 tensores, alineación 32, 17.69 GiB (18.993.442.304 bytes), SHA-256 `f4242638e1be21e06d08425b20ec9fe74c054c49944189bec32633eb407fb11b` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 26B-A4B-it, un transformer Mixture-of-Experts de Google DeepMind con 25,2B parámetros totales y ~4B activos. Su particularidad es la mezcla de capas: 25 bloques con atención de ventana deslizante y 5 bloques de atención completa global (índices 5, 11, 17, 23 y 29), con V y K atados en estas últimas. Sobre esa base, nbeerbower entrenó un LoRA ORPO específicamente orientado a escritura creativa y ficción, con el dataset Gutenberg y `schneewolflabs/Alembic-DPO` como referencia de preferencias, y zeroxjason200 lo fusionó en los pesos completos.
+El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer MoE con 30 bloques de atención. Veinticinco de esos bloques usan atención de ventana deslizante y cinco (bloques 5, 11, 17, 23 y 29) usan atención completa global, lo que explica el nombre Global5. Los expertos enrutados de esas cinco capas globales se conservan en Q8_0 junto con toda la parte densa, mientras que los de las 25 capas de ventana deslizante provienen del archivo Q4_K_M. El empalme es byte a byte entre dos GGUFs del mismo modelo, sin recuantización adicional, y cada tensor se verificó por SHA-256 de sus primeros y últimos 64 KiB.
 
-La cuantización de este repositorio no sigue el proceso habitual de re-cuantizar los pesos: aplica el método Hybrid-Global5 de Sunny, que empalma los bytes de dos GGUFs de las mismas ponderaciones (Q8_0 y Q4_K_M de zeroxjason200) verificando el head y tail de 64 KiB de cada tensor por SHA-256. Los 608 tensores densos del Q8_0 se conservan íntegros y los 50 tensores de expertos enrutados de las capas de ventana deslizante provienen del Q4_K_M. No se ha producido una segunda pasada de cuantización, por lo que no hay pérdida generacional adicional.
+Sobre el base se aplicó el LoRA ORPO Gemma4-Gutenberg de nbeerbower, entrenado con Merlina sobre `schneewolflabs/Alembic-DPO` y orientado a escritura creativa y ficción. zeroxjason200 fusionó el LoRA en el modelo base y generó las fuentes Q8_0 y Q4_K_M, a partir de las cuales koolara construyó esta variante Hybrid-Global5. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el esquema exacto de alineación más allá del uso de ORPO. La metadata (tokenizador, plantilla de chat) se copia literalmente de la fuente Q8_0.
 
 ## Capacidades
 
-- Generación de texto con orientación narrativa: ficción, relato, diálogo y prosa literaria derivada del ajuste ORPO con dataset Gutenberg.
-- Conversación multi-turno con plantilla de chat copiada del Q8_0 de origen.
-- Procesamiento de contexto largo: ventana de 64K tokens con capas de ventana deslizante combinadas con 5 capas de atención global.
-- Razonamiento y conocimiento general heredados de Gemma 4 26B-A4B-it, aunque el ajuste prioriza estilo creativo sobre precisión factual.
-- Capacidades multilingües: no disponibles en los metadatos; no confirmadas para este fine-tune.
-- Tool calling, agentes, visión y audio: no documentados en la información disponible para este repositorio.
+- Generación de texto orientada a narración y publicación: el fine-tune ORPO está entrenado para escritura creativa, ficción y estilo Gutenberg.
+- Conversación multi-turno con ventana de hasta 64K tokens, útil para mantener personajes, tramas y continuidad narrativa.
+- Salida compatible con plantilla de chat de Gemma 4, por lo que funciona con el pipeline `text-generation` de texto a texto.
+- Ejecución local en llama.cpp mediante GGUF v3 con 658 tensores y tokenizador y plantilla incluidos en la metadata.
+- Soporte de tool calling y de agentes: no documentado en la información disponible para este fine-tune.
+- Razonamiento, matemáticas y código: heredados del base Gemma 4 26B-A4B-it, sin evaluación específica publicada para este fine-tune.
+- Capacidades multimodales (visión o audio): no documentadas; la pipeline declarada es solo de generación de texto.
+- Idiomas: no disponibles en los metadatos.
 
 ## Casos de uso
 
-- **Generación de ficción y relato largo**: el ajuste ORPO sobre Gutenberg y el contexto de 64K permiten mantener arcos narrativos y coherencia de personajes en capítulos completos sin truncar el contexto.
-- **Escritura asistida en local**: con 17,69 GiB y ~50 tok/s en una RTX 3070 Laptop de 8 GB, el modelo encaja en un portátil para sesiones de escritura interactiva sin depender de la nube.
-- **Prototipado de personajes y guiones**: la plantilla de chat y la naturaleza conversacional del modelo facilitan diálogos multi-turno con una voz narrativa consistente.
-- **Experimentación con arquitecturas MoE híbridas**: el GGUF sirve como referencia reproducible del método Hybrid-Global5 para investigar el equilibrio entre precisión densa (Q8_0) y cuantización selectiva de expertos (Q4_K).
-- **Servicio con llama.cpp en hardware modesto**: la combinación de contexto 64K con caché KV en f16 y el mayor porcentaje de tensores en Q8_0 lo hacen adecuado para despliegues de bajo consumo en los que prima la calidad de prosa sobre el throughput máximo.
-- **Evaluación comparativa de cuantizaciones**: el archivo permite comparar frente al Q8_0 completo (25,02 GiB) y al Q4_K_M (15,64 GiB) el impacto de la precisión de los tensores densos y de los expertos globales en la calidad de salida.
+- Generación de ficción larga y novelas: el modelo mantiene hasta 64K tokens de contexto con caché KV en f16, suficiente para capítulos completos o bibles de personajes sin perder coerencia, gracias al fine-tune ORPO sobre textos de Gutenberg.
+- Asistencia a escritores en brainstorming y reescritura de escenas: el ajuste ORPO favorece prosa estilizada y diálogo natural, y la plantilla de chat conversacional permite iterar sobre borradores.
+- Generación de contenido interactivo y ficción ramificada: la ventana larga permite conservar el estado de tramas y elecciones del usuario a lo largo de sesiones extensas.
+- Despliegue local en portátil con GPU de 8 GB: los 17,69 GiB del GGUF permiten cargar el modelo con una caché MoE reducida en una RTX 3070 Laptop, útil para prototipos sin servidor en la nube.
+- Escritura de guiones y material narrativo para videojuegos: la combinación de contexto largo y capacidad conversacional permite generar descripciones de misiones, diálogos de NPC y trasfondos coherentes con un documento de lore.
+- Editor de estilo en pipelines de publicación: se puede integrar en un flujo llama.cpp para proponer continuaciones o variantes de párrafo manteniendo el registro literario del autor.
+- Generación de resúmenes y corrección de continuidad sobre manuscritos extensos: los 64K de contexto cubren documentos de decenas de miles de palabras sin trocear.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la velocidad de decodificación medida en su entorno de pruebas: entre 49,6 y 50,5 tok/s en generaciones de 512 tokens con contexto de 64K, sobre una RTX 3070 Laptop con 8 GB de VRAM.
+No se han publicado resultados de benchmarks en la informacion disponible referentes a MMLU, HumanEval, GSM8K u otros estándares. El único dato cuantitativo publicado es el rendimiento en inferencia: 49,6–50,5 tok/s en decodificación para generaciones de 512 tokens con 64K de contexto sobre una RTX 3070 Laptop de 8 GB.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: ~18 GB para los pesos; con caché KV en f16 a 64K y una caché de expertos `--moe-cache-mib` razonable, el autor indica que el conjunto cabe en 8 GB de VRAM (los expertos fuera de caché se descargan a RAM o disco segun configuración).
-- **GPU recomendadas**: RTX 3070 Laptop 8 GB (medido por el autor a ~50 tok/s); GPUs con 24 GB o más (RTX 4090, A100, H100) pueden mantener el modelo completo en VRAM con mayor throughput.
-- **Consumer GPU**: sí, siempre que el runtime de llama.cpp pueda gestionar carga dinámica de expertos; el autor reporta buen comportamiento en 8 GB.
-- **Opciones de despliegue**: llama.cpp y runtimes compatibles con GGUF (Ollama, LM Studio, Kaggle como "endpoints_compatible"); no se documenta soporte para vLLM o TGI con este archivo.
-- **Latencia y throughput**: ~49,6–50,5 tok/s en decodificación de 512 tokens a 64K en RTX 3070 Laptop 8 GB.
+- VRAM estimada: el archivo GGUF ocupa 17,69 GiB; con caché MoE reducida (`--moe-cache-mib`) y caché KV f16 a 64K, la model card afirma que cabe en 8 GB de VRAM, aunque la mayor parte de los pesos se descarga a RAM del sistema.
+- GPU recomendadas: RTX 3070 Laptop 8 GB fue la plataforma de medición (≈50 tok/s). GPUs con 24 GB o más (RTX 4090, A100, H100) pueden mantener más pesos en VRAM y aumentar el throughput, aunque no hay cifras publicadas para esas configuraciones.
+- Comportamiento en GPU de consumo: sí cabe en GPUs de consumo de 8 GB con caché MoE reducida; en GPUs de 16–24 GB se puede cargar una fracción mayor de expertos en VRAM.
+- Opciones de despliegue: llama.cpp en primer lugar (GGUF v3 con plantilla de chat incluida); el tag `endpoints_compatible` indica compatibilidad con endpoints de inferencia estándar; Ollama, vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput: ~49,6–50,5 tok/s de decodificación a 64K de contexto en RTX 3070 Laptop 8 GB, según medición del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| `koolara/nbeerbower_Gemma4-Gutenberg-26B-A4B-Hybrid-Global5-GGUF` | 25,2B (~4B activos) | 64K | GGUF híbrido Q8_0/Q4_K_M, 17,69 GiB | Apache 2.0 / Gemma 4 License | Hugging Face (este repo) |
-| `zeroxjason200/nbeerbower_Gemma4-Gutenberg-26B-A4B-GGUF` (Q8_0) | 25,2B (~4B activos) | 64K | GGUF Q8_0, 25,02 GiB | Apache 2.0 / Gemma 4 License | Hugging Face |
-| `zeroxjason200/nbeerbower_Gemma4-Gutenberg-26B-A4B-GGUF` (Q4_K_M) | 25,2B (~4B activos) | 64K | GGUF Q4_K_M, 15,64 GiB | Apache 2.0 / Gemma 4 License | Hugging Face |
-| `Sunny6938/Boulesis-v2.1-26B-A4B-Hybrid-GGUF` | 26B A4B (según nomenclatura) | No disponible | GGUF híbrido (referencia del método) | No disponible | Hugging Face |
-
-Frente al Q8_0 completo, el Hybrid-Global5 ahorra ~7,3 GiB manteniendo atención, FFN compartida, embedding y expertos globales en Q8_0; frente al Q4_K_M, gana precisión densa a costa de ~2 GiB adicionales. El detalle de contexto, licencia y rendimiento del repositorio de Sunny no está disponible en los metadatos consultados.
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
+|---|---|---|---|---|---|
+| koolara Hybrid-Global5 (este) | 26B (25,23 mil millones) | 64K | GGUF 17,69 GiB | Apache 2.0 (metadatos) | Q8Dense + Q4KMoE, ~50 tok/s en 8 GB |
+| zeroxjason200 Q8_0 fuente | 26B | 64K | GGUF 25,02 GiB | Apache 2.0 | Máxima precisión densa y de expertos, requiere más memoria |
+| zeroxjason200 Q4_K_M fuente | 26B | 64K | GGUF 15,64 GiB | Apache 2.0 | Menor huella, menor precisión en capas densas |
+| Sunny6938/Boulesis-v2.1-26B-A4B-Hybrid-GGUF | 26B | 64K (no confirmado en la ficha) | GGUF híbrido | no disponible | Implementación de referencia del método Hybrid-Global5 sobre otro base |
 
 ## Limitaciones y advertencias
 
-- **Riesgo de alucinación**: el ajuste prioriza estilo creativo sobre precisión factual; no conviene usarlo para tareas que exijan citas, cifras o hechos verificados.
-- **Sesgos conocidos**: no documentados por el autor; los sesgos del base (Gemma 4) y del dataset Gutenberg (literatura de dominio público con sesgos históricos) pueden trasladarse al modelo.
-- **Idiomas soportados**: no disponibles en los metadatos; el fine-tune se apoya en Gutenberg, mayoritariamente en inglés, por lo que conviene validar calidad en otros idiomas.
-- **Licencia**: el campo declara Apache 2.0 pero el `license_link` remite a la Gemma 4 License de Google; para uso comercial en producción hay que obtener una confirmación clara de qué términos aplican.
-- **Contexto**: los 64K recomendados asumen caché KV en f16 sin cuantizar; activar quantización de KV reduce memoria pero no ha sido medida por el autor.
-- **Calidad de la cuantización**: los expertos enrutados de las 25 capas de ventana deslizante provienen de Q4_K_M (Q4_K para gate_up y Q5_0/Q8_0 mixto para down); la degradación frente al Q8_0 completo no se ha cuantificado con benchmarks.
-- **Credibilidad del método**: el proceso se apoya en verificación SHA-256 de head y tail de cada tensor, pero no se publican pruebas de regresión funcionales del modelo empalmado.
-- **Adopción**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una disponibilidad experimental sin validación comunitaria.
+- Es un fine-tune de escritura creativa (ORPO): puede tener un estilo muy marcado y no está optimizado para tareas técnicas, de código o de razonamiento formal.
+- Al sustituir los expertos enrutados de las 25 capas de ventana deslizante por cuantización Q4_K/Q5_0/Q8_0, puede degradar ligeramente la coherencia en tareas que dependan fuertemente de esos expertos, aunque no hay benchmarks que lo cuantifiquen.
+- No se han publicado evaluaciones de sesgos, alucinación ni seguridad para este modelo.
+- El contexto de 64K necesita caché KV en f16; cuantizar la caché no está recomendado en la información disponible y reduciría la calidad.
+- La licencia Apache 2.0 aparece en los metadatos del Hub, pero la model card enlaza además la licencia de Gemma 4; conviene revisar ambas antes de uso comercial y cumplir los términos de atribución de Sunny, nbeerbower, zeroxjason200 y Google DeepMind.
+- Es un trabajo independiente y no oficial: no cuenta con soporte de Google ni de Sunny.
+- Los idiomas soportados no están documentados; el fine-tune está entrenado sobre textos de Gutenberg, mayoritariamente en inglés, por lo que el rendimiento en castellano no está garantizado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/koolara/nbeerbower_Gemma4-Gutenberg-26B-A4B-Hybrid-Global5-GGUF
-- Modelo base en el Hub: https://huggingface.co/zeroxjason200/nbeerbower_Gemma4-Gutenberg-26B-A4B
-- GGUFs de origen (Q8_0 y Q4_K_M): https://huggingface.co/zeroxjason200/nbeerbower_Gemma4-Gutenberg-26B-A4B-GGUF
+- Modelo base cuantizado: https://huggingface.co/zeroxjason200/nbeerbower_Gemma4-Gutenberg-26B-A4B
+- Fuentes GGUF de zeroxjason200 (Q8_0 y Q4_K_M): https://huggingface.co/zeroxjason200/nbeerbower_Gemma4-Gutenberg-26B-A4B-GGUF
 - LoRA original de nbeerbower: https://huggingface.co/nbeerbower/Gemma4-Gutenberg-26B-A4B-lora
-- Modelo hermano Gemma4-Gutenberg-31B: https://huggingface.co/nbeerbower/Gemma4-Gutenberg-31B
-- Repositorio del método Hybrid-Global5 (Sunny6938): https://github.com/Sunny6938/boulesis-gemma4-moe-hybrid
-- Perfil del autor del método: https://huggingface.co/Sunny6938
-- Híbridos de referencia de Sunny: https://huggingface.co/Sunny6938/Boulesis-v2.1-26B-A4B-Hybrid-GGUF
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Hermano Gemma4-Gutenberg-31B: https://huggingface.co/nbeerbower/Gemma4-Gutenberg-31B
+- Repositorio del método Hybrid-Global5 (Sunny): https://github.com/Sunny6938/boulesis-gemma4-moe-hybrid
+- Perfil Hugging Face de Sunny: https://huggingface.co/Sunny6938
+- Híbrido de referencia de Sunny: https://huggingface.co/Sunny6938/Boulesis-v2.1-26B-A4B-Hybrid-GGUF
+- Licencia de Gemma 4 enlazada en la model card: https://ai.google.dev/gemma/docs/gemma_4_license
+- Dataset mencionado del entrenamiento ORPO: `schneewolflabs/Alembic-DPO` (sin URL directa en la información disponible)

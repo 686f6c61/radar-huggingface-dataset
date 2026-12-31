@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "bashkirtsevich/jscc-text",
+  "renamed_at": "2026-12-31T08:33:02.614Z",
   "benchmarks": [],
   "sources": []
 }

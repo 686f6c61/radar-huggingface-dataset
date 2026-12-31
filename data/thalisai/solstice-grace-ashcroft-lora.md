@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Solstice Grace Ashcroft LoRA es un adaptador LoRA de generacion de imagenes texto-a-imagen desarrollado por ThalisAI, disenado para funcionar sobre el modelo base ThalisAI/solstice-62m-pixel-art. El adaptador especializa al modelo base en la generacion de sprites y retratos en pixel art de 32x32 del personaje Grace Ashcroft, con seis conjuntos de vestuario predefinidos y control de proporciones (game proportions, film proportions o ninguna para retratos).
+Solstice Grace Ashcroft LoRA es un adaptador de bajo rango (LoRA) para el modelo de difusion de generacion de imagenes pixel art Solstice 62M, desarrollado por ThalisAI. Su funcion es incorporar un personaje concreto, Grace Ashcroft, al modelo base, de modo que el usuario pueda generar sprites de 32x32 y retratos del personaje en distintas poses, vistas y atuendos mediante un prompt de texto. El adaptador se aplica sobre el modelo base ThalisAI/solstice-62m-pixel-art y el repositorio ocupa aproximadamente 0,1 GB, con pesos en formato safetensors en fp32 y bf16.
 
-El modelo resuelve el problema de la consistencia de personaje en generacion de pixel art: permite obtener representaciones coherentes de un personaje concreto a partir de prompts en texto, manteniendo el estilo del modelo base. Se distribuye como safetensors en fp32 y bf16, es compatible tanto con el modo Regular como con Turbo del modelo base y se integra con el nodo LoRA de Pixel Art Nodes para ComfyUI.
-
-El adaptador se publico en diciembre de 2026 (version 1.0, entrenada sobre el checkpoint d62-1224) bajo licencia Apache 2.0, aunque los derechos sobre el personaje subyacente pertenecen a Capcom y la licencia no los cubre. Es relevante para desarrolladores que necesitan pipelines de generacion de sprites coherentes para juegos 2D sin reentrenar modelos base.
+El LoRA es relevante porque demuestra un flujo de trabajo de personalizacion ligera sobre un modelo de difusion pequeno de 62 millones de parametros, orientado a la generacion de activos pixel art para videojuegos. El adaptador es compatible con las variantes Regular y Turbo del modelo base, asi como con tres codificadores de texto distintos (Prism 60M, Prism 140M y T5Gemma 2B), lo que facilita su integracion en pipelines de generacion de arte con requisitos de hardware modestos. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango sobre modelo base text-to-image Solstice 62M) |
-| Parametros totales | No disponible (LoRA entrenada con rango 16 y reducida a rango 6) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion; rango y alpha 16 en capas de atencion y MLP |
+| Parametros totales | No disponible (adaptador; el modelo base tiene 62M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de generacion de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible; distribucion en fp32 y bf16 |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32 y bf16) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (solo sobre los pesos del adaptador) |
-| Formato de pesos | safetensors (`grace-ashcroft.safetensors` en fp32 y `grace-ashcroft.bf16.safetensors` en bf16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fp32 y bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una LoRA aplicada sobre el modelo base ThalisAI/solstice-62m-pixel-art, un modelo text-to-image de 62 millones de parametros orientado a pixel art. La LoRA se entreno inicialmente con rango y alpha 16 sobre las capas de atencion y MLP, con un 50% de prior preservation (sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje). La optimizacion uso AdamW a 2e-4, con 100 pasos de warmup seguidos de tasa constante, batch 16 y mirroring activado. Posteriormente se redujo a rango 6 mediante el comando `reduce` del trainer de publicacion.
+El adaptador es un LoRA de rango y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M, un modelo de difusion para generacion de imagenes pixel art. Se entreno sobre esqueletos y retratos sinteticos de Krea 2, con aproximadamente un octavo del conjunto reservado para validacion, y con un 50 % de preservacion previa (sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje) para mitigar el olvido catastrofico sobre prompts no relacionados. El optimizador fue AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y decaimiento constante), tamano de lote 16 y espejado activado.
 
-El conjunto de entrenamiento consistio en sprites sinteticos generados con Krea 2, con cuerpo completo y retratos, reservando aproximadamente un octavo para validacion. El entrenamiento se detuvo en el paso 5000 de 5000. La perdida de validacion paso de 0.1188 a 0.0739 (minimo de 0.0712 en el paso 3250). Sobre 156 sprites ordinarios retenidos generados por el modelo base 1.0, sin el nombre del personaje, la perdida cambio un +0.6% respecto al base, lo que mide la deriva y no el parecido del personaje. Existe tambien una version beta (d62-1211) en el paso 750 de 2000.
+Cada pie de imagen de entrenamiento se codifico con uno de tres codificadores de texto elegidos aleatoriamente: T5Gemma 2B para la mitad de las filas, Prism 60M para un cuarto y Prism 140M para el otro cuarto. El entrenamiento se completo en el paso 5.000 de 5.000, con una perdida de validacion que descendio de 0,1188 a 0,0735 (minimo de 0,0711 en el paso 3.250). El adaptador se publica con su rango completo de entrenamiento.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 con cuerpo completo, vistas frontales y laterales, y poses (de pie, sentado).
-- Generacion de retratos de busto y hombros con vistas de tres cuartos.
-- Control de proporciones mediante las etiquetas `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) o sin etiqueta para retratos.
-- Seis conjuntos de vestuario predefinidos: blazer negro con camisa blanca y gafas; blusa blanca de hombros descubiertos y falda negra; jersey crema y vaqueros; trenca beige sobre traje negro; vestido de coctel negro y tacones rojos; top rojo y pantalones negros.
-- Consistencia de personaje mediante el trigger `Grace Ashcroft` al inicio del prompt.
-- Compatibilidad con los modos Regular y Turbo del modelo base, con fuerza de LoRA recomendada de 1.0.
-- Accesorios condicionados al prompt: las gafas aparecen solo si se nombran; la linterna aparece en ambos seeds.
-- Integracion con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
+- Generacion de sprites pixel art de 32x32 y retratos de un personaje concreto, Grace Ashcroft, a partir de prompts de texto.
+- Control de proporciones mediante palabras clave: `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) y sin ninguna de las dos para retratos.
+- Generacion de vistas multiples: frontal, trasera, de lado, tres cuartos y primer plano de hombros a cabeza.
+- Seis atuendos predefinidos: blazer negro con camisa blanca, pantalones negros y gafas; blusa blanca de hombros descubiertos con falda negra; sueter crema con vaqueros; gabardina beige sobre traje negro; vestido de coctel negro con tacones rojos; y top rojo con cuello halter y pantalones negros.
+- Control de atributos especificos: las gafas aparecen solo cuando el prompt las menciona; la linterna es pequena pero visible en ambas semillas.
+- Compatibilidad con las variantes Regular (normal) y Turbo del modelo base, y con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- Soporte de generacion con semillas fijas para reproducibilidad (seed 0 y seed 1 documentadas en los ejemplos).
 
 ## Casos de uso
 
-- Generacion de sprites de personaje para juegos 2D: permite producir hojas de sprites coherentes del mismo personaje en varias poses y vistas, lo que acelera la produccion de assets sin modelado manual.
-- Creacion de retratos de dialogo: la etiqueta de retrato de busto y hombros con vista de tres cuartos sirve para generar avatares de personajes para cuadros de dialogo.
-- Prototipado rapido de personajes con multiples vestuarios: los seis outfits predefinidos permiten generar variantes del mismo personaje para distintas escenas o estados de la historia.
-- Exploracion de diseno visual: el Atlas de LoRA de Solstice permite previsualizar pesos y el Atlas de Embeddings permite explorar las representaciones del prompt sin ejecucion local.
-- Integracion en pipelines de ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede encadenar la generacion con otros nodos de postproceso para flujos automaticos de assets.
-- Investigacion sobre adaptacion de bajo rango en modelos de imagen pequenos: el repositorio documenta configuracion de entrenamiento, metricas de deriva (prior preservation) y comparativas con el modelo base, utiles como referencia metodologica.
+- Produccion de sprites para videojuegos: el modelo genera sprites de 32x32 coherentes de un personaje en vistas frontal, trasera y lateral, listos para hojas de sprites de juegos 2D con estetica pixel art.
+- Creacion de retratos para dialogos: con las mismas palabras clave de atuendo, se generan retratos de hombros a cabeza para cajas de dialogo o pantallas de seleccion de personaje.
+- Generacion de variantes de vestuario: los seis atuendos documentados permiten producir un conjunto de disenos coherentes de un mismo personaje sin reentrenar, util para prototipado de arte conceptual.
+- Integracion en ComfyUI: el LoRA se carga mediante el nodo LoRA de Pixel Art Nodes, lo que permite incorporarlo a grafos de generacion existentes en un flujo de trabajo de artista tecnico.
+- Automatizacion en pipelines de CI/CD de arte: al ser un adaptador ligero de 0,1 GB con pesos en bf16, puede versionarse y desplegarse en scripts de generacion por lotes con prompts y semillas fijas.
+- Prototipado rapido con hardware modesto: el modelo base de 62M con el adaptador Turbo de 20 pasos puede ejecutarse en equipos sin GPU de gran capacidad, adecuado para talleres o pruebas locales de diseno.
+- Experimentacion con codificadores de texto: la compatibilidad con tres codificadores permite comparar calidad y velocidad en un mismo flujo de generacion sin cambiar el adaptador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos son las metricas de entrenamiento y deriva: perdida de validacion de 0.1188 a 0.0739 (minimo 0.0712 en el paso 3250) y un cambio de +0.6% en la perdida sobre 156 sprites ordinarios retenidos sin el nombre del personaje, frente al modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta unicamente datos de entrenamiento: perdida de validacion de 0,1188 a 0,0735 (minimo de 0,0711 en el paso 3.250) y evaluacion sobre 156 sprites ordinarios retenidos generados por el modelo base 1.0 sin el nombre del personaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base tiene 62 millones de parametros y el adaptador se ofrece en fp32 y bf16 (bf16 con la mitad de tamano), por lo que la huella es pequena.
-- GPU recomendadas: no disponible en la informacion proporcionada. Dado el tamano del modelo base (62M), es probable que quepa en GPUs de consumo, aunque no se confirma en la documentacion.
-- Opciones de despliegue: el script `generate.py` del modelo base (con el flag `--lora`) y el nodo LoRA de Pixel Art Nodes para ComfyUI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base tiene 62M de parametros y el adaptador pesa aproximadamente 0,1 GB en fp32, por lo que la huella total es muy reducida.
+- GPU recomendadas: no disponibles; por el tamano del modelo base (62M) y el uso de Turbo a 20 pasos, es probable que funcione en GPU consumer de gama media o baja, pero no se especifican modelos concretos.
+- Cabe en consumer GPU: no se indica de forma explicita, aunque el reducido tamano del modelo base y del adaptador sugiere compatibilidad con GPU consumer; confirmar con pruebas locales.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base, nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
+- Latencia y throughput estimados: no disponibles. La model card indica que la variante Regular con T5Gemma 2B es mas lenta que la configuracion Turbo de 20 pasos con Prism 60M, pero sin cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThalisAI/solstice-grace-ashcroft-lora | LoRA rango 6 sobre base de 62M | No aplica | Sin benchmarks publicados | Apache 2.0 (pesos del adaptador) | Hugging Face |
-| ThalisAI/solstice-62m-pixel-art (base) | 62M | No aplica | Sin benchmarks publicados | No disponible | Hugging Face |
-| ThalisAI/Krea-2-Pixel-Art-LoRAs | No disponible | No aplica | Sin benchmarks publicados | No disponible | Hugging Face |
+| Solstice Grace Ashcroft LoRA | Adaptador sobre base de 62M | No disponible | No disponible | Apache 2.0 | Hugging Face (0 descargas, 15 likes) |
+| Solstice 62M pixel art (modelo base) | 62M | No disponible | No disponible | No disponible en la informacion | Hugging Face (ThalisAI) |
+| Solstice Prism 60M (codificador de texto) | 60M | No disponible | No disponible | No disponible en la informacion | Hugging Face (ThalisAI) |
+| Otros LoRA de personaje pixel art | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con otros adaptadores de personaje de la misma categoria.
+No se dispone de datos comparativos de benchmarks ni de otros adaptadores de personaje equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Derechos de propiedad intelectual: Grace Ashcroft es un personaje de Resident Evil propiedad de Capcom. El repositorio no esta afiliado ni respaldado por Capcom, y la licencia Apache 2.0 sobre los pesos del adaptador no concede derechos sobre el personaje, el nombre ni la imagen subyacentes.
-- Restricciones para uso comercial: hay que revisar las normas aplicables, especialmente en uso comercial; las licencias de Krea 2 y del LoRA de pixel art aplican por separado a esas herramientas.
-- Deriva sobre prompts no relacionados: aunque la metrica de deriva es baja (+0.6% en perdida), no mide el parecido del personaje; conviene comparar la fila del base con la del adaptador en prompts no relacionados.
-- Dependencia del trigger: el nombre `Grace Ashcroft` debe ir primero en el prompt para activar el personaje.
-- Accesorios condicionados: las gafas solo aparecen si se nombran en el prompt.
-- Resolucion fija de los sprites: 32x32, con proporciones y vistas limitadas a las documentadas.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
-- Modelo base pequeno (62M): la calidad y el detalle estan acotados por las capacidades del base ThalisAI/solstice-62m-pixel-art.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: al ser un modelo de difusion, puede generar detalles inconsistentes con el personaje o el atuendo solicitado; la model card advierte que las gafas solo aparecen cuando el prompt las menciona, lo que implica que otros atributos pueden requerir indicacion explicita.
+- Limitaciones de idioma: no se especifican idiomas soportados; los prompts de ejemplo estan en ingles y no hay evidencia de soporte multilingue.
+- Limitacion de contexto: no disponible; no aplica en el sentido habitual de modelos de lenguaje, pero se desconoce la longitud maxima de prompt del codificador de texto.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial; verificar las condiciones del modelo base y del codificador de texto T5Gemma 2B, que la model card senala como descarga restringida (gated).
+- Caveat de produccion: el adaptador esta entrenado sobre una version concreta del modelo base (1.0, d62-1224); cambios en el modelo base pueden degradar la fidelidad del personaje. El rendimiento con prompts ajenos al personaje se evaluo mediante preservacion previa, pero la model card incluye comparaciones de control sin el nombre que conviene revisar antes de usar el adaptador en prompts genericos.
+- El repositorio registra 0 descargas en el momento de la consulta, lo que indica un uso muy limitado y ausencia de validacion comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-grace-ashcroft-lora
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-grace-ashcroft-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Atlas de LoRA de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=grace-ashcroft
-- Atlas de embeddings de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de pixel art para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=grace-ashcroft
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes

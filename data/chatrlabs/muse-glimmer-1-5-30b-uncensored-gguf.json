@@ -5,7 +5,7 @@
   "author": "chatrlabs",
   "url": "https://huggingface.co/chatrlabs/Muse-Glimmer-1.5-30B-Uncensored-GGUF",
   "created_at": "2026-12-30T04:02:17.000Z",
-  "updated_at": "2026-12-30T07:08:44.000Z",
+  "updated_at": "2026-12-31T02:24:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 4,
+  "likes": 5,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 27854794240,

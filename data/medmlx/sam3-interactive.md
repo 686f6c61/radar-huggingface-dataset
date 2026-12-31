@@ -1,81 +1,90 @@
 # MedMLX/sam3-interactive
 
 ## Resumen
-MedMLX/sam3-interactive es un repositorio de pesos en formato MLX (Apple Silicon) para la cabeza interactiva de prompts de SAM 3, el modelo de segmentación Segment Anything de Meta AI. No es un modelo nuevo: contiene el prompt encoder, el mask decoder y el tensor `no_mem_embed` extraídos de `sam3.pt`, renombrados y adaptados a la disposición de canales propia de MLX, sin reentrenamiento. El objetivo es habilitar segmentación interactiva al estilo de SAM 1 (prompts de punto, caja y máscara) sobre Apple Silicon dentro del proyecto sam3-mlx, complementando los pesos de imagen de mlx-community/sam3-image, que carecen de esta cabeza interactiva.
 
-Se trata de un componente médico especializado por el contexto del repositorio (imágenes abdominales y otros estudios médicos), aunque la model card advierte que la precisión de SAM 3 en imágenes médicas no está establecida y que su uso es solo para investigación y educación. El tamaño declarado en los metadatos del Hub es de 4.221.841 parámetros, correspondientes únicamente a esta cabeza de prompts.
+MedMLX/sam3-interactive es un repositorio de pesos en formato MLX (safetensors, float32 nativo) que empaqueta la cabeza interactiva de SAM 3 de Meta AI: el codificador de prompts, el decodificador de máscaras y el tensor `no_mem_embed` del tracker. El modelo original es facebook/sam3, desarrollado por el equipo Segment Anything de Meta AI; MedMLX no lo ha reentrenado, solo convierte y renombra los tensores a la convención `inst_interactive_predictor.model.*` con kernels convolucionales en layout channels-last de MLX.
 
-## Especificaciones tecnicas
+Su función es habilitar segmentación interactiva al estilo de SAM 1 (prompts de punto, caja y máscara) sobre Apple Silicon, mediante la librería sam3-mlx. Los pesos son complementarios a mlx-community/sam3-image, que no incluye esta cabeza interactiva. Los metadatos del Hub registran 4.221.841 parámetros en los pesos del repositorio, correspondientes únicamente a esta cabeza interactiva y no al modelo completo; el tamaño del repo aparece como 0.0 GB y no se dispone de datos sobre longitud de contexto ni idiomas.
+
+La relevancia actual radica en que permite ejecutar localmente en hardware de Apple la segmentación con prompts de SAM 3, orientada a imagen médica (se muestran ejemplos de máscaras de hígado y riñón sobre TC abdominal), aunque el propio autor advierte de que no existe validación clínica y de que el uso es solo para investigación y educación.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza interactiva de SAM 3: prompt encoder + mask decoder + `no_mem_embed`, inferida con MLX (channels-last) |
-| Parametros totales | 4.221.841 (solo la cabeza interactiva; no incluye el backbone de imagen) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de visión para segmentación) |
-| Tipos de cuantizacion | no disponible; pesos en float32 nativo |
-| Idiomas soportados | no aplica |
-| Licencia | SAM License (`other`) |
-| Formato de pesos | safetensors (MLX, float32) |
+| Arquitectura | Codificador de prompts y decodificador de máscaras de SAM 3 (transformer sobre features de imagen); conversión a MLX de la cabeza interactiva |
+| Parametros totales | 4.221.841 en los pesos del repositorio (solo cabeza interactiva; no incluye el backbone de imagen) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en float32 nativo) |
+| Idiomas soportados | No disponible (modelo de segmentación de imagen, no de texto) |
+| Licencia | sam-license (SAM License, licencia "other" con nombre sam-license) |
+| Formato de pesos | safetensors en formato MLX (float32), librería mlx |
 
 ## Arquitectura y entrenamiento
-El repositorio empaqueta la cabeza interactiva de SAM 3 (encoder de prompts, decoder de máscaras e `no_mem_embed` del tracker) extraída de `sam3.pt` del commit `3c879f39826c281e95690f02c7821c4de09afae7` de facebook/sam3. Los tensores se renombran a `inst_interactive_predictor.model.*` y los kernels de convolución se convierten a la disposición channels-last de MLX. No hay entrenamiento ni ajuste fino: es una conversión de formato de pesos.
 
-La validación documentada por el autor comprueba igualdad numérica tensor a tensor contra `sam3.pt`. En tres imágenes médicas con prompts de punto, caja y combinados, la cabeza MLX y el SAM 3 original de PyTorch (commit `2814fa6`) produjeron los mismos IoU predichos, logits de baja resolución con diferencia inferior a 3e-4 y máscaras que difieren como máximo en un píxel. Se trata de una comprobación de conversión, no de una validación clínica.
+La cabeza interactiva corresponde a los módulos de prompt encoder y mask decoder de SAM 3, más el tensor `no_mem_embed` del tracker, extraídos de `sam3.pt` de facebook/sam3 (commit `3c879f39826c281e95690f02c7821c4de09afae7`). Los tensores se han renombrado a `inst_interactive_predictor.model.*` siguiendo la convención del builder de imagen de upstream, y los kernels convolucionales se han dispuesto en el layout channels-last propio de MLX.
+
+No ha habido reentrenamiento ni fine-tuning: es una conversión de pesos. Según la model card, cada valor convertido coincide con el tensor correspondiente de `sam3.pt`. El modelo de imagen base (backbone) se obtiene aparte desde mlx-community/sam3-image. No se detalla en la información disponible el volumen ni la composición de los datos de entrenamiento de SAM 3, ni el uso de RLHF o DPO, por tratarse de un modelo de segmentación y no de generación de texto.
 
 ## Capacidades
-- Segmentación guiada por prompts de punto, caja delimitadora y máscara (interfaz interactiva estilo SAM 1).
-- Generación de múltiples máscaras candidatas con puntuaciones de IoU predichas.
-- Integración con el pipeline `mask-generation` del Hub.
-- Ejecución local en Apple Silicon mediante MLX.
-- No incluye el backbone de imagen ni la cabeza de grounding: para ello se usan los pesos de mlx-community/sam3-image.
-- Sin capacidades de texto, código, razonamiento, tool calling ni multilingüismo.
+
+- Segmentación interactiva de imágenes mediante prompts de punto, caja y máscara, con predicción de máscaras y puntuaciones de IoU.
+- Compatibilidad de API con el flujo de predicción interactiva al estilo SAM 1 (`predict_inst` con `point_coords` y `point_labels`).
+- Ejecución nativa en Apple Silicon mediante MLX, con la librería sam3-mlx (versión ≥ 0.5.2) y `enable_inst_interactivity=True`.
+- Complemento a los pesos de imagen de mlx-community/sam3-image para tareas de grounding que no requieren esta cabeza.
+- Uso orientado a imagen médica en la documentación del autor (ejemplos con TC abdominal), como caso de aplicación y no como validación.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-- Segmentación interactiva de órganos en TC abdominal: el usuario facilita un punto o una caja sobre el hígado o el riñón y la cabeza devuelve máscaras candidatas, como en el ejemplo de la model card.
-- Anotación asistida de datasets médicos: acelerar la creación de máscaras de referencia para entrenamiento o validación con prompts mínimos revisados por un humano.
-- Prototipado de herramientas de imagen médica en portátiles Mac: ejecutar segmentación localmente sin depender de un servidor GPU externo gracias a los pesos MLX.
-- Integración en pipelines de investigación on-device: uso junto al proyecto sam3-mlx para experimentos con modelos de imagen médica en Apple Silicon.
-- Preprocesado de regiones de interés para estudios cuantitativos: obtener máscaras iniciales de tumores o estructuras que después se revisan y refinan manualmente.
-- Demostraciones y docencia: ejemplos didácticos de segmentación interactiva con prompts en entornos de escritorio.
-- Todos los casos exigen revisión humana; la segmentación no está validada clínicamente.
+
+- Segmentación asistida de órganos en TC abdominal: el modelo recibe un punto o una caja sobre el hígado o el riñón y devuelve la máscara correspondiente, útil como primer paso de un flujo de delineación que después revisa un especialista.
+- Herramienta de anotación interactiva para investigación: en un visor sobre Apple Silicon, el anotador coloca puntos o cajas y la cabeza interactiva propone máscaras, acelerando la creación de datasets de imagen médica.
+- Prototipado local sin GPU dedicada: investigadores con un Mac pueden probar segmentación con prompts sin enviar imágenes a servicios externos, gracias al soporte MLX.
+- Extracción de regiones de interés en pipelines de análisis de imagen: usar la máscara como entrada para medición de áreas o volúmenes en fases posteriores, siempre con revisión humana.
+- Evaluación comparativa de la conversión MLX frente a PyTorch: la model card documenta una comprobación de equivalencia (puntuaciones de IoU idénticas, logits de baja resolución dentro de 3e-4, máscaras con diferencia máxima de un píxel) útil para validar portes a Apple Silicon.
+- Educación y demostraciones: ilustrar el funcionamiento de SAM 3 con prompts interactivos en charlas o material docente sobre segmentación.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica documentada es la verificación de conversión (IoU predicho idéntico, logits dentro de 3e-4, máscaras con diferencia máxima de un píxel frente a SAM 3 en PyTorch).
+
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye una comprobación de conversión: en tres imágenes médicas con prompts de punto, caja y combinados, la cabeza MLX y el SAM 3 de PyTorch upstream (commit `2814fa6`) con las mismas features de imagen produjeron las mismas puntuaciones de IoU predichas, logits de baja resolución con diferencia inferior a 3e-4 y máscaras que difieren como máximo en un píxel. El autor indica explícitamente que esto es una comprobación de conversión y no una validación clínica.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible; la cabeza interactiva tiene 4,2 M de parámetros en float32 y requiere además el backbone de imagen de SAM 3, que domina el consumo de memoria.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con MLX; no se documentan requisitos para CUDA.
-- Cabeza interactiva: peso despreciable en memoria; el requisito real depende del modelo de imagen mlx-community/sam3-image.
-- Despliegue: librería `sam3-mlx >= 0.5.1`, instalable con `uv`; la cabeza se descarga automáticamente al construir el modelo con `enable_inst_interactivity=True`.
-- Latencia y throughput: no disponibles.
+
+- Ejecución orientada a Apple Silicon (MLX); no se indican requisitos de VRAM.
+- Los pesos del repositorio son solo la cabeza interactiva (4,2 M de parámetros en float32, unos 17 MB teóricos); el consumo real depende del backbone de imagen, que se descarga desde mlx-community/sam3-image y cuyo tamaño no se detalla en la información disponible.
+- No se especifican GPU recomendadas ni si cabe en GPU consumer; el objetivo declarado es hardware de Apple con MLX.
+- Despliegue mediante la librería sam3-mlx (instalación con uv y Python 3.13), con descarga automática de esta cabeza en el primer uso.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (cabeza / base) | Contexto / tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MedMLX/sam3-interactive | 4,2 M (solo cabeza interactiva) | Segmentación interactiva con prompts | SAM License | Hugging Face (MLX) |
-| mlx-community/sam3-image | no disponible | Pesos de imagen SAM 3 para MLX, sin cabeza interactiva | SAM License | Hugging Face (MLX) |
-| facebook/sam3 | no disponible | Modelo original de Segment Anything 3 | SAM License | Hugging Face / GitHub |
-| SAM 1 (Facebook) | no disponible | Segmentación interactiva clásica punto/caja | Apache 2.0 (disponible en repositorios originales) | Múltiples repositorios |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MedMLX/sam3-interactive | Cabeza interactiva SAM 3 en MLX | 4,2 M (solo cabeza) | No disponible | sam-license | Hugging Face, librería mlx |
+| mlx-community/sam3-image | Pesos de imagen SAM 3 en MLX | No disponible | No disponible | No disponible | Hugging Face |
+| facebook/sam3 | SAM 3 original (PyTorch) | No disponible | No disponible | SAM License | Hugging Face y GitHub |
+
+Los tres comparten el mismo linaje (SAM 3 de Meta AI); la diferencia es el formato (MLX frente a PyTorch) y el componente empaquetado (cabeza interactiva frente a modelo de imagen completo). No se dispone de datos comparativos de rendimiento entre ellos.
 
 ## Limitaciones y advertencias
-- No es un modelo reentrenado: los resultados dependen enteramente de SAM 3.
-- La precisión en imágenes médicas no está establecida; uso solo para investigación y educación.
-- Las salidas exigen revisión humana antes de cualquier aplicación clínica.
-- La licencia SAM exige acreditar a SAM en publicaciones y puede restringir usos comerciales.
-- Sesgos: heredados del modelo base SAM 3; no se detallan en el repositorio.
-- No dispone de capacidades de texto ni multilingües; no aplica un contexto de longitud.
-- Repositorio con pocas descargas y sin validación clínica publicada; madurez limitada.
-- Requiere combinar con los pesos de imagen (mlx-community/sam3-image) para funcionar.
+
+- No es un modelo clínico validado: el autor indica que la precisión de SAM 3 en imagen médica no está establecida, que el uso es solo para investigación y educación y que las salidas requieren revisión humana.
+- La comprobación de equivalencia es una verificación de conversión, no un benchmark de calidad.
+- Los pesos son un derivado de SAM Materials bajo la SAM License: las publicaciones que los usen deben reconocer SAM y existen restricciones de uso comercial según esa licencia.
+- No está afiliado a Meta.
+- No incluye el backbone de imagen; sin mlx-community/sam3-image el repositorio no es funcional por sí solo.
+- No se dispone de datos sobre sesgos, idiomas, contexto ni comportamiento fuera de imagen médica o natural.
+- Metadatos incompletos: tamaño de repo indicado como 0.0 GB, sin datos de cuantización ni de latencia.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/MedMLX/sam3-interactive
-- Página del modelo MedMLX: https://medmlx.org/models/sam3-mlx/
-- Guía MedMLX: https://medmlx.org/get-started/
-- GitHub sam3-mlx: https://github.com/MedMLX/sam3-mlx
-- Pesos de imagen para MLX: https://huggingface.co/mlx-community/sam3-image
-- Modelo original facebook/sam3: https://huggingface.co/facebook/sam3
-- Repositorio original SAM 3: https://github.com/facebookresearch/sam3
-- Paper MedMLX: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- DOI: https://doi.org/10.64898/2026.10.28.26366762
+
+- Repositorio Hugging Face: https://huggingface.co/MedMLX/sam3-interactive
+- Archivos del repo: https://huggingface.co/MedMLX/sam3-interactive/tree/main
+- Modelo base: https://huggingface.co/facebook/sam3 (commit `3c879f39826c281e95690f02c7821c4de09afae7`: https://huggingface.co/facebook/sam3/tree/3c879f39826c281e95690f02c7821c4de09afae7)
+- Repositorio original de SAM 3: https://github.com/facebookresearch/sam3
+- Librería sam3-mlx: https://github.com/MedMLX/sam3-mlx
+- Pesos de imagen MLX: https://huggingface.co/mlx-community/sam3-image
+- Página del modelo en MedMLX: https://medmlx.org/models/sam3-mlx/
+- Guía de inicio: https://medmlx.org/get-started/
+- Paper MedMLX: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1 (DOI: https://doi.org/10.64898/2026.10.28.26366762)

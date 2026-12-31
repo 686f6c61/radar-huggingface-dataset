@@ -2,113 +2,107 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF es una cuantizacion GGUF de bajo bit del modelo MoE DeepSeek-V4.1-Flash-1214, publicada por el usuario Harsha001 y optimizada especificamente para ejecutarse en una unica maquina AMD Strix Halo con 128 GB de memoria unificada. El modelo base pertenece a la familia DeepSeek V4.1 Flash y cuenta con 646.558.342.704 parametros totales segun los metadatos del Hub, con arquitectura de mezcla de expertos (MoE) y capacidad de vision.
+DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF es una cuantización GGUF de bajo bit del modelo MoE deepseek-ai/DeepSeek-V4.1-Flash-1214, preparada por el usuario Harsha001 para ejecutarse en equipos AMD Strix Halo con 128 GB de memoria unificada. El trabajo combina poda de expertos (se conservan 312 de los 384 expertos por capa), cuantización de 1 a 2 bits con kernels ROCmFPX/ROCMIQ específicos para Strix Halo y una variante "uncensored" obtenida mediante abliteration. El resultado son dos builds: `ROCMIQ_STRIX_FAST` (Q4) y `IQ1_S_ROCMIQ-E312` (Q5), que ocupan unos 93,5 GiB y 94,9 GiB de memoria de GPU respectivamente, sin contar el contexto.
 
-La variante aplica poda de expertos (conserva los 312 expertos mas utiles de 384 por capa), cuantizacion agresiva de 1 a 2 bits en los expertos y una abliteracion que elimina la mayoria de los rechazos del modelo original ("uncensored"). El objetivo es doble: reducir el peso lo suficiente para caber en memoria unificada de un solo SoC Strix Halo y acelerar la inferencia hasta unos 28-30 tokens por segundo, frente a los 18,4 tok/s de la primera version publicada el 15 de diciembre de 2026.
+El interés actual radica en que permite ejecutar un modelo de 646.558.342.704 parámetros totales en una sola máquina de consumo con 128 GB de memoria unificada, a velocidades medidas de 28 a 30 tok/s en prosa y chat y hasta 45 tok/s en edición de ficheros con la opción de especulación por n-gramas. Es un caso claro de cuantización extrema orientada a hardware concreto, no un modelo nuevo entrenado desde cero.
 
-Es relevante ahora porque demuestra que un modelo de mas de 640.000 millones de parametros puede ejecutarse en hardware de consumo profesional (AMD Ryzen AI Max / Strix Halo, 128 GB) con kernels ROCmFPX personalizados, decodificacion especulativa basada en n-gramas sin modelo borrador y un presupuesto de razonamiento configurable. El repositorio incluye dos builds (Q4 "Strix Fast" de 211 GB y Q5 de 212,2 GB) y acumula 69.274 descargas.
+El repositorio acumula 84.778 descargas y 11 likes en el momento de la consulta, y su licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con capacidad de vision |
+| Arquitectura | MoE (mezcla de expertos), derivada de DeepSeek-V4.1-Flash-1214; 384 expertos por capa en el modelo base, 312 conservados tras poda |
 | Parametros totales | 646.558.342.704 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se mencionan conversaciones de 59.000 tokens en pruebas) |
-| Tipos de cuantizacion | GGUF: `ROCMIQ_STRIX_FAST` (Q4, 211 GB) e `IQ1_S_ROCMIQ-E312` (Q5, 212,2 GB); expertos a 1-2 bits, router F16, imatrix |
+| Longitud de contexto | no disponible (la model card menciona pruebas con ventanas de 40.000 y 59.000 tokens) |
+| Tipos de cuantizacion | GGUF de bajo bit: `ROCMIQ_STRIX_FAST` (Q4) e `IQ1_S_ROCMIQ-E312` (Q5, con expertos a 1-2 bits); uso de imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repo de 446,2 GB) |
+| Formato de pesos | GGUF (repositorio de 547,8 GB repartido en shards) |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura MoE derivada de DeepSeek-V4.1-Flash-1214. La modificacion principal es la poda de expertos: de los 384 expertos por capa se conservan los 312 mas utiles, y esos expertos se cuantizan a 1-2 bits mediante las herramientas `llama-quantize` con presets propios de ROCmFPX (`ROCMIQ_STRIX_FAST` y `ROCMIQ_STRIX`), usando imatrix para calibrar la cuantizacion. El router se mantiene en F16, una idea atribuida a blueandhack. El proceso de "abliteration" elimina la mayoria de los rechazos del modelo base. No se dispone de informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO) ni sobre los papers referenciados en los tags (`arxiv:2604.18556`, `arxiv:2605.00649`) en la informacion proporcionada.
+El modelo es una cuantización de un MoE preentrenado: DeepSeek-V4.1-Flash-1214. La model card indica que en el modelo base cada capa contiene 384 expertos y que esta cuantización elimina 72 por capa, conservando los 312 considerados más útiles, lo que hace viable el ajuste en 128 GB. Los expertos conservados se almacenan a 1-2 bits y el router (con parte en Q4_K y F16) se mantiene en mayor precisión. El proceso de cuantización utiliza imatrix y presets propios de `llama-quantize` definidos en el repositorio ROCmFPX (`ROCMIQ_STRIX_FAST` y `ROCMIQ_STRIX`).
 
-La aceleracion en inferencia se apoya en dos tecnicas: kernels de bajo bit especificos para Strix Halo integrados en ROCmFPX, y decodificacion especulativa `ngram-adapt` (patch de blueandhack, ya integrado en ROCmFPX `main`, commit `dc91524c2`), que predice los siguientes tokens a partir del texto ya presente en el chat sin necesidad de modelo borrador; el modelo verifica cada prediccion. Tambien se documenta un modo de razonamiento extenso con presupuesto configurable (`reasoning_budget_tokens`, `reasoning_effort`).
+No se publican en la información disponible detalles sobre el número de tokens de entrenamiento del modelo base, la composición del dataset, ni si hubo RLHF o DPO. La variante "uncensored" se obtiene por abliteration (eliminación de la dirección de rechazo en los pesos), según las etiquetas del repositorio. La build Q5 se reconstruyó el 31 de diciembre de 2026 seleccionando de nuevo los 312 expertos a partir de una evaluación del modelo completo sobre unos 620.000 ejemplos de texto (el detalle queda truncado en la model card). La decodificación especulativa se realiza mediante especulación por n-gramas (`--spec-type ngram-adapt`), sin drafter separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento extendido con etiquetas think y presupuesto de tokens configurable (se han observado pensamientos de hasta 189.000 tokens sin limite).
-- Generacion de codigo y edicion de ficheros (se reportan 58 de 60 tareas de HumanEval con el patch de velocidad).
-- Capacidad de vision incluida ("Vision included").
-- Generacion de paginas HTML y contenido animado.
-- Modo "uncensored": la mayoria de los rechazos del modelo base han sido eliminados mediante abliteration.
-- Soporte de `endpoints_compatible` y plantilla conversacional.
-- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional en modo multi-turno.
+- Generación y edición de código; se cita una evaluación de 60 tareas de HumanEval dentro de una misma conversación.
+- Razonamiento con modo de pensamiento extendido, truncado a 16.000 tokens en los ejemplos de la model card (etiquetas think).
+- Capacidades de visión, según la model card ("Vision included").
+- Edición de ficheros y tareas de agente en un único chat, con aceleración específica mediante especulación por n-gramas.
+- Adherencia a instrucciones mejorada para prompts que el modelo original rechazaría, al haber aplicado abliteration ("most refusals removed").
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y pipeline `text-generation`.
+- Soporte multilingüe: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo local sobre Strix Halo: con unos 28-30 tok/s y hasta 45,8 tok/s en edicion de ficheros con la decodificacion especulativa de n-gramas, es adecuado para editar y generar codigo en un portatil o mini-PC AMD con 128 GB de memoria unificada, sin GPU dedicada ni conexion a la nube.
-- Edicion de codebases en conversaciones largas: el modelo mantiene rendimiento de 34,8 tok/s en chats de 59.000 tokens con el patch activo, lo que permite sesiones de refactorizacion prolongadas.
-- Despliegue de un LLM grande en una sola maquina de escritorio: permite servir un modelo de 646.000 millones de parametros en un Mini-PC (por ejemplo, Minisforum MS-S1 MAX con 128 GB) usando ROCmFPX y Vulkan RADV.
-- Generacion de contenido sin restricciones de rechazo: su modo "uncensored" encaja en escenarios de escritura creativa o investigación donde los rechazos del modelo alineado resultan indeseables, asumiendo las advertencias legales y de calidad correspondientes.
-- Prototipado de paginas HTML y visualizaciones: la model card cita la generacion de una pagina HTML animada (pelicano en bicicleta) con un solo prompt, util para demos y pruebas de front-end.
-- Analisis de imagenes: la capacidad de vision permite tareas de descripcion o QA visual local, aunque la cuantizacion de bajo bit puede degradar la calidad.
-- Inferencia con presupuesto de razonamiento controlado: configurando `reasoning_budget_tokens` a 16.000 y `reasoning_effort` "low" se obtiene un modo equilibrado para tareas de codigo, evitando ejecuciones de dos horas.
+- Asistente de programación local sobre hardware AMD Strix Halo: con 93,5 GiB de memoria de GPU y 28-30 tok/s en código nuevo, permite autocompletar y revisar código sin depender de servicios en la nube.
+- Edición y refactorización de ficheros en repositorios pequeños y medianos: la especulación por n-gramas lleva la edición de ficheros a 45,8 tok/s en pruebas, lo que la hace adecuada para tareas de reescritura repetitiva dentro de un mismo chat.
+- Atención al cliente o chat multi-turno en entornos con requisitos de privacidad: el modelo se ejecuta íntegramente en una máquina local con 128 GB de memoria unificada, sin envío de datos a terceros.
+- Investigación en seguridad y alineamiento: la variante abliterated permite estudiar respuestas ante prompts que un modelo alineado rechazaría, aunque con cautela por la pérdida de seguridad asociada.
+- Generación de documentación y prosa técnica: el rendimiento medido en prosa (26-28 tok/s) es suficiente para redactar y resumir documentos largos en modalidad interactiva.
+- Procesamiento de conversaciones largas: se documentan pruebas con ventanas de 40.000 y 59.000 tokens, útiles para análisis de documentos extensos o revisión de logs, aunque a mayor longitud baja la velocidad (unos 25 tok/s de media sobre 40.000 tokens).
+- Prototipado de agentes locales con tool calling: la etiqueta `endpoints_compatible` y el uso con servidor de inferencia (llama.cpp/ROCmFPX) permiten montar un backend compatible con clientes de chat o agentes.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento (no son benchmarks de calidad) medidos por blueandhack en un Minisforum MS-S1 MAX de 128 GB (Linux, Vulkan RADV):
+No se han publicado resultados completos de benchmarks en la información disponible. Los únicos datos de calidad son los aportados por el colaborador blueandhack: 58 de 60 tareas de HumanEval resueltas con la opción de especulación por n-gramas frente a 57 sin ella, y perplejidad 3,056 frente a 3,055. La model card afirma que la build Q5 está "aproximadamente un 30 % más cerca del modelo completo" que la anterior, sin cifras absolutas.
 
-| Metrica | Valor |
-|---|---|
-| Primera release (15 dic 2026) | 18,4 tok/s |
-| Q5 (20 dic 2026) | 22,9 tok/s |
-| Strix Fast Q4 (22 dic 2026) | 28,1 tok/s (rango 28-30 tok/s) |
-| Codigo, Strix Fast con mejoras de shaders | 27,8-28,6 tok/s |
-| Edicion de fichero, sin patch | 27,1 tok/s |
-| Edicion de fichero, con patch ngram | 45,8 tok/s |
-| Edicion en chat de 59.000 tokens, con patch | 34,8 tok/s |
-| 60 tareas de codigo en un chat, con patch | 30,3 tok/s |
-| HumanEval (60 tareas), con patch | 58/60 |
-| HumanEval (60 tareas), sin patch | 57/60 |
-| Perplejidad, con patch / sin patch | 3,056 / 3,055 |
-| Respuestas de 40.000 tokens | ~25 tok/s de media |
-
-No se han publicado resultados de benchmarks de calidad del modelo base (MMLU, GSM8K, etc.) en la informacion disponible. Windows y ROCm no habian sido cronometrados con este fichero en el momento de la publicacion.
+| Metrica | Valor | Notas |
+|---|---|---|
+| HumanEval (60 tareas) | 58/60 | Con especulación por n-gramas |
+| HumanEval (60 tareas) | 57/60 | Sin especulación por n-gramas |
+| Perplejidad | 3,056 / 3,055 | Con y sin especulación |
+| Velocidad prosa | 28,1 tok/s | Strix Halo MS-S1 MAX, Linux, Vulkan RADV, sin drafter |
+| Velocidad código | 27,8 tok/s (28,6 tras optimizaciones de shaders) | Mismo equipo |
+| Edición de ficheros | 45,8 tok/s | Con parche de especulación por n-gramas |
+| Edición en chat de 59.000 tokens | 34,8 tok/s | Con parche |
+| 60 tareas de código en un chat | 30,3 tok/s | Con parche |
+| Prosa sobre 40.000 tokens | ~25 tok/s | Media declarada |
 
 ## Requisitos de hardware
 
-- Memoria GPU/VRAM: 93,5 GiB para `ROCMIQ_STRIX_FAST` (Q4) y 94,9 GiB para `IQ1_S_ROCMIQ-E312` (Q5), sin contar contexto.
-- Hardware objetivo: AMD Strix Halo con 128 GB de memoria unificada (Ryzen AI Max). Probado en Minisforum MS-S1 MAX y en un portatil Strix Halo del autor.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en A100/H100 de 80 GB con estos builds de 211-212 GB de descarga; requiere memoria unificada de 128 GB o multiples aceleradores.
-- Despliegue: ROCmFPX (fork de llama.cpp con kernels ROCmFPX y soporte `--spec-type ngram-adapt`), via Vulkan RADV o ROCm. Se requiere compilar ROCmFPX desde `main` (23 de diciembre de 2026 o posterior).
-- Latencia/throughput: 28-30 tok/s de generacion en prosa; 45,8 tok/s en edicion con patch; ~25 tok/s de media en respuestas de 40.000 tokens; el razonamiento sin limite puede tardar horas (1 h para ~80.000 tokens, 2 h 21 min para ~189.000).
-- Configuracion recomendada: `LLAMA_GRAPH_SLOTS=1`, `reasoning_budget_tokens: 16000`, `temperature: 1.0`, `top_p: 1.0`, `min_p: 0.05`, `max_tokens: 40000`.
+- Memoria: unos 93,5 GiB de GPU para `ROCMIQ_STRIX_FAST` y 94,9 GiB para `IQ1_S_ROCMIQ-E312`, sin contar el contexto. Encaja en máquinas con 128 GB de memoria unificada como el Minisforum MS-S1 MAX o portátiles Strix Halo.
+- GPU: orientado exclusivamente a APUs AMD Strix Halo (128 GB); no está pensado para tarjetas NVIDIA ni para GPUs de consumo de menor memoria.
+- Cabe en GPU de consumo: sí, en el sentido de APU de consumo Strix Halo de 128 GB; no cabe en RTX 4090 (24 GB) ni en GPUs similares.
+- Despliegue: requiere el fork ROCmFPX (https://github.com/HV3002/ROCmFPX) en su rama `main` posterior al 23 de diciembre de 2026, compilado con CMake. El servidor se arranca con `LLAMA_GRAPH_SLOTS=1` y `--spec-type ngram-adapt` para la especulación por n-gramas.
+- Latencia y throughput: 28-30 tok/s en conversación y código nuevo, hasta 45,8 tok/s en edición de ficheros, unos 25 tok/s de media en respuestas de 40.000 tokens. No se han medido los tiempos en Windows ni en ROCm con las builds actuales.
+- Descarga: 211 GB para la build Q4 y 212,2 GB para la Q5, repartidas en shards de un repositorio de 547,8 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Strix Fast Q4) | 646.558 M totales | no disponible | 28-30 tok/s en Strix Halo 128 GB | MIT | GGUF para Strix Halo |
-| DeepSeek-V4.1-Flash-1214 (base) | 646.558 M totales | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
-| Version anterior de este repo (Q5, 20 dic) | 646.558 M totales | no disponible | 22,9 tok/s | MIT | GGUF para Strix Halo |
-| NemoChonk Nano (mencionado en la card) | no disponible | no disponible | 45-59 tok/s (edicion) en portatil Strix Halo | no disponible | no disponible |
-
-No hay datos de modelos comparables de otros fabricantes en la informacion disponible.
+| Modelo | Parametros totales | Contexto | Cuantizacion / formato | Rendimiento medido | Licencia | Plataforma objetivo |
+|---|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo (`ROCMIQ_STRIX_FAST`) | 646.558.342.704 | no disponible | GGUF 1-2 bits + poda de expertos (312/384) | 28-30 tok/s chat, hasta 45,8 tok/s edición | MIT | AMD Strix Halo 128 GB |
+| DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo (`IQ1_S_ROCMIQ-E312`) | 646.558.342.704 | no disponible | GGUF, expertos 1-2 bits, 312/384 expertos | 22,9 tok/s (build anterior; Q5 nueva sin medir) | MIT | AMD Strix Halo 128 GB |
+| DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | safetensors originales | no disponible | no disponible | Servidor/nube |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214-Uncensored-ROCmFPX-StrixHalo-GGUF (release anterior del mismo autor) | 646.558.342.704 | no disponible | GGUF con kernels ROCmFPX anteriores | 18,4-22,9 tok/s | no disponible | AMD Strix Halo 128 GB |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 1-2 bits en los expertos y la poda de 72 de 384 expertos por capa degradan la calidad respecto al modelo base; la perplejidad reportada (3,055-3,056) corresponde al modo de codigo y no garantiza calidad equivalente en tareas generales.
-- Es un modelo "uncensored" con abliteration: los comportamientos de rechazo se han eliminado en su mayoria, por lo que puede generar contenido sensible; la responsabilidad de uso recae en el operador.
-- El razonamiento sin limite de tokens puede extenderse horas (hasta ~189.000 tokens observados); es imprescindible configurar `reasoning_budget_tokens`.
-- Los datos de rendimiento se limitan a Linux con Vulkan RADV; Windows y ROCm no estaban cronometrados.
-- Los parametros activos, contexto maximo, idiomas y resultados de benchmarks no estan disponibles.
-- La build publicada antes del 22 de diciembre de 2026 debe actualizarse (pesos y kernels nuevos); se requiere recompilar ROCmFPX.
-- El autor menciona que "Windows y ROCm no han sido cronometrados con este fichero"; no hay garantia de soporte en otras plataformas.
-- El tamaño del repositorio (446,2 GB) exige una descarga grande y suficiente espacio en disco.
-- Licencia MIT en el repo del cuantizador; la licencia del modelo base no se documenta en la informacion proporcionada.
+- La poda de 72 de los 384 expertos por capa reduce la calidad respecto al modelo completo; la propia model card reconoce que hay que "acercarse" al modelo original y que la Q5 está "un 30 % más cerca" tras el recuento del 31 de diciembre.
+- El estado "uncensored" por abliteration elimina buena parte de los rechazos: aumenta el riesgo de generar contenido dañino, sesgado o inapropiado en producción y debilita las salvaguardas de alineamiento del modelo base.
+- La cuantización a 1-2 bits en expertos es agresiva: los estudios citados (perplejidad 3,056 frente a 3,055 y 58/60 frente a 57/60 en HumanEval) son comparaciones internas y no certifican fidelidad frente al modelo original.
+- Riesgo de alucinación: no se dispone de evaluaciones de veracidad o coherencia en la información disponible.
+- Rendimiento dependiente de plataforma: los datos medidos son en Linux con Vulkan RADV sobre un MS-S1 MAX; Windows y ROCm no están medidos, y las velocidades dependen del driver, la versión de kernels, el modo de consumo y la longitud del prompt.
+- La instalación exige compilar el fork ROCmFPX y estar en una versión concreta de `main` posterior al 23 de diciembre de 2026; no es un despliegue estándar de llama.cpp.
+- Requisitos de memoria de 93,5-94,9 GiB sin contexto: añadir un contexto largo puede exceder los 128 GB de un equipo Strix Halo.
+- Licencia MIT sobre la cuantización, pero la model card no detalla la licencia del modelo base ni restricciones adicionales de DeepSeek; conviene verificarlas antes de un uso comercial.
+- Idiomas soportados no disponibles: no hay confirmación oficial del conjunto de idiomas cubiertos.
+- El tamaño del repositorio (547,8 GB) y de las descargas (211-212 GB) implican costes de almacenamiento y tiempo de descarga considerables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Hugging Face: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
 - Repositorio ROCmFPX: https://github.com/HV3002/ROCmFPX
-- Commit del patch de velocidad: https://github.com/HV3002/ROCmFPX/commit/dc91524c2
-- Recetas de cuantizacion (RECIPES.md): https://github.com/HV3002/ROCmFPX/blob/main/tools/strix-bed/RECIPES.md
-- Pagina de pruebas de blueandhack: https://huggingface.co/datasets/blueandhack/strix-fast-pelican-runs/tree/main/speed-patch
-- Discusion de la release ROCmFPX: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-ROCmFPX-StrixHalo-GGUF/discussions/2
-- Community tab: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-ROCmFPX-StrixHalo-GGUF/discussions
-- Papers referenciados en los tags: arXiv 2604.18556 y arXiv 2605.00649
+- Commit de la mejora de especulación por n-gramas: https://github.com/HV3002/ROCmFPX/commit/dc91524c2
+- Recetas de cuantización: https://github.com/HV3002/ROCmFPX/blob/main/tools/strix-bed/RECIPES.md
+- Página de blueandhack con datos de velocidad: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-ROCmFPX-StrixHalo-GGUF/discussions/2
+- Datos del parche de velocidad: https://huggingface.co/datasets/blueandhack/strix-fast-pelican-runs/tree/main/speed-patch
+- Release anterior del mismo autor: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-ROCmFPX-StrixHalo-GGUF
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Papers citados en las etiquetas: https://arxiv.org/abs/2604.18556 y https://arxiv.org/abs/2605.00649

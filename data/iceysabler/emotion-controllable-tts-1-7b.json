@@ -24,7 +24,7 @@
     "base_model:finetune:Qwen/Qwen3-TTS-12Hz-1.7B-Base",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 1928677440,

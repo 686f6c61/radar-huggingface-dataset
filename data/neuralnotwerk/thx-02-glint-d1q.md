@@ -2,102 +2,96 @@
 
 ## Resumen
 
-THX-02-Glint-d1q es una conversión cuantizada a 8 bits del modelo de decisión HAL-X-AI/THX-02, publicada por NeuralNotwerk. No es un modelo de generación de texto al uso: es un "decision model" que responde preguntas tipadas (`noul`, `choice` y `score`) sobre un estado, es decir, devuelve códigos de respuesta en lugar de texto libre. La build está pensada para ejecutarse exclusivamente en el Glint Decision Server (`gds`), un servidor escrito en Rust con backends de kernels para CPU, Intel (SYCL), AMD (HIP) y NVIDIA (CUDA), además de Vulkan.
+THX-02-Glint-d1q es una conversion cuantizada del modelo HAL-X-AI/THX-02 realizada por NeuralNotwerk para su uso exclusivo en Glint Decision Server (`gds`), un servidor especializado en responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. El repositorio no contiene un modelo generativo al uso, sino un conjunto de builds calibrados en formatos `d1q` (enteros y float de baja precision) sobre 200 matrices del modelo base (almacenadas como 208 lineares enteros), mas una torre de vision sin cuantizar.
 
-La pieza clave es que 200 matrices del modelo de lenguaje (208 linears) se re-codifican como enteros de 8 bits mediante GPTQ, calibrado con estadísticas de activación de 245 peticiones reales (705 preguntas, 321.170 tokens). El resultado pesa 6,1 GB en un único fichero `d1q.safetensors`, frente a los 6,8 GB totales del repositorio, que incluye además la torre de visión en punto flotante sin cuantizar. La relevancia práctica está en el despliegue: permite ejecutar un modelo multimodal de decisiones sobre hardware de matriz entera de consumo y profesional, con desviaciones medidas frente al modelo original en float32 de en torno a 0,007 puntos de media.
+La relevancia de esta publicacion radica en su enfoque de despliegue: en lugar de ofrecer un checkpoint unico, el autor publica seis variantes de cuantizacion (w8a8, w4a8, int4 mixto, int4 completo, FP8 y MXFP8) con informes de desviacion frente al modelo en float32 y velocidades medidas por backend (CPU, SYCL, HIP, CUDA, Vulkan, Metal y NPU Rockchip RK3588). El modelo se entrega con licencia Apache 2.0, aunque su uso queda restringido de facto al runtime Glint Decision Server, ya que los pesos no son compatibles con los formatos habituales de inferencia generica. No se dispone de datos sobre parametros totales, longitud de contexto ni idiomas soportados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base THX-02 con proyecciones de atención, gated-delta-net y feed-forward; incluye torre de visión con proyector. Arquitectura exacta del original no disponible |
-| Parametros totales | No disponible (la build cuantiza 200 matrices del LM, equivalentes a 208 linears) |
+| Arquitectura | No disponible (modelo base HAL-X-AI/THX-02; inferido transformer con torre de vision y capas gdn y de attention por la nomenclatura de las matrices) |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W8A8 en formato propietario `d1q` (pesos y activaciones int8), calibrado con GPTQ; la torre de visión queda en punto flotante sin cuantizar |
+| Tipos de cuantizacion | int8 x int8 (w8a8), int4 x int8 (w4a8), int4 mixto con secciones criticas int8, int4 x int4 completo, FP8 E4M3, MXFP8 E4M3 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (`thx-02-w8a8.d1q.safetensors`, 6,1 GB) y `thx-02.vision.safetensors`; carga solo mediante Glint Decision Server |
+| Formato de pesos | `.d1q.safetensors` (formato propietario de Glint Decision Server); la torre de vision en safetensors sin cuantizar |
+| Tamano del repositorio | 55.2 GB |
+| Tamano de los checkpoints | 4.35 GB (w4a8 e int4-all), 5.80 GB (int4 mixto), 6.13 GB (w8a8 y FP8), 6.24 GB (MXFP8) |
+| Modelo base | HAL-X-AI/THX-02 |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo base THX-02 emplea bloques de atención combinados con redes de delta gated, un mecanismo de estado recurrente, más proyecciones feed-forward. En esta build se mantienen en entero de 8 bits las proyecciones de atención, de gated-delta-net y de feed-forward de todas las capas; quedan en coma flotante los embeddings, la matriz de códigos de respuesta, las normas, la convolución, la decaimiento y las compuertas de escritura de las gated delta nets, los productos de atención y toda la parte de visión. La conversión se hizo sobre la revisión `HAL-X-AI/THX-02@9d140f41f7c847ce7b43c3b61cd4de6a03988f68`, ejecutando el original bajo transformers 5.17.0 y torch 2.11.0.
+El repositorio no documenta la arquitectura del modelo base, pero la tabla de matrices publicada por el autor indica que THX-02 cuenta con al menos 32 capas (L0-L31) y distingue entre bloques `feed-forward input`, `feed-forward output`, `gdn_in`, `gdn_out`, `attention input` y `attention output`, lo que sugiere un transformer hibrido con capas de mecanismo recurrente o linear attention (gdn) intercaladas con atencion clasica. Ademas, incluye una torre de vision y un proyector (`thx-02.vision.safetensors`) para procesamiento de imagenes.
 
-Ningún peso se redondeó: cada código entero se resolvió con GPTQ usando estadísticas de activación extraídas de 245 peticiones reales de decisión (705 preguntas, 321.170 tokens). La precisión se valida por fidelidad frente al original en float32, no por calidad absoluta de las respuestas. Los autores indican explícitamente que no midieron lo buenas que son las respuestas del original, solo cuánto se aleja esta build de ellas. El conjunto de validación son 79 peticiones reales retenidas (236 respuestas: 183 `noul`, 53 `choice`; 219.863 tokens) más peticiones sintéticas para cubrir tipos de tráfico ausentes.
+El proceso de cuantizacion descrito no recurre a un redondeo simple: segun la model card, los codigos de peso se resolvieron con GPTQ contra estadisticas de activacion de peticiones reales, y las escalas de peso se obtuvieron mediante una busqueda sobre esas mismas estadisticas. Los ficheros enteros usan un factor de paso calibrado por matriz, mientras que los de float toman el paso de cada fila en tiempo de ejecucion a partir de su valor maximo, con el ruido generado contabilizado en la resolucion de los pesos. El autor informa de la desviacion frente al modelo en float32 en 236 respuestas de evaluacion, permitiendo comparar directamente la fidelidad de cada variante.
 
 ## Capacidades
 
-- Respuesta a preguntas tipadas de decisión: `noul` (booleano sobre un umbral), `choice` (hasta 255 opciones) y `score` (puntuación numérica).
-- Entrada de texto y de imagen: la torre de visión permitía procesar peticiones con fotografías, aunque el calibrado se hizo solo con texto y la validación con imágenes fue limitada a 23 peticiones sintéticas y una fotografía.
-- Ejecución sobre hardware de matriz entera en GPU Intel (SYCL), AMD (HIP), NVIDIA (CUDA) y Vulkan, además de CPU.
-- No realiza generación de texto libre: el autor indica que la función `locate` del original (devolución de fragmentos literales) no está cubierta por la información disponible.
-- No se documenta soporte de tool calling, agentes ni razonamiento multipaso; el modelo está diseñado para una única consulta de decisión por petición.
-- Multilingüismo: no disponible; la model card no declara idiomas.
+- Respuesta a preguntas tipadas sobre un estado: el modelo esta ajustado al formato `noul`, `choice` y `score` del Glint Decision Server.
+- Clasificacion de texto: el pipeline declarado en Hugging Face es text-classification.
+- Procesamiento de imagenes: disponible solo si se carga ademas `thx-02.vision.safetensors` (torre de vision y proyector sin cuantizar).
+- Ejecucion en GPU de Intel, AMD y NVIDIA, CPU, Metal (Apple), Vulkan y NPU Rockchip RK3588, segun los backends documentados.
+- Multiples formatos numericos optimizados para hardware distinto: int8 nativo, FP8 nativo en NVIDIA Blackwell (no probado por el autor), MXFP8, int4 nativo en complementos que lo soportan.
+- No se documentan capacidades de generacion libre de texto, tool calling, agentes ni razonamiento multi-paso; estas deberian considerarse fuera del alcance del runtime Glint.
 
 ## Casos de uso
 
-- Enrutado de peticiones en un backend de servicio: el modelo puede resolver preguntas `choice` con hasta 255 opciones sobre el contexto de una petición para elegir la ruta, el modelo o el worker adecuado, siempre que la latencia de una consulta por petición encaje en el pipeline.
-- Moderación y filtrado por umbral: los tipos `noul` y `score` permiten implementar clasificadores binarios con umbral (0,5 para `noul`) calibrados frente al modelo original; el autor documenta que el 0 % de las decisiones cambiaron en las corridas de CUDA sobre RTX 4090.
-- Sistemas de recomendación con vision: al soportar peticiones con imagen, puede puntuar estados que incluyen una fotografía, por ejemplo relevancia de contenido visual en una cola, aunque la fiabilidad en imágenes está menos validada que en texto.
-- Control de calidad en pipelines automatizados: con `score` se puede asignar una puntuación a un estado y disparar acciones cuando cruza un umbral, aprovechando el formato int8 para ejecutarse en el mismo servidor que el resto del servicio.
-- Despliegue en hardware heterogéneo: los backends SYCL, HIP, CUDA, Vulkan y CPU permiten correr la misma build en tarjetas Intel Arc, AMD Radeon, NVIDIA RTX o en CPU de servidor, lo que facilita homogeneizar un microservicio de decisión entre proveedores.
-- Evaluación de cadenas de decisión: al tener una fidelidad medida frente al original en float32 (diferencia media en torno a 0,007), puede emplearse como sustituto de bajo presupuesto del modelo original en entornos de investigación cuando se acepta el riesgo de cambio de decisión documentado.
+- Sistemas de decision en tiempo real: el modelo responde preguntas tipadas sobre un estado, lo que permite integrarlo como motor de puntuacion o seleccion en pipelines de recomendacion o enrutado con latencias de milisegundos en GPU.
+- Despliegue en portatiles con CPU: la build w8a8 intr8 produce 58 tokens/s en CPU, suficiente para clasificacion interactiva o puntuacion de contenidos sin acelerador.
+- Inferencia de alto rendimiento en GPU NVIDIA hasta Ada: la build w8a8 reporta 8.173 tokens/s en CUDA con 0 de 236 respuestas modificadas, lo que la hace apta para procesar lotes grandes de consultas en entornos de datos.
+- Ejecucion en GPUs AMD HIP: la build w8a8 nativa rinde 6.563 tokens/s con 1 de 236 respuestas modificadas, adecuada para infraestructuras con MI200/MI300 o Radeon.
+- Inferencia en equipos Apple Silicon: la build w8a8 nativa via Metal a 2.794 tokens/s (4 cambios de 236) permite desplegar localmente en Mac.
+- Integracion en sistemas embebidos: la build w8a8 esta preparada para la NPU del Rockchip RK3588 (no probada por el autor), lo que habilita clasificacion local en hardware de bajo consumo.
+- Control de fidelidad en produccion: la build int4 mixto mantiene secciones criticas (attention y gdn) en int8 mientras comprime las feed-forward a int4, con solo 2 de 236 respuestas modificadas y 5.80 GB, equilibrando tamano y precision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor publica, en su lugar, métricas de fidelidad frente al original en float32 sobre peticiones de decisión:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Corrida | Respuestas | Diferencia media | Percentil 99 | Máxima | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint, CPU, muestra de peticiones retenidas | 60 | 0,0087 | 0,049 | 0,049 | 0 (0,0 %) |
-| Arc Pro B70, SYCL, todas las retenidas | 236 | 0,0072 | 0,048 | 0,066 | 1 (0,4 %) |
-| Arc Pro B70, Vulkan, todas las retenidas | 236 | 0,0075 | 0,050 | 0,071 | 1 (0,4 %) |
-| Radeon R9700, HIP, todas las retenidas | 236 | 0,0067 | 0,045 | 0,061 | 1 (0,4 %) |
-| Radeon R9700, Vulkan, todas las retenidas | 236 | 0,0073 | 0,057 | 0,066 | 3 (1,3 %) |
-| RTX 4090, CUDA, todas las retenidas | 236 | 0,0077 | 0,052 | 0,075 | 0 (0,0 %) |
-| RTX 4090, Vulkan, todas las retenidas | 236 | 0,0084 | 0,093 | 0,116 | 4 (1,7 %) |
-| Simulación entera exacta, misma muestra que CPU | 60 | 0,0061 | 0,038 | 0,038 | 0 (0,0 %) |
-| Tarjetas (6 corridas), `score`, 40 peticiones inventadas | 120 | 0,0081 a 0,0096 | 0,030 a 0,036 | 0,035 a 0,045 | 1 a 4 |
-| Tarjetas (6 corridas), `choice` de 11 a 23 opciones, 30 inventadas | 60 | 0,0118 a 0,0160 | 0,058 a 0,106 | 0,058 a 0,106 | 0 a 2 |
-| Tarjetas (6 corridas), 23 peticiones con imágenes | 117 | 0,0044 a 0,0053 | 0,023 a 0,031 | 0,025 a 0,045 | 0 a 0 |
+El autor si publica metricas de fidelidad y velocidad de sus builds internas, que se reproducen como referencia:
 
-Rendimiento en tokens por segundo, una petición a la vez en tarjetas: Arc Pro B70 con SYCL 3.804 y con Vulkan 2.516; Radeon R9700 con HIP 6.563 y con Vulkan 2.633; RTX 4090 con CUDA 8.173 y con Vulkan 2.794. En CPU, con 12 hilos de un EPYC 7532 bajo carga, 58 tokens por segundo.
+| Build | Tamano | Respuestas modificadas (peor pasada) | Desviacion media / p99 / max | Velocidad destacada |
+|---|---|---|---|---|
+| w8a8 | 6.13 GB | 4 de 236 (1,7%) | 0,0087 / 0,093 / 0,116 | 8.173 t/s CUDA; 6.563 t/s HIP; 3.804 t/s SYCL; 2.794 t/s Metal |
+| w4a8 | 4.35 GB | 6 de 236 (2,5%) | 0,0210 / 0,125 / 0,174 | no disponible en GPU |
+| int4 (mixto) | 5.80 GB | 2 de 236 (0,8%) | 0,0103 / 0,049 / 0,075 | 2 de 236 en SYCL |
+| int4-all | 4.35 GB | 28 de 236 (11,9%) | 0,1044 / 0,490 / 0,542 | no recomendado por el autor |
+| FP8 | 6.13 GB | 2 de 236 (0,8%) | 0,0102 / 0,048 / 0,070 | no disponibles |
+| MXFP8 | 6.24 GB | 3 de 236 (1,3%) | 0,0104 / 0,061 / 0,093 | no disponibles |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el fichero de pesos pesa 6,1 GB en int8 y hay que sumar el fichero de visión sin cuantizar más las activaciones en flotante de la torre de visión.
-- GPU validadas por el autor: Intel Arc Pro B70 (SYCL, Vulkan), AMD Radeon R9700 (HIP, Vulkan) y NVIDIA RTX 4090 (CUDA, Vulkan).
-- Cabe en GPU de consumo: sí, en RTX 4090 según la validación del autor; no hay datos publicados para tarjetas de menos memoria.
-- Despliegue: exclusivamente mediante Glint Decision Server (`gds`), con backends `sycl`, `hip`, `cuda`, `vulkan` y CPU compilados desde `kernels/<nombre>/`. No hay soporte publicado de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: entre 2.516 y 8.173 tokens por segundo en tarjetas y 58 en CPU (12 hilos de EPYC 7532), medidos con una petición a la vez; la latencia por petición no se publica.
+- Memoria: la build mas ligera ocupa aproximadamente 4.35 GB en disco y en memoria; la familia FP8/w8a8 ocupa 6.13-6.24 GB. La torre de vision se carga aparte solo si se procesan imagenes.
+- GPU NVIDIA: backends CUDA documentados hasta Ada (w8a8 probado a 8.173 t/s); Blackwell es nativo para FP8 pero el autor no lo ha probado.
+- GPU AMD: backends HIP documentados, con w8a8 nativo a 6.563 t/s.
+- GPU Intel: backend SYCL con w8a8 nativo a 3.804 t/s.
+- Apple Silicon: backend Metal, w8a8 nativo a 2.794 t/s.
+- CPU: la build w8a8 corre a 58 t/s, ademas de los backends Vulkan para Intel, AMD y NVIDIA (w8a8 nativo entre 2.516 y 2.794 t/s).
+- Hardware embebido: NPU Rockchip RK3588 contemplada, sin pruebas reportadas por el autor.
+- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`); no se ha documentado soporte para vLLM, llama.cpp, TGI ni Ollama dado el formato propietario `d1q`.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada: la build depende del formato propietario `d1q` y del servidor `gds`, y no se ofrecen alternativas de la misma categoría en la model card.
-
-| Modelo | Relación | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HAL-X-AI/THX-02 (original) | Modelo base en float32 | Safetensors para transformers | No disponible | Hugging Face |
-| NeuralNotwerk/THX-02-Glint-d1q | Build cuantizada objeto de esta ficha | `d1q` int8 W8A8 | Apache 2.0 | Hugging Face + Glint Decision Server |
-| Alternativas de "decision models" de terceros | No disponible | No disponible | No disponible | No disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables en la misma categoria de clasificacion calibrada para hardware especifico. Como referencia interna, las propias builds del repositorio se comparan entre si en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Glint Decision Server. El autor lo indica de forma explícita: no se carga con transformers ni con herramientas estándar de inferencia.
-- La cuantización cambia decisiones reales: en la peor corrida documentada se alteraron 4 de 120 respuestas (3,3 %, `score` con HIP en Radeon R9700), por encima del límite de 2 % que se marcan los propios autores.
-- Dos corridas clasificadas como dentro de límites quedan fuera en los conjuntos sintéticos: Vulkan en RTX 4090 supera el percentil 99 en peticiones retenidas (0,093 frente a 0,07) y Harley, es decir, HIP y Vulkan en R9700, superan el 2 % de decisiones cambiadas en `score`.
-- El calibrado se hizo solo con texto y las peticiones con imágenes se validaron con 23 casos sintéticos y una fotografía; el comportamiento con imágenes reales diversas no está medido.
-- La simulación entera exacta difiere de laCPU en una media de 0,0067 (máxima 0,057, 60 respuestas): pequeñas diferencias en el último bit de los flotantes cambian los códigos de activación y dispersan las respuestas.
-- No se ha medido la calidad absoluta de las respuestas del modelo original, solo la distancia de esta build respecto a él; un error del original se hereda intacto.
-- No se documenta la ventana de contexto. Si las peticiones reales de calibración ya iban con 219.863 tokens para 236 respuestas, no se informa de la longitud máxima soportada.
-- Riesgo de sesgo y de alucinación: no evaluado en la información disponible. Al tratarse de un modelo de decisión con preguntas tipadas, una respuesta fuera de umbral no produce texto, pero sí una decisión incorrecta.
-- Licencia Apache 2.0: permite uso comercial, pero el software de ejecución (Glint Decision Server) tiene su propia licencia que habría que revisar en el repositorio.
-- El repositorio no tiene descargas ni likes y fue publicado el 2026-12-28; no hay comunidad ni pruebas independientes.
+- Compatibilidad restringida: la model card incide en que los archivos "solo se ejecutan en Glint"; no son cargables en runtimes habituales. Hay que disponer de Glint Decision Server para su uso.
+- Fidelidad insuficiente en algunas builds: las builds w8a8, w4a8 e int4-all estan marcadas por el autor como "fuera de nuestros limites", con 1,7%, 2,5% y 11,9% de respuestas modificadas respectivamente. La int4-all esta explicitamente no recomendada.
+- Hardware no probado: FP8 nativo en Blackwell, NPU RK3588 y varios backends Vulkan/HIP quedan sin verificar por el autor, por lo que el rendimiento y la exactitud en ese hardware son desconocidos.
+- Idiomas no documentados: la model card no especifica el soporte de idiomas; el modelo base HAL-X-AI/THX-02 tampoco los detalla en la ficha.
+- Sesgos y alucinaciones: no hay informacion publicada sobre sesgos, tasas de error fuera del conjunto de 236 respuestas evaluadas o riesgos de alucinacion. El dominio de respuesta es cerrado (`noul`, `choice`, `score`), lo que limita pero no elimina esos riesgos.
+- Licencia: Apache 2.0 permite uso comercial, pero la dependencia del runtime Glint puede condicionar el despliegue segun las condiciones del proyecto.
+- Contexto y parametros desconocidos: no se publican tamanos de ventana ni numero de parametros, lo que impide dimensionar despliegues por encima de las cifras de memoria y throughput documentadas.
+- Torree de vision no cuantizada: `thx-02.vision.safetensors` conserva los bytes originales, con lo que su peso puede dominar el consumo si solo se necesita texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NeuralNotwerk/THX-02-Glint-d1q
 - Modelo base: https://huggingface.co/HAL-X-AI/THX-02
-- Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
-- Receta de conversión: `RECIPE.md` en el repositorio de Hugging Face
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Repositorio del runtime: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- No se han encontrado otros enlaces (papers, blogs o demos) en la informacion proporcionada.

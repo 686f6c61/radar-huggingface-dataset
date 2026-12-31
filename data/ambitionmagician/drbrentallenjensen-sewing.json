@@ -5,7 +5,7 @@
   "author": "ambitionmagician",
   "url": "https://huggingface.co/ambitionmagician/drbrentallenjensen-sewing",
   "created_at": "2026-12-02T07:24:41.000Z",
-  "updated_at": "2026-12-30T04:35:55.000Z",
+  "updated_at": "2026-12-30T16:49:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 482,
+  "downloads_30d": 487,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

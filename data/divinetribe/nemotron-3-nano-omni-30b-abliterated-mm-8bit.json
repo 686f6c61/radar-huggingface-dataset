@@ -5,7 +5,7 @@
   "author": "divinetribe",
   "url": "https://huggingface.co/divinetribe/Nemotron-3-Nano-Omni-30B-Abliterated-MM-8bit",
   "created_at": "2026-08-13T20:44:30.000Z",
-  "updated_at": "2026-12-29T16:07:14.000Z",
+  "updated_at": "2026-12-30T19:31:45.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

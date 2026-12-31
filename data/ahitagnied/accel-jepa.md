@@ -2,56 +2,56 @@
 
 ## Resumen
 
-`accel-jepa` es un repositorio de checkpoints experimentales de investigación publicado por el usuario `ahitagnied` en Hugging Face, orientado a modelos de world models jerárquicos basados en JEPA (Joint Embedding Predictive Architecture). El repositorio agrupa entrenamientos de dos familias: una línea base denominada LeWM y variantes de H-JEPA (Hierarchical JEPA) de dos y tres niveles, entrenadas sobre dos tareas sintéticas de control ("square" y "approach_ball") durante 20 épocas con semilla fija 42.
+`accel-jepa` es un repositorio de puntos de control (checkpoints) de modelos de aprendizaje auto-supervisado del mundo (world models) basados en representaciones latentes, desarrollado por el usuario `ahitagnied`. Reúne experimentos sobre dos familias: LeWM, como línea base, y H-JEPA (Hierarchical Joint Embedding Predictive Architecture), con variantes que cambian el codificador temporal (ventanas de 1 o 3 fotogramas), el número de niveles jerárquicos (1, 2 o 3) y la función de pérdida (rollout de 5 pasos sin teacher forcing y pérdida de diferencias al estilo de MotionJEPA).
 
-El interés del release no reside en un modelo generativo listo para producción, sino en la comparación sistemática de variantes arquitectónicas: codificadores de un solo fotograma (MLP con stride 2), ventanas de 3 fotogramas con stride 3, entrenamiento con pérdida de rollout de 5 pasos sin teacher forcing, y configuración de tres niveles donde un paso de nivel 3 abarca 9 fotogramas. El objetivo experimental es medir hasta qué punto la jerarquía temporal y las ventanas multisemilla permiten predecir magnitudes de aceleración y velocidad (vx, vy, vz, ω) que las variantes con MLP de un solo fotograma no capturan.
+El problema que aborda es la predicción de estado y velocidad a partir de observaciones visuales en tareas de control simple: un entorno de "square" (variables x, z, sin4θ, vx, vz, ω) y otro de "approach ball" (x, y, z, vx, vy, vz). Todos los entrenamientos se realizaron durante 20 épocas con semilla 42. La relevancia del repositorio es metodológica: compara de forma sistemática cómo el diseño del tokenizador temporal y la jerarquía afectan a la capacidad de "probar" variables dinámicas (velocidades y velocidad angular) en las representaciones latentes mediante sondas MLP sobre un único token.
 
-El repositorio ocupa 1,6 GB y contiene pesos en formato PyTorch (`.pt` y `.ckpt` serializados con pickle), configuraciones YAML/JSON y normalizadores. No se ha publicado información sobre arquitectura de red concreta, número de parámetros, licencia ni idiomas; la model card se limita a la descripción de variantes y a resultados de sondas lineales.
+El repositorio ocupa 2,0 GB y contiene pesos en formato `.pt` (LeWM) y `.ckpt` serializados con pickle (H-JEPA), acompañados de `config.json`, `config.yaml` y `normalizer.pt`. No hay información sobre licencia, idiomas ni parámetros totales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA jerárquico (H-JEPA) y línea base LeWM; codificadores de ventana temporal (MLP de 1 token o encoder de secuencia de 3 tokens) |
+| Arquitectura | No disponible en detalle; modelos de world model con representaciones latentes. En las variantes H-JEPA con ventana de 3 fotogramas se indica un codificador de secuencia; en `hjepa_l3_diff` se añade un segundo ViT para diferencias de píxel. Los nombres sugieren componentes tipo ViT/MLP |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (las ventanas de nivel 2 y nivel 3 abarcan 3 y 9 fotogramas respectivamente) |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible en tokens; ventanas temporales efectivas de 1, 3 o 9 fotogramas según la variante (por ejemplo, nivel 3 con ventana = stride = 3 implica pasos de 9 fotogramas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de control continuo, no de lenguaje) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (LeWM) y `.ckpt` serializado con pickle (H-JEPA), más `config.yaml`/`config.json` y `normalizer.pt` |
+| Formato de pesos | `.pt` (LeWM, con `config.json`) y `.ckpt` serializado con pickle (H-JEPA, con `config.yaml` y `normalizer.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene cambios de checkpoints por tarea y variante. Las variantes H-JEPA se describen explícitamente en la model card: `hjepa_l2_stock` usa un MLP de un fotograma con stride 2 en el nivel 2; `hjepa_l2` sustituye ese MLP por un encoder de secuencia de ventana 3 con stride 3; `hjepa_l2_rollout5` entrena esa misma ventana 3 añadiendo una pérdida de rollout de 5 pasos en ambos niveles y sin teacher forcing (batch 96 en square, 64 en approach_ball); `hjepa_l3` añade un tercer nivel con encoder de secuencia de 3 tokens (ventana = stride = 3), de modo que un paso de nivel 3 cubre 9 fotogramas; y `hjepa_l3_noseq` mantiene tres niveles pero con MLP de un token y stride 3 en los niveles 2 y 3.
+Las variantes descritas parten de una arquitectura JEPA (Joint Embedding Predictive Architecture) de predicción en espacio latente. La línea base LeWM emplea un codificador de un único fotograma. Las variantes H-JEPA introducen jerarquía: `hjepa_l2_stock` usa un MLP de un fotograma con stride 2 en el nivel 2; `hjepa_l2` (window3) sustituye ese MLP por un codificador de secuencia de ventana 3 con stride 3; `hjepa_l2_rollout5` añade una pérdida de rollout de 5 pasos en ambos niveles y elimina el teacher forcing; `hjepa_l3` añade un tercer nivel con codificador de secuencia de 3 tokens (ventana = stride = 3), de modo que un paso de nivel 3 abarca 9 fotogramas; `hjepa_l3_noseq` mantiene tres niveles pero con un MLP de un token y stride 3 en los niveles 2 y 3; y `hjepa_l3_diff` incorpora la pérdida de diferencias de MotionJEPA en todos los niveles, añadiendo un segundo ViT sobre diferencias de píxel en el nivel 1.
 
-Todos los entrenamientos se ejecutaron durante 20 épocas con semilla 42. La model card no documenta el número de tokens o transiciones de entrenamiento, la composición del dataset, el optimizador ni el uso de RLHF/DPO (no aplica a este tipo de modelo). Los checkpoints H-JEPA se cargan con `torch.load(..., weights_only=False)` teniendo `h_jepa/` en `sys.path`, lo que implica una dependencia directa del código fuente del repositorio para reconstruir el objeto modelo.
+Todos los entrenamientos constan de 20 épocas con semilla 42. Los tamaños de lote documentados son 96 para la variante rollout5 en la tarea "square" y 64 en "approach ball"; la variante `hjepa_l3_diff` usó lote 128 en "square" y lote 64 en "approach ball" por falta de memoria de GPU a 128. No se especifican el número de tokens o fotogramas de entrenamiento, la composición del dataset, ni si se usaron técnicas de ajuste como RLHF o DPO (no disponibles).
 
 ## Capacidades
 
-- Predicción de representaciones latentes en tareas de control continuo (world model), no generación de texto.
-- Estimación de variables de estado por sonda MLP sobre un único token: posición (`x`, `y`, `z`), orientación (`sin4θ`) y velocidad (`vx`, `vy`, `vz`, `ω`).
-- Soporte de predicción a varios pasos mediante rollout loss de 5 pasos sin teacher forcing en la variante `hjepa_l2_rollout5`.
-- Representación jerárquica temporal con dos o tres niveles; en configuración `hjepa_l3` un paso de nivel 3 agrega 9 fotogramas.
+- Predicción de estado y dinámica a partir de observaciones visuales en entornos físicos simples (tareas "square" y "approach ball").
+- Extracción de representaciones latentes parcialmente informativas sobre variables dinámicas (velocidades lineales y velocidad angular), evaluadas mediante sondas MLP sobre un único token.
+- Predicción multi-paso mediante pérdidas de rollout sin teacher forcing (variante `rollout5`).
+- Representación jerárquica multiescala con pasos temporales que abarcan 1, 2, 3, 9 fotogramas según la configuración.
+- Modelado de dinámica a nivel de píxel mediante pérdida de diferencias (variante `l3_diff`).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible en el sentido de agentes de lenguaje; los rollouts son predicción multi-paso de estado.
-- Capacidades multilingües: no disponible (no es un modelo de lenguaje).
-- Capacidad especial: comparación controlada de arquitecturas de encoder temporal (MLP de 1 token frente a secuencia de 3 tokens) sobre dos entornos sintéticos.
+- Capacidades multilingües: no aplicable / no disponible.
+- Generación de texto, razonamiento, código o matemáticas: no disponible; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en world models jerárquicos: el repositorio permite reproducir la comparación entre codificadores de ventana 1 y ventana 3 con semilla fija 42, usando las sondas MLP publicadas como referencia de las métricas R² esperadas.
-- Aprendizaje de dinámicas de control en entornos sintéticos: los checkpoints de `square` y `approach_ball` sirven como bancos de prueba para validar si una representación latente conserva información de velocidad, algo que las variantes `stock L1` y `stock L2` no logran (R² de `vx`/`vz`/`ω` cercanos a 0 en square).
-- Estudio de predicción multi-paso: la variante `hjepa_l2_rollout5` está diseñada para evaluar si una pérdida de rollout de 5 pasos sin teacher forcing mejora la coherencia temporal en comparación con la ventana 3 estándar.
-- Evaluación de granularidad temporal: `hjepa_l3` y `hjepa_l3_noseq` permiten comparar el efecto de un tercer nivel con encoder de secuencia frente a MLP con ventana efectiva de 9 fotogramas.
-- Integración en pipelines de investigación en PyTorch: los checkpoints `.pt` y `.ckpt` más `normalizer.pt` se pueden cargar directamente en scripts de evaluación, siempre que se incluya `h_jepa/` en `sys.path` y se respete `weights_only=False`.
-- Reproducción de experimentos de sonda lineal/MLP: la model card detalla cómo medir R² sobre un único token para `x`, `z`, `sin4θ`, `vx`, `vz` y `ω`, lo que facilita validar los pesos antes de usarlos en un experimento propio.
+- Investigación en world models auto-supervisados: servir como banco de experimentos reproducible (semilla 42, 20 épocas) para comparar diseños de tokenizador temporal y jerarquía bajo evaluaciones de sonda MLP idénticas.
+- Estudio de la representación de velocidad y velocidad angular en tokens latentes: la tabla de R² permite analizar en qué configuración (L1 frente a L2, stock frente a window3) las variables dinámicas son linealmente accesibles desde un único token.
+- Experimento sobre estrategias de predicción multi-paso: comparar el entrenamiento con teacher forcing frente a la pérdida de rollout de 5 pasos (`rollout5`) en tareas de control de baja dimensión.
+- Estudio de jerarquías multinivel: evaluar cómo un nivel 3 con pasos de 9 fotogramas afecta a la recuperación de estado frente a un nivel 3 con MLP de un token (`l3_noseq`).
+- Comparación de funciones de pérdida basadas en diferencias de píxel: reproducir `hjepa_l3_diff` para medir el efecto de la pérdida de MotionJEPA en la calidad de la representación.
+- Reutilización de normalizadores y configuraciones: los ficheros `normalizer.pt`, `config.yaml` y `config.json` permiten reproducir el preprocesado y la arquitectura en nuevos experimentos.
 
 ## Benchmarks y rendimiento
 
-Resultados de R² en held-out con sonda MLP sobre un único token, según la model card.
+Resultados en R² sobre datos retenidos, con sonda MLP sobre un único token. Las velocidades objetivo se calculan como la media entre un hueco de token (1 fotograma en L1, 2 en stock L2 y 3 en window3 L2).
 
-Square:
+Tarea square:
 
 | Modelo | x | z | sin4θ | vx | vz | ω |
 |---|---|---|---|---|---|---|
@@ -61,7 +61,7 @@ Square:
 | H-JEPA stock L2 | 1.00 | 1.00 | 0.90 | −0.01 | 0.11 | −0.01 |
 | H-JEPA window3 L2 | 1.00 | 1.00 | 0.96 | 0.53 | 0.93 | 0.63 |
 
-Approach ball:
+Tarea approach ball:
 
 | Modelo | x | y | z | vx | vy | vz |
 |---|---|---|---|---|---|---|
@@ -71,38 +71,40 @@ Approach ball:
 | H-JEPA stock L2 | 1.00 | 1.00 | 0.34 | 0.34 | 0.04 | 0.10 |
 | H-JEPA window3 L2 | 1.00 | 1.00 | 0.39 | 0.81 | 0.80 | 0.13 |
 
-Los objetivos de velocidad representan la media sobre un hueco de un token (1 fotograma en L1, 2 en stock L2 y 3 en window3 L2). No se han publicado resultados para las variantes `hjepa_l2_rollout5`, `hjepa_l3` ni `hjepa_l3_noseq`.
+Observaciones destacadas de los datos publicados: en square, la variante window3 L2 mejora notablemente la accesibilidad de vx (0.53 frente a −0.01 en stock L2), vz (0.93 frente a 0.11) y ω (0.63 frente a −0.01). En approach ball, window3 L2 mejora vx (0.81 frente a 0.34) y vy (0.80 frente a 0.04), mientras que stock L2 degrada fuertemente z (0.34 frente a 0.97 en stock L1). No se publican resultados de las variantes `rollout5`, `l3`, `l3_noseq` ni `l3_diff`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño de cada checkpoint individual no se desglosa, solo el total del repositorio (1,6 GB).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: únicamente carga directa en PyTorch (`torch.load` con `weights_only=False`); no se han publicado conversiones a GGUF, ONNX ni integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 2,0 GB en total, lo que da una cota superior aproximada de 2 GB para el conjunto completo de checkpoints, pero no se indica la memoria necesaria por modelo ni por variante.
+- GPU recomendadas: no disponibles de forma explícita. El único indicio es que `hjepa_l3_diff` usó lote 64 en "approach ball" porque el lote 128 agotó la memoria de GPU, lo que sugiere GPUs con VRAM limitada para ese experimento; no se especifica el modelo de GPU.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI. La carga indicada es mediante `torch.load(..., weights_only=False)` para los `.ckpt` de H-JEPA, con el directorio `h_jepa/` en `sys.path`, y mediante ficheros `_e20.pt` más `config.json` para los checkpoints LeWM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Descripción | Parámetros | Contexto | Rendimiento publicado | Licencia |
+| Modelo | Parametros | Contexto temporal | Rendimiento (R², square) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `accel-jepa` (H-JEPA window3 L2) | World model jerárquico para tareas de control | no disponible | 3 fotogramas por paso (9 en L3) | R² `vz` 0,93 y `vx` 0,53 en square | no disponible |
-| LeWM (incluido en el repo) | Línea base no jerárquica del mismo autor | no disponible | 1 fotograma | R² `vz` 0,07 en square | no disponible |
-| H-JEPA stock L1 / L2 | Variantes del propio repo con MLP de 1 token | no disponible | 1 fotograma | R² `vx` ≈ 0 en square | no disponible |
+| LeWM (línea base en este repo) | no disponible | 1 fotograma | vx −0.01, vz 0.07, ω −0.01 | no disponible | incluido en el repo |
+| H-JEPA stock L2 | no disponible | stride 2, MLP de 1 fotograma | vx −0.01, vz 0.11, ω −0.01 | no disponible | incluido en el repo |
+| H-JEPA window3 L2 | no disponible | ventana 3, stride 3 | vx 0.53, vz 0.93, ω 0.63 | no disponible | incluido en el repo |
+| Modelos externos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables externos (por ejemplo, otros world models JEPA como V-JEPA o I-JEPA publicados por terceros) en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de modelos externos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura muy limitada: solo dos tareas sintéticas (`square` y `approach_ball`), 20 épocas y una única semilla (42); no hay evidencia de generalización.
-- Las sondas muestran que las variantes con MLP de un fotograma no extraen información de velocidad en la tarea `square` (R² de `vx`, `vz` y `ω` entre −0,01 y 0,11).
-- No se han publicado métricas para las variantes `hjepa_l2_rollout5`, `hjepa_l3` ni `hjepa_l3_noseq`, por lo que su rendimiento es desconocido.
-- Los checkpoints H-JEPA se serializan con pickle (`weights_only=False`), lo que exige confiar en el código del repositorio y supone un riesgo de seguridad si se cargan pesos de origen no verificado.
-- Licencia no especificada: no está claro si se permite uso comercial o redistribución.
-- Sin información sobre número de parámetros, composición del dataset ni proceso de entrenamiento (optimizador, learning rate, arquitectura de red), lo que dificulta auditar el trabajo.
-- No es un modelo de lenguaje: no ofrece capacidades multilingües, tool calling ni agentes; se limita a representaciones latentes de tareas de control.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face; el autor no ha indicado si se trata de un release final o de un experimento en curso.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica de forma directa (no es un modelo de lenguaje), pero las predicciones de dinámica pueden degradarse en variables concretas (por ejemplo, stock L2 reduce z a 0.34 en approach ball).
+- Limitaciones de contexto: cada variante opera sobre ventanas temporales cortas (1, 2, 3 o 9 fotogramas); la evaluación se limita a dos tareas sintéticas de baja dimensión ("square" y "approach ball").
+- Licencia: no disponible en la información proporcionada, por lo que no se puede confirmar el uso comercial.
+- Formato de carga: los `.ckpt` de H-JEPA requieren `torch.load(..., weights_only=False)`, es decir, deserialización con confianza plena en el origen del fichero; debe verificarse la procedencia antes de cargarlos.
+- Los resultados de las variantes `rollout5`, `l3`, `l3_noseq` y `l3_diff` no aparecen en la model card; solo se publican tablas para LeWM, stock L1/L2 y window3 L1/L2.
+- Todos los experimentos usan una única semilla (42), por lo que no hay estimación de varianza entre ejecuciones.
+- El tipo de normalización y el preprocesado dependen de `normalizer.pt`; reutilizar los pesos sin ese fichero producirá resultados incorrectos.
+- El repositorio tiene 0 descargas y 0 likes y no declara pipeline, por lo que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahitagnied/accel-jepa
-- Paper, blog, repositorio de código o demo: no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/ahitagnied/accel-jepa
+- No se han encontrado otros enlaces (paper, blog, repositorio de código, demo) en la información proporcionada.

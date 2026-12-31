@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Krea2-Turbo-Distill-3step-LoRA es un adaptador LoRA de destilación de pasos para el modelo de texto a imagen Krea 2 Turbo, desarrollado por el usuario lvladikov. Su función es reducir el número de pasos de denoising necesarios para generar una imagen: lleva al modelo base de 8 pasos a 3, manteniendo —y según el autor, superando— el nivel de detalle fino del modelo profesor. Se trata de un adaptador, no de un modelo autónomo, y requiere cargar Krea 2 Turbo como base.
+Krea2-Turbo-Distill-3step-LoRA es un adaptador LoRA de destilación por pasos (step distillation) desarrollado por el usuario lvladikov para el modelo generador de imágenes Krea 2 Turbo (krea/Krea-2-Turbo). Reduce el número de pasos de denoising necesarios para generar una imagen de 8 a 3, manteniendo la configuración de guiado del modelo base (CFG 1, escrito como `guidance_scale=0.0` en diffusers). Supone una mejora sobre el LoRA de 4 pasos del mismo autor, con énfasis en el detalle fino (piel, pelo, plumas, tejidos).
 
-El adaptador emplea una estrategia de *distribution matching* (coincidencia de distribuciones) en lugar de imitación directa de trayectorias, con ocho críticos entrenados sobre características internas del modelo base congelado. Está entrenado sobre aproximadamente 30.000 trayectorias grabadas del profesor y 66.000 muestras de entrenamiento, partiendo de los pesos del LoRA de 4 pasos del mismo autor. El resultado es un LoRA de rango 64 sobre 228 módulos, compatible con diffusers, ComfyUI y MLX sin nodos ni samplers personalizados.
+El LoRA se entrenó con 76.000 muestras en GPUs NVIDIA H100, H200 y B300, empleando destilación por coincidencia de distribuciones (distribution matching) en lugar de imitación directa de la trayectoria del profesor. El resultado son tres pasos de denoising sobre las sigmas nativas del modelo base, lo que acelera el proceso 2,6 veces (de 65,4 s a 24,9 s a 1024×1024 en float16, excluyendo codificación de texto y decodificación VAE).
 
-Es relevante ahora porque la reducción del coste de inferencia en modelos de difusión es un cuello de botella práctico en producción: pasar de 8 a 3 pasos supone un ahorro de tiempo de denoising de 2,6× (de 65,4 s a 24,9 s a 1024×1024 en float16), lo que abarata sustancialmente el despliegue de generación de imágenes de alta resolución.
+El adaptador es un LoRA estándar compatible con diffusers, ComfyUI y MLX, sin nodos personalizados ni samplers propios. Se publica bajo la licencia comunitaria de Krea 2 y cuenta con 5.596 descargas y 22 me gusta en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión Krea 2 Turbo |
-| Parámetros totales | no disponible (rango 64 sobre 228 módulos) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de texto a imagen) |
-| Tipos de cuantización | no disponible (pesos en safetensors; el modelo base se usa en float16/bfloat16) |
-| Idiomas soportados | no disponible (prompts en lenguaje natural; idiomas no declarados) |
-| Licencia | krea-2-community-license (Other) |
-| Formato de pesos | safetensors (dos variantes: claves diffusers y claves ComfyUI) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base de difusión Krea 2 Turbo |
+| Parametros totales | no disponible (repo de 7,4 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo text-to-image) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el prompt de texto no tiene idiomas declarados) |
+| Licencia | krea-2-community-license (licencia comunitaria de Krea 2) |
+| Formato de pesos | no disponible (librería diffusers; formato de LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 aplicado sobre 228 módulos del modelo base Krea 2 Turbo, con la misma forma que los adaptadores de 4 y 2 pasos del mismo autor. No introduce arquitectura nueva: se acopla al transformer de difusión existente y se usa con el sampler Euler estándar y CFG 1 (sin guía, `guidance_scale=0.0` en diffusers), sobre las sigmas propias de 3 pasos de Turbo: `[1.0, 0.8633, 0.6123]`.
+El adaptador se aplica sobre Krea 2 Turbo como un LoRA de bajo rango, sin modificar la arquitectura del modelo base. El entrenamiento emplea destilación por pasos con coincidencia de distribuciones: en lugar de forzar al estudiante a seguir la trayectoria exacta del profesor, se le enseña a aproximar la distribución de las imágenes que el profesor podría producir plausiblemente, lo que evita el desenfoque y los bordes duplicados típicos de la imitación directa.
 
-El entrenamiento se basa en *distribution matching*: en lugar de imitar la trayectoria exacta del profesor, el estudiante aprende a producir lo que el profesor generaría plausiblemente, lo que evita el promediado que causa desenfoque y bordes duplicados. Se emplean ocho críticos (artefactos, fotografías reales, disposición de la primera llamada, contenido, acuerdo con el prompt, rotulación, caras grandes y el rollout completo de tres llamadas), cada uno como una pequeña cabeza sobre características de la red intermedia del modelo base congelado. Se usaron unas 30.000 trayectorias grabadas del profesor (8 pasos, 11 resoluciones, tres muestras por paso, ~90.000 en total) y 66.000 muestras de entrenamiento, partiendo de los pesos del LoRA de 4 pasos. El entrenamiento se realizó en una sola GPU H100/H200 durante aproximadamente 161 horas, con un proceso de asentamiento de pesos (últimas 600 muestras con learning rate a cero) para publicar los pesos en reposo. Se cubren 11 resoluciones de entrenamiento, de 512×768 a 1440×1440 y 1824×1024.
+El proceso utilizó 76.000 muestras de entrenamiento y ocho críticos (cabezas pequeñas sobre las características intermedias de la base congelada) que evalúan artefactos, fidelidad fotográfica, disposición de la primera llamada, contenido, coherencia con el prompt, rotulación, rostros grandes y el despliegue completo de tres llamadas. Se entrenaron 11 resoluciones, desde 512×768 hasta 1440×1440, incluyendo 1824×1024. El último paso se entrena apuntando a imágenes refinadas por un upscaler, aunque el upscaler no es necesario en inferencia. No se dispone de información sobre la composición del dataset ni sobre el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de imágenes texto a imagen con el modelo base Krea 2 Turbo, reduciendo el denoising de 8 a 3 pasos.
-- Mayor detalle fino que el profesor en las 22 prompts de prueba: textura fina 1,26×, bandas de 16 y 8 píxeles 1,27× y 1,23×; color al nivel del profesor.
-- Funcionamiento *drop-in*: LoRA estándar con sampler Euler estándar, sin nodos ni samplers personalizados.
-- Compatibilidad con diffusers, ComfyUI y MLX (Apple Silicon, mediante el nodo personalizado LVNodes del autor).
-- Soporte de 11 resoluciones de entrenamiento, incluyendo 1824×1024.
-- No se declaran capacidades de tool calling, agentes, visión, audio ni modo thinking (no aplica a un modelo de difusión).
+- Generación de imágenes a partir de texto (text-to-image) en 3 pasos de denoising.
+- Reducción de pasos de 8 a 3 respecto al modelo base, con sigmas nativas `[1.0, 0.8633, 0.6123]`; para mayor detalle fino puede usarse `[1.0, 0.8633, 0.5]`.
+- Mejora de textura fina: 1,70× la textura fina del profesor en 22 prompts de prueba a 1824×1024.
+- Mejora de bordes: 1,01× el nivel del profesor (frente a 1,14× de la versión anterior), con color sin cambios.
+- Generación de retratos, vida salvaje, fotografía de alimentos, ilustración de cuento, anime y estilos 3D.
+- Compatible con prompts ricos en detalle descriptivo (luz, profundidad de campo, estilo, acción).
+- Sin soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio (es un modelo de generación de imagen).
 
 ## Casos de uso
 
-- Generación de imágenes en producción a alta resolución: con 3 pasos en lugar de 8, el coste de denoising cae a 24,9 s frente a 65,4 s a 1024×1024, lo que permite servir más peticiones por GPU en pipelines de generación por lotes.
-- Previsualización rápida en herramientas creativas: útil para iterar sobre prompts y composiciones con latencia baja antes de un render final de mayor calidad.
-- Integración en ComfyUI para flujos de trabajo de estudio: el repositorio incluye un workflow listo con nodos estándar (`krea2_turbo_3step_lora_t2i.json`), adecuado para artistas técnicos que ya trabajan en ComfyUI.
-- Despliegue en Apple Silicon: el workflow MLX con LVNodes permite ejecutar el adaptador en equipos Mac, ampliando el acceso a equipos sin GPU NVIDIA.
-- Generación de material gráfico con detalle fino: la mejora en textura y bandas de alta frecuencia lo hace adecuado para imágenes donde el detalle (telas, superficies, rostros grandes) es crítico.
-- Prototipado de investigación en destilación de pasos: sirve como referencia reproducible de *distribution matching* con críticos múltiples para estudiar reducción de pasos en modelos de difusión.
+- **Generación de retratos fotográficos**: el modelo produce retratos con detalle fino en piel y pelo (por ejemplo, pecas, luz de ventana, profundidad de campo), adecuado para bancos de imágenes o avatares profesionales.
+- **Fotografía de naturaleza y vida salvaje**: genera imágenes de fauna (leopardos de las nieves, martines pescadores, flamencos) con detalle de plumas y gotas de agua congeladas, útil para ilustración editorial o material educativo.
+- **Fotografía de alimentos**: permite generar imágenes de producto con detalle en texturas (queso derretido, masa chamuscada), útil en menús, catálogos o redes sociales.
+- **Ilustración infantil**: genera escenas de cuento con textura de acuarela y bordes suaves, apropiadas para libros infantiles o material escolar.
+- **Ilustración anime y key visual**: produce poses dinámicas con linework nítido y colores vivos, útil para concept art o campañas visuales.
+- **Prototipado rápido de ideas visuales**: gracias a la reducción de 8 a 3 pasos (2,6× más rápido en denoising), permite iterar sobre conceptos en menos tiempo en pipelines de diseño.
+- **Generación de escenas complejas**: maneja prompts con múltiples sujetos (tres gatitos en una cesta, dos golden retrievers jugando) y escenas de multitud (mercado callejero), útil para composición de escenas.
 
 ## Benchmarks y rendimiento
 
-Datos aportados por el autor en la model card (22 prompts de prueba):
+No se han publicado resultados de benchmarks en la información disponible. El autor proporciona métricas comparativas propias:
 
-| Métrica | Este LoRA (3 pasos) | LoRA 4 pasos | Turbo stock (3 pasos) |
-|---|---|---|---|
-| Pasos de denoising | 3 | 4 | 3 |
-| Tiempo de denoising a 1024×1024 (float16) | 24,9 s | no disponible | 65,4 s (8 pasos) |
-| Textura fina (relativo al profesor) | 1,26× | 1,04× | 0,58× |
-| Banda de 16 píxeles | 1,27× | no disponible | no disponible |
-| Banda de 8 píxeles | 1,23× | no disponible | no disponible |
-| Color | al nivel del profesor | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
+| Metrica | Resultado |
+|---|---|
+| Pasos de denoising | 8 → 3 |
+| Velocidad de denoising a 1024×1024 (float16) | 65,4 s → 24,9 s (2,6× más rápido) |
+| Coste del adaptador por llamada | dentro de ~1 % |
+| Textura fina (22 prompts, 1824×1024) | 1,70× respecto al profesor de 8 pasos |
+| Bandas de 16 y 8 píxeles | 1,56× / 1,77× respecto al profesor |
+| Bordes duplicados | 1,01× respecto al profesor (anterior: 1,14×) |
+| Color | sin cambios |
+| Muestras de entrenamiento | 76.000 |
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 6,3 GB en el repositorio (incluye pesos en dos formatos, workflows y documentación); los pesos LoRA son ligeros frente al modelo base.
-- Requiere cargar el modelo base Krea 2 Turbo, cuyo peso completo no se detalla en la información disponible; la VRAM total depende del modelo base y de la resolución.
-- Entrenado en una sola GPU H100/H200 durante unas 161 horas; la inferencia es viable en GPUs de consumo con suficiente VRAM para el modelo base, aunque no se especifica el mínimo exacto.
-- Despliegue soportado: diffusers (con `Krea2Pipeline`), ComfyUI (nodos estándar) y MLX en Apple Silicon mediante LVNodes.
-- Latencia de denoising medida: 24,9 s a 1024×1024 en float16, excluyendo codificación de texto y decodificación VAE; el coste del adaptador por llamada está dentro del ~1%.
-- Throughput estimado: no disponible.
+- **VRAM estimada**: no disponible explícitamente; el repositorio ocupa 7,4 GB y el adaptador es un LoRA que se añade al modelo base Krea 2 Turbo.
+- **GPU recomendadas**: entrenado en NVIDIA H100, H200 y B300. Para inferencia no se indican GPU recomendadas.
+- **GPU de consumo**: no se indica si cabe en GPU de consumo; el adaptador es ligero, pero el modelo base Krea 2 Turbo requiere su propia VRAM (no disponible).
+- **Opciones de despliegue**: diffusers (Euler estándar), ComfyUI y MLX; el autor menciona un flujo de trabajo opcional para Apple Silicon mediante MLX y LVNodes.
+- **Latencia y throughput**: 24,9 s por imagen a 1024×1024 en float16 (excluyendo codificación de texto y decodificación VAE), con 3 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pasos | Detalle fino (vs. profesor) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Krea2-Turbo-Distill-3step-LoRA (este) | LoRA destilación | 3 | 1,26× | krea-2-community-license | Hugging Face |
-| Krea2-Turbo-Distill-4step-LoRA | LoRA destilación | 4 | 1,04× | krea-2-community-license | Hugging Face |
-| Krea2-Turbo-Distill-2step-LoRA | LoRA destilación | 2 | no disponible (calidad inferior al de 4 pasos según el autor) | krea-2-community-license | Hugging Face |
-| Krea 2 Turbo (base) | Modelo de difusión | 8 | 1,0× (referencia) | krea-2-community-license | Hugging Face |
+| Modelo | Pasos | Velocidad de denoising | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Krea2-Turbo-Distill-3step-LoRA | 3 | 24,9 s (1024×1024, float16) | krea-2-community-license | Hugging Face (diffusers, ComfyUI, MLX) |
+| Krea2-Turbo-Distill-4step-LoRA (mismo autor) | 4 | toma tres cuartos del tiempo de denoising del de 4 pasos | no disponible | Hugging Face |
+| Krea 2 Turbo (modelo base) | 8 | 65,4 s (1024×1024, float16) | no disponible en la información | Hugging Face |
+
+El LoRA de 3 pasos es más rápido que el de 4 pasos (tres cuartos de su tiempo de denoising), pero la imagen queda un poco más lejos de la del profesor; el de 4 pasos sigue siendo el más cercano a las imágenes propias de Turbo en 8 pasos.
 
 ## Limitaciones y advertencias
 
-- Proyecto en entrenamiento activo: el autor indica que el checkpoint se publica porque ya es usable, pero seguirá actualizándose; pueden aparecer nuevas versiones y LoRAs.
-- La imagen generada se aleja algo más de la del profesor que la del LoRA de 4 pasos, según reconoce el autor; el compromiso es velocidad frente a fidelidad exacta.
-- No es un modelo autónomo: requiere el modelo base Krea 2 Turbo y no funciona de forma independiente.
-- Licencia krea-2-community-license: es necesario revisar el PDF de licencia y la NOTICE de atribución antes de cualquier uso comercial; no es una licencia permisiva estándar.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo de imagen, los riesgos se refieren a contenido generado (estereotipos visuales, fidelidad al prompt), no evaluados en la model card.
-- Idiomas soportados no declarados: el comportamiento multilingüe de los prompts no está especificado.
-- Los datos de rendimiento provienen del propio autor y de 22 prompts de prueba, sin validación externa independiente.
+- Es un proyecto en curso: el autor indica que este checkpoint es utilizable tal cual, pero pueden seguir actualizaciones.
+- La imagen generada queda un poco más lejos de la del profesor que con el LoRA de 4 pasos.
+- La licencia krea-2-community-license impone restricciones para uso comercial; debe consultarse el PDF de la licencia incluido en el repositorio.
+- El último paso se entrena apuntando a imágenes refinadas por un upscaler; aunque no es necesario upscaler en inferencia, esta configuración puede influir en el resultado.
+- No se dispone de información sobre sesgos, riesgo de alucinación visual, idiomas soportados ni límites de contexto.
+- No se dispone de datos sobre requisitos mínimos de VRAM del modelo base.
+- Es un adaptador: requiere el modelo base krea/Krea-2-Turbo para funcionar, no es un modelo autónomo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA
+- Hugging Face: https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- LoRA de 4 pasos: https://huggingface.co/lvladikov/Krea2-Turbo-Distill-4step-LoRA
-- LoRA de 2 pasos: https://huggingface.co/lvladikov/Krea2-Turbo-Distill-2step-LoRA
-- Nodos y workflows ComfyUI (LVNodes): https://huggingface.co/lvladikov/ComfyUI-Nodes-and-Workflows/blob/main/LVNodes/README.md
+- LoRA de 4 pasos del mismo autor: https://huggingface.co/lvladikov/Krea2-Turbo-Distill-4step-LoRA
 - Licencia: https://huggingface.co/lvladikov/Krea2-Turbo-Distill-3step-LoRA/blob/main/LICENSE.pdf
+- Nodos MLX del autor (LVNodes): https://huggingface.co/lvladikov/Com (enlace parcial en el README)

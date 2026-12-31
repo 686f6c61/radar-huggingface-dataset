@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA, sino una coleccion de workflows de ComfyUI para el modelo de generacion de video MiniMax-H3. Lo publica el usuario javawock7618 bajo el identificador `comfy-MiniMax-H3-workflows` y su proposito es ofrecer configuraciones listas para usar que combinan inferencia INT8, atencion sparse nativa, tecnicas de aceleracion (Spectrum, DMAD, Pika H3 Flex Turbo LoRA) y etapas de refinado sobre el modelo base MiniMax-H3 alojado en la organizacion Comfy-Org.
+Este repositorio de Hugging Face no contiene pesos de un modelo, sino una colección de workflows de ComfyUI optimizados para MiniMax-H3, un modelo de generación de vídeo (image-to-video) cuyo pipeline asociado en el Hub es `image-to-video`. Lo publica el usuario javawock7618 y agrupa diez flujos de trabajo en formato JSON que cubren generación first-last-frame (FLF/I2V), reference-to-video (R2V), transiciones entre vídeos (Bridge), refinado de cara y manos (Refiner, Face Refine), edición de vídeo integral (All-in-One Video Edit), cadenas de contexto para vídeo largo (Context Chain Ref2VA) y generación de voz (TTS).
 
-El paquete cubre tareas muy distintas dentro del pipeline de video generativo: generacion first-last-frame (FLF) e image-to-video (I2V), reference-to-video (R2V), transiciones entre dos videos (Bridge), edicion de video integral con SAM 3.1, refinado de caras y manos, sintesis de voz (TTS) y extension de contexto para generar clips de mas de 15 segundos. Cada workflow se distribuye como archivo JSON que se carga directamente en ComfyUI y referencia nodos personalizados de distintos repositorios externos.
+El interés de la colección radica en que documenta un conjunto de optimizaciones aplicables a la inferencia local de MiniMax-H3: cuantización INT8 de los pesos, Block Sparse Attention nativa de ComfyUI, Veda Sparse Attention opcional, Spectrum, DMAD (LoRA destilados de 4 y 8 pasos) y Pika H3 Flex Turbo LoRA (variantes de 2, 4 y 8 pasos, incluida una `lite` de rango 32). Estas técnicas persiguen reducir los requisitos de VRAM y el número de pasos de muestreo para hacer viable la generación de vídeo y audio sincronizado en hardware local.
 
-La relevancia actual del repositorio radica en que documenta una via practica para ejecutar MiniMax-H3 en local con VRAM limitada, aplicando cuantizacion INT8 y una pila de optimizaciones de atencion y muestreo. No obstante, la informacion disponible no detalla parametros del modelo base, contexto nativo ni datos de entrenamiento, por lo que las especificaciones que figuran a continuacion se refieren al conjunto de workflows y a lo que la model card declara explicitamente.
+La ficha describe el repositorio tal y como lo presenta su model card. La arquitectura interna del modelo base, el número de parámetros y la longitud de contexto no se detallan en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene workflows de ComfyUI para el modelo base MiniMax-H3) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los workflows de Context Chain Ref2VA permiten clips de mas de 15 segundos en un solo chunk) |
-| Tipos de cuantizacion | INT8 (pesos MiniMax-H3); el repositorio no detalla otras variantes |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (el repositorio aloja workflows de ComfyUI, no pesos; el modelo base es MiniMax-H3) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | INT8 (pesos MiniMax-H3 INT8 referenciados en los workflows) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | no aplica al repositorio; los workflows son archivos JSON de ComfyUI y las LoRA referenciadas se distribuyen en `.safetensors` |
-| Pipeline declarado | image-to-video |
-| Libreria | minimax-h3 |
-| Descargas / likes | 0 descargas / 177 likes |
-| Fecha de creacion | 2026-08-06 |
-| Fecha de actualizacion | 2026-12-05 |
+| Formato de pesos | no disponible en este repositorio; los workflows son archivos JSON de ComfyUI y los LoRA referenciados se distribuyen en `.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: agrupa diez workflows de ComfyUI que orquestan el modelo base MiniMax-H3 (alojado en `Comfy-Org/MiniMax-H3`) junto con nodos personalizados y adaptadores externos. La arquitectura subyacente del modelo base no se describe en la informacion proporcionada, mas alla de que emplea atencion sparse: el repositorio menciona Block Sparse Attention nativa de ComfyUI y Veda Sparse Attention como optimizacion opcional, ambas aplicadas en los flujos I2V y R2V.
+La información disponible no describe la arquitectura del modelo MiniMax-H3 subyacente. Lo que sí detalla es la pila de componentes de inferencia y aceleración que emplean los workflows: Block Sparse Attention nativa de ComfyUI (sin nodos personalizados adicionales), Veda Sparse Attention como optimización opcional presente en los flujos I2V y R2V, Spectrum (repositorio `ComfyUI-Spectrum-MiniMax-H3`), DMAD (adaptadores LoRA destilados por pasos, con configuraciones de 4 y 8 pasos) y Pika H3 Flex Turbo LoRA, que fusiona adaptadores de movimiento y estilo con destilación de pocos pasos en un único archivo LoRA (variantes de 2 pasos draft, 4 pasos fast, 8 pasos HD y `lite` de rango 32 para FL2VA y Ref2VA).
 
-La pila de aceleracion combina tres mecanismos. Spectrum (repositorio `xmarre/ComfyUI-Spectrum-MiniMax-H3`) aporta optimizacion adicional del muestreo. DMAD (Distribution Matching as Adversarial Distillation, `Yzmblog/DMAD`) proporciona adaptadores LoRA destilados por pasos en configuraciones de 4 y 8 pasos. Pika H3 Flex Turbo LoRA fusiona adaptadores de movimiento y estilo con destilacion few-step en un unico archivo, con variantes de 2 pasos (borrador), 4 pasos (rapido), 8 pasos (HD) y `lite` de rango 32 para FL2VA y Ref2VA. La model card advierte de que no deben apilarse LoRA de aceleracion conflictivas y que los pasos, schedules y fuerzas requieren ajuste manual.
+Los flujos también integran componentes de control y edición: ControlNet Union V2V con mapas de openpose, canny y depth, Latent Upscaler, Extend nativo, `vfx_lora` (`vfx_edit`), máscaras en tiempo real con SAM 3.1, VideoDeflicker y splice-back de vídeo completo, además de un nodo de refinado con selección de región, rango temporal y sujeto objetivo en escenas con varias personas. No hay datos sobre el dataset de entrenamiento, el número de tokens ni el uso de RLHF o DPO para el modelo base.
 
 ## Capacidades
 
-- Generacion de video first-last-frame (FLF) e image-to-video (I2V) con etapas de Extend, ControlNet Union V2V y Latent Upscaler.
-- Generacion de video guiada por referencias (R2V), con soporte opcional de Reference LoRA.
-- Generacion de transiciones entre dos videos (workflow Bridge, en variante nativa y con `ComfyUI-H3-Bridge`).
-- Refinado de video: cara y manos, con seleccion de region, rango y sujeto en escenas con varias personas.
-- Edicion de video integral: recorte tipo filmstrip, enmascarado nativo en tiempo real con SAM 3.1, `vfx_lora` (`vfx_edit`), Context Windows nativos, Latent Upscale en segunda pasada, VideoDeflicker y reensamblado del video completo.
-- Generacion de voz (TTS) en modo solo audio.
-- Videos de formato largo mediante Context Chain Ref2VA, con mas de 15 segundos en un solo chunk.
-- Control estructural mediante ControlNet Union con preprocesadores OpenPose, Canny y Depth.
-- Integracion con `llama.cpp` y `comfyui-llamacpp` (referencias incluidas en el repositorio).
-- Mecanismo Group Bypass y nodo Switchboard para activar o desactivar etapas del grafo sin reescribir el workflow.
+- Generación de vídeo image-to-video con condición first-last-frame (FLF) y extensión nativa del plano (`Extend`).
+- Generación de vídeo guiada por referencias (Reference-to-Video, R2V) con LoRA de referencia opcional.
+- Generación de transiciones entre dos vídeos dados (flujo Bridge, en dos variantes: base y con el paquete `ComfyUI-H3-Bridge`).
+- Refinado facial y de manos con selección de región, rango y sujeto objetivo en escenas con varias personas.
+- Edición de vídeo todo-en-uno: recorte por filmstrip, enmascarado en tiempo real con SAM 3.1, `vfx_lora` (`vfx_edit`), Context Windows nativo, upscaling latente en segunda pasada, VideoDeflicker y reinserción del clip en el vídeo completo.
+- Generación de vídeo largo (más de 15 segundos en un solo bloque) mediante Context Windows y Context Chain Ref2VA.
+- Control condicional mediante ControlNet Union V2V con señalización de openpose, canny y depth.
+- Generación de voz (TTS) en modo solo audio con `ComfyUI-H3-TTS`.
+- Aceleración por destilación en pocos pasos con DMAD y Pika H3 Flex Turbo LoRA.
+- Integración con `llama.cpp` y `comfyui-llamacpp` como referencias en los flujos.
 
 ## Casos de uso
 
-- Prototipado rapido de video generativo en local: el workflow FLF con la variante de 2 pasos de Pika H3 Flex Turbo LoRA permite iterar borradores con muy pocos pasos de muestreo antes de lanzar una pasada de mayor calidad.
-- Produccion de clips con calidad final en estaciones de trabajo con VRAM ajustada: la combinacion de pesos INT8, Block Sparse Attention nativa y Veda Sparse Attention reduce el consumo de memoria frente a configuraciones de mayor precision.
-- Creacion de transiciones entre planos para montaje: el workflow Bridge genera el intermedio entre el video A y el video B, util para insertar transiciones coherentes en secuencias ya rodadas o generadas.
-- Postproduccion y VFX: el workflow All-in-One Video Edit con SAM 3.1 permite aislar sujetos, aplicar `vfx_lora` y reensamblar el metraje con VideoDeflicker para evitar parpadeo entre fotogramas.
-- Correccion de defectos en primeros planos: el workflow Refiner con seleccion de region y sujeto resulta adecuado para retocar caras y manos en escenas con varias personas sin regenerar el clip completo.
-- Guionizacion con personajes recurrentes: R2V con Reference LoRA mantiene la identidad visual del sujeto de referencia a lo largo del clip, util para series cortas o contenido de marca.
-- Narracion y doblaje automatizado: el workflow TTS genera audio de voz independiente que puede sincronizarse con el video en una etapa posterior.
-- Secuencias de mas de 15 segundos: Context Chain Ref2VA encadena ventanas de contexto para producir tomas largas en un solo chunk, evitando el corte entre clips.
+- Generación de cortometrajes cortos en local: el flujo FLF/I2V con Extend y Latent Upscaler permite encadenar planos a partir de imágenes de primer y último fotograma y reescalar el resultado en una segunda pasada, útil en prototipado publicitario donde no hay presupuesto de render en la nube.
+- Transiciones entre planos preexistentes: el flujo Bridge se usa para interpolar un vídeo de enlace entre el clip A y el clip B a partir de material ya rodado, por ejemplo al rehacer la continuidad de un montaje.
+- Consistencia de personaje en series de clips: R2V con LoRA de referencia y ControlNet Union permite mantener la identidad de un personaje entre planos usando mapas de openpose y depth para guiar la pose.
+- Posproducción VFX: el flujo All-in-One Video Edit aplica `vfx_lora`, máscaras SAM 3.1 y VideoDeflicker sobre material existente y reinserta el resultado en el vídeo completo, útil para retoques localizados sin salir de ComfyUI.
+- Doblaje y narración: el flujo TTS genera audio de voz independiente, que puede sincronizarse posteriormente con el vídeo producido por los flujos I2V/R2V.
+- Vídeo largo para piezas de más de 15 segundos: Context Chain Ref2VA evita el troceado manual del plano y la costura posterior entre fragmentos.
+- Generación rápida de borradores: la variante de 2 pasos de Pika H3 Flex Turbo LoRA permite iterar sobre encuadres y composiciones con muy pocos pasos antes de lanzar la versión de 4 u 8 pasos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas de calidad, latencia ni throughput; solo indica de forma cualitativa que la velocidad y la calidad dependen de la GPU, el backend de atencion, la configuracion de muestreo y las optimizaciones activadas.
+No se han publicado resultados de benchmarks en la información disponible. La model card no aporta métricas numéricas de FVD, CLIP, latencia ni calidad de audio para ninguna de las configuraciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma numerica. La model card solo afirma que los pesos INT8 reducen los requisitos de memoria frente a pesos de mayor precision y que resultan adecuados para sistemas con VRAM limitada.
-- GPU recomendadas: no disponible. No se especifica ninguna GPU concreta (A100, H100, RTX 4090 u otras).
-- Compatibilidad con GPU de consumo: no confirmada explicitamente; la reduccion de memoria por INT8 y la atencion sparse sugieren que el objetivo es ampliar el rango de GPUs compatibles, pero no se aportan cifras.
-- Opciones de despliegue: ComfyUI como entorno principal, con nodos personalizados de los repositorios `ComfyUI-jvXnodes`, `ComfyUI-H3-Context-Chain`, `ComfyUI-H3-Refiner`, `ComfyUI-H3-Edit`, `ComfyUI-H3-Bridge` y `ComfyUI-Spectrum-MiniMax-H3`. Se mencionan referencias de integracion con `llama.cpp` y `comfyui-llamacpp`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma numérica. La model card indica que los pesos INT8 "reducen los requisitos de memoria" respecto a mayor precisión y resultan "adecuados para sistemas con VRAM limitada", sin especificar cifras.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Encaje en GPU de consumo: no se indica; la única referencia es el uso de pesos INT8 como medida para reducir memoria.
+- Opciones de despliegue: ComfyUI con pesos MiniMax-H3 INT8, Block Sparse Attention nativa y los nodos personalizados citados (`ComfyUI-H3-Context-Chain`, `ComfyUI-jvXnodes`, `ComfyUI-H3-Refiner`, `ComfyUI-H3-Edit`, `ComfyUI-H3-Bridge`, `ComfyUI-H3-TTS`, `ComfyUI-Spectrum-MiniMax-H3`); integración con `llama.cpp` y `comfyui-llamacpp` como referencias.
+- Latencia y throughput: no disponibles. La model card advierte que "la velocidad real de generación y la calidad del resultado dependen de la GPU, el backend de atención, la configuración de muestreo y las optimizaciones habilitadas".
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de parametros, contexto ni rendimiento del modelo base MiniMax-H3, ni de alternativas de generacion de video comparables, por lo que no es posible establecer una comparacion cuantitativa fiable.
+| Aspecto | Este repositorio | Comfy-Org/MiniMax-H3 (modelo base) | Pika H3 Flex Turbo LoRA |
+|---|---|---|---|
+| Tipo de artefacto | Workflows JSON de ComfyUI | Pesos del modelo | Adaptador LoRA |
+| Función | Orquestación, optimización y edición | Generación de vídeo/audio | Destilación de pocos pasos (2/4/8) |
+| Cuantización | INT8 aplicable | no disponible | `.safetensors` |
+| Licencia | no disponible | no disponible | no disponible |
+| Disponibilidad | Repositorio Hugging Face de javawock7618 | Repositorio Hugging Face de Comfy-Org | Repositorio Hugging Face de Pika-Labs |
+
+Otros flujos comparables de la colección: el flujo Bridge base frente a la variante `ComfyUI-H3-Bridge`, y el flujo Refiner frente a Face Refine (este último limitado a refinamiento facial).
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo: es una coleccion de workflows JSON que dependen de multiples nodos personalizados externos. La rotura de cualquiera de esos repositorios o de sus APIs puede invalidar los flujos.
-- La licencia no esta declarada. Antes de usar los workflows o el modelo base en produccion comercial es imprescindible verificar la licencia de `Comfy-Org/MiniMax-H3` y de cada LoRA y nodo referenciado.
-- La model card advierte de que no deben apilarse LoRA de aceleracion conflictivas; combinarlas sin control puede degradar la calidad audiovisual.
-- Los resultados dependen fuertemente de la GPU, el backend de atencion, el sampler, el scheduler y los valores de shift de flujo y audio; no hay una configuracion unica validada.
-- No se documentan sesgos, limitaciones de idioma ni tasas de alucinacion del modelo base.
-- El repositorio registra 0 descargas y 177 likes, lo que sugiere que la adopcion practica es muy baja pese al interes mostrado; conviene tratar los flujos como material de referencia y no como pipelines validados en produccion.
-- Los nombres de archivo de los workflows incluyen marcadores de fecha (`YYMM.x`) que no se concretan, lo que dificulta el control de versiones.
+- No es un modelo: los archivos son workflows de ComfyUI y su funcionamiento depende de nodos personalizados externos (`jvXnodes`, `ComfyUI-H3-*`, `Spectrum`), cuyas versiones pueden desincronizarse.
+- Licencia no disponible: el repositorio no declara licencia, lo que impide determinar las condiciones de uso comercial de los flujos. Tampoco se especifica la del modelo base MiniMax-H3 ni la de los LoRA de terceros (DMAD, Pika H3 Flex Turbo LoRA), por lo que deben revisarse por separado.
+- Los ajustes de pasos, schedules y fuerzas de LoRA "pueden necesitar ajuste" para equilibrar velocidad y calidad, según la propia model card.
+- Se advierte de no apilar LoRA de aceleración conflictivos entre sí.
+- Uso de GPU y backend de atención influye directamente en velocidad y calidad del resultado; no hay garantías de rendimiento equivalentes entre configuraciones.
+- Disponibilidad y sesgos: no hay información sobre sesgos, riesgos de alucinación ni cobertura idiomática del modelo base.
+- No se publican benchmarks, de modo que cualquier afirmación de calidad frente a alternativas carece de respaldo numérico en la información disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/javawock7618/comfy-MiniMax-H3-workflows
-- Modelo base MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Spectrum para MiniMax-H3: https://github.com/xmarre/ComfyUI-Spectrum-MiniMax-H3
-- DMAD (repositorio): https://github.com/Yzmblog/DMAD
-- DMAD (Hugging Face): https://huggingface.co/ZhengmingYu/DMAD
+- Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3
 - Pika H3 Flex Turbo LoRA: https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA
-- Veda Sparse Attention para MiniMax-H3 R2V: https://huggingface.co/Veda-Sparse/Minimax-H3-R2V
+- DMAD (Hugging Face): https://huggingface.co/ZhengmingYu/DMAD
+- DMAD (código): https://github.com/Yzmblog/DMAD
+- Spectrum para MiniMax-H3: https://github.com/xmarre/ComfyUI-Spectrum-MiniMax-H3

@@ -5,7 +5,7 @@
   "author": "charlesv11",
   "url": "https://huggingface.co/charlesv11/dross",
   "created_at": "2026-12-28T02:47:08.000Z",
-  "updated_at": "2026-12-31T01:21:36.000Z",
+  "updated_at": "2026-12-31T01:28:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -31,7 +31,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 27015937,

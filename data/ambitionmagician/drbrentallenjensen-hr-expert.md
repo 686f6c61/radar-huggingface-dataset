@@ -1,84 +1,102 @@
 # ambitionmagician/drbrentallenjensen-hr-expert
 
 ## Resumen
-El modelo ambitionmagician/drbrentallenjensen-hr-expert es un ajuste fino especializado de tipo instructivo derivado de HuggingFaceTB/SmolLM2-1.7B, publicado por ambitionmagician (atribuido en la model card a Dr. Brent Allen Jensen, Radical Blueprinting Research). Su dominio es la normativa laboral federal estadounidense: FLSA, FMLA, Title VII, ADA, ADEA, administración salarial federal y derechos de seguridad en el trabajo, a partir de fuentes públicas de OPM, DOL, EEOC y OSHA.
 
-Se distribuye únicamente en formato GGUF (Q4_K_M, 1,1 GB del repositorio) y con 1.711.376.384 parámetros, lo que lo hace desplegable en hardware de consumo mediante Ollama. Con 218 descargas y 0 me gusta en el momento de la consulta, es un lanzamiento muy reciente (creado el 2026-12-09, actualizado el 2026-12-24) y de difusión reducida.
+`drbrentallenjensen-hr-expert` es un modelo especializado en consultas de recursos humanos del ámbito federal estadounidense, desarrollado por Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado en Hugging Face bajo el identificador `ambitionmagician/drbrentallenjensen-hr-expert`. Se construye mediante un ajuste fino con LoRA sobre HuggingFaceTB/SmolLM2-1.7B y se distribuye en formato GGUF Q4_K_M de 1,1 GB, con 1.711.376.384 parámetros totales.
 
-Su relevancia radica en el proceso de validación documentado: un examen sellado de 96 preguntas retenidas de RR. HH. federal con F1 por conjuntos de tokens, en el que el modelo mejora al base de 0,3222 a 0,4187 (+0,0964) frente a un umbral predefinido de +0,05. Esa evidencia cuantitativa es poco habitual en ajustes finos comunitarios de este tamaño.
+El modelo responde preguntas sobre normativa laboral federal: pago y horas extra bajo FLSA, permisos FMLA, discriminación según Title VII, ADA y ADEA, administración de retribuciones federales y derechos de seguridad en el trabajo, tomando como base fuentes públicas del gobierno de EE. UU. (OPM, DOL, EEOC y OSHA). Su relevancia radica en que demuestra un patrón de especialización de bajo coste: un modelo base pequeño adaptado con 384 filas de entrenamiento supera al base en una prueba retenida de 96 preguntas (F1 medio de 0,4187 frente a 0,3222).
+
+Es un caso de uso de nicho, orientado a despliegue local o sin conexión con Ollama, y no sustituye asesoramiento legal ni a un departamento de RR. HH.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de tipo decoder-only (heredada de SmolLM2-1.7B; la model card no detalla capas ni dimensiones) |
-| Parametros totales | 1.711.376.384 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; corresponde al contexto nativo de SmolLM2-1.7B (2.048 tokens segun la documentacion del modelo base) |
-| Tipos de cuantizacion | GGUF Q4_K_M (única variante publicada en el repositorio) |
-| Idiomas soportados | Ingles (en); no se declaran otros idiomas |
+| Arquitectura | Transformer decoder-only (derivado de SmolLM2-1.7B); arquitectura interna no detallada en la ficha |
+| Parametros totales | 1.711.376.384 (~1,7 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Idiomas soportados | Ingles (tag `en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria: gguf) |
+| Formato de pesos | GGUF (libreria `gguf`) |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura de SmolLM2-1.7B, un transformer decoder-only de 1,7 mil millones de parámetros. El ajuste fino se realizó con LoRA de rango 8, posteriormente fusionado sobre los pesos base. El conjunto de entrenamiento consta de 384 filas de pares pregunta/respuesta extraídas de fuentes gubernamentales estadounidenses de dominio público (OPM, DOL, EEOC, OSHA), excluyendo por construcción los temas reservados para el examen de evaluación.
 
-La build publicada es un único archivo GGUF Q4_K_M de 1,1 GB. El proceso de evaluación se documenta con un examen sellado de 96 preguntas retenidas de RR. HH. federal, medido con F1 de conjuntos de tokens en decodificación greedy: el modelo base obtiene 0,3222 y el checkpoint-125 del ajuste obtiene 0,4187, una ganancia de +0,0964 frente a un criterio de aprobación preestablecido de +0,05. No se documentan datos de RLHF, DPO ni un recuento de tokens de entrenamiento más allá de las 384 filas citadas.
+El modelo parte de HuggingFaceTB/SmolLM2-1.7B, un transformer decoder-only de 1,7 mil millones de parámetros, y aplica un ajuste fino con LoRA de rango 8 que se fusiona en el modelo base. El entrenamiento usó 384 pares pregunta/respuesta extraídos de fuentes federales de dominio público (OPM, DOL, EEOC, OSHA), con exclusión por construcción de los temas que componen el conjunto de evaluación retenida.
+
+No se detalla la composición exacta del dataset, el número de tokens, la longitud de las secuencias ni si hubo fases de RLHF o DPO. La innovación destacable no es arquitectónica, sino metodológica: la publicación de un "recibo de examen sellado" con 96 preguntas retenidas, evaluación mediante token-set F1 y decodificación voraz (greedy), con una mejora preestablecida de +0,05 como umbral de aprobado.
 
 ## Capacidades
-- Generación de texto en inglés orientada a consultas y respuestas sobre normativa laboral federal estadounidense.
-- Cobertura temática de FLSA (salarios y horas extra), FMLA (permisos), Title VII, ADA y ADEA (discriminación), administración salarial federal y seguridad laboral (OSHA).
-- Formato de prompt específico basado en instrucción simple: `Instruction: <pregunta>` seguido de `Response:`.
-- Compatibilidad declarada con endpoints (tag `endpoints_compatible`) y ejecución local mediante Ollama.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio, modo de razonamiento con etiquetas think ni generación de código.
+
+- Generación de texto en inglés orientada a preguntas y respuestas sobre normativa laboral federal de EE. UU.
+- Cobertura temática: FLSA (salario y horas extra), FMLA (permisos), Title VII, ADA, ADEA (discriminación), administración de retribuciones federales y derechos de seguridad laboral.
+- Formato de prompt específico: `Instruction: <pregunta>` / `Response:`.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta modo de razonamiento ("thinking mode") ni capacidades multimodales.
+- No se documenta soporte multilingüe más allá del inglés.
+- No se documenta uso como agente ni razonamiento multi-paso.
 
 ## Casos de uso
-- Consultas internas de RR. HH. en organismos federales: un empleado pregunta por el cálculo de horas extra bajo FLSA y el modelo responde en formato directo instrucción/respuesta, adecuado para un bot offline de consulta puntual.
-- Onboarding de personal de RR. HH.: como material de referencia rápida sobre plazos y derechos de FMLA o ADEA, siempre con verificación posterior en la guía vigente de la agencia.
-- Elaboración de borradores de preguntas frecuentes internas: se generan respuestas preliminares a partir de fuentes públicas de OPM, DOL, EEOC y OSHA que luego un especialista revisa y legaliza.
-- Pruebas de concepto de un asistente local sin conexión: el GGUF Q4_K_M de 1,1 GB se ejecuta con Ollama en equipos sin GPU dedicada, útil para entornos con restricciones de confidencialidad donde no se permite enviar consultas a la nube.
-- Evaluación académica de ajuste fino con LoRA: el repositorio documenta el protocolo de examen sellado y el criterio de aprobación, por lo que puede servir como referencia metodológica reproducible en trabajos sobre evaluación de modelos de dominio.
-- Base para un tutorial o curso de descentralización de modelos de RR. HH.: al estar en GGUF y bajo Apache-2.0, permite demostrar el ciclo completo de cuantización, fusión de LoRA y despliegue local.
-- Comparación de rendimiento frente al modelo base SmolLM2-1.7B en tareas de dominio restringido, usando la métrica F1 de conjuntos de tokens en decodificación greedy descrita por el autor.
+
+- Consulta rápida de normativa FLSA para cálculo de horas extra: un responsable de nómina puede formular preguntas concretas sobre exenciones y umbrales salariales y contrastar la respuesta con la guía del DOL.
+- Apoyo a la redacción de políticas internas: el modelo sirve como primer borrador sobre requisitos de FMLA o ADA antes de revisión legal, gracias a que está entrenado sobre textos de OPM, DOL, EEOC y OSHA.
+- Formación y divulgación de RR. HH.: uso como asistente de consulta para empleados que necesitan una orientación inicial sobre permisos o derechos de seguridad laboral.
+- Despliegue sin conexión en entornos restringidos: al ser GGUF Q4_K_M de 1,1 GB y ejecutarse con Ollama, cabe en portátiles sin GPU dedicada y no requiere enviar datos a servicios externos.
+- Prototipado de asistentes verticales especializados: sirve de plantilla reproducible para construir dominios similares con una base SmolLM2-1.7B y LoRA de rango bajo sobre corpus públicos.
+- Evaluación de metodologías de ajuste fino: el recibo de examen sellado y la métrica F1 sobre preguntas retenidas lo convierten en un caso didáctico para medir ganancias reales de un LoRA pequeño frente al base.
+- Verificación de conformidad previa a la revisión legal: como filtro inicial para detectar si una cuestión cae dentro de la normativa federal conocida y debe escalarse a asesoría.
 
 ## Benchmarks y rendimiento
-El único resultado publicado en la información proporcionada es el examen sellado de 96 preguntas retenidas de RR. HH. federal, con F1 de conjuntos de tokens en decodificación greedy:
 
-| Modelo | F1 medio | Diferencia frente al base |
-|---|---|---|
-| Base (SmolLM2-1.7B) | 0,3222 | — |
-| HR Expert (checkpoint-125) | 0,4187 | +0,0964 |
+Evaluación publicada por el autor sobre 96 preguntas federales de RR. HH. retenidas, métrica token-set F1 con decodificación voraz (greedy):
 
-El autor declara un umbral preestablecido de aprobación de +0,05, superado en +0,0464. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+| Modelo | F1 medio |
+|---|---|
+| Base (SmolLM2-1.7B) | 0,3222 |
+| HR Expert (checkpoint-125) | 0,4187 |
+
+Mejora de +0,0964 sobre el base, frente a un umbral de aprobado preestablecido de +0,05 (resultado: PASS).
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: alrededor de 1,2-1,5 GB con la cuantización Q4_K_M publicada (tamaño de archivo 1,1 GB más overhead de contexto y runtime).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM liberada es suficiente por tamaño; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores ejecutan el modelo con holgura. En entornos de datacenter se puede usar A100 o H100, aunque no aportan ventaja relevante dado el tamaño del modelo.
-- Cabe en GPU de consumo, y también en CPU con cuantización Q4_K_M, al situarse por debajo de los 2 GB de pesos.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-hr-expert`), llama.cpp u otros runtimes compatibles con GGUF; el tag `endpoints_compatible` sugiere soporte en servicios de inferencia compatibles con la API estándar. No se documenta compatibilidad con vLLM o TGI, que requieren normalmente pesos safetensors.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones del autor.
+
+- VRAM estimada para inferencia: aproximadamente 1,1-1,5 GB para el archivo GGUF Q4_K_M, más overhead de contexto. La longitud de contexto no está documentada, por lo que la VRAM adicional depende del tamaño de ventana configurado.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Con GPU, cualquier unidad con 2 GB o más de VRAM es suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer actual (RTX 3060, RTX 4060, RTX 4090, etc.) y en equipos sin GPU mediante ejecución en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-hr-expert`), llama.cpp / llama-cpp-python por el formato GGUF y la librería `gguf`; compatible con endpoints (tag `endpoints_compatible`). No se indica compatibilidad con vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HR Expert (este modelo) | 1,7 B | no disponible (base: 2.048) | F1 0,4187 en examen de RR. HH. federal retenido | Apache-2.0 | GGUF en Hugging Face |
-| SmolLM2-1.7B (base) | 1,7 B | 2.048 tokens | F1 0,3222 en el mismo examen | Apache-2.0 | Safetensors y GGUF en Hugging Face |
-| Modelos de dominio legal de 7 B o más | 7 B y superiores | variable | no disponible en esta ficha | variable | variable |
+| HR Expert (este modelo) | ~1,7 B | No disponible | Token-set F1 0,4187 (96 preguntas retenidas) | Apache-2.0 | Hugging Face, GGUF, Ollama |
+| SmolLM2-1.7B (base) | ~1,7 B | No disponible | Token-set F1 0,3222 (mismo examen) | Apache-2.0 | Hugging Face |
+| Otros especialistas de RR. HH. federal en inglés | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa directa más útil es frente al modelo base, que aporta la línea base cuantificada en la misma métrica. No hay información en la documentación proporcionada sobre otros ajustes finos de RR. HH. federal con los que comparar parámetros, contexto o licencia.
+La única comparación documentada con datos es frente al modelo base; no se han identificado en la información disponible alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-- No es asesoramiento legal: el propio autor lo describe como herramienta de orientación y no como sustituto de la oficina de RR. HH. ni de un asesor legal.
-- Cobertura limitada: las políticas específicas de cada agencia, la legislación estatal, los convenios colectivos y los cambios normativos posteriores quedan fuera del alcance del entrenamiento.
-- Riesgo de alucinación: con solo 384 filas de entrenamiento y un modelo base de 1,7 B parámetros, es esperable que genere citas o plazos incorrectos; el autor indica verificar cualquier acción frente a la guía vigente de DOL, EEOC u OPM.
-- Sesgo y dominio: entrenado exclusivamente con fuentes públicas federales estadounidenses en inglés, por lo que no cubre otros marcos jurídicos y el rendimiento en otros idiomas es no evaluado.
-- Contexto: no se documenta la longitud de contexto configurada; si se mantiene el contexto nativo de SmolLM2-1.7B (2.048 tokens), quedan limitadas las conversaciones largas y los documentos extensos.
-- Licencia: Apache-2.0 permite uso comercial y modificación, pero conviene revisar las condiciones del kit de pago en Gumroad si se quiere usar la biblioteca de fuentes, el ejecutor offline y el registro completo del examen, que se distribuyen por separado.
-- Estado de adopción: 218 descargas y 0 me gusta; no hay evidencia de terceros sobre rendimiento en producción ni de reportes de fallos.
+
+- No es asesoramiento legal ni sustituye al departamento de RR. HH. o a un abogado; el propio autor lo etiqueta como herramienta de orientación.
+- Solo cubre fuentes federales de EE. UU. (OPM, DOL, EEOC, OSHA): quedan fuera políticas específicas de agencia, legislación estatal, convenios colectivos y cambios regulatorios posteriores.
+- Riesgo de alucinación inherente a un modelo de 1,7 B ajustado con solo 384 filas de entrenamiento; conviene verificar cualquier dato operativo contra la guía vigente de DOL, EEOC u OPM.
+- El ajuste fino con pocos ejemplos puede producir sobreajuste al estilo de las respuestas del corpus y escasa generalización fuera de los temas cubiertos.
+- Riesgo de sesgos heredados del corpus de entrenamiento y del modelo base, no evaluados en la información disponible.
+- Idioma limitado al inglés (tag `en`); no hay evidencia de calidad en castellano ni en otros idiomas.
+- Longitud de contexto no documentada, lo que dificulta planificar casos con documentos largos.
+- No hay soporte documentado de tool calling ni de razonamiento multi-paso, lo que limita su uso en agentes.
+- Ausencia de datos de benchmarks generales (MMLU, HumanEval, GSM8K) que permitan situar su calidad fuera del examen propio.
+- Métrica de evaluación interna (token-set F1 sobre 96 preguntas) puede no reflejar fidelidad factual en producción.
+- La licencia Apache-2.0 permite uso comercial, pero el autor recomienda donaciones y ofrece un kit completo de pago en Gumroad; conviene revisar la atribución requerida.
+- Los enlaces Bitcoin y Ethereum en la model card no deben tratarse como requisito de uso.
 
 ## Enlaces
-- Página del modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-hr-expert
-- Kit completo del autor (modelo, biblioteca de fuentes federales, ejecutor offline de preguntas y respuestas y registro del examen): https://drbrentallenjensen.gumroad.com/l/srksvu
-- Modelo base SmolLM2-1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Repositorio de llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
+
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-hr-expert
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Kit completo en Gumroad: https://drbrentallenjensen.gumroad.com/l/srksvu
+- Ejecución con Ollama: `ollama run ambitionmagician/drbrentallenjensen-hr-expert`
+- Fuentes citadas en la model card: OPM, DOL, EEOC, OSHA (no se proporcionan enlaces concretos)

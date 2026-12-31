@@ -2,101 +2,129 @@
 
 ## Resumen
 
-Arete-27B-ROCmFP4-STRIX-GGUF es una cuantización en formato GGUF de 4 bits del modelo NousResearch/Arete-27B, un fine-tune de Qwen3.8-27B con 26.895.998.464 parámetros. La publica el usuario kingjones777 y está específicamente optimizada para GPUs AMD con arquitectura gfx1151 (Ryzen AI Max+ 395, Radeon 8060S, Strix Halo), mediante el formato de cuantización ROCmFP4.
+Arete-27B-ROCmFP4-STRIX-GGUF es una coleccion de cuantizaciones GGUF en formato ROCmFP4/ROCmFP5, creada por el usuario kingjones777, de los pesos completos de NousResearch/Arete-27B. Arete-27B es, a su vez, un ajuste fino supervisado (SFT) de Qwen/Qwen3.8-27B realizado por Nous Research para modificar la postura del modelo ante temas politicamente sensibles. El repositorio incluye tres variantes principales: LEAN (15,3 GB), FAST (17,4 GB) y COHERENT (18,4 GB), junto con un archivo anterior de 15,1 GB y ficheros de receta `.recipe.json` para cada variante.
 
-El paquete incluye el GGUF principal (4,50 bits por peso, 15,12 GB), dos ficheros de rutas de prefill de 4 bits (`.a4w` y `.a4r`) generados a partir de los pesos BF16 del propio modelo, y una matriz de importancia calibrada con 531 fragmentos de 512 tokens de texto agentivo. El objetivo es servir el modelo con el motor Super Roc a velocidades superiores a las de una cuantización 4-bit convencional en hardware AMD.
+El objetivo del proyecto es ofrecer pesos reducidos optimizados para el chip AMD Strix Halo (gfx1151, Ryzen AI Max+ 395) y el motor de inferencia Super Roc (version 0.28.1 o superior), desarrollado por el mismo autor. Segun la model card, las tres variantes alcanzan entre el 94,7 % y el 96,8 % de coincidencia con el siguiente token del modelo original en precision completa, y consiguen hasta 759 tok/s de procesamiento de prompt y 81 tok/s de generacion en un Ryzen AI Max+ 395 con 128 GB de memoria unificada.
 
-Es relevante porque demuestra la viabilidad de ejecutar modelos de ~27B con contexto de 131.072 tokens en GPUs integradas de AMD con memoria unificada de 128 GB, alcanzando 35,0 tok/s de generación y 457,0 tok/s de procesamiento de prompt. El modelo está pensado para despliegues locales en hardware AMD, no para ejecución con llama.cpp estándar, que rechaza los tipos de tensor ROCmFP4.
+La relevancia actual reside en que demuestra un flujo completo de cuantizacion de 4 bits disenado especificamente para GPUs AMD (ROCmFP4/ROCmFP5), una alternativa a los formatos GGUF habituales orientados a CUDA, con velocidades de decodificacion especulativa mediante el drafter DFlash2 de z-lab y soporte de contexto declarado de 131.072 tokens en el ejemplo de arranque.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5/qwen35 con capas recurrentes; 64 bloques, vocabulario de 248.320 tokens; sin tensores nextn/MTP |
-| Parametros totales | 26.895.998.464 (851 tensores) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (según el comando de servicio) |
-| Tipos de cuantizacion | ROCmFP4 (ggml types 100-106): 4,25 BPW con una escala por 32 pesos, 4,5 BPW con dos escalas por 32 pesos; salida y embeddings en Q6_K (6,56 BPW); capas recurrentes, normas y escalas en FP32 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (más dos ficheros auxiliares de ruta `.a4w` y `.a4r` para el motor Super Roc) |
+| Arquitectura | Transformer denso con 64 capas y capas recurrentes; modelo base Qwen3.8-27B segun la model card (etiqueta `qwen3.5`). No disponible la especificacion detallada de atencion |
+| Parametros totales | 27.320.697.856 (27,3 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens en el ejemplo de lanzamiento (`--context 131072`); la model card indica que un valor menor consume menos memoria |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso con 1 escala por 32 pesos; 4,5 bits/peso con 2 escalas por 32 pesos), ROCmFP5 en variantes FAST y COHERENT, Q6_K en cabeza de salida y embedding, FP32 en capas recurrentes, normas y escalas |
+| Idiomas soportados | No disponibles (no se declaran en los metadatos ni en la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (y ficheros `.recipe.json` asociados) |
+
+Tamano de los tres ficheros principales:
+
+| Variante | Fichero | Tamano | Coincidencia con el original |
+|---|---|---:|---:|
+| LEAN | `Arete-27B-ROCmFP4-LEAN-w3.gguf` | 15,3 GB | 94,7 % |
+| FAST | `Arete-27B-ROCmFP5-FAST-w3.gguf` | 17,4 GB | 96,0 % |
+| COHERENT | `Arete-27B-ROCmFP5-COHERENT-w3.gguf` | 18,4 GB | 96,8 % |
+
+Desglose de precision del fichero anterior (`Arete-27B-Q4_0_ROCMFP4_STRIX-imatrix-headQ6K.gguf`, 15,12 GB, 4,5 bits/peso de media):
+
+| Parte del modelo | Almacenamiento | Bits por peso | Tamano |
+|---|---|---:|---:|
+| Capas feed-forward, atencion y recurrentes | ROCmFP4 | 4,25 a 4,5 | 13,02 GB |
+| Cabeza de salida y embedding de entrada | Q6_K | 6,56 | 2,09 GB |
+| Capas recurrentes, normas y escalas | FP32 | 32 | 11 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NousResearch/Arete-27B, un fine-tune de Qwen3.8-27B. La arquitectura corresponde a la familia Qwen3.5 con 64 bloques, vocabulario de 248.320 tokens e incorporación de capas recurrentes; no contiene tensores nextn/MTP en el fichero, por lo que la decodificación especulativa debe servirse con el drafter de la familia base (Qwen3.8-27B-DFlash2-Q4_K_M.gguf).
+El modelo subyacente, NousResearch/Arete-27B, es un ajuste fino supervisado de Qwen/Qwen3.8-27B realizado por Nous Research. Segun la model card, el ajuste se hizo sobre aproximadamente 52,8 millones de tokens y su objetivo es cambiar la postura del modelo en temas politicamente sensibles, describiendose explicitamente como un "cambio de punto de vista". No se detalla la composicion del dataset de SFT, ni si hubo etapas de RLHF o DPO adicionales.
 
-La cuantización se construyó a partir de los safetensors BF16 de NousResearch/Arete-27B, convertidos a un GGUF BF16 único (851 tensores). La matriz de importancia se calculó sobre un Q8_0 del propio Arete con 531 fragmentos de 512 tokens del mismo corpus agentivo usado para otros modelos Qwen3.8-27B (497 entradas). La cuantización se ejecutó con `llama-quantize` usando `Q4_0_ROCMFP4_STRIX`, forzando `output.weight` y `token_embd.weight` a Q6_K, reduciendo el modelo de 51.305,09 MiB (16,00 BPW) a 14.416,30 MiB (4,50 BPW) en 191,9 segundos. Las rutas de prefill `.a4w` (cinco tensores: `ffn_gate`, `ffn_up`, `attn_gate`, `attn_q`, `attn_qkv`) y `.a4r` (rotación de `ffn_down` con bloque 256) se obtuvieron de los pesos BF16 del propio modelo. No se documenta el entrenamiento del fine-tune original.
+La arquitectura tiene 64 capas e incluye capas recurrentes explicitas junto a las capas de atencion (la model card menciona "attention, recurrent layers"). El fine-tune no incluye tensores nextn/MTP en el fichero, por lo que la decodificacion especulativa se realiza con el drafter externo Qwen3.8-27B-DFlash2-Q4_K_M.gguf de z-lab. La cuantizacion ROCmFP4 es un formato de 4 bits pensado especificamente para GPUs AMD: 4,25 bits/peso con una escala compartida por 32 pesos, o 4,5 bits/peso con dos escalas por 32 pesos. Los ficheros incluyen dos rutas de prefill de 4 bits de Super ROC redondeadas desde los pesos BF16 del propio modelo. La model card advierte que Hugging Face aun no reconoce estos tipos de tensor, por lo que la etiqueta del Hub puede mostrar un numero distinto al real.
 
 ## Capacidades
 
-- Generación de texto conversacional; la prueba de humo a temperatura 0 responde "Canberra" a la pregunta por la capital de Australia.
-- Soporte de tool calling / function calling: la petición de herramienta meteorológica devolvió `get_weather({"city":"Paris"})` con `finish_reason=tool_calls`.
-- Reutilización de prefijo en caché: se reutilizaron 1.513 de 1.513 tokens en el segundo turno y 1.572 de 1.592 en el turno siguiente.
-- Capacidad de contexto largo: 131.072 tokens según el comando de servicio publicado.
-- Modo de razonamiento controlable: el comando de despliegue desactiva la generación de etiquetas think (`--think off`).
-- Decodificación especulativa mediante un drafter DFlash2 separado (`--speculative dflash2`).
-- No se documentan capacidades de visión, audio ni generación de código específica más allá de la benchmark de 56,87 tok/s de código.
+- Generacion de texto conversacional en formato chat multi-turno.
+- Tool calling / function calling: la model card reporta 96 de 96 llamadas a herramientas correctas con los tres ficheros.
+- Decodificacion especulativa mediante el drafter DFlash2 de z-lab (Qwen3.8-27B-DFlash2-Q4_K_M.gguf).
+- Soporte de vision multimodal mediante un fichero `mmproj` externo (mmproj-Qwen3.8-27B-BF16.0.gguf) cargado con `--mmproj` en Super Roc.
+- Escritura y procesamiento de codigo: la model card incluye mediciones especificas de prompts de codigo, con generacion mas rapida que en prosa.
+- Contexto largo: el ejemplo de despliegue usa 131.072 tokens.
+- Compatibilidad declarada con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de audio ni de razonamiento con etiquetas think explicitas.
 
 ## Casos de uso
 
-- Asistente local de herramientas en memoria unificada: el modelo cabe en los 128 GB de un Ryzen AI Max+ 395 y soporta tool calling; el refinamiento `get_weather` demuestra el uso de llamadas a herramientas con `finish_reason=tool_calls`.
-- Conversación multi-turno larga: con 131.072 tokens de contexto y reutilización de caché de prefijo (1.513 de 1.513 tokens repetidos), es adecuado para sesiones largas de asistencia mediante reutilización estrecha.
-- Despliegue de código en pipelines: la benchmark de 56,87 tok/s en código y la compatibilidad con `--prompt-lookup` permiten inserirlo en tareas de generación de código sobre hardware AMD local.
-- Servidor de chat con OpenAI-compatible endpoints: la etiqueta `endpoints_compatible` permite exponer el modelo como API compatible.
-- Prototipado y evaluación de cuantización en GPU AMD: el paquete incluye dos rutas de prefill y un comando reproducible, útil para experimentar con cuantización 4-bit en gfx1151 o en las GPUs AMD en preview (RDNA 3, RDNA 3.5 y RDNA 4).
-- Inferencia sin GPU NVIDIA: alternativa real en ordenadores con Ryzen AI Max+ 395 y memoria unificada, sin necesidad de una gráfica dedicada de gran VRAM.
+- Asistente de programacion en local sobre hardware AMD: el modelo se sirve con Super Roc y el drafter DFlash2, alcanzando 61,6 tok/s en generacion con prompts de codigo de 4K en la variante LEAN, lo que permite autocompletado y generacion de funciones en una workstation con Ryzen AI Max+ 395 sin GPU discreta.
+- Agentes con tool calling: la model card reporta 96/96 llamadas a herramientas correctas, por lo que es adecuado para flujos de agentes que invocan APIs o ejecutan funciones encadenadas.
+- Analisis de documentos largos: con 131.072 tokens de contexto declarado, puede procesar contratos, expedientes o bases de codigo extensas en una sola pasada, con un coste de memoria controlable mediante `--context`.
+- Chat conversacional con postura editorial especifica: al ser un fine-tune de Nous Research orientado a cambiar la postura en temas politicamente sensibles, encaja en proyectos que requieren un tono o encuadre concreto en respuestas sobre temas de debate.
+- Cuantizacion y despliegue en infraestructura AMD: el repositorio sirve como referencia reproducible de un pipeline ROCmFP4/ROCmFP5 con ficheros de receta y mediciones de velocidad para validar configuraciones en gfx1151 o, en preview, RDNA 3 (gfx1100, gfx1101, gfx1102).
+- Evaluacion comparativa de cuantizaciones: las tres variantes permiten medir in situ el compromiso entre tamano (15,3 frente a 18,4 GB), velocidad (759 frente a 564 tok/s de prefill) y fidelidad al modelo original (94,7 % frente a 96,8 %).
+- Procesamiento de imagenes junto a texto: cargando el `mmproj` en BF16 se habilita entrada multimodal en el mismo servidor, util para tareas de descripcion o extraccion de informacion de capturas y documentos escaneados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---:|---|
-| Perplexity Q8_0 de referencia | 4,79726 | no enviado, contexto 4096, 5 fragmentos, 10.235 tokens puntuados |
-| Perplexity STRIX, ruta desactivada | 4,87744 | 1,0167 × Q8_0 |
-| Perplexity STRIX, ruta de cinco tensores | 4,88189 | 1,0176 × Q8_0 |
-| Perplexity STRIX, ruta completa (5 tensores + down rotado + VW plegado) | 4,90393 | 1,0222 × Q8_0 |
-| Procesamiento de prompt | 457,0 tok/s | Ryzen AI Max+ 395, 128 GB unificada, ROCm 7.2.4 |
-| Generación | 35,0 tok/s | mismas condiciones |
-| Código | 56,87 tok/s | mismas condiciones |
+Rendimiento medido en Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB de memoria unificada, perfil de energia "performance" (unos 140 W bajo carga), ROCm 7.2.4 y Super Roc 0.28.1 (kernels GPU identicos a la preview 0.28.2). Prompts publicos de 3.200 a 46.000 tokens de Strix Benchmarks, thinking desactivado, temperatura 0, una peticion a la vez, cache vacia y 128 tokens generados.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; la evaluación se limita a perplexity y a pruebas de humo de chat y tool calling.
+| Prompt / generacion, tok/s | prosa 4K | codigo 4K | prosa 32K | codigo 32K |
+|---|---:|---:|---:|---:|
+| LEAN | 759 / 23,2 | 746 / 61,6 | 659 / 24,6 | 624 / 49,5 |
+| FAST | 603 / 22,8 | 592 / 52,4 | 538 / 19,6 | 516 / 44,0 |
+| COHERENT | 562 / 19,6 | 564 / 48,2 | 497 / 19,0 | 500 / 42,2 |
+
+Fidelidad respecto al modelo original en precision completa (comparacion de 10.341 posiciones de prosa en ingles, codigo y chats):
+
+| Fichero | Mismo siguiente token | Tamano |
+|---|---:|---:|
+| LEAN | 94,7 % | 15,3 GB |
+| FAST | 96,0 % | 17,4 GB |
+| COHERENT | 96,8 % | 18,4 GB |
+| Fichero anterior `Arete-27B-Q4_0_ROCMFP4_STRIX-imatrix-headQ6K.gguf` | 93,4 % | 15,1 GB |
+
+Rendimiento del fichero anterior en el mismo hardware con Super Roc: procesamiento de prompt 457,0 tok/s, generacion 35,0 tok/s, codigo 56,87 tok/s.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Tampoco hay comparaciones con modelos similares en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- GPU objetivo: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada.
-- Huella en memoria: ~15,12 GB para el GGUF principal, más ~8,64 GB del fichero `.a4w` y ~2,88 GB del `.a4r` si se usan las rutas de prefill; el modelo puede ejecutarse sin las rutas.
-- GPUs AMD en preview: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante la build AMD Preview 1 de Super Roc; no hay velocidades publicadas para estas arquitecturas.
-- Si la GPU tiene menos memoria que el modelo, puede mantener capas en memoria del sistema a menor velocidad.
-- Despliegue: requiere un runtime que cargue ROCmFP4 (tipos ggml 100-106); llama.cpp estándar rechaza estos tipos. El autor publica el motor Super Roc y el comando `superroc serve llm`.
-- Decodificación especulativa: drafter DFlash2 separado (`Qwen3.8-27B-DFlash2-Q4_K_M.gguf` de z-lab), no incluido en el repositorio.
-- Latencia y throughput: 457,0 tok/s de prompt processing, 35,0 tok/s de generación y 56,87 tok/s en código, medidos con ROCm 7.2.4 y `--think off`.
+- Memoria: LEAN 15,3 GB, FAST 17,4 GB y COHERENT 18,4 GB solo en pesos; hay que sumar el drafter DFlash2 Q4_K_M y el `mmproj` en BF16 si se cargan. La model card indica que reducir `--context` reduce la memoria necesaria porque la longitud de contexto se reserva para la conversacion.
+- GPU medida: AMD Ryzen AI Max+ 395 / Radeon 8060S (gfx1151), 128 GB unificados. La build de preview tambien funciona en RDNA 3 (gfx1100, gfx1101, gfx1102) y no se documenta soporte en el texto disponible para el resto.
+- No hay datos de ejecucion en GPU NVIDIA; el formato ROCmFP4 es especifico de AMD y los ficheros no estan pensados para vLLM, TGI ni llama.cpp con kernels CUDA.
+- Opciones de despliegue: Super Roc 0.28.1 o superior (`superroc serve`), con los ficheros `.recipe.json` de cada variante, `--dflash-model` para el drafter y `--mmproj` para vision.
+- Rendimiento maximo observado: 759 tok/s de prefill y 81 tok/s de generacion (LEAN, mejor caso medido); 564 tok/s de prefill y 63 tok/s de generacion (COHERENT, mejor caso). En los textos de prueba completos, prosa a 4K rinde 19,6 a 23,2 tok/s.
+- La model card advierte de que el rendimiento depende del texto y del limite de potencia del chip: con un limite de potencia menor, el chip es mas lento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---:|---|---|---|
-| Arete-27B-ROCmFP4-STRIX (este) | 26,9B | 131.072 | Apache 2.0 | GGUF ROCmFP4 + rutas | 4,50 BPW, PPL 4,88 vs 4,80 de Q8_0; requiere Super Roc |
-| NousResearch/Arete-27B (base) | 26,9B | no disponible | Apache 2.0 | safetensors BF16 | Modelo de origen, 16,00 BPW; sin cuantizar |
-| Qwen3.8-27B (modelo padre) | no disponible | no disponible | no disponible | safetensors | Familia de la que deriva Arete; drafter DFlash2 compartido |
-| Cuantización Q8_0 de referencia (no publicada) | 26,9B | no disponible | Apache 2.0 | GGUF | PPL 4,79726; base de comparación del autor |
-
-El autor no publica comparativas contra otros modelos de la misma categoría ni con cuantizaciones GGUF estándar (Q4_K_M, Q5_K_M), por lo que no hay datos de rendimiento comparativo frente a terceros.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato / motor |
+|---|---:|---|---|---|---|
+| Arete-27B-ROCmFP4-STRIX-GGUF (este) | 27,3 B | 131.072 tokens | 564-759 tok/s prefill y 19-81 tok/s generacion en Strix Halo; 94,7-96,8 % de coincidencia con el original | Apache-2.0 | GGUF ROCmFP4/FP5, Super Roc |
+| NousResearch/Arete-27B (base) | 27,3 B | No disponible | Precision completa; referencia frente a la que se mide la coincidencia de token | Apache-2.0 | No disponible |
+| Qwen/Qwen3.8-27B (modelo original) | 27,3 B | No disponible | No disponible | No disponible en la informacion proporcionada | No disponible |
+| Qwen3.8-27B-DFlash2-GGUF (z-lab, drafter) | No disponible | No disponible | Acelera la generacion del modelo principal; Q4_K_M usado en el ejemplo | No disponible | GGUF Q4_K_M |
 
 ## Limitaciones y advertencias
 
-- Solo funciona con runtime que cargue ROCmFP4 (ggml types 100-106); llama.cpp estándar no es compatible.
-- Las rutas `.a4w` y `.a4r` están ligadas a este GGUF concreto: si se usan con otro fichero de 27B, el motor comprueba el ancho de capa y carga, pero produce respuestas incorrectas.
-- Los resultados de velocidad solo están medidos en Ryzen AI Max+ 395 (gfx1151); el soporte para otras GPUs AMD está en preview sin velocidades publicadas.
-- La decodificación especulativa depende de un drafter externo DFlash2 no incluido en el repositorio.
-- La perplexity aumenta un 1,7% respecto a Q8_0 con la ruta de cinco tensores y un 2,2% con la configuración completa.
-- La cuantización a 4 bits introduce pérdida de calidad respecto al BF16 original; no hay evaluación de sesgo ni de alucinación.
-- No se documenta la composición del corpus de entrenamiento ni los idiomas soportados, por lo que no se puede garantizar rendimiento multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base (Qwen3.8-27B) y el drafter tienen sus propias licencias que deben verificarse por separado.
+- Requiere Super Roc 0.28.1 o superior y, para velocidades optimas, un chip Strix Halo (gfx1151); en otras GPUs AMD el soporte es de preview (RDNA 3) o no esta documentado.
+- Hugging Face no reconoce los tipos de tensor ROCmFP4/ROCmFP5, por lo que las etiquetas y cifras del Hub pueden ser incorrectas; la model card insiste en leer los cabeceras del propio fichero.
+- El fine-tune cambia deliberadamente la postura del modelo en temas politicamente sensibles (ajuste SFT de Nous Research). Debe evaluarse el impacto de sesgo antes de usarlo en produccion orientada a usuarios.
+- No se declaran idiomas soportados en los metadatos; la evaluacion de coincidencia de siguiente token se hizo solo sobre prosa en ingles, codigo y chats. El rendimiento fuera del ingles no esta verificado.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de exactitud publicados (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- Las mediciones se hicieron con thinking desactivado, temperatura 0, una peticion a la vez y cache vacia, y con perfil de energia "performance" a unos 140 W; con otros ajustes el rendimiento sera distinto. No hay datos de concurrencia que soporte el servidor.
+- El repositorio ocupa 77,8 GB en total, aunque cada fichero individual pesa entre 15,1 y 18,4 GB.
+- El modelo no incluye tensores nextn/MTP propios: la decodificacion especulativa depende de descargar un drafter externo de z-lab, con su propia licencia no disponible en la informacion proporcionada.
+- Licencia Apache-2.0 en este repositorio; no se detalla si los pesos base tienen terminos adicionales distintos de los mostrados.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/kingjones777/Arete-27B-ROCmFP4-STRIX-GGUF
+- Repositorio GGUF: https://huggingface.co/kingjones777/Arete-27B-ROCmFP4-STRIX-GGUF
 - Modelo base: https://huggingface.co/NousResearch/Arete-27B
-- Motor Super Roc: https://github.com/kingjones30/superroc
-- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issues del motor (informe de GPUs compatibles): https://github.com/kingjones30/superroc/issues/4
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Organizacion de Nous Research: https://huggingface.co/NousResearch
+- Organizacion de Qwen: https://huggingface.co/Qwen
 - Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
+- Motor Super Roc 0.28.1: https://github.com/kingjones30/superroc/releases/tag/v0.28.1
+- Suites de medicion Strix Benchmarks: https://github.com/JohannesBertens/strix-benchmarks
+- Repositorio del `mmproj` para vision: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF

@@ -30,13 +30,13 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 3,
-  "downloads_30d": 0,
+  "likes": 4,
+  "downloads_30d": 298,
   "trending_score": 0,
   "parameters": 133238079784,
   "parameters_human": "133.24B",
-  "storage_bytes": 134783894301,
-  "storage_human": "134.8 GB",
+  "storage_bytes": 179965048818,
+  "storage_human": "180.0 GB",
   "context_length": null,
   "base_model": "sand-ai/MAGI-2",
   "formats": [

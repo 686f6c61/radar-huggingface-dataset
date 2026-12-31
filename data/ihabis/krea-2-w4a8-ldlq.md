@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Krea-2-W4A8-LDLQ es un conjunto de checkpoints cuantizados del modelo de difusion Krea-2, publicados por el usuario IHaBiS y derivados del repositorio base Comfy-Org/Krea-2. La cuantizacion emplea el esquema nativo `asym_w4a8_int8` de ComfyUI (pesos en 4 bits asimetricos, activaciones en int8) combinada con la tecnica LDLQ (Low-Density Low-Rank Quantization) sobre una base ConvRot con transformada de Hadamard regular.
+Krea-2 W4A8 LDLQ es una comprobacion de pesos cuantizados de Krea-2 (variantes Raw y Turbo) en formato nativo `asym_w4a8_int8` de ComfyUI. La publica el usuario IHaBiS sobre el modelo base `Comfy-Org/Krea-2` y se distribuye como dos ficheros safetensors: `krea2_raw-w4a8_ldlq.safetensors` (7,61 GiB) y `krea2_turbo-w4a8_ldlq.safetensors` (8,21 GiB), frente a los 24,48 GiB del checkpoint BF16 de referencia.
 
-El objetivo es reducir la huella de memoria del modelo de difusion para que pueda ejecutarse en GPUs de consumo con poca VRAM (el autor reporta pruebas en una RTX 3050 de 4 GB) manteniendo una calidad de reconstruccion superior a la cuantizacion por redondeo simple (RTN). Segun la model card, la mejora medida de extremo a extremo frente a RTN es de 21,69 dB a 23,09 dB de PSNR (+1,40 dB) y una reduccion del 25,4 % en MAE, sin coste adicional en tiempo de ejecucion.
+La cuantizacion combina pesos de 4 bits agrupados con activaciones INT8 dinamicas y una base ConvRot de Hadamard regular, aplicando el metodo LDLQ con la herramienta ComfyUI-FITQ del mismo autor. El resultado es un modelo de difusion para generacion de imagenes que se carga directamente en `ComfyUI/models/diffusion_models/` sin nodos personalizados, requisito util para ejecutar Krea-2 en GPU de gama media como la RTX 3060 de 12 GB.
 
-Su relevancia practica radica en que los checkpoints son 100 % compatibles con ComfyUI nativo (layout `AsymW4A8Int8Layout` de `comfy-kitchen`), de modo que basta con copiarlos en `ComfyUI/models/diffusion_models/` sin necesidad de nodos personalizados. El repositorio ocupa 17,0 GB e incluye checkpoints de aproximadamente 8,21 GiB cada uno.
+Su relevancia es practica: reduce aproximadamente un 69% el tamano del checkpoint respecto a BF16 y permite inferencia en 12 GB de VRAM, a costa de una perdida de fidelidad medible (PSNR de 29,12 dB en Raw a 20 pasos y 14,33 dB en Turbo a 8 pasos frente a la referencia BF16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (base: Comfy-Org/Krea-2); cuantizacion W4A8 asimetrica con LDLQ y base ConvRot |
+| Arquitectura | modelo de difusion (cuantizacion W4A8 `asym_w4a8_int8` con base ConvRot; arquitectura interna del base no disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4A8 (`asym_w4a8_int8`, pesos 4 bits asimetricos, activaciones int8) con LDLQ y transformada de Hadamard regular (ConvRot) |
+| Tipos de cuantizacion | W4A8 asimetrico: pesos de 4 bits agrupados y activaciones INT8 dinamicas, con basis ConvRot (Regular-Hadamard) y LDLQ |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors nativos de ComfyUI (`AsymW4A8Int8Layout` de `comfy-kitchen`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (nativo ComfyUI, layout `AsymW4A8Int8Layout` de `comfy-kitchen`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base Krea-2 ni sobre sus datos de entrenamiento; la informacion proporcionada solo describe el proceso de cuantizacion. Los checkpoints se generan con la herramienta ComfyUI-FITQ aplicando LDLQ (Low-Density Low-Rank Quantization) sobre una base ConvRot obtenida con transformadas de Hadamard regulares, con el esquema de cuantizacion asimetrica `asym_w4a8_int8` (4 bits para pesos, 8 bits para activaciones).
+Los ficheros incluidos son checkpoints de cuantizacion, no modelos entrenados desde cero. El proceso parte de Krea-2 Raw y Krea-2 Turbo de `Comfy-Org/Krea-2` y aplica cuantizacion post-entrenamiento con ComfyUI-FITQ: pesos de 4 bits agrupados, activaciones INT8 dinamicas y una basis rotacional ConvRot (Hadamard regular) que reduce valores atipicos antes de cuantizar. El paso de optimizacion de errores usa LDLQ sobre matriz Hessiana, lo que inserta la informacion de calibracion en el error de cuantizacion.
 
-La model card distingue dos checkpoints: `krea2_turbo-w4a8_ldlq.safetensors` (aproximadamente 8,21 GiB, ConvRot-LDLQ, el unico con metricas publicadas) y `krea2_raw-w4a8_ldlq.safetensors`, que segun el autor estaba en proceso de cuantizacion y subida junto con una rejilla de mapas de diferencias lado a lado. No se indica si el modelo base recibio RLHF, DPO u otro tipo de ajuste posterior.
+El autor declara una evaluacion fuera de distribucion (OOD) sobre un prompt no visto durante la calibracion Hessiana, un escenario de floristeria de Tokio a pleno sol con semilla 20261228, comparando tres configuraciones en la misma RTX 3060 de 12 GB.
 
 ## Capacidades
 
-- Generacion de imagenes mediante difusion, usando el checkpoint cuantizado dentro de ComfyUI.
-- Sustitucion directa de checkpoints de difusion en ComfyUI sin nodos personalizados, gracias al layout nativo `AsymW4A8Int8Layout`.
-- Ejecucion en GPUs de consumo con VRAM limitada: el autor reporta funcionamiento en RTX 3050 de 4 GB.
-- Integracion con los modelos companeros indicados en la model card: text encoder `qwen3vl_4b_int8_convrot.safetensors` y VAE `qwen_image_vae.safetensors`, ambos de Comfy-Org/Krea-2.
-- Reduccion de perdida de calidad frente a cuantizacion RTN, con +1,40 dB de PSNR y -25,4 % de MAE medidos por el autor.
-- Soporte de tool calling, agentes, razonamiento multimodal o capacidades multilingues: no disponible en la informacion proporcionada (es un modelo de difusion para imagenes).
+- Generacion de imagenes con Krea-2 Raw en 20 pasos de muestreo (`euler/simple`, CFG 1.0).
+- Generacion de imagenes con Krea-2 Turbo en 8 pasos, orientada a baja latencia.
+- Carga directa en ComfyUI como modelo de difusion sin nodos personalizados, usando el layout `AsymW4A8Int8Layout` de `comfy-kitchen`.
+- Ejecucion en GPU consumer de 12 GB de VRAM, con checkpoints de 7,61 GiB y 8,21 GiB.
+- Requiere modelos acompanantes del mismo repositorio base: codificador de texto `qwen3vl_4b_int8_convrot.safetensors` y VAE `qwen_image_vae.safetensors`.
+- No soporta texto generativo, tool calling, agentes, vision ni audio: es un modelo de difusion para imagenes.
 
 ## Casos de uso
 
-- Despliegue de Krea-2 en equipos con GPU de bajo consumo: usar `krea2_turbo-w4a8_ldlq.safetensors` en una RTX 3050 de 4 GB permite generar imagenes con el modelo cuantizado sin sobrepasar la VRAM disponible.
-- Prototipado en local con ComfyUI: al ser un layout nativo, se copia el archivo en `ComfyUI/models/diffusion_models/` y puede ejecutarse en flujos de trabajo existentes sin instalar extensiones.
-- Pipelines de generacion de imagenes en estaciones de trabajo sin GPUs de datacenter: la cuantizacion 4 bits reduce la huella del checkpoint a unos 8,21 GiB, lo que facilita su inclusion en entornos con memoria limitada.
-- Evaluacion comparativa de tecnicas de cuantizacion: el par de checkpoints (LDLQ frente a RTN) permite reproducir las metricas PSNR y MAE reportadas y validar el impacto de ConvRot-LDLQ en la calidad final.
-- Ajuste fino de flujos creativos en produccion ligera: puede integrarse como nodo de difusion en aplicaciones de edicion o generacion asistida que ya usen los companeros qwen3vl_4b_int8_convrot y qwen_image_vae.
-- Despliegue offline o en entornos con conectividad restringida: al distribuirse como safetensors autocontenido bajo licencia Apache 2.0, puede instalarse en maquinas locales sin dependencias de servicios externos.
+- Generacion de imagenes en equipos consumer: los checkpoints de 7,61 y 8,21 GiB caben en una RTX 3060 de 12 GB junto con el codificador de texto INT8 y el VAE, lo que permite flujos de difusion que con el BF16 de 24,48 GiB no arrancarian.
+- Iteracion rapida de prompts con la variante Turbo: 8 pasos y 75,6 s por imagen a 1024x1024 en RTX 3060, adecuado para explorar composiciones antes de un render final.
+- Prototipado de pipelines ComfyUI: al ser un fichero nativo sin nodos extra, se integra en flujos existentes copiandolo en `ComfyUI/models/diffusion_models/` y seleccionando el cargador estandar.
+- Despliegue en servidores con VRAM limitada: en GPUs de 16 o 24 GB permite mayor concurrencia o resoluciones superiores a 1024x1024 al liberar memoria frente a BF16.
+- Evaluacion comparativa de cuantizacion: los mapas de diferencia OOD publicados en el repo sirven para medir la degradacion de W4A8 frente a INT8 ConvRot antes de adoptar el formato en produccion.
+- Generacion por lotes en entornos sin GPU de datacenter: con el checkpoint Raw a 20 pasos y 186,3 s por imagen se pueden lanzar colas nocturnas en estaciones de trabajo con una unica GPU consumer.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son las metricas de reconstruccion reportadas por el autor frente a la cuantizacion RTN, medidas de extremo a extremo en una RTX 3050 de 4 GB con `krea2_turbo-w4a8_ldlq.safetensors` (8,21 GiB):
+Evaluacion OOD a 1024x1024, sampler `euler/simple`, CFG 1.0, RTX 3060 de 12 GB, frente a una referencia BF16 y a INT8 ConvRot (LDLQ).
 
-| Metrica | RTN | ConvRot-LDLQ | Diferencia |
-|---|---|---|---|
-| PSNR | 21,69 dB | 23,09 dB | +1,40 dB |
-| MAE | no disponible | no disponible | -25,4 % |
-| Sobrecoste en tiempo de ejecucion | no disponible | no disponible | 0 % (segun autor) |
+Krea-2 Raw (20 pasos):
 
-No se han publicado resultados de benchmarks de generacion (FID, CLIP score, evaluaciones comparativas con otros modelos) en la informacion disponible.
+| Modelo | Tamano | KSampler | PSNR vs BF16 | WinSSIM vs BF16 | MAE vs BF16 |
+|---|---:|---:|---:|---:|---:|
+| BF16 (referencia) | 24,48 GiB | 95,5 s | — | 1,0000 | 0,00 |
+| INT8 ConvRot (LDLQ) | 12,56 GiB | 137,8 s | 36,55 dB | 0,9892 | 1,35 |
+| W4A8 LDLQ (`krea2_raw-w4a8_ldlq.safetensors`) | 7,61 GiB | 186,3 s | 29,12 dB | 0,9473 | 4,11 |
+
+Krea-2 Turbo (8 pasos):
+
+| Modelo | Tamano | KSampler | PSNR vs BF16 | WinSSIM vs BF16 | MAE vs BF16 |
+|---|---:|---:|---:|---:|---:|
+| BF16 (referencia) | 24,48 GiB | 39,1 s | — | 1,0000 | 0,00 |
+| INT8 ConvRot (LDLQ) | 12,56 GiB | 57,5 s | 18,38 dB | 0,7461 | 14,92 |
+| W4A8 LDLQ (`krea2_turbo-w4a8_ldlq.safetensors`) | 8,21 GiB | 75,6 s | 14,33 dB | 0,5434 | 29,06 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma desglosada; el checkpoint ocupa aproximadamente 8,21 GiB en disco y el autor reporta ejecucion completa en una RTX 3050 de 4 GB, lo que sugiere un uso de memoria inferior a 4 GB con su configuracion.
-- GPU recomendadas: RTX 3050 4 GB (verificada por el autor); no se indican otras.
-- Compatibilidad con GPU de consumo: si, confirmada en RTX 3050 de 4 GB.
-- Opciones de despliegue: ComfyUI nativo (layout `AsymW4A8Int8Layout` de `comfy-kitchen`), sin nodos personalizados. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion).
-- Latencia y throughput: no disponibles; el autor afirma que no hay sobrecoste de velocidad en tiempo de ejecucion frente a RTN.
+- VRAM: no se indica un minimo oficial. Los ficheros ocupan 7,61 GiB (Raw) y 8,21 GiB (Turbo); la evaluacion se hizo en una RTX 3060 de 12 GB, por lo que 12 GB es el minimo empirico verificado, sumando activaciones, codificador de texto INT8 y VAE.
+- GPU recomendadas: RTX 3060 12 GB (verificado), y por encima cualquier RTX 4070/4080/4090 o GPU de datacenter con 16 GB o mas; no hay datos publicados para A100, H100 u otras.
+- Cabe en GPU consumer: si, al menos en las de 12 GB o mas con los modelos acompanantes cargados segun el flujo de ComfyUI.
+- Opciones de despliegue: ComfyUI nativo con `comfy-kitchen`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia: 186,3 s por imagen a 1024x1024 en Raw (20 pasos) y 75,6 s en Turbo (8 pasos) en RTX 3060 12 GB. El throughput en otros modelos de GPU no esta publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| IHaBiS/Krea-2-W4A8-LDLQ | Difusion cuantizada W4A8 | no disponible | no disponible | 23,09 dB PSNR en reconstruccion (RTX 3050) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Comfy-Org/Krea-2 (base) | Difusion | no disponible | no disponible | no disponible | no disponible | Hugging Face (referenciado como base) |
-| Krea-2 turbo W4A8 RTN | Difusion cuantizada W4A8 por redondeo | no disponible | no disponible | 21,69 dB PSNR | no disponible | Referencia de comparacion en la model card |
+| Modelo | Tamano | Pasos | PSNR vs BF16 | WinSSIM vs BF16 | MAE vs BF16 | KSampler (RTX 3060) |
+|---|---:|---:|---:|---:|---:|---:|
+| Krea-2 Raw BF16 | 24,48 GiB | 20 | — | 1,0000 | 0,00 | 95,5 s |
+| Krea-2 Raw INT8 ConvRot (LDLQ) | 12,56 GiB | 20 | 36,55 dB | 0,9892 | 1,35 | 137,8 s |
+| Krea-2 Raw W4A8 LDLQ | 7,61 GiB | 20 | 29,12 dB | 0,9473 | 4,11 | 186,3 s |
+| Krea-2 Turbo BF16 | 24,48 GiB | 8 | — | 1,0000 | 0,00 | 39,1 s |
+| Krea-2 Turbo INT8 ConvRot (LDLQ) | 12,56 GiB | 8 | 18,38 dB | 0,7461 | 14,92 | 57,5 s |
+| Krea-2 Turbo W4A8 LDLQ | 8,21 GiB | 8 | 14,33 dB | 0,5434 | 29,06 | 75,6 s |
 
-No hay informacion suficiente para comparar con modelos de difusion alternativos de terceros.
+No hay comparativas publicadas frente a otros modelos de difusion ajenos a la familia Krea-2.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce perdida de calidad frente al modelo original; incluso el checkpoint LDLQ se queda en 23,09 dB de PSNR en la medicion del autor.
-- Las dos metricas reportadas (PSNR y MAE) corresponden a reconstruccion extremo a extremo, no a metricas perceptuales o de calidad generativa; no hay evidencia publicada de calidad subjetiva de las imagenes generadas.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en la misma fecha que la consulta (2026-12-28), por lo que no hay validacion comunitaria independiente.
-- El checkpoint `krea2_raw-w4a8_ldlq.safetensors` aparece como pendiente de cuantizacion y subida en la model card; puede no estar completo.
-- Licencia Apache 2.0 en el repositorio; no se detalla si el modelo base Comfy-Org/Krea-2 impone condiciones adicionales que puedan afectar a un uso comercial.
-- No se dispone de informacion sobre sesgos, idiomas de los prompts soportados ni limitaciones del text encoder companero.
-- Requiere los modelos companeros especificos (`qwen3vl_4b_int8_convrot.safetensors` y `qwen_image_vae.safetensors`) para funcionar correctamente; no se ha verificado compatibilidad con otras combinaciones.
+- La cuantizacion W4A8 introduce una perdida de fidelidad notable: WinSSIM de 0,9473 en Raw y 0,5434 en Turbo frente a BF16, con MAE de 4,11 y 29,06 respectivamente.
+- La variante Turbo de 8 pasos es la mas afectada por la cuantizacion (PSNR 14,33 dB); para fidelidad alta conviene Raw a 20 pasos o INT8 ConvRot.
+- Aunque el tamano baja, el tiempo de muestreo aumenta frente a BF16 e INT8 ConvRot en la GPU probada (186,3 s frente a 95,5 s y 137,8 s en Raw).
+- Los datos de evaluacion provienen de un unico prompt OOD y una unica semilla (20261228) a 1024x1024; no hay validacion estadistica ni otras resoluciones publicadas.
+- El repositorio tiene 0 descargas y 2 likes, con creacion y actualizacion el 28 de diciembre de 2026: no existe historial de uso en produccion.
+- Licencia apache-2.0 declarada por el cuantizador; deben verificarse las condiciones del modelo base `Comfy-Org/Krea-2` antes de uso comercial.
+- Requiere los modelos acompanantes exactos indicados (`qwen3vl_4b_int8_convrot.safetensors` y `qwen_image_vae.safetensors`); no se garantiza compatibilidad con otros encoders o VAEs.
+- La arquitectura interna, el numero de parametros y los idiomas del modelo base no estan documentados en la informacion disponible; no puede asumirse su comportamiento fuera de lo medido.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/IHaBiS/Krea-2-W4A8-LDLQ
+- Repositorio en Hugging Face: https://huggingface.co/IHaBiS/Krea-2-W4A8-LDLQ
 - Modelo base: https://huggingface.co/Comfy-Org/Krea-2
-- Herramienta de cuantizacion (repositorio del autor): https://github.com/IHaBiS02/ComfyUI-FITQ
+- Cuantizador ComfyUI-FITQ: https://github.com/IHaBiS02/ComfyUI-FITQ
+- Modelo INT8 ConvRot (LDLQ) del mismo autor, citado en la model card: https://huggingface.co/IHaBiS/Krea-2-FITQ

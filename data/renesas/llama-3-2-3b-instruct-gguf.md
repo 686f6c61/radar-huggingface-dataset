@@ -2,95 +2,87 @@
 
 ## Resumen
 
-Renesas/Llama-3.2-3B-Instruct-GGUF es una cuantizacion en formato GGUF del modelo meta-llama/Llama-3.2-3B-Instruct, publicada por Renesas en Hugging Face. Se trata, por tanto, de una redistribucion optimizada para inferencia local del modelo instruct de 3.200 millones de parametros de Meta, orientada a despliegues en entornos con recursos limitados, como placas embebidas o estaciones de trabajo sin GPU dedicada de gran capacidad.
+Renesas/Llama-3.2-3B-Instruct-GGUF es una cuantización en formato GGUF del modelo meta-llama/Llama-3.2-3B-Instruct, publicada por Renesas Electronics Corporation, fabricante japones de semiconductores y soluciones embebidas. El modelo resuelve la necesidad de ejecutar un LLM conversacional de 3.212.749.888 parámetros (aproximadamente 3,2 mil millones) en entornos con recursos limitados, incluyendo hardware de borde y placas embebidas, mediante pesos cuantizados en el formato GGUF consumible por llama.cpp y sus derivados.
 
-El modelo base es un transformer denso de la familia Llama 3.2, disenado para generacion de texto conversacional, razonamiento, codigo y soporte multilingue. La version GGUF permite ejecutarlo con motores como llama.cpp, Ollama o LM Studio, y el repo incluye el tag "x5h", que apunta a un caso de uso especifico de Renesas (linea de MPU RZ/V2H / RZ/V2N con acelerador DRP-AI, segun la nomenclatura del fabricante), aunque la model card no detalla el procedimiento de despliegue.
+El modelo base, Llama-3.2-3B-Instruct, está orientado a generación de texto conversacional y ajuste por instrucciones, y esta versión GGUF mantiene esa funcionalidad en un paquete más ligero (14,9 GB de tamaño total de repositorio por incluir múltiples ficheros de cuantización). Su relevancia actual radica en la distribución de capacidades de IA generativa en dispositivos embebidos, donde Renesas ofrece plataformas de hardware (como su línea de MPU con aceleración de IA, referida en los tags como X5H) y ahora también pesos listos para desplegar.
 
-Su relevancia actual radica en que facilita llevar un LLM instruct de 3B a hardware de borde con cuantizacion de bajo bit, manteniendo la licencia Llama 3.2 y el acceso restringido (gated) que exige aceptar condiciones en Hugging Face antes de la descarga.
+La ficha se basa en los metadatos del Hub y en los resultados de búsqueda disponibles; el autor no ha publicado una model card con detalles de entrenamiento, benchmarks ni idiomas soportados, por lo que dichos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Llama 3.2) |
-| Parametros totales | 3.212.749.888 (3,2 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3.2 3B-Instruct soporta 128K tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | GGUF (variantes concretas no detalladas; el repo ocupa 10,8 GB, lo que sugiere multiples niveles de cuantizacion) |
-| Idiomas soportados | No disponible (el modelo base declara soporte oficial para ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
-| Licencia | Llama 3.2 Community License |
+| Arquitectura | Transformer decoder-only (heredada de meta-llama/Llama-3.2-3B-Instruct); detalles internos no disponibles en la información proporcionada |
+| Parametros totales | 3.212.749.888 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF cuantizado; niveles concretos (Q4_K_M, Q8_0, etc.) no disponibles en la información proporcionada |
+| Idiomas soportados | No disponible |
+| Licencia | llama3.2 (Llama 3.2 Community License) |
 | Formato de pesos | GGUF |
-| Modelo base | meta-llama/Llama-3.2-3B-Instruct |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only denso con atencion por grupos (GQA), normalizacion RMSNorm y activacion SwiGLU, entrenado por Meta sobre un corpus multilingue de gran escala. El modelo base fue sometido a un pipeline de ajuste supervisado (SFT) y optimizacion de preferencias (RLHF/DPO) para obtener la variante Instruct, con enfasis en seguimiento de instrucciones, seguridad y utilidad conversacional.
+El modelo es una conversión a GGUF de meta-llama/Llama-3.2-3B-Instruct, un transformer decoder-only denso de 3,2 mil millones de parámetros. Al tratarse de una cuantización derivada, la arquitectura, los datos de entrenamiento (número de tokens, composición del dataset, fases de RLHF/DPO) y las innovaciones técnicas corresponden íntegramente al modelo base publicado por Meta, y no han sido detallados en la información disponible de este repositorio.
 
-La aportacion de Renesas se limita a la conversion y cuantizacion a GGUF para su uso en inferencia local. No se documenta en la informacion disponible ningun reentrenamiento, fine-tuning adicional ni modificacion de los pesos por parte de Renesas. Tampoco se detallan en la model card los hiperparametros de cuantizacion (por ejemplo, Q4_K_M, Q5_K_M, Q8_0), aunque el tamano del repositorio (10,8 GB) indica que se incluyen varias variantes.
+Renesas no documenta en el Hub si la cuantización se realizó con llama.cpp, si se aplicó alguna calibración específica para el hardware X5H mencionado en los tags, ni si se modificó la tokenizadora o los metadatos de chat template. Tampoco hay información sobre el conjunto de ficheros GGUF incluidos en los 14,9 GB del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en estilo instruct.
-- Razonamiento y resolucion de problemas de complejidad media.
-- Generacion y explicacion de codigo en lenguajes habituales (Python, JavaScript, C/C++, etc., segun el modelo base).
-- Matematicas basicas y de nivel intermedio.
-- Soporte de tool calling / function calling, heredado del modelo base Llama 3.2 Instruct.
-- Capacidades multilingues segun el modelo base (ocho idiomas oficiales, incluido el espanol).
-- Ejecucion en entornos de borde y CPU mediante motores GGUF (llama.cpp, Ollama, LM Studio).
-- No incluye vision ni audio (la variante 3B de Llama 3.2 es solo texto; las variantes 11B y 90B son las multimodales).
+- Generación de texto conversacional y seguimiento de instrucciones, heredadas del ajuste instruct del modelo base.
+- Generación de código y razonamiento básico, según las capacidades estándar de la familia Llama 3.2.
+- Soporte de conversaciones multi-turno mediante chat template de Llama 3.2 (no verificado en la información disponible).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles; el modelo base Llama-3.2-3B-Instruct es exclusivamente de texto.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivos de borde: el modelo puede ejecutarse en placas con MPU y acelerador de IA (linea RZ/V de Renesas) o en mini-PC sin GPU, ofreciendo respuestas en local sin depender de la nube.
-- Generacion de codigo asistida en IDE local: con 3,2 B de parametros y cuantizacion 4-5 bits, cabe en portatiles modestos y responde con latencia baja para autocompletado y explicacion de fragmentos.
-- Automatizacion de atencion al cliente en entornos con requisitos de privacidad: al ejecutarse on-premise, evita enviar datos sensibles a APIs externas.
-- Clasificacion y extraccion de informacion de documentos: el modelo puede etiquetar tickets, resumir correos o extraer campos estructurados mediante prompts y tool calling.
-- Prototipado rapido de agentes: soporta function calling, lo que permite encadenar herramientas sencillas (busqueda, calculadora, consultas a bases de datos) en flujos multi-paso.
-- Educacion y tutoria en local: util para entornos educativos con conectividad limitada o sin acceso a servicios en la nube.
-- Traduccion y asistencia multilingue de baja latencia: aprovecha el soporte multilingue del modelo base para tareas de traduccion y reescritura.
+- Inferencia en dispositivos embebidos: el formato GGUF permite ejecutar el modelo en placas con CPU y memoria limitada mediante llama.cpp, lo que encaja con la propuesta de Renesas para sistemas embebidos y de borde.
+- Asistente conversacional local en aplicaciones industriales: con 3,2 mil millones de parámetros y pesos cuantizados, puede gestionar diálogos multi-turno dentro de equipos de automatización sin conexión a la nube.
+- Procesamiento de lenguaje natural en pasarelas IoT: generación de resúmenes y respuestas sobre telemetría o registros locales, con latencia controlada por la ausencia de llamadas remotas.
+- Automatización de interfaz de usuario en HMI embebidas: interpretación de instrucciones en lenguaje natural y generación de respuestas para pantallas de control industriales.
+- Prototipado rápido en estaciones de desarrollo: el modelo puede servir como base para pruebas de prompts y ajustes de chat template antes de migrar a un despliegue con cuantizaciones más agresivas.
+- Evaluación de pipelines de IA en el borde: útil para medir throughput y consumo de memoria en plataformas objetivo antes de adoptar un modelo mayor o una versión destilada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El modelo base Llama 3.2 3B Instruct cuenta con resultados publicos de Meta (MMLU, GSM8K, HumanEval, etc.), pero esta ficha no los reproduce porque no aparecen en la informacion proporcionada. La cuantizacion GGUF introduce degradaciones tipicas de 1-3 puntos porcentuales en tareas de razonamiento segun el nivel de cuantizacion, aunque no se dispone de mediciones concretas para esta publicacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 2 y 3 GB en cuantizacion Q4_K_M; entre 4 y 5 GB en Q8_0; en torno a 6,5 GB en FP16 (no confirmado en la model card, estimacion basada en el tamano de 3,2 B de parametros).
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090); en servidor, A100, H100 o L4 funcionan sin problema, aunque el modelo esta sobredimensionado para ellas.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4-6 GB de VRAM; tambien en CPU con 8-16 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental) y servidores compatibles con la API de OpenAI (el tag "endpoints_compatible" lo indica).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; en CPU moderna se esperan del orden de 10-30 tokens/s en Q4, y en GPU consumer por encima de 50 tokens/s, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 3,2 mil millones de parámetros en GGUF se estima aproximadamente 2-2,5 GB en cuantización de 4 bits y alrededor de 6,5-7 GB en FP16, cifras orientativas no confirmadas por el autor.
+- GPU recomendadas: no disponibles en la información proporcionada; cualquier GPU con suficiente VRAM para la cuantización elegida es candidata.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 6-8 GB de VRAM para cuantizaciones de 4 bits, aunque no está verificado por el autor.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), y previsiblemente Ollama, LM Studio y servidores derivados de llama.cpp; vLLM y TGI requieren formatos alternativos (safetensors) y no consumen GGUF de forma nativa.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Renesas/Llama-3.2-3B-Instruct-GGUF | 3,2 B | No disponible (base: 128K) | Llama 3.2 Community | GGUF | Gated en HF |
-| meta-llama/Llama-3.2-3B-Instruct | 3,2 B | 128K | Llama 3.2 Community | safetensors | Gated en HF |
-| Qwen2.5-3B-Instruct (GGUF) | 3,1 B | 32K | Apache 2.0 | GGUF / safetensors | Abierto |
-| Gemma 2 2B Instruct (GGUF) | 2,6 B | 8K | Gemma Terms | GGUF / safetensors | Gated en HF |
+| Renesas/Llama-3.2-3B-Instruct-GGUF | 3,21 mil millones | No disponible | Llama 3.2 | GGUF | Repositorio con acceso restringido |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21 mil millones | 128K tokens (según ficha oficial de Meta; no verificado en esta información) | Llama 3.2 | Safetensors | Repositorio oficial, acceso restringido |
+| Qwen2.5-3B-Instruct (GGUF de terceros) | aprox. 3,1 mil millones | no disponible en la información proporcionada | Apache 2.0 | Safetensors / GGUF | Múltiples repositorios comunitarios |
 
-La principal diferencia frente al modelo original de Meta es el formato GGUF, que habilita inferencia en CPU y hardware de borde. Frente a Qwen2.5-3B-Instruct, la licencia de Llama 3.2 es mas restrictiva (requiere aceptar condiciones y tiene clausulas de uso aceptable), mientras que Qwen2.5 usa Apache 2.0. Gemma 2 2B es ligeramente menor y con contexto mas corto (8K), pero tambien cuenta con versiones GGUF ampliamente soportadas.
+La principal diferencia frente al modelo base es el formato GGUF, orientado a inferencia en CPU e integración con llama.cpp. Frente a alternativas de tamaño comparable con licencia Apache 2.0, la licencia Llama 3.2 impone restricciones adicionales de uso comercial y distribución que conviene revisar.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar la licencia Llama 3.2 en Hugging Face antes de descargar.
-- Licencia Llama 3.2 Community: permite uso comercial con condiciones (politica de uso aceptable, atribucion, limite de 700 millones de usuarios mensuales para titulares de licencia), pero no es una licencia permisiva tipo Apache o MIT.
-- Riesgo de alucinacion: como todo LLM de 3B, puede inventar hechos, citas o APIs; conviene validar salidas en produccion.
-- Contexto: el modelo base soporta 128K tokens, pero en cuantizaciones GGUF de bajo bit el rendimiento en contextos largos puede degradarse; no se documenta en esta ficha el contexto efectivo configurado.
-- Idiomas: la model card no detalla los idiomas soportados; se heredan los del modelo base (ocho idiomas oficiales), con calidad desigual fuera del ingles.
-- Sin vision ni audio: la variante 3B de Llama 3.2 es solo texto.
-- Cuantizacion: no se especifican los niveles incluidos ni sus metricas de calidad; el usuario debe verificar que variante descarga.
-- Soporte de Renesas: el tag "x5h" sugiere un caso de uso concreto en hardware Renesas, pero no hay documentacion tecnica en la informacion proporcionada sobre el procedimiento de despliegue en esas plataformas.
-- Repositorio con muy pocas descargas (20) y sin likes: no hay evidencia de comunidad que valide la calidad de la cuantizacion.
+- Acceso restringido: el repositorio exige aceptar condiciones en Hugging Face antes de su descarga.
+- Licencia Llama 3.2: establece condiciones para uso comercial y obligaciones de atribución; es necesario revisar el texto completo antes de desplegar en producción.
+- Riesgo de alucinación: inherente a los modelos de 3 mil millones de parámetros; no hay evaluación publicada por parte de Renesas.
+- Idiomas soportados: no documentados en el repositorio; no asumir cobertura multilingüe sin verificación.
+- Longitud de contexto: no indicada en los metadatos del repositorio; el comportamiento con contextos largos depende del modelo base y de la configuración de llama.cpp.
+- Cobertura de cuantizaciones: no se especifica qué ficheros GGUF concretos contiene el repositorio de 14,9 GB, por lo que la elección de cuantización requiere inspeccionar el listado de archivos.
+- Idoneidad para hardware X5H: los tags mencionan X5H, pero no hay documentación que confirme compatibilidad ni rendimiento sobre esa plataforma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Renesas/Llama-3.2-3B-Instruct-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
-- Repositorio llama.cpp (motor de inferencia GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama (despliegue simplificado): https://ollama.com
+- Renesas Electronics (corporativo): https://www.renesas.com/en
+- Renesas Electronics (Wikipedia, inglés): https://en.wikipedia.org/wiki/Renesas_Electronics
+- Renesas Electronics (Wikipedia, francés): https://fr.wikipedia.org/wiki/Renesas_Electronics
+- Renesas Electronics (GitHub): https://github.com/renesas

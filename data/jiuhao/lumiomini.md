@@ -1,81 +1,77 @@
 # jiuhao/LumiOmini
 
 ## Resumen
-LumiOmini es un sistema de edición interactiva de iluminación sobre imágenes de interiores desarrollado por Jiahao Niu y Xuankai Zhang (Sun Yat-sen University). Su propuesta central es el control espacial de la luz mediante campos de irradiancia en múltiples planos (MPLI, Multi-Plane Light Irradiance): el usuario edita la iluminación de una escena interior modificando campos de luz en distintos planos de profundidad, y un modelo de difusión los traduce en una imagen relitada coherente. Sobre esta representación se aplican seis controles versátiles (según la Figure 4 de la demo) y trayectorias de doble luz (teaser de la Figure 1).
 
-Técnicamente, LumiOmini no es un modelo base, sino un adaptador LoRA de rango 64 entrenado sobre FLUX.2-klein-base-4B, acompañado de un codificador/condicionador MPLI de cuatro planos cuyas estadísticas de normalización se guardan aparte en stats.json. El repositorio distribuye únicamente el checkpoint del adaptador y el codificador compartido (~499 MB en safetensors), además de embeddings de prompts cacheados (prompts.pth y negative_prompt.pth), por lo que requiere descargar FLUX.2-klein-base-4B por separado.
+LumiOmini es un método de edición de iluminación interactiva para imágenes de interiores desarrollado por Jiahao Niu y Xuankai Zhang, de la Universidad Sun Yat-sen. Se distribuye como un adaptador LoRA de rango 64 (~499 MB) sobre FLUX.2-klein-base-4B, junto con un codificador/condicionador compartido de campos Multi-Plane Light Irradiance (MPLI) de cuatro planos. El problema que resuelve es el reelighting espacialmente localizado: permite al usuario recolocar, encender, apagar o redirigir fuentes de luz en una escena interior sin regenerar la imagen completa.
 
-Aunque el README indica que fue entrenado sobre FLUX.2-klein-base-4B y publica sobre Hugging Face bajo Apache-2.0, la información disponible no documenta el proceso de entrenamiento ni métricas de evaluación. Los datos asociados al ID jiuhao/LumiOmini son escasos: 0 descargas, 0 likes y sin idiomas declarados; la información de procedencia y protocolo de benchmark no figura en los materiales proporcionados.
+El modelo se publica bajo licencia Apache 2.0 y el repositorio ocupa 0,5 GB, lo que lo hace muy ligero frente a los checkpoints completos de difusión. Su relevancia radica en el uso de MPLI como representación explícita de la irradiancia luminosa en varios planos de profundidad, lo que aporta control geométrico sobre la iluminación en lugar de depender únicamente de prompts de texto. El modelo acompaña al artículo arXiv:2612.43471 y al repositorio de código abierto GrumpySloths/LumiOmini.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA rank-64 adaptada a FLUX.2-klein-base-4B + codificador/condicionador compartido MPLI de 4 planos |
-| Parametros totales | No disponible (checkpoint LoRA + condición ~499 MB; modelo base FLUX.2-klein-base-4B de 4B aparte) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen; FLUX.2-klein-base-4B determina la ventana de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (lumiomini_g2_ft.safetensors ~499 MB); estadísticas en stats.json; embeddings en prompts.pth y negative_prompt.pth |
+| Arquitectura | LoRA de rango 64 sobre FLUX.2-klein-base-4B (difusión basada en transformer) con codificador/condicionador compartido de campos MPLI de 4 planos |
+| Parametros totales | LoRA de rango 64 sobre un modelo base de 4B; el checkpoint publicado pesa ~499 MB (no se indica el número exacto de parámetros entrenados) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precisión estándar del checkpoint) |
+| Idiomas soportados | no disponible (condicionamiento por embeddings de prompt en inglés según los prompts cacheados) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`lumiomini_g2_ft.safetensors`) más `stats.json` (estadísticas de normalización logarítmica de los campos MPLI), `prompts.pth` (embeddings de prompt positivos, 15 MB) y `negative_prompt.pth` (embeddings negativos, 7,5 MB) |
 
 ## Arquitectura y entrenamiento
-LumiOmini combina dos piezas: un adaptador LoRA de rango 64 entrenado sobre FLUX.2-klein-base-4B (modelo de difusión de 4B parámetros) y un codificador/condicionador MPLI compartido que representa la iluminación como cuatro mapas de irradiancia en planos separados. Los campos MPLI se normalizan con estadísticas log-normalizadas precalculadas en stats.json, y la edición se aplica a partir de embeddings de prompt positivo y negativo cacheados (prompts.pth y negative_prompt.pth), lo que evita recalcular codificaciones de texto durante la inferencia.
 
-No se han publicado en la información proporcionada ni el número de tokens/imágenes de entrenamiento, ni la composición del dataset, ni si hubo pasos de RLHF/DPO. La innovación declarada es la condición espacial MPLI de cuatro planos, que permite controles interactivos sobre la iluminación sin reentrenar el modelo base (adaptación vía LoRA). El checkpoint se guarda en un único fichero safetensors de ~499 MB que contiene el LoRA del modelo de difusión junto con el codificador/condicionador MPLI compartido.
+LumiOmini se construye como un LoRA de rango 64 aplicado sobre FLUX.2-klein-base-4B, un modelo de difusión basado en transformer. Sobre esa base, el método añade un codificador y condicionador de campos MPLI: una representación de irradiancia luminosa repartida en cuatro planos de profundidad, normalizada mediante estadísticas logarítmicas almacenadas en `stats.json`. Esta representación actúa como condición espacial que indica al modelo dónde hay luz y cómo se proyecta en la escena, permitiendo ediciones de iluminación localizadas.
+
+El entrenamiento se centra en reelighting de interiores con control interactivo, según los tags del repositorio (relighting, interactive-lighting-editing, mpli, indoor-relighting, image-editing). No se dispone en la información proporcionada del número de tokens, tamaño del dataset, composición ni de si se emplearon técnicas como RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal; la innovación declarada es el condicionamiento MPLI de cuatro planos. Los embeddings de prompt positivos y negativos están precacheados en `prompts.pth` y `negative_prompt.pth`.
 
 ## Capacidades
-- Edición de iluminación en imágenes de interior (indoor relighting) con control espacial por planos de profundidad.
-- Representación de iluminación mediante campos de irradiancia de cuatro planos (MPLI) con condicionado log-normalizado.
-- Edición interactiva mediante seis controles versátiles (demostrados en la Figure 4 del proyecto).
-- Soporte de trayectorias de doble luz para ediciones secuenciales (demostrado en la Figure 1 / teaser).
-- Reutilización de embeddings de prompt positivos y negativos cacheados para acelerar la inferencia.
-- Adaptación ligera sobre FLUX.2-klein-base-4B mediante LoRA (no requiere reentrenamiento del modelo base).
-- No disponible: tool calling, capacidades de agente, multilingüismo, visión/audio o modo de razonamiento; no es un modelo de lenguaje general.
+
+- Edición de iluminación de interiores con control espacial mediante campos MPLI de cuatro planos.
+- Trayectorias de doble luz en edición interactiva (caso del experimento teaser).
+- Seis controles versátiles de MPLI, según la galería de la Figura 4 del artículo.
+- Edición condicionada por prompt textual mediante embeddings precacheados (positivo y negativo).
+- Integración con el modelo base FLUX.2-klein-base-4B para generación de imagen a partir de la escena fuente.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni multilingüismo.
+- No se documentan capacidades de visión, audio o thinking mode más allá de la edición de imagen descrita.
 
 ## Casos de uso
-- Reiluminación de inmuebles para catalogados y fotografía publicitaria: una foto de interior puede recolorearse o reforzarse con luz direccional y calibraje de color sin volver a fotografiar la escena, ajustando los mapas MPLI de los cuatro planos.
-- Edición interactiva de escenas para visualización arquitectónica: los seis controles versátiles permiten añadir o mover fuentes de luz y cambiar dirección/color de las existentes, manteniendo la geometría y los objetos originales.
-- Procesos iterativos de dirección de arte: la trayectoria de doble luz permite encadenar ediciones sobre la misma escena, útil para comparar propuestas de iluminación día/noche o cálida/fría en una sola sesión.
-- Postproducción de interiores en fotografía de inmobiliaria: corregir sombras duras o fundidos de ventana de origen y equilibrar la exposición entre planos sin cambiar el mobiliario.
-- Data augmentation para entrenamiento de detectores y segmentadores: generar múltiples variantes de iluminación de una misma escena de interior para hacer más robustos los modelos de visión que operen en condiciones cambiantes.
-- Previsualización en herramientas de diseño de interiores: integrar el inferidor (Python) en un editor que pase coordenadas de luz y parámetros de MPLI al modelo para obtener previsualizaciones casi instantáneas antes de renderizar con motor offline.
-- Reiluminación para efectos visuales y videojuegos: ajustar la coherencia lumínica de fotografías de set con la iluminación de una escena 3D pasando el mapa de luz MPLI como condición.
+
+- **Reelighting de escenas de interior en arquitectura y diseño**: dado un render o fotografía de una habitación, el modelo permite encender, apagar o mover una o varias fuentes de luz y ver el resultado con sombras e iluminación coherentes, usando los seis controles MPLI. Es adecuado porque el condicionamiento por planos de irradiancia respeta la geometría de la escena.
+- **Edición fotográfica interactiva para portales inmobiliarios**: se pueden corregir fotografías de interior con iluminación deficiente o añadir luz de ventana sin regenerar la imagen completa, usando el modelo con FLUX.2-klein-base-4B como base.
+- **Producción virtual y previsualización de iluminación para cine o videojuegos**: los artistas pueden experimentar con trayectorias de luz dual (caso teaser) sobre la imagen fuente para validar atmósferas antes de un render final.
+- **Herramientas de edición para consumidor**: el tamaño reducido del LoRA (~499 MB) permite embarcar el adaptador en pipelines de aplicación de escritorio o web que ya dispongan del modelo base de 4B.
+- **Investigación en condicionamiento espacial de modelos de difusión**: el repositorio proporciona scripts de inferencia reproducibles (`infer_teaser.py`, `infer_figure4.py`) y estadísticas de normalización, lo que facilita evaluar MPLI como mecanismo de control frente a prompts puros.
+- **Aumento de datos para vision por computador en interiores**: el modelo puede generar variantes de iluminación de una misma escena, útiles para entrenar detectores o estimadores de iluminación con datos aumentados.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la documentación; depende del modelo base FLUX.2-klein-base-4B (4B parámetros) más el adaptador LoRA (~499 MB) y el condicionador MPLI. Como referencia, un modelo de difusión de 4B suele requerir aproximadamente 10-12 GB en fp16 y 8 GB en cuantizaciones de 8 bits, valores no verificados en la información del proyecto.
-- GPU recomendadas: no disponibles; el proyecto no publica requisitos. Por tamaño de base 4B, cabría en GPUs de consumo tipo RTX 4090 (24 GB) y, con cuantización, en GPUs de 12-16 GB; no confirmado.
-- Cabe en consumer GPU: probable con el modelo base de 4B, pero no verificado en la documentación.
-- Opciones de despliegue: el proyecto oficial ofrece inferencia en Python (infer_teaser.py, infer_figure4.py) con dependencias instalables vía requirements.txt; no hay scripts de vLLM, llama.cpp ni Ollama en la información disponible. No es un formato GGUF.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma exacta. El checkpoint LoRA pesa ~499 MB y requiere cargar el modelo base FLUX.2-klein-base-4B (4B parámetros), por lo que el pico de memoria vendrá dominado por el base más los embeddings de prompt (15 + 7,5 MB).
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del modelo base (4B) y el uso estándar de FLUX.2, se espera que sea viable en GPU de gama alta con suficiente VRAM, pero no se especifican modelos concretos.
+- Si cabe en consumer GPU: no disponible.
+- Opciones de despliegue: el repositorio de GitHub GrumpySloths/LumiOmini incluye scripts de inferencia propios (`infer_teaser.py`, `infer_figure4.py`) con `requirements.txt`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (el modelo es de difusión de imagen, no un LLM).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No se ha encontrado en la información proporcionada el listado de alternativas exactas con las que comparar; se indican a continuación candidatos de la categoría "relighting de interiores" solo como referencia cualitativa y sin datos de los mismos en esta ficha.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LumiOmini (jiuhao) | LoRA rank-64 sobre FLUX.2-klein-base-4B + MPLI 4 planos | ~499 MB adaptador; base 4B | No disponible | Apache-2.0 | Hugging Face (repo 0.5 GB) |
-| IC-Light | Modelo de relighting | No disponible | No disponible | No disponible | No disponible |
-| Relightful Harmonization | Modelo de relighting | No disponible | No disponible | No disponible | No disponible |
-
-Nota: los valores de las filas de IC-Light y Relightful Harmonization no están en la información suministrada; se marcan como "no disponible" para cumplir sin inventar datos.
+No disponible: la información proporcionada no incluye modelos comparables en la misma categoría de reelighting interactivo condicionado por campos de irradiancia.
 
 ## Limitaciones y advertencias
-- Modelo especializado únicamente en iluminación de imágenes de interiores: no es un LLM ni un modelo multimodal general; no ofrece asistente conversacional ni generación de texto.
-- Requiere FLUX.2-klein-base-4B como base, no incluido en el repositorio de LumiOmini: el despliegue real ocupa mucho más de los ~0,5 GB del repo.
-- Sin benchmarks publicados en la información disponible; no hay evidencia cuantitativa de coherencia geométrica, fidelidad de color o artefactos.
-- Repositorio con 0 descargas y 0 likes y creado el 2026-12-27: proyecto reciente y de baja exposición; no se ha validado en producción.
-- Sesgos y alucinaciones: no documentados, pero como modelo generativo de imagen de difusión se presume riesgo de deformación de objetos finos, cambios no deseados en la geometría de la escena y artefactos de color; advertencia no verificada con pruebas.
-- Idiomas soportados: no declarados; los prompts de edición están cacheados (prompts.pth), por lo que cambiar de idioma o de texto de edición puede requerir recodificar con el codificador de texto de FLUX.2-klein-base-4B.
-- Licencia Apache-2.0 del adaptador: la licencia del modelo base FLUX.2-klein-base-4B debe verificarse por separado antes de uso comercial; la información disponible no la incluye.
-- Dependencias de librería: la inferencia se realiza con scripts del repositorio (requirements.txt, infer_teaser.py, infer_figure4.py); no hay integración verificada con servidores estándar (vLLM/TGI), y no se reporta compatibilidad con GGUF.
+
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: no se documenta; al ser un modelo de difusión, se aplican limitaciones generales de fidelidad en ediciones condicionadas, pero no hay datos específicos.
+- Limitaciones de contexto o idioma: los embeddings de prompt están precacheados (`prompts.pth`, `negative_prompt.pth`), lo que limita el uso a los prompts sobre los que se construyeron; no se documentan capacidades multilingües.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserve la atribución y el aviso de licencia. Debe verificarse el cumplimiento de la licencia del modelo base FLUX.2-klein-base-4B, que no se detalla en la información proporcionada.
+- Caveats para producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica madurez temprana. El flujo de uso depende de scripts externos del repositorio de GitHub y de pesos auxiliares (`stats.json`, embeddings) que deben descargarse y emparejarse correctamente. No se documentan pipelines estándar de despliegue ni métricas de calidad.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/jiuhao/LumiOmini
+- Artículo arXiv: https://arxiv.org/abs/2612.43471
 - Página del proyecto: https://grumpysloths.github.io/LumiOmini/
 - Código en GitHub: https://github.com/GrumpySloths/LumiOmini
-- Paper (citation BibTeX): artículo preprint de arXiv, año 2026, título "LumiOmini: Spatially-Grounded Interactive Lighting Editing for Indoor Images"; enlace directo no disponible.
+- Contacto: niujh@mail2.sysu.edu.cn, zhangxk53@mail2.sysu.edu.cn

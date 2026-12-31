@@ -2,101 +2,99 @@
 
 ## Resumen
 
-`game-voice-se-48k-bv2` es un modelo de mejora de voz (speech enhancement) orientado a la restauracion de voz en audio de videojuegos, desarrollado por el usuario `oppnc` como un fine-tune del modelo base NVIDIA-NemotronLabs-RE-USE (OpenMDW-1.1). Concretamente, toma audio estereo a 48 kHz y produce audio mono a 48 kHz con la voz restaurada, manteniendo exactamente el mismo numero de muestras que la entrada. Su arquitectura es de tipo SEMamba/USEMamba, con 30 bloques TF-Mamba y 9.607.875 parametros en fp32 repartidos en 1.416 tensores.
+`game-voice-se-48k-bv2` es un modelo de mejora de voz (speech enhancement) desarrollado por `oppnc` y afinado a partir de `nvidia/NVIDIA-NemotronLabs-RE-USE`. Su función concreta es restaurar la voz en audio de videojuegos: recibe WAV estéreo a 48 kHz y devuelve WAV mono a 48 kHz con el mismo número de muestras que la entrada. Está pensado como un modelo de dominio específico (game audio), no como un enhancer de propósito general.
 
-El modelo esta disponible publicamente en Hugging Face bajo la licencia OpenMDW-1.1 heredada del base, con el pipeline `audio-to-audio` y un peso alojado en `model.safetensors` de unos 38,6 MB. Su relevancia radica en que cubre un nicho poco comun: la restauracion de voz en audio de juego a 48 kHz con separacion estereo previa (mid/side), algo distinto de los enhancers de voz de proposito general.
+Técnicamente se apoya en una red del estilo SEMamba/USEMamba con 30 bloques TF-Mamba, anchura oculta de 64 y `d_state` 16, con 9.607.875 parámetros en fp32 empaquetados en un `model.safetensors` de unos 38,6 MB. El modelo usa transformada STFT con `n_fft` 1920 y `hop_size` 240, y trabaja en dominio tiempo-frecuencia separando las componentes M (mid) y S (side) de la señal estéreo para predecir el magnitud/fase mono.
 
-Conviene advertir desde el inicio de que se trata de un artefacto de investigacion no comercial: el 89,9 % del ruido de entrenamiento procede de audio VOD de juego interno sin derechos de redistribucion, no se libera audio de entrenamiento ni evaluacion, y el autor declara explicitamente que no es una reclamacion de SOTA ni un modelo de dominio general.
+La relevancia es acotada pero clara: es un checkpoint pequeño, desplegable en una GPU de consumo, orientado a pipelines de limpieza de voz en grabaciones de partidas o streams, con benchmarks públicos (URGENT 2026, 1.022 ítems) que lo sitúan a la par del modelo comercial RE-USE en OWSM CAcc y DNSMOS y por encima en PESQ/ESTOI/SDR. Ahora bien, la propia model card advierte de que no es una afirmación de estado del arte y de que la licencia y los datos de entrenamiento impiden considerarlo un artefacto comercialmente liberado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SEMamba/USEMamba (red de mejora de voz estereo con 30 bloques TF-Mamba, hidden width 64, `d_state` 16, `d_conv` 4, expand 4, una capa Mamba interna, mapping habilitado) |
+| Arquitectura | Red generativa tipo SEMamba/USEMamba (Mamba selectivo con 30 bloques TF-Mamba, ancho oculto 64, `d_state` 16, `d_conv` 4, expand 4, 1 capa Mamba interna) con front-end SFI-STFT (`n_fft` 1920, `hop_size` 240, `win_size` 1920) y compresión de magnitud `relu_log1p` |
 | Parametros totales | 9.607.875 (fp32, 1.416 tensores) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio-audio; no aplica) |
-| Tipos de cuantizacion | no disponible; pesos en fp32 (`amp=none`) |
-| Idiomas soportados | el modelo no especifica idiomas; la data de entrenamiento limpia cubre 7 idiomas (chino, ingles, italiano, bengali, ruso, polaco, japones) |
-| Licencia | openmdw-1.1 (heredada del modelo base) |
-| Formato de pesos | safetensors (`model.safetensors`, 38.593.748 bytes) |
-| Frecuencia de muestreo | 48 kHz (SFI-STFT con `n_fft=1920`, `hop_size=240`, `win_size=1920`, compresion `relu_log1p`) |
-| Modo estereo | `D2p_ms`: entrada M/S (4 canales de magnitud/fase), salida mono (1 canal); `side_init_scale=0.0` |
-| Entrada / salida | WAV estereo 48 kHz (mono duplicado a L=R) / WAV mono float32 48 kHz con igual numero de muestras |
-| Checkpoint | `g_00001000.pth`, paso 1.000; SHA-256 `833af1cb...2702594` |
-| Tamano del repo | 0.0 GB segun metadatos del Hub |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio-to-audio a nivel de ventana STFT; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32; no se documentan cuantizaciones) |
+| Idiomas soportados | No especificado por el autor en metadatos; la card indica 7 idiomas de datos limpios de entrenamiento: chino, inglés, italiano, bengalí, ruso, polaco y japonés |
+| Licencia | OpenMDW-1.1 (heredada del modelo base) |
+| Formato de pesos | `model.safetensors` (~38,6 MB), más `config.json` e `inference.py` |
 
 ## Arquitectura y entrenamiento
 
-El generador es una red de mejora de voz de estilo SEMamba/USEMamba con 30 bloques TF-Mamba, ancho de caracteristicas 64, `d_state` 16, `d_conv` 4 y factor de expansion 4, con una unica capa Mamba interna. El front-end usa SFI-STFT a 48 kHz con `n_fft` y `win_size` de 1920 y `hop_size` de 240, y compresion de magnitud `relu_log1p`. En modo estereo `D2p_ms`, la red calcula `M = (L+R)/2` y `S = (L−R)/2` y recibe 4 canales (magnitud y fase de M y S), prediciendo un unico canal mono de magnitud y fase. El codigo `semamba/` proviene del base NVIDIA (OpenMDW-1.1) con una modificacion estereo en `generator.py`; las licencias MIT de SEMamba y los avisos de MP-SENet/CMGAN se conservan en `semamba/LICENSE`.
+El generador es una red de mejora de voz estéreo al estilo SEMamba/USEMamba con 30 bloques TF-Mamba, anchura de 64 y `d_state` 16. La entrada se transforma con una STFT a 48 kHz (`n_fft` 1920, `hop_size` 240) y compresión de magnitud `relu_log1p`. El modo estéreo `D2p_ms` calcula `M = (L+R)/2` y `S = (L−R)/2`; la red recibe magnitud y fase de M y S (4 canales de entrada) y predice magnitud y fase mono (1 canal de salida), con `side_init_scale=0.0`. La entrada mono se duplica a L=R y la salida es WAV mono float32 con el mismo conteo de muestras.
 
-El linaje de entrenamiento es NVIDIA-NemotronLabs-RE-USE → anchor `Step0` → cleanline 15k (`orig15k`) → `A63-02` uncut 1k → `B-v2`. B-v2 parte de los mismos datos que `A63-03` y anade una unica perdida: la Q v2 quiet-core upper-cap loss con `λ_q = 0.015`, cuyo objetivo `U_t = clamp(d_clean + 3 dB, −48 dB, −33 dB)` opera sobre ventanas de 40 ms con salto de 10 ms, umbral de −30 dB por debajo del nivel activo durante al menos 100 ms, 70 ms de proteccion de frontera y 100 ms de duracion minima de nucleo. La optimizacion es de 1.000 pasos con batch size 8, learning rate 3e-5 (warmup lineal de 50 pasos desde 1e-5 y luego constante) y 1.000 actualizaciones confirmadas. Los datos consumidos son 8.000 filas de un plan de 16.000 filas / 2.000 pasos; la parte limpia cubre 7 idiomas y 0 filas de TTS. El ruido es ~90% (89,9%) VOD de juego interno y ~10% (10,1%) ruido generico (`DNS5`, `MUSAN`, `MS-SNSD`) con el perfil de degradacion `u26_components_v1`.
+La cadena de fine-tuning es `NVIDIA-NemotronLabs-RE-USE` → ancla `Step0` → `orig15k` (cleanline 15k) → `A63-02` (uncut 1k) → `B-v2`. En esta iteración solo se añade una loss de "quiet-core upper-cap" con `λ_q = 0.015`, con objetivo `U_t = clamp(d_clean + 3 dB, −48 dB, −33 dB)` sobre ventanas de 40 ms y hop de 10 ms, umbral de −30 dB a 100 ms de nivel activo y protección de bordes de 70 ms. El entrenamiento consume 8.000 filas de un plan de 16.000 (pasos 0–999), con batch 8 y learning rate 3e-5 tras warmup lineal de 50 pasos. Los datos de ruido son ~90 % (89,9 %) VOD de videojuegos internos y ~10 % (10,1 %) ruido genérico (DNS5, MUSAN, MS-SNSD), perfil `u26_components_v1`, con 7 idiomas limpios y 0 filas TTS. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Restauracion de voz en audio de videojuegos a 48 kHz estereo con separacion mid/side.
-- Salida mono float32 con conservacion exacta del recuento de muestras (padding `1e-8` / recorte).
-- Post-procesado oficial activo por defecto: anulacion de tramas con `zero_portion > 0.5` (magnitud `expm1(relu(amp_g))`) antes del iSTFT, alineado con el contrato de evaluacion.
-- Modo de control `--no-official-postproc` para analisis comparativos (no coincide con la configuracion evaluada).
-- Inferencia por lotes sobre directorio (`--input in_dir --output out_dir --device cuda:0`).
-- Ajustes fijos de inferencia: `arm=lr`, `stereo_mode=D2p_ms`, `input_norm=none`, `amp=none` (fp32); fallo cerrado en CPU.
-- No soporta tool calling, agentes, vision ni audio de entrada distinto de WAV a 48 kHz.
+- Restauración de voz en audio estéreo a 48 kHz, con salida mono a 48 kHz y el mismo número de muestras que la entrada.
+- Manejo de ruido de grabaciones de videojuegos y streams (ruido VOD interno) y ruido genérico de entorno.
+- Postprocesado oficial activado por defecto para alinearse con la configuración evaluada (zeroing de frames con `zero_portion > 0.5` antes de la iSTFT).
+- Inferencia con ajustes fijos (`arm=lr`, `stereo_mode=D2p_ms`, `input_norm=none`, `amp=none`).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües explícitas de output ni formatos más allá del audio.
 
 ## Casos de uso
 
-- Restauracion de voz en VODs de partidas grabadas: el modelo recibe el audio estereo a 48 kHz del juego y devuelve una pista mono con la voz del jugador reforzada frente al ruido del propio juego, util como paso previo a transcripciones o subtitulado.
-- Mejora previa a ASR en pipelines de subtitulado automatico de contenido de juego: al limpiar el audio estereo a 48 kHz antes de enviarlo a Whisper o Qwen3, se reduce el ruido de pausa sin alterar la voz, tal como refleja la evaluacion interna en el eje de juego en ingles.
-- Limpieza de clips para creadores de contenido: procesado por lotes (`in_dir`/`out_dir`) de segmentos de partida para dejar una pista mono limpia antes de mezclarla con musica o superponer voz en off.
-- Investigacion en speech enhancement para medios interactivos: base reproducible (checkpoint y config con SHA-256 publicados) para experimentar con separacion estereo mid/side y perdidas de nucleo silencioso.
-- Analisis acustico de ruido de pausa: el modelo reduce el residual acustico de pausa respecto a `orig15k`, lo que resulta util en estudios de calidad percibida de audio de juego.
-- Prototipado de front-end de audio en herramientas de anotacion: como primer eslabon de una cadena de procesamiento para clasificar eventos de juego y voz a partir de un audio mono limpio.
-- Evaluacion comparativa de probes: gracias al modo `--no-official-postproc` se puede medir el impacto del post-procesado oficial frente a una ejecucion de control.
+- Limpieza de grabaciones de partidas para reutilización en contenido: el modelo elimina ruido de juego de fondo y entrega voz mono a 48 kHz apta para remezclado o para mejorar la inteligibilidad en directos.
+- Transcripción automática en pipelines de análisis de VOD: aplicar el modelo antes de un ASR puede mejorar la tasa de transcripción en audio de juego ruidoso, según los resultados internos de la card.
+- Aislamiento de voz en streams de creadores: el paso a mono simplifica el flujo si no se necesita imagen estéreo del habla.
+- Montaje de voz para vídeo: dado que el modelo conserva el número de muestras, la señal mejorada queda alineada temporalmente con el vídeo sin resincronización.
+- Investigación en speech enhancement de dominio: el checkpoint es pequeño (~38,6 MB) y reproducible, útil como punto de partida o línea base en este dominio.
+- Pruebas de robustness en entornos de ruido de juego: permite evaluar cómo se comporta una red Mamba en condiciones de audio de videojuegos.
+- Procesado por lotes de datasets de audio de partidas (entrada de directorio y salida a directorio con `inference.py`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks publicos comparables en la informacion disponible. El autor reporta una evaluacion interna sobre `EARS_RICH_GAME4 v1_1_clean` (6.172 items, subconjunto primario de 5.472) con deltas `B-v2 − orig15k` en puntos porcentuales (positivo = peor) e intervalos de confianza del 95% por bootstrap agrupado pareado (10.000 remuestreos, MDE80 = 2,8016 × SE). Los resultados cualitativos declarados son: ligeramente peor que `orig15k` en ASR global; mejor en ruido de pausa en escucha ciega frente a `A63-03` y `Step0`; y paridad en ingles de juego con Whisper y Qwen3 (Parakeet +0,19 pp). No se facilitan las cifras absolutas de esos ejes.
+Resultados mencionados en la card (URGENT 2026, benchmark público no ciego, 1.022 ítems) comparados con el modelo comercial RE-USE:
 
-| Modelo | MMLU | HumanEval | GSM8K | Notas |
-|---|---|---|---|---|
-| game-voice-se-48k-bv2 | no disponible | no disponible | no disponible | Evaluacion interna EARS_RICH_GAME4, no publica cifras absolutas |
-| orig15k (referencia del linaje) | no disponible | no disponible | no disponible | Delta cualitativo descrito, sin cifras |
-| Step0 (anchor del linaje) | no disponible | no disponible | no disponible | Delta cualitativo descrito, sin cifras |
+| Métrica | Relación con RE-USE comercial |
+|---|---|
+| OWSM CAcc | A la par |
+| DNSMOS | A la par |
+| PESQ | Superior |
+| ESTOI | Superior |
+| SDR | Superior |
+| NISQA | Inferior |
+
+Evaluación interna (`EARS_RICH_GAME4 v1_1_clean`, 6.172 ítems, subconjunto principal 5.472): en ASR global el modelo es ligeramente peor que `orig15k`; mejor en ruido de pausa en escucha ciega frente a `A63-03` y `Step0`; residual acústico de pausa inferior a `orig15k`; a la par en game-English con Whisper y Qwen3; Parakeet +0,19 pp. No hay cifras absolutas publicadas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 9.607.875 parametros en fp32 (~38,6 MB de pesos); la VRAM real viene dominada por las activaciones y por `mamba_ssm`, no por los pesos. No se proporciona una cifra concreta.
-- GPU recomendadas: cualquiera con soporte CUDA; el autor indica que no hay fallback en CPU y el script falla cerrado sin GPU. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
-- Cabe en GPU de consumo: previsiblemente si, dado el reducido tamano de pesos, aunque no se documentan pruebas en tarjetas especificas.
-- Opciones de despliegue: `inference.py` standalone con `safetensors`, `soundfile`, `numpy`, `einops`, `torch>=2.4` y `mamba_ssm>=2.2`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de audio-audio).
+- GPU CUDA obligatoria: `mamba_ssm` no tiene fallback en CPU; `inference.py` falla cerrado en CPU con un error explícito.
+- VRAM estimada: no publicada; con 9,6 M parámetros en fp32 el footprint de pesos es ~38,6 MB, por lo que cabe con holgura en cualquier GPU consumer moderna (RTX 3060/4060 y superiores); el consumo real dependerá de buffers y del batch.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA y `mamba_ssm>=2.2`; no se recomienda hardware específico en la card.
+- Despliegue: `inference.py` propio con `torch>=2.4`, `mamba_ssm>=2.2`, `safetensors>=0.4`, `soundfile>=0.12`, `numpy>=1.24`, `einops>=0.7`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (son para LLM y no aplican a este modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/ventana | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| game-voice-se-48k-bv2 | 9.607.875 | no aplica | Evaluacion interna EARS_RICH_GAME4 | OpenMDW-1.1 | Hugging Face |
-| orig15k (variante del linaje) | no disponible | no aplica | Referencia contra la que se reportan deltas | OpenMDW-1.1 (heredada) | no disponible |
-| A63-03 (probe del linaje) | no disponible | no aplica | Peor en ruido de pausa que B-v2 en escucha ciega | no disponible | no disponible |
-| NVIDIA-NemotronLabs-RE-USE (base) | no disponible | no aplica | Base del linaje | OpenMDW-1.1 | Hugging Face |
+| `oppnc/game-voice-se-48k-bv2` | 9,6 M | STFT a 48 kHz (n_fft 1920) | Paridad en OWSM CAcc/DNSMOS y mejor en PESQ/ESTOI/SDR frente a RE-USE comercial (URGENT 2026); NISQA inferior | OpenMDW-1.1 + caveats de datos | HF (94 descargas, 1 like) |
+| NVIDIA-NemotronLabs-RE-USE (base) | No disponible | No disponible | Referencia de comparación; comercial según la card | OpenMDW-1.1 | HF, vía NVIDIA |
+| `orig15k` (checkpoint intermedio de la misma línea) | No disponible | No disponible | ASR global mejor que B-v2; peor en pausa; peor en residual acústico de pausa | OpenMDW-1.1 | No publicada como release independiente |
+| `A63-03` (checkpoint hermano) | No disponible | No disponible | Peor en escucha ciega en ruido de pausa que B-v2 según la card | OpenMDW-1.1 | No publicada |
 
-No se dispone de modelos de nivel SOTA con los que comparar este articulo en los datos proporcionados; el autor rechaza explicitamente la comparacion como SOTA.
+No se han identificado en la información disponible otros modelos comparables de dominio específico con datos cuantitativos suficientes; las comparativas se limitan a la familia de checkpoints del mismo autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- El 89,9 % del ruido de entrenamiento es audio VOD de juego de uso interno sin derechos de redistribucion; los terminos de servicio de las plataformas y derechos de terceros no estan aclarados.
-- Algunas fuentes limpias de entrenamiento tienen licencia CC BY-SA 4.0 (SLR37, JVNV).
-- No se libera audio de entrenamiento ni de evaluacion: solo pesos, codigo de inferencia, configuracion y documentacion.
-- La licencia OpenMDW-1.1 del base aplica junto con las advertencias de datos; el propio autor indica que "commercial use is not cleared".
-- No es un enhancer de dominio general y no se reclama SOTA; el autor lo clasifica como artefacto de investigacion no comercial.
-- El modelo es ligeramente peor que `orig15k` en ASR global sobre el conjunto interno.
-- La inferencia requiere CUDA (el scan selectivo de `mamba_ssm` no tiene fallback en CPU); el script falla cerrado en CPU.
-- La entrada debe ser WAV a 48 kHz; el modo estereo `D2p_ms` asume estereo y duplica mono a L=R.
-- Existen sesgos conocidos del entrenamiento en cuanto a composicion de idiomas y a la distribucion de ruido (mayoritariamente VOD de juego), por lo que el comportamiento fuera de ese dominio no esta caracterizado.
-- Riesgo de alucinacion/artefactos: no se reporta una evaluacion sistematica fuera de los ejes internos; el post-procesado oficial es necesario para reproducir el contrato evaluado.
+- No es un enhancer de voz de propósito general: está entrenado específicamente para audio de videojuegos y la card lo declara explícitamente.
+- Es un artefacto de investigación no comercial: no hay clearance comercial y la licencia es OpenMDW-1.1 heredada del base model, aplicándose también los avisos de datos.
+- Datos de entrenamiento con problemas legales: ~90 % del ruido proviene de audio VOD de juego interno sin derecho de redistribución y sin aclarar términos de plataforma o derechos de terceros; algunas fuentes limpias son CC BY-SA 4.0 (SLR37, JVNV).
+- No se publica ningún audio de entrenamiento ni de evaluación: únicamente pesos, código de inferencia, config y documentación.
+- Riesgo de alucinación acústica no cuantificado en la card; los datos disponibles indican residuales de pausa medidos pero no tasas de artefactos generativos.
+- Dependencia obligatoria de GPU CUDA y de `mamba_ssm`, lo que complica despliegues en entornos solo CPU o no NVIDIA.
+- El postprocesado oficial está activado por defecto; usar `--no-official-postproc` produce una configuración distinta a la evaluada.
+- El modelo requiere que la entrada sea audio con derechos de uso legítimos (ver `USAGE_POLICY.md`).
+- Sesgos conocidos no documentados; la lista de idiomas de datos limpios no implica igual calidad en todos ellos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oppnc/game-voice-se-48k-bv2
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-NemotronLabs-RE-USE
-- Licencia OpenMDW-1.1, documento `LICENSE`, `USAGE_POLICY.md` y `DATA_STATEMENT.md` en el repositorio del modelo.
-- Notices de SEMamba (MIT), MP-SENet y CMGAN en `semamba/LICENSE` y `ATTRIBUTION.md`.
+- Repositorio del autor: no disponible
+- Paper o blog técnico: no disponible
+- Demos: no disponible

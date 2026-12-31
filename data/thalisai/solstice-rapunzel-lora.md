@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Solstice Rapunzel LoRA es un adaptador LoRA de bajo rango (rank 6 en su version final) para generacion de imagenes de pixel art de 32x32, disenado para anadir el personaje de Rapunzel a la familia de modelos Solstice 62M. Lo desarrolla ThalisAI y se publica bajo licencia Apache 2.0. El adaptador se aplica sobre el modelo base `ThalisAI/solstice-62m-pixel-art` para generar sprites de cuerpo completo y retratos del personaje, con seis conjuntos de ropa distintos y multiples vistas y poses.
+Solstice Rapunzel LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes de pixel art, desarrollado por ThalisAI. Se monta sobre el modelo base ThalisAI/solstice-62m-pixel-art (62 millones de parametros) y anade la capacidad de generar al personaje Rapunzel en sprites de 32x32, retratos y varias vistas (frontal, trasera, de perfil) con seis conjuntos de ropa distintos. El problema que resuelve es la especializacion de un modelo generativo pequeno y abierto en un personaje concreto sin reentrenar el modelo completo: basta cargar un unico archivo safetensors de unos 0,1 GB junto al modelo base.
 
-Es relevante ahora porque demuestra el flujo completo de personalizacion de un modelo difusor pequeno de 62 millones de parametros para pixel art: el LoRA funciona tanto en modo Regular como en Turbo, se distribuye en safetensors fp32 y bf16, y se publica junto con un atlas interactivo de LoRAs y un atlas de embeddings en el sitio del autor. El modelo base es un modelo de difusion de 62M de parametros cuya arquitectura concreta, ventana de contexto y datos de entrenamiento no se detallan en la informacion disponible.
+El adaptador esta entrenado para funcionar con las variantes Regular y Turbo del modelo base y con tres codificadores de texto (Prism 60M, Prism 140M y T5Gemma 2B), lo que facilita su integracion en flujos de trabajo de generacion de assets para videojuegos independientes. Su relevancia actual reside en que demuestra un caso de uso muy concreto —pixel art de personajes consistentes en resolucion minima— sobre un modelo de 62M de parametros que puede ejecutarse en hardware modesto, con licencia Apache 2.0 y pesos en safetensors.
 
-La ficha se redacta con los datos disponibles: ID `ThalisAI/solstice-rapunzel-lora`, fecha de creacion 2026-12-19, actualizacion 2026-12-27, 0 descargas y 0 likes en el momento de la consulta, pipeline `text-to-image` y tamano de repositorio 0.0 GB.
+La ficha se publica en diciembre de 2026 con 17 likes y sin descargas registradas en el momento de la consulta, y el repositorio ha sido actualizado el 30 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base ThalisAI/solstice-62m-pixel-art con adaptador LoRA de bajo rango (rank 6 en la version 1.0); arquitectura exacta del difusor no disponible |
-| Parametros totales | No disponible (modelo base de 62M; parametros del adaptador LoRA no disponibles) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image; longitud maxima de prompt no especificada) |
-| Tipos de cuantizacion | No disponible; el adaptador se distribuye en fp32 y bf16, y corre sobre los modos Regular y Turbo del modelo base |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (cubre solo los pesos del adaptador; no otorga derechos sobre el personaje subyacente) |
-| Formato de pesos | safetensors (`rapunzel.safetensors` en fp32 y `rapunzel.bf16.safetensors` en bf16) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion text-to-image Solstice 62M |
+| Parametros totales | No disponible de forma aislada; el modelo base tiene 62M de parametros. El adaptador se publica con rango y alpha 16 en capas de atencion y MLP |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de generacion de imagen, no de texto) |
+| Tipos de cuantizacion | Solo se mencionan pesos en fp32 y bf16 en el adaptador; no se detallan cuantizaciones adicionales |
+| Idiomas soportados | No disponibles (los prompts de la model card estan en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (rapunzel.safetensors en fp32 y rapunzel.bf16.safetensors en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de bajo rango que se aplica sobre el modelo base `ThalisAI/solstice-62m-pixel-art`, un difusor de 62 millones de parametros orientado a pixel art de 32x32. La version 1.0 (etiquetada `d62-1224`) se entreno con sprites sinteticos generados con Krea 2, de cuerpo completo y retratos, con aproximadamente un octavo de los datos reservado para validacion. El entrenamiento se realizo con rank y alpha 16 sobre capas de atencion y MLP, con un 50% de preservacion previa (sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje), optimizador AdamW con tasa 2e-4 (100 pasos de calentamiento y luego constante), tamano de lote 16 y mirroring activado.
+El adaptador es un LoRA de rango y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M, un modelo text-to-image especializado en pixel art. Se entreno con un 50% de preservacion previa (sprites ordinarios generados por el modelo base de 1.0 sin el nombre del personaje) para evitar que el adaptador altere el comportamiento del modelo en prompts no relacionados. El optimizador fue AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), tamano de lote 16 y aumento de datos por espejo (mirroring) activado.
 
-Tras completar los 5.000 pasos, el adaptador se redujo a rank 6 con el comando `reduce` del trainer de release; sus hojas de semillas fijas coinciden a simple vista con el fichero de rank 16. La perdida de validacion bajo de 0.1285 a 0.0865 (minimo 0.0831 en el paso 3.750). Sobre 156 sprites ordinarios no mostrados, generados por el modelo base 1.0 y sin el nombre del personaje, la perdida cambio un +0.4% frente al modelo base, lo que mide deriva y no parecido. Existe ademas una version beta (`d62-1211`) en el paso 500 de 2.000. La arquitectura interna del difusor (tipo de bloque, tipo de atencion, numero de capas) no se detalla en la informacion disponible.
+Los datos de entrenamiento consistieron en sprites sinteticos de Krea 2 (cuerpo completo y retratos) con aproximadamente un octavo reservado para validacion. Cada subtitulo de entrenamiento se codifico con uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para una cuarta parte y Prism 140M para otra cuarta parte. El entrenamiento alcanzo el paso 5.000 de 5.000; la perdida de validacion paso de 0,1285 a 0,0855 (minimo de 0,0831 en el paso 3.750) y, sobre 156 sprites ordinarios retenidos generados por el modelo base 1.0 sin el nombre, la perdida cambio un +1,4% frente al base (se considera bueno por debajo del 3%). El adaptador se publica en su rango completo de entrenamiento.
 
 ## Capacidades
 
-- Generacion de imagenes de pixel art a 32x32 de sprites de cuerpo completo y retratos del personaje Rapunzel.
-- Seis conjuntos de ropa predefinidos, con prompts especificos para cuerpo completo y para retrato.
-- Control de proporciones a traves de prompts: `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) o ninguna para retratos.
-- Multiples vistas y poses: vista frontal, vista lateral izquierda, vista de espaldas, vista de tres cuartos, de pie y con una mano levantada (que coloca un pequeno pincel en la mano).
-- Funciona con los modos Regular y Turbo del modelo base.
-- El nombre del personaje funciona como palabra activadora y debe colocarse al inicio del prompt.
-- Generacion reproducible con semillas fijas (la model card documenta seeds 0 y 1).
-- No se dispone de informacion sobre tool calling, agentes, capacidades multilingues ni otros modos como thinking, vision o audio.
+- Generacion de pixel art de 32x32 sprites y retratos del personaje Rapunzel.
+- Seis conjuntos de ropa predefinidos (vestido lavanda con mangas abullonadas, blusa blanca con corpiño negro y falda morada, corpiño violeta con falda ciruela y botas marrones, jersey verde con vaqueros, vestido de coctel violeta con tacones dorados, y top rosa con pantalon corto y botas altas).
+- Vistas multiples: cuerpo completo frontal, cuerpo completo trasero, film frontal, film trasero y vistas tres cuartos para retratos.
+- Control de proporciones: `game proportions` (cabeza grande, cuerpo corto) y `film proportions` (figura mas alta) para ajustar el estilo.
+- Funciona con las variantes Regular y Turbo del modelo base, y con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- Palabra de activacion inicial correspondiente al nombre `Rapunzel` al inicio del prompt.
+- No soporta tool calling, agentes ni capacidades multilingues (no son aplicables a su proposito de generacion de imagen).
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos: el LoRA produce sprites de 32x32 de cuerpo completo con proporciones de juego (`game proportions`) y vistas frontales o laterales, adecuados para spritesheets de personajes en juegos 2D pixel art.
-- Retratos para dialogos e interfaces: con la variante de retrato y vistas de tres cuartos se obtienen avatares de cabeza y hombros consistentes con la misma identidad visual del personaje.
-- Personalizacion con conjuntos de ropa: los seis outfits documentados permiten generar variantes de un mismo personaje para distintos capitulos, epocas o estados de la narrativa sin reentrenar el adaptador.
-- Exploracion artistica en entornos de nodos: el LoRA se puede cargar mediante el nodo LoRA de Pixel Art Nodes en ComfyUI, lo que facilita integrarlo en flujos de trabajo de generacion iterativa con prompts documentados.
-- Reproduccion de resultados para documentacion: al documentarse seeds, prompts y configuracion (`train-config.json`), el adaptador es util para generar hojas de comparacion reproducibles con propositos de evaluacion o demostracion.
-- Flujos de curacion de datos para entrenamiento: el LoRA permite generar conjuntos sinteticos de sprites etiquetados por prompt, como los usados en su propio entrenamiento, para constituir datos de ajuste de otros modelos de pixel art.
-- Pruebas de investigacion sobre adaptadores difusores: la model card incluye metricas de deriva sobre sprites no relacionados (+0.4% de perdida frente al modelo base), lo que sirve como caso de estudio para evaluar preservacion previa en LoRA de difusion.
+- Generacion de assets de personaje para videojuegos indie: crear sprites de 32x32 consistentes de Rapunzel en las seis vistas necesarias (frontal, trasera, retrato) para integrarlos directamente en motores 2D como Godot o Unity.
+- Prototipado rapido de skin packs: generar hojas de personaje en distintos atuendos para probar direccion artistica antes de encargar ilustracion manual.
+- Creacion de retratos para dialogos o interfaz: usar los prompts de retrato (p. ej. `lavender neckline, head-and-shoulders portrait, three-quarter view facing left`) para ilustrar cajas de dialogo.
+- Generacion de hojas de referencia (turnarounds) para animacion: obtener vistas frontales y traseras con semillas fijas (seed 0 y seed 1) que sirvan de guia para animadores o para tecnicas de sprite sheet.
+- Experimentacion con LoRA sobre modelos pequenos: usar este adaptador como ejemplo de entrenamiento de LoRA de rango 16 con preservacion previa del 50% para replicar el metodo en otros personajes.
+- Flujos ComfyUI: integrar el nodo LoRA de Pixel Art Nodes en pipelines de generacion por lotes en ComfyUI para producir variantes de un personaje sobre un modelo de 62M en hardware modesto.
+- Comparativa de calidad entre codificadores: probar el mismo prompt con Prism 60M, Prism 140M y T5Gemma 2B para evaluar diferencias de fidelidad en pixel art.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La unica metrica documentada es interna al entrenamiento: perdida de validacion de 0.1285 a 0.0865 (minimo 0.0831 en el paso 3.750) y variacion de +0.4% en la perdida sobre 156 sprites ordinarios no mostrados generados por el modelo base 1.0 sin el nombre del personaje. Esta metrica mide deriva, no parecido al personaje.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento: perdida de validacion de 0,1285 a 0,0855 (minimo 0,0831 en el paso 3.750) y un cambio de +1,4% en la perdida sobre 156 sprites ordinarios retenidos, frente al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de 62M de parametros con un adaptador de rank 6, la huella del adaptador en fp32 o bf16 es pequena, pero no se han publicado cifras de memoria para el difusor completo ni para el pipeline.
-- GPU recomendadas: no disponibles; la model card no indica requisitos de GPU.
-- Cabe en GPU de consumo: no disponible de forma explicita, aunque el tamano reducido del modelo base hace razonable esperar compatibilidad con GPUs de consumo; no se ha confirmado en la informacion disponible.
-- Opciones de despliegue: nodo LoRA de Pixel Art Nodes en ComfyUI, o el script `generate.py` del checkout del modelo base con la opcion `--lora`; tambien se citan los modos Regular y Turbo del modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLMs, no para difusion).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base tiene 62M de parametros y el adaptador ocupa aproximadamente 0,1 GB en el repositorio, por lo que se espera un consumo bajo (por debajo de 4 GB en fp32, considerablemente menor en bf16), aunque el dato exacto no se publica.
+- GPU recomendadas: no disponibles. Dado el tamano del modelo base, es razonable esperar que funcione en GPUs consumer, pero la informacion proporcionada no especifica modelos concretos.
+- Cabe en GPU consumer: muy probablemente si, por el tamano del modelo base (62M), aunque no se detalla que tarjetas concretas.
+- Opciones de despliegue: el repositorio incluye el script `generate.py` del modelo base (checkout de `ThalisAI/solstice-62m-pixel-art`), el nodo LoRA de Pixel Art Nodes para ComfyUI y soporte de los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- Latencia y throughput estimados: no disponibles. La unica referencia es que Regular con T5Gemma 2B es mas lento que Turbo 20-step con Prism 60M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipo | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThalisAI/solstice-rapunzel-lora | Adaptador LoRA rank 6 sobre base 62M | No disponible | Sin benchmarks; deriva +0.4% sobre sprites no relacionados | Apache 2.0 (pesos del adaptador) | Hugging Face |
-| ThalisAI/solstice-62m-pixel-art (base) | 62M | No disponible | Modelo base sobre el que se evalua la deriva | No disponible en la informacion proporcionada | Hugging Face |
-| ThalisAI/Krea-2-Pixel-Art-LoRAs | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Solstice Rapunzel LoRA (ThalisAI) | Adaptador sobre base 62M | LoRA text-to-image | Sprites 32x32 | Apache 2.0 | Hugging Face |
+| Solstice 62M pixel-art (modelo base) | 62M | Text-to-image | Pixel art en general | No disponible en la informacion | Hugging Face |
+| Otros LoRA de personaje para modelos pixel art | No disponible | LoRA | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros adaptadores de personaje comparables en la informacion proporcionada. La model card menciona adaptadores de personajes de la comunidad para Krea 2 usados en la generacion de datos sinteticos, pero sin especificar sus nombres ni metricas.
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion consultada. Las alternativas mas cercanas serian otros LoRA de personaje sobre el mismo modelo base Solstice 62M, pero no se proporcionan datos de ninguno.
 
 ## Limitaciones y advertencias
 
-- Derechos sobre el personaje: Rapunzel es un personaje de *Tangled* de Disney y pertenece a Disney; el repositorio no esta afiliado ni respaldado por Disney, y la licencia Apache 2.0 sobre los pesos del adaptador no concede derechos sobre el personaje, el nombre ni la imagen subyacente. Revisar las normas aplicables, especialmente en uso comercial.
-- Licencias de terceros: las licencias de Krea 2 y del LoRA de pixel art aplican por separado a esas herramientas, aunque no se hayan fusionado sus pesos en este adaptador.
-- Sesgos: no se documentan sesgos conocidos, pero el entrenamiento usa sprites sinteticos de un unico personaje generados con Krea 2 y adaptadores de personajes de la comunidad, lo que puede introducir sesgos de estilo y de representacion.
-- Alucinacion y deriva: el adaptador puede afectar a prompts no relacionados; la model card documenta que, sin el nombre del personaje, la pluma roja de un caballero se vuelve dorada en una de las semillas.
-- Coherencia del personaje: la propia model card advierte que el pelo se acorta con el jersey verde y que la vista de espaldas simple se vuelve parcialmente lateral; ciertos controles no son completamente fiables.
-- Contexto e idioma: no se especifican idiomas soportados ni longitud maxima de prompt; los prompts documentados estan en ingles.
-- Reproduccion: la seleccion de la version final se hizo a ojo sobre hojas de semillas fijas; no hay garantia de que el rank 6 sea identico al rank 16 (solo coincidencia visual).
-- Version beta: existe un checkpoint beta (`d62-1211`) en el paso 500 de 2.000; no debe confundirse con la version 1.0.
-- Uso en produccion: al no haber benchmarks publicados ni metricas de parecido al personaje, la evaluacion de calidad en produccion debe realizarse mediante inspeccion visual propia.
+- Riesgo de alucinacion visual: en prompts no activados (sin el nombre `Rapunzel`) el adaptador puede alterar detalles imprevistos; la model card cita como ejemplo que un caballero cambia su escudo por una espada levantada. Es necesario activar el personaje con su nombre al inicio del prompt.
+- Sesgo de estilo: el modelo esta entrenado sobre sprites sinteticos de Krea 2 y un conjunto concreto de seis atuendos; otros estilos o ropas pueden no generalizar.
+- Limitaciones de contexto y resolucion: el adaptador esta pensado para sprites de 32x32 y retratos; no se menciona soporte para resoluciones mayores ni para otras poses fuera de las descritas.
+- Restricciones de licencia: licencia Apache 2.0 en el adaptador; sin embargo, debe verificarse la licencia del modelo base y del codificador de texto T5Gemma 2B, que la model card describe como una descarga restringida (gated).
+- Dependencia del codificador de texto: el resultado cambia segun el codificador usado (Prism 60M, Prism 140M o T5Gemma 2B), lo que puede afectar a la reproducibilidad de las imagenes.
+- Estado del modelo: publicado en diciembre de 2026 con cero descargas en el momento de la consulta; no hay evidencia de uso en produccion.
+- Incompatibilidad potencial con otros LoRA: no se documenta el comportamiento al combinar este adaptador con otros LoRA sobre el mismo modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-rapunzel-lora
-- Modelo base Solstice 62M Pixel Art: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Atlas de LoRA de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=rapunzel
-- Atlas de embeddings de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Pixel Art LoRAs para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Licencia Apache 2.0: https://huggingface.co/ThalisAI/solstice-rapunzel-lora/blob/main/LICENSE
-- Configuracion de entrenamiento (ruta en el repo): `train-config.json`
-- Version beta (ruta en el repo): `d62-1211/`
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-rapunzel-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=rapunzel
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodo de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Prompts de ejemplo: `prompts.txt` en el repositorio del modelo
+- Configuracion de entrenamiento: `train-config.json` en el repositorio del modelo

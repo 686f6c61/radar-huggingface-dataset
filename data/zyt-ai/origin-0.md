@@ -2,75 +2,90 @@
 
 ## Resumen
 
-ORIGIN-0 es un modelo publicado en Hugging Face por la organizacion ZYT-AI bajo una licencia propietaria denominada `zyt-license`. La model card disponible se limita a metadatos de licencia, sin descripcion tecnica, arquitectura, tamano ni datos de entrenamiento. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente y sin adopcion documentada.
+ORIGIN-0 es un modelo de política robótica (visión-lenguaje-acción) publicado por ZYT-AI el 28 de diciembre de 2026 en Hugging Face. No es un modelo de lenguaje generalista: su repositorio distribuye tres checkpoints orientados a control de brazos robóticos de doble brazo, con los activos de inferencia asociados (URDF de cinemática, configuraciones de embodiment, estadísticas de normalización de efector final y articulaciones, y embeddings de texto precalculados).
 
-No hay informacion publica sobre el pipeline, los idiomas soportados, la longitud de contexto ni el formato de pesos. Tampoco se han publicado resultados de benchmarks ni detalles sobre el proceso de entrenamiento. La ficha se completa con los datos disponibles y marca explicitamente como "no disponible" todo aquello que la model card no declara.
+El repositorio ocupa 10,9 GB e incluye el checkpoint base co-entrenado (`Cotrain_pretrain.pt`) y dos checkpoints post-entrenados para los entornos de simulación RoboTwin (robot dual-arm ARX5) y RoboDojo (robot X5A). El modelo consume instrucciones en lenguaje natural (embeddings T5 de longitud 128 precomputados) y produce acciones representadas como cuantiles de efector final de 10 dimensiones o como valores de 6 articulaciones por brazo.
 
-Dada la ausencia de documentacion tecnica, la evaluacion practica del modelo requiere descargar los pesos y realizar pruebas propias antes de considerarlo en cualquier flujo de produccion.
+Su relevancia ahora es de nicho: se publica con una licencia propia (`zyt-license`, etiquetada como `other`), cero descargas y 6 likes en el momento de la consulta, y referencia a un preprint arXiv (2612.40796) del que no se proporciona contenido. La información técnica detallada sobre arquitectura, número de parámetros y datos de entrenamiento no está disponible en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo de política robótica con entrada de texto T5 e imágenes; backbone no detallado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (embeddings de instrucción T5 con longitud de secuencia 128) |
+| Tipos de cuantizacion | no disponible (solo pesos en PyTorch `.pt`; no se distribuyen GGUF ni cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | zyt-license (licencia propietaria, etiquetada como "other" en Hugging Face) |
-| Formato de pesos | no disponible |
+| Licencia | zyt-license (`license: other`, fichero `LICENSE` en el repositorio) |
+| Formato de pesos | PyTorch `.pt` (`Cotrain_pretrain.pt`, `Robotwin_posttrain.pt`, `Robodojo_posttrain.pt`) |
+
+Datos adicionales del repositorio: tamaño 10,9 GB; tres checkpoints; activos auxiliares en YAML, JSON, URDF, STL, GLB y `.pt` de embeddings; creado el 2026-12-28 y actualizado el 2026-12-31.
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card de ORIGIN-0 no describe la arquitectura (transformer, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La model card no describe la arquitectura de red: no indica si el backbone es un transformer de visión-lenguaje, un diffusion policy, un flow matching o un modelo multimodal conectado a un cabezal de acciones. Lo que sí documenta es la interfaz de extremo a extremo. Las instrucciones en lenguaje natural se codifican con T5 (los embeddings precomputados se nombran `*.t5_len128.wan22ti2v5b.pt`, lo que indica secuencia de longitud 128 y se asocia a un espacio de embeddings de un modelo de la familia Wan 2.2 TI2V-5B). La salida de acciones se expresa mediante cuantiles: estadísticas por dimensión del percentil 1 y el percentil 99 para la representación de efector final de 10 dimensiones (`eef/left`, `eef/right`) y para los valores de 6 articulaciones de cada brazo ARX5 (`joint/arx5/left`, `joint/arx5/right`). Esa normalización por cuantiles es coherente con un cabezal de predicción de acciones por cuantiles o regresión distribucional, aunque la model card no lo confirma.
 
-El unico contenido tecnico del repositorio son los metadatos de licencia: `license: other`, `license_name: zyt-license` y una referencia a un archivo `LICENSE` en el propio repositorio. Se recomienda revisar ese archivo antes de cualquier uso.
+El entrenamiento se organiza en dos fases documentadas implícitamente por la estructura de ficheros: un checkpoint co-entrenado (`shared/pretrained/Cotrain_pretrain.pt`) pensado para inferencia o para inicializar entrenamientos posteriores, y dos post-entrenamientos sobre entornos concretos: RoboTwin con el robot dual-arm ARX5 y RoboDojo con el robot X5A. Para RoboDojo se distribuyen 280 embeddings de texto T5 precalculados correspondientes a las instrucciones del conjunto. No se especifican volúmenes de datos, número de trayectorias, composición del dataset, ni si hubo RLHF, DPO o aprendizaje por imitación exclusivamente. La model card referencia el preprint arXiv 2612.40796, pero su contenido no está recogido en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada en la documentacion disponible.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta declarado).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de acciones de control robótico de doble brazo: representaciones de efector final de 10 dimensiones por mano y de 6 articulaciones por brazo.
+- Interpretación de instrucciones en lenguaje natural mediante embeddings T5 (secuencia de 128 tokens).
+- Condicionamiento en imágenes y configuración de cámara: los `config.yml` de cada embodiment definen intrínsecos, extrínsecos, tamaño de imagen y offset del TCP.
+- Adaptación a embodiment concreto: integración con URDF de ARX5 (dual-arm) y X5A (incluye mallas STL y GLB para la cámara).
+- Normalización configurable de acciones: cuantiles 1-99 por dimensión para efector final y articulaciones, con ficheros JSON por lado y por robot.
+- Post-entrenamiento específico por entorno de simulación: checkpoints separados para RoboTwin y RoboDojo.
+- Punto de partida reutilizable: `Cotrain_pretrain.pt` para inicializar entrenamientos adicionales.
+- No disponible: soporte de tool calling, function calling, agentes basados en texto, razonamiento multi-paso textual, capacidades multilingües declaradas o modo de pensamiento. No hay evidencia de que el modelo genere texto.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. La model card no declara tareas soportadas, ventana de contexto ni idiomas, por lo que cualquier escenario de aplicacion seria especulativo. Antes de plantear un caso de uso, es necesario:
-
-- Descargar los pesos y verificar el formato y el tamano del modelo.
-- Ejecutar pruebas de generacion de texto, codigo y matematicas para caracterizar su comportamiento.
-- Medir la longitud de contexto efectiva y el rendimiento en inferencia.
-- Revisar el archivo `LICENSE` para confirmar si el uso comercial esta permitido.
+- Aprendizaje por imitación en simulación con RoboTwin: usar `Robotwin_posttrain.pt` junto con `embodiment/config.yml` y el URDF de ARX5 para ejecutar políticas de manipulación bimanual en el simulador, aprovechando que el checkpoint ya está ajustado al embodiment concreto.
+- Aprendizaje por imitación en RoboDojo: emplear `Robodojo_posttrain.pt` con las transformaciones de cámara y el URDF de X5A; los 280 embeddings T5 precomputados eliminan la necesidad de ejecutar el codificador de texto en tiempo de inferencia, reduciendo la latencia del bucle de control.
+- Inicialización de entrenamientos propios: partir de `Cotrain_pretrain.pt` y las estadísticas de efector final de `shared/pretrained/stats/` para reentrenar o hacer fine-tuning sobre un robot nuevo, evitando entrenar desde cero.
+- Transferencia a hardware real: convertir acciones de efector final normalizadas a trayectorias de articulaciones mediante el URDF incluido y las estadísticas de articulación, para controlar un brazo con cinemática conocida.
+- Evaluación comparativa de políticas robóticas: los tres checkpoints permiten comparar una política co-entrenada frente a dos políticas post-entrenadas por entorno sobre las mismas métricas de manipulación.
+- Investigación en condicionamiento lingüístico de la acción: con embeddings T5 de 128 tokens y 280 instrucciones anotadas en RoboDojo, el modelo es utilizable como banco de pruebas para medir sensibilidad de la política a variaciones de instrucción.
+- Integración en pipelines de robótica de simulación con paridad cinemática: al incluir URDF, mallas y estadísticas, el repositorio contiene todo lo necesario para reproducir el embodiment en Isaac Sim (el fichero de ARX5 se denomina `arx5_description_isaac.urdf`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de éxito en RoboTwin ni en RoboDojo, ni comparación con políticas de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha declarado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma exacta. El repositorio completo ocupa 10,9 GB, pero incluye tres checkpoints más mallas, URDF y estadísticas; un solo checkpoint en precisión FP32 o BF16 puede situarse en un orden de magnitud de unos pocos gigabytes, sin confirmación oficial.
+- GPU recomendadas: no disponibles. No hay indicaciones del autor sobre A100, H100 u otras.
+- Cabeza en GPU de consumo: no confirmado. Dado el tamaño del repositorio y la ausencia de cuantizaciones publicadas, la inferencia en GPU de consumo de 8-24 GB no puede darse por garantizada.
+- Opciones de despliegue: solo está documentada la carga directa de `.pt` en PyTorch con los activos de `embodiment/` y `stats/`. No hay integración declarada con vLLM, llama.cpp, Ollama ni TGI, que además son runners de modelos de lenguaje y no aplican a una política robótica.
+- Latencia y throughput: no disponibles. Los embeddings T5 precalculados para RoboDojo indican que el autor prevé ejecutar la inferencia sin el codificador de texto, pero no se publican cifras de frecuencia de control.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el tamano, la arquitectura y las capacidades del modelo, no es posible identificar alternativas comparables de la misma categoria.
+No disponible. La información proporcionada no incluye referencias a políticas robóticas comparables (por ejemplo, modelos visión-lenguaje-acción de acceso abierto) ni datos que permitan establecer comparaciones cuantitativas.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ORIGIN-0 | no disponible | no disponible | no disponible | zyt-license (other) | Hugging Face, 0 descargas |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se declaran arquitectura, parametros, contexto ni idiomas.
-- Sin resultados de benchmarks publicados, por lo que no hay evidencia de rendimiento.
-- Licencia propietaria `zyt-license`: las condiciones de uso comercial, redistribucion y modificacion no se conocen sin leer el archivo `LICENSE` del repositorio.
-- Cero descargas y cero likes en el momento de la consulta: no hay comunidad ni validacion externa documentada.
-- Riesgo de alucinacion y sesgos: no evaluables sin datos de entrenamiento ni pruebas independientes.
-- Para produccion, se recomienda tratar el modelo como no verificado hasta completar una evaluacion propia.
+- Ausencia total de datos de arquitectura y entrenamiento en la model card: no se puede evaluar el coste computacional, el número de parámetros ni la procedencia de los datos.
+- Licencia `zyt-license` propietaria y etiquetada como `other`: las condiciones de uso comercial, redistribución y derivados no son verificables desde la información disponible; es imprescindible leer el fichero `LICENSE` antes de cualquier uso en producción.
+- Política especializada por embodiment: los checkpoints de RoboTwin y RoboDojo están ligados a robots concretos (ARX5 dual-arm y X5A). Usarlos fuera de esa configuración exige recalibración de estadísticas y revisión del URDF.
+- Dependencia de las estadísticas de normalización: las acciones se desnormalizan con percentiles 1-99 por dimensión; un emparejamiento incorrecto entre checkpoint y ficheros JSON degrada directamente la calidad de las acciones.
+- Riesgo de alucinación en el sentido literal del término no aplica (no es un modelo generador de texto), pero sí existe el riesgo equivalente de acciones fuera de distribución cuando la instrucción o la escena se alejan de la distribución de entrenamiento.
+- Cobertura lingüística no declarada: hay embeddings T5 de instrucciones, pero el campo de idiomas del repositorio figura vacío; no se puede asumir buen comportamiento con instrucciones en castellano.
+- Repositorio recién creado (28 de diciembre de 2026) con 0 descargas y 6 likes: no hay evidencia comunitaria de reprodicibilidad ni informes independientes de fallos.
+- El preprint referenciado (arXiv 2612.40796) no está incluido en la información disponible; no se ha podido contrastar ningún detalle técnico.
+- Requisito de mantener la estructura de directorios: la model card advierte de que descargar un subconjunto sin respetar el árbol de carpetas rompe las rutas internas de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZYT-AI/ORIGIN-0
-- Archivo de licencia referenciado en la model card: LICENSE (dentro del repositorio de Hugging Face)
+- Licencia: fichero `LICENSE` dentro del repositorio (no se proporciona URL directa en la información disponible)
+- Preprint referenciado: arXiv 2612.40796 (sin enlace ni contenido proporcionados)
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

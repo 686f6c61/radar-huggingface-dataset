@@ -1,115 +1,108 @@
 # Thox-ai/thox-cluster-0.4b-bitnet
 
 ## Resumen
+ThoxCluster-0.4B es un modelo de lenguaje de tipo decoder unicamente, con 387 millones de parametros, desarrollado por Thox-ai y publicado en Hugging Face. Se trata de un modelo ternario de 1,58 bits, entrenado con quantization-aware training (QAT), derivado del modelo base Thox-ai/ThoxEdge-0.5B, que actua como inicializacion y profesor de destilacion.
 
-ThoxCluster-0.4B es un modelo de lenguaje decoder-only de 387 millones de parametros con pesos ternarios ({-1, 0, +1}) en formato 1.58-bit, desarrollado por Thox-ai. Se construye sobre THOX-ARCH v1.0 (`thoxmicro-mesh`) y esta inicializado y destilado a partir del modelo base Thox-ai/ThoxEdge-0.5B. Su proposito es ejecutarse de forma distribuida en un ThoxCluster: un nodo maestro mas seis nodos de computo, con cuatro capas transformer cada uno, comunicados mediante un protocolo de activaciones agnostico al transporte.
+El modelo conforma la arquitectura THOX-ARCH v1.0 (thoxmicro-mesh), pensada para ejecutarse de forma distribuida sobre un cluster de nodos: un nodo maestro y seis nodos de computo, con cuatro capas transformer por nodo, intercambiando estados ocultos mediante un protocolo de activaciones independiente del transporte. Las proyecciones se ejecutan con kernels GEMV enteros, sin multiplicaciones en punto flotante en los nodos de computo.
 
-La relevancia tecnica del checkpoint reside en que todas las proyecciones se ejecutan con un kernel GEMV de solo enteros, sin multiplicaciones en punto flotante en los nodos de computo, y en que los pesos se almacenan en un contenedor ternario empaquetado (`ttq`/`tq1`) con activaciones INT8 y embedding atado en INT4. En la porcion de evaluacion publicada sobre wikitext-103 obtuvo una perplejidad de 21,82 (CE 3,0830 nats) en los numeros desplegados, por debajo del profesor FP (PPL 22,9). Es un checkpoint v0.1 con entrenamiento limitado a 15 millones de tokens, por lo que su utilidad practica es hoy experimental.
+Su relevancia radica en que demuestra que la cuantizacion ternaria con QAT es viable a esta escala: el checkpoint publicado obtiene una perplejidad de 21,82 en wikitext-103, superando ligeramente al profesor en FP (22,9), frente a una perplejidad de 202.045 con cuantizacion ternaria post-entrenamiento sin QAT. La ficha corresponde a la version v0.1 del modelo.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con pesos ternarios (THOX-ARCH v1.0, `thoxmicro-mesh`); particionada en 7 etapas (1 maestro + 6 nodos, 4 capas por nodo) |
-| Parametros totales | 386.542.464 (387M, metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la evaluacion usa bloques de 512 tokens) |
-| Tipos de cuantizacion | Ternaria 1.58-bit ({-1, 0, +1}) con escalas por grupo en fp16, activaciones INT8, cache KV INT8, embedding atado INT4, LM head INT8, QAT (quantization-aware training) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers); contenedor ternario empaquetado `ttq`/`tq1` para la ruta de firmware |
+| Arquitectura | Transformer decoder tipo Llama, THOX-ARCH v1.0 (thoxmicro-mesh), pesos ternarios {-1, 0, +1} |
+| Parametros totales | 386.542.464 (~387 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos ternarios de 1,58 bits con QAT; activaciones INT8; embedding atado en INT4; cache KV en INT8 con escalas por posicion; escalas ternarias fp16 por grupo |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (model.safetensors); blobs empaquetados en bins/ para el firmware del cluster |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura THOX-ARCH v1.0 (thoxmicro-mesh) e incorpora los convenios de Llama (el tag del Hub indica llama y los pesos se cargan con transformers mediante AutoModelForCausalLM). Los pesos son ternarios, restringidos a {-1, 0, +1}, y se almacenan y ejecutan mediante los formatos propietarios ttq y tq1. El checkpoint se organiza para un despliegue en cluster: un nodo maestro y seis nodos de computo con cuatro capas transformer cada uno, comunicados mediante el protocolo de activaciones tap junto con el formato shard.
 
-El modelo sigue THOX-ARCH v1.0 (`thoxmicro-mesh`), un plan de tensores y forward pass pensado para reparto por capas entre nodos de un cluster: un nodo maestro y seis nodos de computo con cuatro capas transformer cada uno, que intercambian estados ocultos mediante el protocolo de activaciones `tap` + `shard`. Las proyecciones se ejecutan con kernel GEMV de enteros y los pesos se almacenan en el formato ternario `tq1`, con escalas por grupo en fp16. La cache KV y la cabeza LM se operan en INT8, y el embedding atado en INT4.
-
-El entrenamiento parte de Thox-ai/ThoxEdge-0.5B como inicializacion y profesor de destilacion, y suma un corpus de planificacion propio (`thox-mesh-cognition`, generado con oraculo) orientado a razonamiento sobre un roster de nodos THOX. Se aplico QAT para recuperar el rendimiento tras la ternarizacion. El autor declara 15 millones de tokens de entrenamiento, un orden de magnitud por debajo de los 1-10B que se suelen reportar para recuperar un modelo de clase 0,5B en QAT ternario. La evaluacion desplegada reporta CE 3,0830 nats y PPL 21,82 frente a 12,22/202.045 de una ternarizacion posterior sin QAT, y CE 3,0836 en la ruta de firmware con seis instancias reales por el formato de trama. El autor documenta que los errores de cuantizacion combinados costaron 0,038 nats, mientras que tres bugs de metadatos de exportacion (bias de atencion, convencion RoPE y marco de escalas ternarias permutado) costaron hasta 10,3 y 1,56 nats y un 14,3% de digitos q/k invertidos, lo que llevo a un empaquetador que cruza las declaraciones del config con los pesos.
+El entrenamiento parte de Thox-ai/ThoxEdge-0.5B como inicializacion y profesor de destilacion, y utiliza quantization-aware training en lugar de cuantizacion posterior. El corpus de planificacion thox-mesh-cognition, generado por oraculo y propiedad de THOX, ensena razonamiento sobre la lista de nodos del cluster. La evaluacion se realizo en el corte de validacion de wikitext-103 (16 bloques de 512 tokens) con los numeros desplegados: pesos ternarios, activaciones INT8 y embedding atado en INT4.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en continuaciones cortas.
-- Plantilla de chat disponible, con instrucciones basicas.
-- Razonamiento guiado sobre un roster de nodos THOX (corpus de planificacion `thox-mesh-cognition`).
-- Ejecucion distribuida por etapas en un cluster con protocolo de activaciones `tap`/`shard`.
-- Inferencia con numeros enteros en nodos de computo (kernel GEMV entero, activaciones INT8).
-- Soporte de tool calling / function calling: no disponible.
-- Razonamiento multi-paso y agentes: no disponible como capacidad declarada.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision, audio: no disponible.
+- Generacion de texto autoregresiva en ingles, con resultados de generacion acotados y no fiables en conocimiento factual.
+- Inferencia con pesos ternarios y activaciones INT8 mediante kernels GEMV enteros, sin multiplicaciones en punto flotante en los nodos de computo.
+- Ejecucion distribuida en cluster: un nodo maestro y seis nodos de computo de cuatro capas, con intercambio de estados ocultos mediante el protocolo tap y el formato shard.
+- Razonamiento sobre el roster de nodos del cluster (planificacion thox-mesh-cognition), orientado a casos de uso de malla.
+- Carga directa con transformers sin runtime propietario gracias a los pesos en formato estandar en model.safetensors.
+- Soporte de text-generation-inference y endpoints compatible segun los tags del Hub.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
 
 ## Casos de uso
-
-- Evaluacion de investigacion en cuantizacion ternaria: sirve como referencia reproducible para medir el coste de QAT, escalas por grupo, cache KV INT8 y LM head INT8 sobre un mismo slice de wikitext-103, con el metodo de cambiar una condicion cada vez.
-- Prototipos de inferencia distribuida por capas: permite validar un plan de particion 1+6 nodos con cuatro capas por etapa y un protocolo de activaciones agnostico al transporte antes de portar cargas mayores.
-- Pruebas de empaquetado y verificacion de contenedores: su historial de bugs de metadatos lo convierte en un banco de pruebas para empaquetadores que cruzan config y pesos (bias de atencion, convencion RoPE, marcos de escala).
-- Validacion de kernels enteros GEMV: util para comprobar en simulador o firmware que un kernel entero reproduce los numeros declarados (CE 3,0836 en la ruta de firmware frente a 3,0830 en host).
-- Destilacion y ajuste posterior: al estar bajo Apache-2.0 y disponible en safetensors con transformers, puede usarse como punto de partida para experimentos de recuperacion tras QAT con mas tokens.
-- Demostracion tecnica de modelos 1.58-bit en el borde: su tamano (387M parametros, repo de 1,0 GB) permite experimentar con despliegue ternario en entornos con memoria muy limitada, siempre que no se exija precision factual.
+- Investigacion sobre cuantizacion ternaria: el checkpoint sirve como referencia reproducible para estudiar el impacto de cada mecanismo de cuantizacion (cache KV INT8, escalas fp16 por grupo, embedding INT4), ya que la model card documenta el coste en nats de cada uno de forma aislada.
+- Despliegue en nodos de borde o firmware dedicado: los blobs empaquetados en bins/ y el kernel GEMV entero permiten ejecutar inferencia en placas con capacidad de computo entera, sin unidades de punto flotante.
+- Evaluacion de arquitecturas distribuidas en cluster: permite probar el protocolo de activaciones tap y el formato shard con un modelo real de 387 M de parametros repartido en seis nodos y un maestro.
+- Prototipado de generacion de texto en CPU: el checkpoint se ejecuta en un Linux CPU cargando todos los pesos y generando texto, sin requerir GPU.
+- Pruebas de planificacion sobre mallas de nodos: el entrenamiento con thox-mesh-cognition permite experimentar con tareas de razonamiento sobre un roster de nodos THOX.
+- Estudio de degradacion de cuantizacion: los datos de la model card (por ejemplo, la perdida de 0,41 nats al minimizar el error de reconstruccion de pesos) sirven para validar metodologias de evaluacion de cuantizacion en modelos pequenos.
+- Benchmark de contenedores y metadatos: los errores documentados por etiquetas de config incorrectas (hasta 10,3 nats) convierten este repositorio en un caso de estudio sobre validacion de artefactos empaquetados.
 
 ## Benchmarks y rendimiento
+Evaluacion sobre el mismo corte de validacion de wikitext-103 (16 x 512 tokens), con numeros desplegados: pesos ternarios, activaciones INT8 y embedding atado en INT4.
 
-Evaluacion sobre el mismo slice retenido (16 x 512 tokens de wikitext-103 validacion) con los numeros desplegados: pesos ternarios, activaciones INT8 y embedding atado INT4.
-
-| Modelo / configuracion | CE (nats) | PPL |
+| Modelo | CE (nats) | PPL |
 |---|---:|---:|
-| Cuantizacion ternaria posterior al entrenamiento (sin QAT) | 12,22 | 202.045 |
+| Cuantizacion ternaria post-entrenamiento (sin QAT) | 12,22 | 202.045 |
 | ThoxCluster-0.4B (este checkpoint) | 3,0830 | 21,82 |
-| Profesor FP (cota superior) | 3,13 | 22,9 |
-| Baseline uniforme, ln(32000) | 10,37 | 32.000 |
+| Profesor en FP (cota superior) | 3,13 | 22,9 |
+| Linea base uniforme, ln(32000) | 10,37 | 32.000 |
 
-Medicion de la ruta de firmware: CE 3,0836 (PPL 22) con seis instancias de etapa reales sobre el formato de trama real.
+Medicion por la ruta del firmware, con seis instancias reales de etapa sobre el formato de trama real: CE 3,0836 (PPL 22).
 
-Coste de los cuantizadores desplegados (checkpoint de mitad de entrenamiento; leer deltas, no niveles):
+Coste de cada cuantizador desplegado (medido sobre el checkpoint de mitad de entrenamiento; leer los deltas, no los niveles):
 
 | Configuracion en host | CE | Delta |
 |---|---:|---:|
-| Pesos ternarios + activaciones INT8, KV/head/scales en fp32 | 3,8379 | — |
+| Pesos ternarios + activaciones INT8, KV/head/escalas en fp32 | 3,8379 | — |
 | + cache KV INT8 (escalas por posicion) | 3,8712 | +0,0333 |
-| + LM head fiel al dispositivo (entrada INT8, escala de fila fp16) | 3,8725 | +0,0013 |
-| + escalas ternarias por grupo en fp16 (como las guarda TQ1) | 3,8763 | +0,0038 |
+| + LM head fiel al dispositivo (entrada INT8, escala por fila fp16) | 3,8725 | +0,0013 |
+| + escalas ternarias fp16 por grupo (como las almacena TQ1) | 3,8763 | +0,0038 |
 
-Coste de defectos de metadatos en la exportacion:
+Defectos de metadatos y su coste:
 
 | Defecto | Coste |
 |---|---:|
-| Config con `attention_bias: false` junto a pesos con biases | 10,3 nats |
-| Campo de convencion RoPE que describe otro artefacto | 1,56 nats |
-| Marco de escalas ternarias no declarado, permutado dos veces | 14,3% de digitos q/k invertidos |
+| Config con attention_bias: false junto a pesos con sesgos | 10,3 nats |
+| Campo de convenio RoPE que describe otro artefacto | 1,56 nats |
+| Trama de escalas ternarias permutada dos veces | 14,3 % de digitos q/k invertidos |
 | Todos los cuantizadores desplegados combinados | 0,038 nats |
 
-## Requisitos de hardware
+No se publican resultados de MMLU, HumanEval, GSM8K ni de otras tareas estandar en la informacion disponible.
 
-- VRAM estimada para inferencia: el repo ocupa 1,0 GB en disco (safetensors); con pesos ternarios empaquetados y embedding INT4, la huella de pesos es del orden de cientos de MB, pero no se publica una cifra de VRAM medida.
-- GPU recomendadas: no disponible; el autor no publica requisitos de GPU.
-- Encaje en GPU de consumo: no confirmado por mediciones; por tamano (387M parametros en 1.58-bit) cabe previsiblemente en GPU de consumo de 8-16 GB, pero no hay validacion publicada.
-- Opciones de despliegue: transformers (libreria declarada), safetensors, text-generation-inference y endpoints compatibles segun tags del Hub; ruta propia de firmware con contenedor `ttq`/`tq1` y protocolo `tap`/`shard` para el cluster de 7 nodos.
-- Hardware fisico: no validado. Todas las cifras proceden del host o del simulador; el firmware compila y el simulador ejecuta los fuentes reales sobre el formato de trama real, pero el checkpoint no se ha ejecutado en hardware de cluster fisico.
-- Latencia y throughput: no disponible.
+## Requisitos de hardware
+- VRAM estimada: no disponible de forma explicita; con 386 M de parametros y pesos de 1,58 bits, la huella de pesos es de aproximadamente 76 MB, mas activaciones y cache KV en INT8; el repositorio ocupa 1,0 GB en el Hub, que incluye los blobs para firmware.
+- GPU recomendadas: no disponibles en la documentacion; el diseno apunta a nodos de computo con kernels enteros y a despliegue en cluster de un maestro mas seis nodos.
+- Cabe en GPU de consumo: no disponible de forma explicita, pero el tamano de pesos (inferior a 100 MB en ternario) hace viable la ejecucion en GPU de consumo y en CPU.
+- Ejecucion en CPU: verificada el 29 de diciembre de 2026 en un Linux CPU, cargando todos los pesos y generando texto.
+- Opciones de despliegue: transformers (carga estandar de model.safetensors); text-generation-inference y endpoints compatible segun los tags; firmware del cluster con bins/ y los formatos ttq, tq1, tap y shard.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Formato / cuantizacion | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ThoxCluster-0.4B | 387M | Ternario 1.58-bit (QAT), safetensors | no disponible (eval. a 512 tokens) | PPL 21,82 en wikitext-103 (numeros desplegados) | Apache-2.0 | Publico en Hugging Face |
-| Thox-ai/ThoxEdge-0.5B (base y profesor) | ~0,5B | no disponible (profesor FP) | no disponible | PPL 22,9 como cota superior en la misma eval. | no disponible | Publico en Hugging Face |
-| Alternativas ternarias 1.58-bit de la misma clase | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ThoxCluster-0.4B | ~387 M | No disponible | PPL 21,82 en wikitext-103 (numeros desplegados) | Apache 2.0 | Publico en Hugging Face |
+| ThoxEdge-0.5B (modelo base y profesor) | No disponible | No disponible | PPL 22,9 en FP (cota superior en la misma evaluacion) | No disponible | Repositorio Thox-ai/ThoxEdge-0.5B en Hugging Face |
+| Cuantizacion ternaria post-entrenamiento del mismo modelo | ~387 M | No disponible | PPL 202.045 en la misma evaluacion | Apache 2.0 | Derivado no publicado |
+| Otras alternativas de modelos ternarios de ~0,4 B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Entrenado con solo 15 millones de tokens, frente a los 1-10B habituales para recuperar un modelo de clase 0,5B con QAT ternario; el autor lo califica como v0.1 experimental.
-- Claramente inferior al profesor FP; el recuerdo de hechos esta degradado.
-- Muestras publicadas con errores factuales graves: "The capital of France is the capital of the United Kingdom…" y "Water boils at 1000 K".
-- Bueno en continuaciones cortas, debil en cadenas de razonamiento largas; el seguimiento de instrucciones es superficial pese a funcionar la plantilla de chat.
-- Riesgo de alucinacion elevado en consultas factuales; no usar en produccion sin validacion externa.
-- Idiomas soportados no declarados; el comportamiento fuera del ingles no esta evaluado.
-- Sin validacion en hardware de cluster fisico: las cifras provienen de host y simulador.
-- Los resultados de cuantizacion no son generalizables: el autor advierte de que sus magnitudes son especificas de este modelo, escala y punto de entrenamiento.
-- El autor senala que un cuarto experimento de empaquetado (busqueda de escala que minimiza el error de reconstruccion) empeoro el modelo en 0,41 nats al aumentar los pesos anulados (49,4% frente a 34,8%).
-- Licencia Apache-2.0: permite uso comercial, pero al ser un checkpoint v0.1 sin evaluacion de seguridad ni de sesgos, conviene tratarlo como material de investigacion.
-- Nota de visibilidad de la model card: el texto que describe el repositorio como privado o interno refleja su estado cuando se redacto la card; a 23 de diciembre de 2026 el repositorio es publico.
+- Version v0.1: el autor la describe como un checkpoint real y ejecutable, pero no como un modelo con calidad conversacional o factual.
+- Riesgo alto de alucinacion y conocimiento factual incorrecto. Muestras publicadas: ante "The capital of France is" el modelo responde que es la capital del Reino Unido y repite Londres; ante "Water boils at" responde 1000 K y repite la frase. La comprobacion de ejecucion solo verifica carga y generacion, no correccion.
+- Idioma: la model card no declara idiomas soportados en la informacion disponible; las muestras estan en ingles y no hay evidencia de soporte multilingue.
+- Longitud de contexto no disponible, lo que impide planificar tareas de contexto largo sin medirla antes.
+- Dependencia de cuantizacion: las cifras de coste de los cuantizadores estan medidas a mitad de entrenamiento y a esta escala; el autor advierte explicitamente de no generalizar sus magnitudes.
+- Peligro de metadatos inconsistentes: el autor documenta que una config que describa un artefacto distinto al payload puede costar hasta 10,3 nats, muy por encima de la cuantizacion combinada (0,038 nats). Conviene validar el contenedor antes de desplegar.
+- Parte de la infraestructura (formatos ttq, tq1, prototipo tap/shard, binarios bins/) es propietaria de THOX, aunque los pesos en safetensors cargan con transformers sin ese runtime.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones con atribucion y con los avisos habituales (NOTICE, cambios documentados); no se indican restricciones adicionales en la informacion disponible.
+- Nota de visibilidad: la propia model card indica que la descripcion de repositorio privado o interno corresponde a un estado anterior; el repositorio es publico y los terminos de uso de la tarjeta siguen aplicando.
+- Soporte comunitario minimo: 113 descargas y 0 likes en el Hub; no se documentan casos de produccion ni evaluaciones independientes.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Thox-ai/thox-cluster-0.4b-bitnet
-- Modelo base y profesor: https://huggingface.co/Thox-ai/ThoxEdge-0.5B
-- Paper, blog, repositorio de codigo y demo: no disponibles en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Thox-ai/ThoxEdge-0.5B
+- Repositorio de codigo, paper, blog o demo: no disponible en la informacion proporcionada.

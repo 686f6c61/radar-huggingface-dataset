@@ -2,116 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Korean-Fix-Lumen-4bit es una cuantización en 4 bits del merge comunitario Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16, distribuida por el usuario hsng95 y empaquetada específicamente para Lumen, un servidor y aplicación local de modelos para Mac con Apple silicon. Se trata de una variante del modelo MoE Qwen4-35B-A3B de la familia Qwen, al que se le han aplicado dos adaptadores LoRA para corregir la fuga de caracteres chinos y texto extranjero en las respuestas en coreano.
+Qwen4-35B-A3B-Korean-Fix-Lumen-4bit es una conversión a 4 bits del modelo Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos) realizada por el usuario hsng95 para Lumen, un servidor local de modelos para Mac con Apple silicon. Parte del checkpoint Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16, que a su vez fusiona dos adaptadores LoRA sobre los pesos originales de Qwen para corregir la fuga de caracteres chinos en respuestas en coreano.
 
-El problema que resuelve es concreto: el modelo original mezcla hanja y caracteres chinos en respuestas en coreano con alta frecuencia. Según las mediciones del autor, con el razonamiento desactivado las respuestas en coreano con caracteres chinos bajan de 30 de 48 a 0 de 48, y de 17 de 24 a 0 de 24 con el razonamiento activado, sin degradar el rendimiento (KMMLU: 111 aciertos frente a 106) ni la velocidad de decodificación (39,5 frente a 40,0 tok/s con 6 GB de expertos en memoria).
+El problema que resuelve es concreto: el modelo base mezcla hanja y chino en respuestas en coreano. Según las mediciones del autor, los caracteres chinos en respuestas en coreano pasan de 30 de 48 casos a 0 de 48 con el razonamiento desactivado, y de 17 de 24 a 0 de 24 con el razonamiento activado. El modelo es multimodal (texto e imagen) y está orientado a inferencia local en Apple silicon mediante el formato y el layout de tensores propios de Lumen.
 
-Es relevante ahora para desarrolladores que necesiten un modelo multimodal (texto e imagen) de 35B con activación dispersa que quepa y funcione con fluidez en un Mac de Apple silicon con memoria unificada moderada, aprovechando el intercambio bajo demanda de los pesos de expertos desde SSD.
+Es relevante porque demuestra un flujo completo de corrección lingüística vía LoRA más cuantización de 4 bits para ejecución local en hardware de consumo, con un modelo MoE de 35B en un repo de 32,1 GB. No es una versión oficial de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con torre de visión separada en BF16 |
-| Parametros totales | 35B (denominación del modelo; recuento de parámetros no verificado) |
-| Parametros activos | A3B (aproximadamente 3B activos, según la denominación del modelo) |
+| Arquitectura | MoE (mezcla de expertos) sobre transformer, variante qwen4_moe; torre de visión en BF16 |
+| Parametros totales | 35.000 millones (denominación 35B-A3B; recuento sin verificar) |
+| Parametros activos | 3.000 millones (denominación A3B; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit afín con group size 64 en pesos de texto; las dos puertas de cada capa en 8-bit; torre de imagen en BF16 sin cambios |
+| Tipos de cuantizacion | 4-bit affine con group size 64 en pesos de texto; gates de cada capa en 8-bit; torre de imagen en BF16 sin cambios |
 | Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout propio de Lumen; visión en `vision.safetensors`) |
-
-Datos adicionales: pipeline `image-text-to-text`, tamaño del repositorio 32,1 GB, peso de expertos 18,1 GB, torre de visión opcional con 0,9 GB adicionales de memoria, y requisito de 33 GB de espacio libre en disco. Modelo base: `Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16` (revisión `0a46007d`).
+| Formato de pesos | safetensors (vision.safetensors para la torre de imagen), layout de tensores específico de Lumen |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE con cómputo disperso, y sobre él se aplicaron dos adaptadores LoRA en el merge intermedio realizado por Bibek: `Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` sobre las capas de atención y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` sobre la cabeza de salida. El objetivo de esos adaptadores es corregir la fuga de idioma (language leak), es decir, la aparición de hanja, chino u otro texto extranjero en respuestas en coreano. No se especifica en la documentación disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+El modelo es una cuantización de un merge de adaptadores, no un entrenamiento desde cero. El proceso documentado es: Bibek fusionó dos LoRA en los pesos originales de Qwen/Qwen4-35B-A3B, concretamente Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA sobre las capas de atención y LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA sobre la cabeza de salida. Después, hsng95 convirtió la revisión `0a46007d` de ese merge con el script `scripts/convert_qwen4.py` del repositorio lumen-rs.
 
-La conversión a este formato la realiza `scripts/convert_qwen4.py` del repositorio lumen-rs e implica: cuantización afín en 4 bits con group size 64 para los pesos de texto, puertas de cada capa en 8-bit, división en dos de las matrices de expertos fusionadas, renombrado de tensores al esquema que lee Lumen, conservación sin cambios de la torre de imagen en BF16 y exclusión de la cabeza de draft (no se incluye decodificación especulativa). Los cinco archivos de pesos que difieren del build 4-bit sin corregir se listan en `MODIFICATIONS.md`. No hay innovaciones adicionales de arquitectura documentadas (sin attention linear, SSM ni decodificación especulativa).
+Los cambios de la conversión son mecánicos: pesos de texto en 4-bit affine con group size 64, gates de cada capa en 8-bit, matrices de expertos fusionadas separadas en dos, tensores renombrados al esquema de Lumen, torre de imagen mantenida en BF16 como `vision.safetensors` y cabeza de draft excluida. No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo original ni en los adaptadores.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno, con modo de razonamiento opcional activable por petición (por ejemplo, `"reasoning_effort": "high"`); desactivado por defecto.
-- Comprensión de imágenes (image-text-to-text), desactivada por defecto y activable con `LUMEN_VISION=1` (0,9 GB extra de memoria).
-- Respuestas en coreano con corrección específica de la fuga de caracteres chinos.
-- Generación en inglés (el modelo está etiquetado para `ko` y `en`).
-- Capacidad de ejecución con intercambio de expertos bajo demanda entre memoria y SSD.
-- No hay datos documentados sobre tool calling, function calling, uso de agentes, matemáticas o código; las sesiones de agente largas no han sido probadas según el autor.
+- Generación de texto conversacional en coreano e inglés.
+- Razonamiento opcional: desactivado por defecto, se activa con parámetros como `"reasoning_effort": "high"`.
+- Comprensión de imágenes (image-text-to-text), desactivada por defecto y habilitada con `LUMEN_VISION=1`, con un coste de 0,9 GB adicionales de memoria.
+- Corrección de la fuga de hanja en respuestas en coreano, objeto principal de los adaptadores.
+- Ejecución local en Apple silicon mediante Lumen 0.25.0 o superior.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni vídeo.
 
 ## Casos de uso
 
-- Atención al cliente en coreano en local: permite desplegar un asistente multimodal en un Mac sin exponer datos a la nube, con respuestas en coreano libres de hanja, lo que evita el efecto de mezcla de idiomas en producción.
-- Clasificación y descripción de imágenes en coreano: con `LUMEN_VISION=1` se pueden procesar capturas, escaneos o fotos y devolver descripciones en coreano sin fugas a chino.
-- Traducción y redacción técnica ko-en: el modelo está etiquetado para ambos idiomas y el arreglo de cabeza de salida reduce el texto extranjero espurio en las respuestas coreanas.
-- Asistente de análisis de documentos coreanos con razonamiento opcional: para tareas de extracción y síntesis de informes puede activarse `reasoning_effort` alto sólo en las consultas que lo requieran, manteniendo la latencia baja en el resto.
-- Prototipado de aplicaciones de IA generativa en Apple silicon: el servidor `lumen-server` puede lanzarse sin interfaz para integrarse en un flujo local de desarrollo o pruebas.
-- Evaluación de calidad lingüística en coreano: útil como referencia base para medir fuga de idioma y KMMLU en pipelines internos de validación de modelos.
-- Uso educativo y de investigación: permite estudiar técnicas de LoRA para corrección de leakage de idioma en modelos MoE sin necesitar GPUs de datacenter.
+- Asistente conversacional en coreano en local: el modelo responde en coreano sin mezclar caracteres chinos en preguntas generales, lo que lo hace apto para interfaces de chat de uso personal o interno en un Mac con Apple silicon.
+- Corrección de estilo lingüístico en coreano: uso como base para reescritura o revisión de textos en coreano donde la pureza del idioma importa, evitando la inserción espuria de hanja.
+- Análisis de imágenes con texto en coreano: consultas sobre capturas, documentos escaneados o fotografías con preguntas en coreano, activando la torre de visión con `LUMEN_VISION=1`.
+- Prototipado de producto de IA en local sin nube: validación de flujos de preguntas y respuestas con modelo de 35B MoE sin depender de APIs externas ni de GPU dedicada.
+- Evaluación de técnicas de corrección lingüística vía LoRA: el repo documenta qué archivos de pesos cambiaron los adaptadores, útil como caso de estudio reproducible de fusionado de adaptadores y cuantización.
+- Investigación en cuantización de MoE para Apple silicon: el desglose de memoria por expertos (18,1 GB completos frente a 4,6 GB mínimos y lectura desde SSD) permite estudiar el equilibrio entre throughput y memoria en hardware unificado.
+- Soporte de doble idioma coreano-inglés en un servidor local: el modelo maneja ambos idiomas, aunque con la caveat de intrusión de palabras en inglés con el razonamiento activado.
 
 ## Benchmarks y rendimiento
 
-Comparación publicada por el autor frente al build 4-bit sin corregir (`hsng95/Qwen4-35B-A3B-Lumen-4bit`), con los mismos prompts, semillas y ajustes:
-
-| Metrica | 4-bit sin corregir | Este modelo |
+| Prueba | 4-bit plano | Este modelo |
 |---|---|---|
 | Respuestas en coreano con caracteres chinos, razonamiento desactivado | 30 de 48 | 0 de 48 |
 | Respuestas en coreano con caracteres chinos, razonamiento activado | 17 de 24 | 0 de 24 |
-| Respuestas en coreano con texto extranjero espurio, razonamiento desactivado | 37 de 48 | 2 de 48 |
-| Respuestas en coreano con texto extranjero espurio, razonamiento activado | 20 de 24 | 6 de 24 |
-| KMMLU (180 preguntas) | 106 correctas | 111 correctas |
-| Decodificación con 6 GB de expertos en memoria | 40,0 tok/s | 39,5 tok/s |
+| Respuestas en coreano con texto extranjero, razonamiento desactivado | 37 de 48 | 2 de 48 |
+| Respuestas en coreano con texto extranjero, razonamiento activado | 20 de 24 | 6 de 24 |
+| Preguntas de historia y cultura, caracteres chinos en el texto | 16 de 24 | 2 de 24 |
+| Preguntas de historia y cultura, caracteres chinos entre paréntesis | 21 de 24 | 16 de 24 |
+| KMMLU, 180 preguntas | 106 aciertos | 111 aciertos |
+| Decode, 6 GB de expertos en memoria | 40,0 tok/s | 39,5 tok/s |
 
-Rendimiento de decodificación medido en el build sin corregir (velocidad casi idéntica según la tabla anterior), en un Mac M3 Max con 36 GB de memoria:
+La diferencia en KMMLU es demasiado pequeña para concluir superioridad, según el propio autor.
 
-| Expertos en memoria | Decodificación |
+| Expertos en memoria | Decode |
 |---|---|
 | Todos (18,1 GB) | 71 a 73 tok/s |
 | 12 GB | 42 a 43 tok/s |
-| 8 GB | aproximadamente 34 tok/s |
-| 4,6 GB | aproximadamente 24,5 tok/s |
+| 8 GB | sobre 34 tok/s |
+| 4,6 GB | sobre 24,5 tok/s |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Medido en un Mac M3 Max con 36 GB de memoria unificada.
 
 ## Requisitos de hardware
 
-- Mac con Apple silicon, macOS 14 o posterior, y 33 GB de espacio libre en disco (32,1 GB de repositorio).
-- Lumen 0.25.0 o superior, que lee el layout de tensores propio de esta conversión. No se ha probado con mlx-lm ni con otras herramientas.
-- Memoria total para un prompt corto: aproximadamente 2,4 GB más que la memoria asignada a expertos (por ejemplo, con los 18,1 GB de expertos completos se estima alrededor de 20,5 GB). Para un prompt de 8.000 tokens, aproximadamente 5,4 GB más.
-- Si no hay memoria suficiente para todos los expertos, Lumen mantiene una parte en RAM y lee el resto desde SSD; la velocidad de decodificación cae según la tabla de rendimiento hasta aproximadamente 24,5 tok/s con 4,6 GB en memoria.
-- La torre de visión añade 0,9 GB de memoria al activar `LUMEN_VISION=1`.
-- No hay datos de VRAM para GPUs NVIDIA, ni soporte documentado para vLLM, llama.cpp, Ollama o TGI. No hay latencia medida para prompts largos ni para modelos con menos ancho de banda de memoria.
+- Inferencia local en Mac con Apple silicon (probado en un M3 Max con 36 GB); no se ha probado en Mac más pequeños.
+- Espacio en disco: 33 GB libres (repo de 32,1 GB).
+- Memoria total estimada: unos 2,4 GB adicionales sobre la cifra de expertos en memoria para prompts cortos y unos 5,4 GB más para prompts de 8.000 tokens.
+- Requiere Lumen 0.25.0 o superior y macOS 14 o superior; se puede ejecutar la app o solo el servidor con `lumen-server` y la variable `MODEL_ID`.
+- Con memoria suficiente, Lumen mantiene los 18,1 GB de expertos completos en memoria; con menos, conserva una parte y lee el resto del SSD bajo demanda.
+- Activación de visión: 0,9 GB adicionales de memoria con `LUMEN_VISION=1`.
+- No hay datos de requisitos ni rendimiento en GPU NVIDIA; el layout de tensores es propio de Lumen y no se ha probado con mlx-lm ni otras herramientas.
+- Chips con menos ancho de banda de memoria o SSD más lentos son más lentos; no se proporcionan cifras concretas para esos casos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Multimodalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hsng95/Qwen4-35B-A3B-Korean-Fix-Lumen-4bit | 35B MoE (A3B) | no disponible | ko, en | Apache 2.0 | 4-bit, corregido, solo Lumen |
-| hsng95/Qwen4-35B-A3B-Lumen-4bit | 35B MoE (A3B) | no disponible | ko, en (etiquetado por herencia) | Apache 2.0 | Build sin corregir: 30 de 48 respuestas coreanas con caracteres chinos |
-| Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16 | 35B MoE (A3B) | no disponible | ko, en | Apache 2.0 | Versión BF16 completa, base de esta cuantización |
-| Qwen/Qwen4-35B-A3B | 35B MoE (A3B) | no disponible | no disponible | Apache 2.0 | Modelo original sin adaptadores de corrección |
+| Qwen4-35B-A3B-Korean-Fix-Lumen-4bit (este) | 35B totales, 3B activos | no disponible | texto e imagen | Apache 2.0 | Lumen en Apple silicon |
+| Qwen4-35B-A3B-Lumen-4bit | 35B totales, 3B activos | no disponible | texto e imagen | Apache 2.0 | Lumen en Apple silicon |
+| Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16 | 35B totales, 3B activos | no disponible | texto e imagen | Apache 2.0 | safetensors BF16 |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | texto e imagen | Apache 2.0 | repositorio oficial |
+
+Frente al 4-bit plano, este modelo reduce la contaminación de caracteres chinos en coreano de forma marcada con la misma velocidad de decodificación (40,0 frente a 39,5 tok/s). Frente al checkpoint BF16 del que deriva, ocupa 32,1 GB en lugar de pesos en BF16. No se dispone de cifras de contexto ni de benchmarks comparativos con otros modelos MoE de 35B.
 
 ## Limitaciones y advertencias
 
-- El modelo está empaquetado exclusivamente para Lumen; el layout de tensores es propio y no se ha probado con mlx-lm u otras herramientas de inferencia.
-- No se admite entrada de vídeo.
-- Con el razonamiento activado siguen apareciendo palabras en inglés en algunas respuestas en coreano: 6 de 24 según el autor.
-- Los caracteres chinos seguirán apareciendo si el usuario los solicita explícitamente.
-- Las sesiones de agente largas y los idiomas distintos del coreano no se han probado.
-- Una respuesta con muestreo puede entrar en un bucle infinito de una misma palabra o carácter; Lumen 0.25.0 y posteriores cortan ese bucle automáticamente.
-- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- La corrección de la fuga de idioma es empírica y medida por el autor en un número relativamente pequeño de respuestas (48 y 24 en función de la configuración).
-- La diferencia en KMMLU (111 frente a 106 correctas) es demasiado pequeña para concluir superioridad.
-- No es una versión oficial de Qwen; el crédito corresponde al equipo de Qwen, a Baguvics y LPFchan por los adaptadores, y a Bibek por el merge.
-- No hay información documentada sobre sesgos, riesgo de alucinación cuantificado ni comportamiento en inglés distinto del etiquetado.
+- Los caracteres chinos siguen apareciendo cuando se piden explícitamente y entre paréntesis tras términos coreanos de historia, derecho o filosofía; esas formas entre paréntesis pueden ser incorrectas (16 de 24 en las pruebas).
+- Con el razonamiento activado, en 6 de 24 respuestas siguen apareciendo palabras en inglés.
+- No soporta vídeo.
+- No se han probado sesiones largas de agente ni idiomas distintos del coreano.
+- Una respuesta muestreada puede entrar en un bucle infinito de una palabra o carácter; Lumen 0.25.0 y posteriores corta ese comportamiento.
+- No es una versión oficial de Qwen; el modelo tiene un layout de tensores propio de Lumen y no se ha probado con mlx-lm ni otras herramientas.
+- Licencia Apache 2.0, con atribución a Qwen, Baguvics, LPFchan y Bibek; conviene revisar tambien Baguvics-LICENSE.
+- No hay datos de longitud de contexto máxima ni de comportamiento en producción más allá de lo medido por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hsng95/Qwen4-35B-A3B-Korean-Fix-Lumen-4bit
-- Modelo base (BF16): https://huggingface.co/Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16/tree/0a46007de508961055d7d53bf6296dfe11667c8c
-- Build 4-bit sin corregir: https://huggingface.co/hsng95/Qwen4-35B-A3B-Lumen-4bit
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador de atención: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- Adaptador de cabeza de salida: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Repositorio Lumen: https://github.com/rabbitson87/lumen-rs
-- Última versión de Lumen: https://github.com/rabbitson87/lumen-rs/releases/latest
-- Script de conversión: https://github.com/rabbitson87/lumen-rs/blob/main/scripts/convert_qwen4.py
+- https://huggingface.co/hsng95/Qwen4-35B-A3B-Korean-Fix-Lumen-4bit
+- https://huggingface.co/Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16
+- https://huggingface.co/Bibek/Qwen4-35B-A3B-Korean-Language-Fix-BF16/tree/0a46007de508961055d7d53bf6296dfe11667c8c
+- https://huggingface.co/hsng95/Qwen4-35B-A3B-Lumen-4bit
+- https://huggingface.co/Qwen/Qwen4-35B-A3B
+- https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- https://github.com/rabbitson87/lumen-rs
+- https://github.com/rabbitson87/lumen-rs/releases/latest
+- https://github.com/rabbitson87/lumen-rs/blob/main/scripts/convert_qwen4.py

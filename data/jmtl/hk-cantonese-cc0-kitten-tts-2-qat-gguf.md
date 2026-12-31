@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Kitten-TTS 2 Cantonese QAT es un modelo de síntesis de voz (text-to-speech) especializado en cantonés de Hong Kong, distribuido en formato GGUF con pesos ternarios. Lo desarrolla el usuario jmtl sobre el modelo base KittenML/kitten-tts-2 de KittenML, aplicando entrenamiento consciente de cuantización (QAT) para producir un único fichero de 1,26 GB que se ejecuta de forma totalmente offline tanto en CPU como en GPU NVIDIA. El modelo clona una voz a partir de una grabación de referencia corta (entre 5 y 30 segundos) y su transcripción exacta.
+Kitten-TTS 2 Cantonese QAT en formato GGUF es un modelo de sintesis de voz (text-to-speech) para cantonés de Hong Kong, publicado por el usuario jmtl y derivado de KittenML/kitten-tts-2. El modelo integra un ajuste con entrenamiento consciente de cuantizacion (QAT, quantization-aware training) en el que los pesos del transformer se entrenaron directamente en ternario (-1, 0, +1) en lugar de redondearse tras un fine-tuning convencional, lo que segun el autor permite conservar la ganancia en cantonés que el redondeo posterior no manteniene.
 
-La relevancia del modelo reside en dos factores. Por un lado, es un ejemplo poco habitual de cuantización exacta: los 1.734.542.336 valores del fichero decodifican de forma idéntica a los pesos entrenados, porque el modelo se entrenó directamente en ternario y no hubo que redondear nada. Por otro, está evaluado tal y como se distribuye: sobre el runtime ggtts, en CPU y GPU, los reconocedores automáticos confunden entre un 9 % y un 12 % de caracteres en líneas cortas de cantonés, frente al 34-37 % del modelo Kitten-TTS 2 sin entrenar. En pruebas de escucha a ciegas no se percibió como peor que el original en PyTorch.
+La relevancia practica esta en el tamano y el despliegue: el archivo TQ1_0 ocupa 1,26 GB e incluye el decodificador, y funciona en CPU x86-64 o en GPU NVIDIA mediante el runtime ggtts, sin compilacion ni Python en tiempo de inferencia. El modelo clona voces a partir de un clip de referencia de 5 a 30 segundos con su transcripcion exacta, y se entreno unicamente con grabaciones de Common Voice de dominio publico (CC0).
 
-El modelo se entrenó exclusivamente con grabaciones de dominio público (CC0) del corpus Common Voice 22 en cantonés (JackyHoCL/common_voice_22_yue). Está pensado para entornos con recursos limitados que necesiten clonación de voz en cantonés sin dependencia de la nube, aunque el propio autor advierte de que su versión basada en Qwen3-TTS suena más natural y de que cada invocación desde línea de comandos arranca en frío, con unos 27 segundos por línea corta en CPU de sobremesa.
+El autor advierte de que el arranque de cada llamada por linea de comandos es en frio y de que el modelo Qwen3-TTS Cantonese del mismo autor suena mas natural; este modelo se orienta a escenarios donde prima el tamano reducido y la clonacion de voz en local.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basada en Kitten-TTS 2 (decodificador Chatterbox-Turbo s3gen_meanflow + codificador de hablante pyannote), pesos ternarios QAT |
-| Parámetros totales | 1.734.542.336 valores (aproximadamente 1,73 mil millones) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer con pesos entrenados en ternario (QAT) y decodificador incluido (kitten-s3gen.gguf); arquitectura exacta no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Ternario (tq1_0), entrenado en QAT; fichero GGUF único de 1,26 GB |
-| Idiomas soportados | Cantonés (yue), chino (zh) |
-| Licencia | Stellon Labs Community License (license: other) |
-| Formato de pesos | GGUF (kitten-cantonese-qat-tq1_0.gguf) |
+| Tipos de cuantizacion | TQ1_0 (ternaria); el repositorio ofrece tres layouts, de los cuales se detalla el TQ1_0 |
+| Idiomas soportados | yue (cantonés de Hong Kong), zh |
+| Licencia | stellon-labs-community-license (license: other) |
+| Formato de pesos | GGUF (modelo + decodificador s3gen), con archivo SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de KittenML/kitten-tts-2 y se entrena con cuantización consciente (QAT) directamente en precisión ternaria, de modo que la versión distribuida no es una aproximación de los pesos originales sino el resultado exacto del entrenamiento. La canalización de inferencia combina tres piezas: el modelo principal en GGUF, un decodificador derivado de Chatterbox-Turbo (s3gen_meanflow.safetensors, revisión 749d1c1a46eb10492095d68fbcf55691ccf137cd) y el codificador de hablante de KittenML (speaker/model.safetensors), ambos convertidos a un único GGUF mediante la herramienta ggtts-kitten-convert.
+El modelo parte de KittenML/kitten-tts-2 y se ajusto sobre el dataset JackyHoCL/common_voice_22_yue, compuesto exclusivamente por grabaciones de Common Voice 22 en cantonés de dominio publico (CC0). La innovacion declarada es el entrenamiento ternario: cada peso del transformer se optimiza como -1, 0 o +1 durante el entrenamiento, en lugar de aplicar una cuantizacion ternaria post-hoc sobre un fine-tuning clasico. Segun el autor, ese atajo de redondeo posterior conservaba casi ninguna de las mejoras obtenidas en cantonés.
 
-El entrenamiento se realizó únicamente sobre grabaciones de dominio público (CC0) del corpus Common Voice 22 en cantonés, lo que elimina las restricciones de derechos de autor sobre los datos de entrenamiento. La clonación de voz se consigue con un clip de referencia de 5 a 30 segundos de un único hablante junto con su transcripción exacta, que se procesa con el comando `prepare` para generar un fichero voice.json reutilizable. El autor indica que la evaluación se hizo con el fichero tal y como se distribuye, sobre el runtime ggtts v0.1.0-rc.11, tanto en CPU x86-64 como en GPU, y que en escucha a ciegas no se percibió como peor que el original en PyTorch.
+El paquete GGUF incluye el modelo principal y un decodificador de codigo de audio (kitten-s3gen.gguf), junto con el runtime ggtts v1.1.6. Se documentan tres layouts de cuantizacion y un flujo de clonacion de voz que requiere un clip de 5 a 30 segundos de un mismo hablante y su transcripcion literal. No se detallan el numero de tokens de entrenamiento, la composicion completa del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en cantonés de Hong Kong a partir de texto, con salida en FLAC.
-- Clonación de voz zero-shot a partir de un clip de referencia de 5 a 30 segundos y su transcripción exacta.
-- Ejecución totalmente offline, sin Python ni compilación, mediante binarios precompilados del runtime ggtts.
-- Inferencia en CPU x86-64 (Linux y Windows) y en GPU NVIDIA.
-- Soporte de semilla fija (`--seed`) para reproducibilidad de la síntesis.
-- Manejo de texto en chino (zh) además del cantonés (yue), según los metadatos del modelo.
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada en la información disponible.
+- Sintesis de voz (text-to-speech) en cantonés de Hong Kong, con soporte adicional de chino (zh).
+- Clonacion de voz a partir de un clip de referencia de 5 a 30 segundos y su transcripcion exacta.
+- Inferencia offline en CPU x86-64 o GPU NVIDIA mediante el runtime ggtts, sin compilacion y sin Python en tiempo de renderizado.
+- Exportacion de audio a FLAC; el ejemplo de la model card genera `cantonese.flac`.
+- Control de reproducibilidad mediante semilla (`--seed`).
+- Verificacion de integridad con SHA256SUMS y SHA-256 publicado del runtime.
+- Distribucion en tres layouts GGUF con decodificador incluido.
+- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Síntesis de voz para asistentes de atención al cliente en cantonés: el modelo permite generar respuestas habladas con una voz concreta de la marca a partir de un clip de referencia de 5 a 30 segundos, sin enviar datos a servicios en la nube.
-- Audiolibros y contenido narrado en cantonés: al aceptar texto plano y producir FLAC, puede integrarse en un pipeline por lotes que genere capítulos completos con una voz clonada consistente.
-- Accesibilidad para personas con discapacidad visual: lectura en voz alta de contenido en cantonés en dispositivos de sobremesa sin GPU, dado que el fichero de 1,26 GB se ejecuta en CPU.
-- Localización de vídeos y pódcast: doblaje de guiones al cantonés con una voz de referencia que mantenga la identidad sonora del hablante original.
-- Sistemas embebidos o de borde con recursos limitados: el tamaño reducido del GGUF ternario y la ausencia de dependencias Python lo hacen adecuado para entornos con unos 4 GB de disco libre y sin acelerador dedicado.
-- Prototipado e investigación en TTS de bajos recursos: sirve como referencia reproducible de QAT ternario con evaluación publicada, útil para comparar técnicas de cuantización exacta.
-- Generación de avisos y mensajes pregrabados en transporte o comercio: la clonación de voz permite crear anuncios con una voz corporativa concreta a partir de una única grabación de referencia.
+- **Locucion de contenido en cantonés para productos digitales:** generacion de avisos de voz, menus telefonicos o narraciones de interfaz para mercados de Hong Kong, ejecutando el modelo en local con el runtime ggtts y un archivo de 1,26 GB.
+- **Clonacion de voz para locutores autorizados:** a partir de una grabacion de 5 a 30 segundos con transcripcion exacta, el modelo permite producir nuevas locuciones con la misma voz en un flujo reproducible con semilla fija.
+- **Prototipado en equipos sin GPU:** al funcionar en CPU x86-64 con un runtime precompilado, permite validar voces y guiones en portatiles o maquinas de desarrollo sin dependencias de Python ni CUDA.
+- **Generacion de datos sinteticos de audio para evaluacion:** util para crear corpus controlados de voz en cantonés con los que probar sistemas de reconocimiento de voz, respetando la verificacion de integidad de pesos y runtime.
+- **Integracion en pipelines de CI:** las comprobaciones SHA-256 del runtime y de los GGUF, junto con la ejecucion sin compilacion, permiten automatizar pruebas de regresion de audio en entornos Linux.
+- **Accesibilidad y lectura de textos en cantonés:** conversion de textos escritos en yue a audio mediante el renderizador de linea de comandos, con la advertencia de latencia de unos 27 segundos por linea corta en CPU de escritorio.
+- **Investigacion sobre cuantizacion ternaria en TTS:** el repositorio incluye evaluacion y muestras que permiten reproducir comparativas frente a Kitten-TTS 2 sin entrenar, con errores de reconocimiento de caracteres de 9 a 12% frente a 34 a 37% del modelo sin entrenar.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Este modelo (QAT ternario) | Kitten-TTS 2 sin entrenar |
+| Metrica | Este modelo (TQ1_0, ggtts) | Kitten-TTS 2 sin entrenar (mismo runtime) |
 |---|---|---|
-| Tasa de error de caracteres en líneas cortas de cantonés (reconocedores automáticos) | 9-12 % | 34-37 % |
-| Escucha a ciegas frente al original en PyTorch | No percibido como peor | Referencia |
-| Latencia en CPU de sobremesa (por línea corta, arranque en frío) | ~27 s | no disponible |
+| Error de reconocimiento de caracteres en lineas cortas en cantonés | 9-12% | 34-37% |
+| Prueba de escucha a ciegas | No percibido como peor que el original en PyTorch | Referencia |
+| Latencia en CPU de escritorio | Aproximadamente 27 s por linea corta (arranque en frio por llamada) | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de síntesis de voz.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores provienen de la evaluacion del autor con el runtime y los archivos TQ1_0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el fichero de pesos ocupa 1,26 GB y el autor indica que se ejecuta en CPU, por lo que la huella es reducida.
-- GPU recomendadas: no se especifican modelos concretos; el autor confirma funcionamiento en GPU NVIDIA además de CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU NVIDIA con varios GB de VRAM, aunque no se detallan modelos concretos en la información disponible.
-- CPU: x86-64 en Linux y Windows; se requiere un equipo de 64 bits con unos 4 GB de disco libre.
-- Opciones de despliegue: runtime ggtts v0.1.0-rc.11 (binarios `ggtts-kitten-convert`, `ggtts-kitten prepare` y `ggtts-render`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 27 segundos por línea corta en CPU de sobremesa con arranque en frío por invocación; no se proporcionan cifras de throughput en GPU.
+- **VRAM estimada:** no disponible de forma explicita; el modelo TQ1_0 ocupa 1,26 GB en disco y puede ejecutarse en CPU, por lo que la huella de memoria deberia ser del mismo orden, aunque el autor no publica la cifra exacta.
+- **GPU recomendadas:** se menciona ejecucion en GPU NVIDIA sin modelos concretos; no se publica lista de GPUs validadas.
+- **Cabe en GPU de consumo:** si, segun el autor funciona en GPU NVIDIA, pero no se especifican modelos; el despliegue de referencia se ejecuto en CPU x86-64.
+- **Opciones de despliegue:** runtime ggtts v1.1.6 (archivos Linux x86-64 CPU y Windows x86-64 CPU, con variante GPU para Linux); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput:** aproximadamente 27 segundos por linea corta en CPU de escritorio para cada invocacion de linea de comandos, que arranca en frio; no se publica throughput en GPU.
+- **Almacenamiento:** unos 3 GB libres para un layout y 5 GB para probar los tres.
+- **Requisitos adicionales:** maquina de 64 bits (Linux o Windows) y la CLI de Hugging Face solo para la descarga; no se necesita inicio de sesion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| jmtl/hk-cantonese-cc0-kitten-tts-2-qat-GGUF | ~1,73 mil millones (ternario) | no disponible | yue, zh | Stellon Labs Community License | GGUF | Clonación de voz, offline, CPU/GPU, ~27 s por línea en CPU |
-| jmtl/hk-cantonese-cc0-qwen3-tts | no disponible | no disponible | yue | no disponible | no disponible | Mismo autor; según la model card suena más natural |
-| KittenML/kitten-tts-2 | no disponible | no disponible | no disponible | no disponible | PyTorch (safetensors) | Modelo base sin cuantizar; referencia de calidad |
-| Chatterbox-Turbo (ResembleAI) | no disponible | no disponible | no disponible | no disponible | safetensors | Aporta el decodificador s3gen_meanflow usado en la canalización |
+| Modelo | Tipo | Tamano | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Kitten-TTS 2 Cantonese QAT (modelo base, pesos PyTorch) | TTS con QAT ternaria | no disponible | yue, zh | stellon-labs-community-license | Incluye evaluacion y muestras; el GGUF es su cuantizacion para ggtts |
+| Qwen3-TTS Cantonese | TTS | no disponible | yue | no disponible | El autor indica que suena mas natural |
+| Qwen3-TTS Cantonese GGUF | TTS en GGUF | no disponible | yue | no disponible | Version GGUF del anterior |
+| KittenML/kitten-tts-2 | TTS base | no disponible | zh de origen | no disponible | Modelo original sin entrenamiento especifico en cantonés |
 
-No se dispone de datos suficientes para comparar rendimiento numérico con alternativas de la misma categoría más allá de las cifras de error de caracteres frente al modelo base.
+No se dispone de datos de parametros, contexto ni benchmarks para una comparativa numerica con alternativas de la misma categoria fuera de las cifras de reconocimiento de caracteres citadas.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que su versión basada en Qwen3-TTS (hk-cantonese-cc0-qwen3-tts) suena más natural; este modelo es la opción si se busca un ternario pequeño con clonación de voz.
-- Latencia elevada en CPU: unos 27 segundos por línea corta con arranque en frío en cada invocación de línea de comandos, lo que limita su uso interactivo en tiempo real.
-- La clonación de voz exige una grabación de referencia de 5 a 30 segundos de un único hablante y su transcripción exacta; una transcripción incorrecta degrada la calidad.
-- Riesgo de uso indebido de la clonación de voz (suplantación, deepfakes); no se documentan salvaguardas técnicas en la información disponible.
-- Cobertura lingüística limitada a cantonés y chino; no se documentan otros idiomas.
-- Entrenado solo con Common Voice 22, un corpus de dominio público con posibles sesgos de hablantes, género y acento no documentados en la información disponible.
-- Licencia Stellon Labs Community License (license: other): es necesario revisar LICENSE.md antes de cualquier uso comercial, ya que no es una licencia de código abierto estándar.
-- El despliegue depende de binarios precompilados del runtime ggtts (versión candidata v0.1.0-rc.11), lo que introduce una dependencia de terceros y de una versión no estable.
-- No se documentan límites de longitud de texto de entrada ni de contexto en la información disponible.
+- **Naturalidad:** el autor senala que su modelo Qwen3-TTS Cantonese suena mas natural; este modelo prioriza tamano y clonacion de voz en local.
+- **Latencia:** cada invocacion arranca en frio y tarda unos 27 segundos por linea corta en CPU de escritorio, lo que limita su uso interactivo por linea de comandos.
+- **Alucinacion y calidad de sintesis:** no se publican tasas de error en produccion; la evaluacion se basa en reconocedores automaticos sobre lineas cortas y en una prueba de escucha a ciegas.
+- **Idiomas limitados:** solo yue y zh; no se documenta soporte multilingue adicional.
+- **Clonacion de voz:** requiere un clip de 5 a 30 segundos de un hablante unico con transcripcion exacta; es obligatorio tener derecho de uso sobre la grabacion.
+- **Licencia:** stellon-labs-community-license. Debe revisarse el LICENSE.md para evaluar restricciones de uso comercial y redistribucion antes de produccion.
+- **Formato de ejecucion:** depende del runtime ggtts; la documentacion no garantiza compatibilidad con otros motores GGUF.
+- **Plataformas demostradas:** Linux x86-64 ejecutado con ggtts v1.1.6; el bloque de Windows se ejecuto por ultima vez con v0.1.0-rc.11, que ya no esta publicado.
+- **Datos de entrenamiento:** solo Common Voice 22 en cantonés (CC0), lo que limita la diversidad acustica y de registro frente a datasets mas amplios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat-GGUF
-- Model card principal (evaluación, pruebas de escucha, muestras de audio): https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat
-- Versión basada en Qwen3-TTS del mismo autor: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts
-- Modelo base: https://huggingface.co/KittenML/kitten-tts-2
-- Decodificador Chatterbox-Turbo: https://huggingface.co/ResembleAI/chatterbox-turbo
-- Dataset Common Voice 22 en cantonés: https://huggingface.co/datasets/JackyHoCL/common_voice_22_yue
-- Runtime ggtts (release v0.1.0-rc.11): https://github.com/dandelion-love/ggtts/releases/tag/v0.1.0-rc.11
+- Modelo GGUF en Hugging Face: https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat-GGUF
+- Modelo base con pesos y evaluacion: https://huggingface.co/jmtl/hk-cantonese-cc0-kitten-tts-2-qat
+- Qwen3-TTS Cantonese: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts
+- Qwen3-TTS Cantonese GGUF: https://huggingface.co/jmtl/hk-cantonese-cc0-qwen3-tts-GGUF
+- Modelo original KittenML/kitten-tts-2: https://huggingface.co/KittenML/kitten-tts-2
+- Dataset: https://huggingface.co/datasets/JackyHoCL/common_voice_22_yue
+- Runtime ggtts v1.1.6: https://github.com/dandelion-love/ggtts/releases/tag/v1.1.6
+- Repositorio ggtts: https://github.com/dandelion-love/ggtts
+- Licencia: LICENSE.md en el repositorio del modelo

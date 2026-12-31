@@ -2,83 +2,97 @@
 
 ## Resumen
 
-SHARE-0-6B es un modelo publicado por THUSI-Lab en Hugging Face bajo licencia Apache 2.0 y con acceso restringido (gated), lo que obliga a aceptar las condiciones del repositorio antes de descargar los pesos. El identificador sugiere un modelo de aproximadamente 6.000 millones de parámetros, aunque la ficha del repositorio no detalla la arquitectura ni el número exacto de parámetros totales o activos.
+SHARE-0-6B es un modelo publicado por THUSI-Lab en Hugging Face bajo el identificador `THUSI-Lab/SHARE-0-6B`, con licencia Apache 2.0 y acceso restringido (gated), lo que obliga a aceptar las condiciones del autor antes de descargar los pesos. El nombre sugiere una variante de 6.000 millones de parametros, aunque la informacion disponible no confirma de forma explicita el numero de parametros ni la arquitectura empleada. El repositorio ocupa 71,2 GB, un tamano considerablemente superior al que corresponderia a pesos en precision completa de 6B, lo que apunta a la presencia de multiples ficheros (posiblemente varias precisiones, checkpoints intermedios o pesos duplicados en distintos formatos).
 
-El repositorio ocupa 71,2 GB, un tamaño desproporcionado para un modelo de 6B en precisión estándar (un 6B en BF16 ronda los 12 GB), lo que apunta a la presencia de múltiples checkpoints, pesos en precisión alta, ficheros de entrenamiento o artefactos adicionales. No hay información pública sobre datos de entrenamiento, longitud de contexto, idiomas soportados ni resultados de benchmarks.
+El modelo se publico el 15 de diciembre de 2026 y se actualizo el 27 de diciembre de 2026, con cero descargas y cero "likes" en el momento de la consulta. La model card accesible no incluye informacion sobre pipeline, idiomas soportados, arquitectura, datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha recoge unicamente los metadatos verificables y marca como "no disponible" todo aquello que no se ha podido confirmar.
 
-Su relevancia actual es limitada por la ausencia de documentación técnica: se trata de un lanzamiento reciente (diciembre de 2026 según los metadatos) con cero descargas y cero likes, sin model card sustantiva ni pipeline declarado. Cualquier evaluación rigurosa requiere acceder al repositorio tras aceptar las condiciones y revisar los ficheros de configuración.
+Su relevancia actual es limitada: se trata de un lanzamiento muy reciente, sin adopcion registrada y con una documentacion tecnica practicamente inexistente. Resulta adecuado para equipos que quieran evaluar modelos nuevos con licencia permisiva, pero no para despliegues en produccion sin una validacion previa por parte del propio usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~6B) |
-| Parametros activos | no disponible |
+| Parametros totales | no disponible (el nombre sugiere 6B, sin confirmar) |
+| Parametros activos | no disponible (no se indica si es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 71,2 GB; probablemente safetensors) |
+| Formato de pesos | no disponible (repositorio de 71,2 GB, formato no especificado) |
+
+Metadatos adicionales verificables:
+
+| Campo | Valor |
+|---|---|
+| ID en Hugging Face | THUSI-Lab/SHARE-0-6B |
+| Autor | THUSI-Lab |
+| Fecha de creacion | 2026-12-15 |
+| Ultima actualizacion | 2026-12-27 |
+| Tamano del repositorio | 71,2 GB |
+| Descargas | 0 |
+| Likes | 0 |
+| Acceso | Restringido (gated) |
+| Region | us |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en los metadatos disponibles. El identificador "SHARE-0-6B" sugiere un transformer de aproximadamente 6.000 millones de parámetros, pero no hay confirmación de si se trata de un modelo denso o de mezcla de expertos (MoE), ni de detalles sobre atención, normalización o tokenizador.
+No se ha publicado informacion sobre la arquitectura del modelo en los datos disponibles. No consta si emplea un transformer decoder-only, una arquitectura MoE, un modelo hibrido con componentes SSM o cualquier otra variante, ni se especifica el mecanismo de atencion, la funcion de activacion o el esquema de tokenizacion.
 
-Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, filtrado), sobre si se aplicaron técnicas de alineación como RLHF, DPO o RLVR, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repositorio (71,2 GB) es la única señal cuantitativa disponible y sugiere la inclusión de artefactos adicionales más allá de un único checkpoint en BF16.
+Tampoco hay datos sobre el proceso de entrenamiento: no se indica el volumen de tokens, la composicion del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica inferencia razonable a partir del nombre es la escala de 6B parametros, que no debe tomarse como dato confirmado.
 
 ## Capacidades
 
-- No hay información publicada sobre las capacidades del modelo.
-- No se confirma soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte para agentes o razonamiento multi-paso.
-- No se confirma capacidad multilingüe ni lista de idiomas.
-- No se confirma la existencia de modo de razonamiento explícito ni etiquetas think.
+- Generacion de texto: no confirmada de forma explicita, aunque es esperable en un modelo de lenguaje de esta categoria.
+- Razonamiento, matematicas y generacion de codigo: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (la model card no declara idiomas).
+- Capacidades multimodales (vision, audio) o modo "thinking": no disponible.
 
 ## Casos de uso
 
-- Evaluación exploratoria de modelos de ~6B: el modelo puede descargarse tras aceptar las condiciones del repositorio y compararse con otros modelos del mismo rango de parámetros en tareas de generación de texto, siempre que se validen primero sus capacidades reales mediante pruebas propias.
-- Fine-tuning experimental: con licencia Apache 2.0 y un tamaño manejable en GPUs de gama alta, podría servir como base para ajuste supervisado en dominios específicos, una vez verificada la arquitectura y el formato de los pesos.
-- Investigación sobre metodologías de entrenamiento de THUSI-Lab: el repositorio puede interesar a quienes sigan las publicaciones del laboratorio, aunque la falta de model card dificulta reproducir resultados.
-- Integración en pipelines de inferencia locales: si los pesos están en safetensors, podría cargarse con vLLM o llama.cpp tras convertirlos a GGUF, pero el despliegue en producción no es recomendable sin benchmarks publicados.
-- Benchmarking comparativo interno: útil como punto de comparación frente a modelos de 6-8B consolidados (Qwen, Llama, Mistral) en evaluaciones propias de la organización.
-- Docencia y formación: como ejemplo de repositorio gated con licencia permisiva para explicar flujos de acceso y gobernanza de modelos en Hugging Face.
+Dado que no hay informacion sobre capacidades verificadas, los siguientes escenarios son hipotesis de evaluacion, no usos recomendados en produccion:
+
+- Evaluacion comparativa interna: descargar el modelo tras aceptar las condiciones de acceso y medirlo frente a modelos de 6-8B ya validados en tareas propias (resumen, clasificacion, generacion de codigo) para decidir si merece la pena integrarlo.
+- Prototipado de bajo coste: si el modelo confirma ser de 6B, podria ejecutarse en una unica GPU consumer con cuantizacion de 4 bits, lo que lo haria apto para pruebas locales de generacion de texto.
+- Experimentacion academica: THUSI-Lab parece un laboratorio de investigacion, por lo que el modelo puede servir como objeto de estudio de tecnicas de entrenamiento o ajuste, siempre que la documentacion lo aclare.
+- Base para fine-tuning con LoRA: la licencia Apache 2.0 permite adaptaciones y uso comercial, lo que facilita derivar variantes especializadas una vez verificada la arquitectura.
+- Integracion en pipelines de generacion aumentada por recuperacion (RAG): solo si se confirma una ventana de contexto suficiente, dato hoy inexistente.
+- Banco de pruebas de seguridad y sesgos: util para auditar el comportamiento de un modelo nuevo antes de considerarlo en entornos con usuarios finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa para un modelo denso de ~6B, serían necesarios aproximadamente 12-13 GB en BF16, 6-7 GB en cuantización de 8 bits y 4-5 GB en 4 bits; estos cálculos son estimaciones basadas en el nombre y no en datos confirmados del repositorio.
-- GPU recomendadas: no disponible. Para un 6B denso en BF16 bastaría una RTX 4090 (24 GB) o una A100/H100 para servir en producción con mayor concurrencia.
-- Cabe en GPU de consumo: probablemente sí en tarjetas con 8 GB o más si se cuantiza a 4 bits, pero no confirmado.
-- Opciones de despliegue: no disponible. Dependerá del formato de pesos; si son safetensors, vLLM, TGI o llama.cpp (previa conversión a GGUF) serían candidatos habituales.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Si se confirma un tamano de 6B, las estimaciones orientativas serian aproximadamente 12-13 GB en FP16, 6-7 GB en cuantizacion de 8 bits y 3,5-4,5 GB en 4 bits, ademas del espacio para la cache KV segun el contexto.
+- GPU recomendadas: no disponibles. Para un hipotetico modelo de 6B en FP16 bastaria una RTX 4090 (24 GB) o una A10G; para cuantizaciones de 4 bits cabria en GPUs consumer de 8 GB.
+- Compatibilidad con GPU consumer: no confirmada. Depende del tamano real y del formato de pesos, ambos no disponibles.
+- Opciones de despliegue: no disponibles. No se indica si existen pesos en GGUF para llama.cpp u Ollama, ni si el modelo es compatible con vLLM o TGI.
+- Latencia y throughput: no disponibles.
+
+Nota practica: el repositorio de 71,2 GB exige espacio en disco equivalente antes de la descarga y la aceptacion previa de las condiciones de acceso en Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SHARE-0-6B | no disponible (~6B por el nombre) | no disponible | Apache 2.0 | Gated en Hugging Face |
-| Qwen2.5-7B | 7,6B | 128K | Apache 2.0 | Abierto |
-| Llama-3.1-8B | 8B | 128K | Llama 3.1 Community | Gated en Hugging Face |
-| Mistral-7B-v0.3 | 7,2B | 32K | Apache 2.0 | Abierto |
-
-La comparación con modelos consolidados de 7-8B es meramente orientativa: SHARE-0-6B no publica contexto, benchmarks ni arquitectura, por lo que no es posible establecer una comparación de rendimiento rigurosa.
+No disponible. La informacion proporcionada no permite identificar modelos comparables con datos verificables de parametros, contexto, rendimiento y disponibilidad. Como referencia generica de categoria (modelos de ~6-8B con licencia permisiva) podrian citarse familias como Qwen, Llama o Mistral en sus variantes pequenas, pero no se dispone de datos del presente modelo para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre arquitectura, datos de entrenamiento, contexto ni idiomas, lo que impide evaluar su idoneidad para producción.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar; conviene revisar dichas condiciones por si imponen restricciones adicionales más allá de la licencia Apache 2.0.
-- Riesgo de alucinación: desconocido, al no existir evaluaciones publicadas.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia Apache 2.0: permisiva para uso comercial, pero sujeta a las condiciones del acceso gated del repositorio.
-- Tamaño del repositorio (71,2 GB): requiere espacio en disco considerable y puede incluir checkpoints redundantes o artefactos de entrenamiento no documentados.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa del modelo.
+- Documentacion inexistente: no hay model card con arquitectura, contexto, idiomas ni datos de entrenamiento, lo que impide evaluar el modelo con criterios tecnicos.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face y la aprobacion puede no ser automatica.
+- Sin adopcion registrada: cero descargas y cero "likes" en el momento de la consulta; no hay evidencia de uso en la comunidad.
+- Riesgo de alucinacion: desconocido, al no existir evaluaciones publicadas.
+- Sesgos conocidos: no disponibles; la ausencia de informacion sobre el corpus de entrenamiento impide anticipar sesgos linguisticos o culturales.
+- Idioma: no se declara soporte de espanol ni de otros idiomas; no debe asumirse multilingue.
+- Licencia Apache 2.0: permisiva y apta para uso comercial, pero conviene revisar los terminos adicionales que imponga el acceso gated.
+- Produccion: no se recomienda su uso en entornos productivos sin una evaluacion propia previa de calidad, latencia y seguridad.
+- Tamano del repositorio: 71,2 GB sugieren posibles duplicados o checkpoints intermedios; conviene inspeccionar el arbol de ficheros antes de descargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/THUSI-Lab/SHARE-0-6B
+- Repositorio de codigo, paper, blog o demo: no disponible en la informacion proporcionada.

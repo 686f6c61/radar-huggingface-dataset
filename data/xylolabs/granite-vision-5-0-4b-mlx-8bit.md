@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Granite Vision 5.0 4B es un modelo de visión y lenguaje compacto desarrollado por IBM para comprensión visual de documentos. Extrae datos de gráficos, convierte tablas complejas a formatos estructurados, captura campos de formularios y facturas, y describe figuras y diagramas. Está diseñado para complementar conversores de documentos como Docling: el conversor analiza la página y Granite Vision enriquece el resultado extrayendo y resumiendo los elementos visuales complejos que contiene.
+Granite-vision-5.0-4b-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo IBM Granite Vision 5.0 4B, un VLM compacto orientado a la comprensión de documentos visuales. Lo publica Xylolabs, no IBM, y está pensado para ejecutarse en Apple Silicon mediante la librería `mlx-vlm`. El modelo base extrae datos de gráficas, convierte tablas complejas a formatos estructurados, captura campos de formularios y facturas y describe imágenes, figuras y diagramas.
 
-La versión aquí presentada es una cuantización de 8 bits en formato MLX realizada por Xylolabs, pensada para ejecutarse con `mlx-vlm` en hardware Apple Silicon. El modelo de lenguaje se cuantiza a 8 bits mientras que el codificador visual y los proyectores permanecen en BF16. El repositorio ocupa 5,1 GB y la cuantización de 8 bits alcanza un 97,83 % de acuerdo top-1 con el modelo BF16 en WikiText-2.
+La versión 5.0 introduce mejoras sobre la 4.1 en precisión de extracción de gráficas y pares clave-valor, añade soporte para gráficas multi-panel y amplía el multilingüismo a 12 idiomas en gráficas y a chino y japonés en tablas. Herbarium de entrenamiento reestructurado y una etapa de post-entrenamiento con GRPO y recompensas específicas por tarea. La arquitectura es la misma que la de Granite Vision 4.1 4B, con prompts compatibles salvo la retirada de la salida JSON de tablas.
 
-Granite Vision 5.0 se publica junto a Granite Docling v2 (2B y 500M), que convierte páginas completas, y Granite Embedding Vision, que hace los documentos buscables entre texto e imágenes. La versión 5.0 incorpora un entrenamiento posterior con GRPO, soporte de gráficos multipanel y multilingüismo en gráficos (12 idiomas) y tablas (chino y japonés).
+Esta cuantización concreta mantiene el modelo de lenguaje en 8 bits y deja el codificador visual y los proyectores en BF16, con un tamaño de repositorio de 5,1 GB. Es relevante para desarrolladores en macOS que necesitan capacidades de extracción documental en local sin depender de APIs externas, con una divergencia KL media frente a BF16 de 0,002268 en WikiText-2.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (VLM) basado en transformer; misma arquitectura que Granite Vision 4.1 4B |
-| Parámetros totales | 4B (según nombre del modelo; recuento no verificado) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Vision-language model (VLM) basada en la arquitectura de Granite Vision 4.1 4B; el modelo de lenguaje en 8 bits, codificador visual y proyectores en BF16 |
+| Parámetros totales | 4B (según nombre del modelo base; recuento de parámetros no verificado) |
+| Parámetros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | 8 bits (MLX); el repositorio base ofrece también 4 y 6 bits en MLX |
+| Tipos de cuantización | 8 bits (MLX); el autor publica también versiones de 4 y 6 bits |
 | Idiomas soportados | en, de, es, fr, ja, pt, ar, cs, it, ko, nl, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, 8 bits) |
+| Formato de pesos | safetensors (MLX), repositorio de 5,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Granite Vision 4.1 4B, un VLM de tipo transformer con codificador visual y proyectores que permanecen en BF16 en esta cuantización, mientras que el modelo de lenguaje se cuantiza a 8 bits. El entrenamiento de la versión 5.0 se rehízo con datos revisados y añade una etapa de post-entrenamiento con GRPO (Group Relative Policy Optimization) con recompensas específicas por tarea, lo que mejora la precisión en extracción de gráficos y pares clave-valor.
+El modelo sigue la arquitectura de Granite Vision 4.1 4B, con un codificador visual acoplado a un modelo de lenguaje de 4B parámetros mediante proyectores. En esta cuantización de Xylolabs, el modelo de lenguaje se comprime a 8 bits mientras que el codificador visual y los proyectores permanecen en BF16 para preservar la calidad de la representación visual. La librería de inferencia es `mlx-vlm` (versión mínima 0.8.6).
 
-Las tareas de gráficos y tablas se activan mediante etiquetas cortas de tarea (`<chart2csv>`, `<chart2summary>`, `<chart2code>`, `<tables_html>`, `<tables_otsl>`) que la plantilla de chat expande. La versión 5.0 elimina la salida JSON de tablas (`<tables_json>`) en favor de los formatos más compactos HTML y OTSL. No se dispone de datos sobre el número de tokens de entrenamiento ni la composición exacta del dataset.
+El entrenamiento incluye una etapa de post-entrenamiento con GRPO y recompensas específicas por tarea, además de un rediseño de los datos de entrenamiento que mejora la precisión en extracción de gráficas y pares clave-valor. El modelo está diseñado para complementar convertidores de documentos como Docling: el convertidor analiza la página y Granite Vision enriquece el resultado extrayendo y resumiendo los elementos visuales complejos. Los detalles sobre número de tokens de entrenamiento y composición del dataset no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Extracción de datos de gráficos como CSV, resumen o código Python que recrea el gráfico.
-- Soporte de gráficos multipanel: extrae datos y resúmenes de figuras con varios gráficos.
-- Conversión de tablas complejas (celdas combinadas, diseños complejos) a HTML u OTSL.
-- Extracción de campos y pares clave-valor definidos por un esquema JSON en facturas, recibos y formularios.
-- Descripción y resumen de imágenes, figuras, diagramas y fotografías.
-- Respuesta a preguntas simples sobre imágenes de documentos.
-- Extracción de elementos de interfaz (cuadro delimitador, clase y texto) de capturas de aplicaciones web y de escritorio.
-- Multilingüismo: gráficos en 12 idiomas y tablas en chino y japonés.
-- Compatibilidad con las tareas y prompts de Granite Vision 4.1 4B (salvo la salida JSON de tablas).
-- No se indica soporte explícito de tool calling ni de modo de razonamiento en la información disponible.
+- Extracción de datos de gráficas en formato CSV mediante la etiqueta `<chart2csv>`, con soporte para 12 idiomas.
+- Generación de resúmenes de gráficas mediante `<chart2summary>`.
+- Generación de código Python que recrea una gráfica.
+- Extracción de datos de cada panel en figuras multi-panel y resumen del conjunto.
+- Conversión de tablas recortadas complejas, incluidas celdas combinadas, a HTML (`<tables_html>`) o OTSL (`<tables_otsl>`), con soporte de chino y japonés.
+- Extracción de pares clave-valor definidos por un esquema JSON en facturas, recibos y formularios.
+- Descripción y resumen de imágenes, figuras, diagramas y fotos; respuesta a preguntas sencillas sobre imágenes de documentos.
+- Extracción de elementos de interfaz (bounding box, clase y texto) de capturas de pantalla de aplicaciones web y de escritorio.
+- Respuesta a preguntas en lenguaje natural sobre imágenes.
+- Capacidad multilingüe en 12 idiomas.
+- Soporte de tool calling, agentes o modo de razonamiento: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Digitalización de informes financieros: el modelo convierte gráficos de barras y líneas en CSV o resúmenes, integrándose en pipelines de extracción documental donde Docling parsea la página y Granite Vision extrae los datos de los gráficos incrustados.
-- Procesamiento de facturas y recibos: extrae campos definidos por un esquema JSON (importe, fecha, proveedor) de documentos escaneados, adecuado por su precisión en pares clave-valor tras el post-entrenamiento con GRPO.
-- Conversión de tablas de informes a HTML u OTSL: maneja celdas combinadas y diseños complejos, útil para alimentar sistemas de gestión documental o bases de datos estructuradas.
-- Análisis de figuras científicas multipanel: extrae los datos de cada panel y resume la figura completa, aplicable a revisión de literatura técnica.
-- Automatización de pruebas de interfaz: extrae cuadros delimitadores, clases y texto de capturas de aplicaciones web y de escritorio para generar selectores o validar estados de UI.
-- Accesibilidad documental: describe diagramas y fotografías para generar texto alternativo en 12 idiomas.
-- Despliegue local en Apple Silicon: la cuantización MLX de 8 bits (5,1 GB) permite ejecutar el modelo en Mac con `mlx-vlm`, útil para prototipado y procesamiento de documentos sin conexión.
+- Digitalización de facturas y recibos: el modelo extrae campos definidos por un esquema JSON de facturas escaneadas, lo que permite alimentar sistemas de contabilidad sin transcripción manual.
+- Extracción de series temporales de gráficas en informes: con `<chart2csv>` se convierte una gráfica de un PDF a CSV estructurado, útil para análisis financiero o científicos sobre documentos publicados.
+- Conversión de tablas complejas de PDF a HTML: con `<tables_html>` o `<tables_otsl>` se manejan tablas con celdas combinadas que los extractores genéricos no resuelven, integrándose en pipelines de ingestión documental.
+- Enriquecimiento de pipelines Docling: el convertidor procesa el texto y el layout de la página y Granite Vision añade la información de los elementos visuales (gráficas, diagramas, tablas), mejorando la calidad del documento estructurado resultante.
+- Automatización de formularios en escritorio: la extracción de elementos de interfaz de capturas de pantalla permite construir agentes que localizan campos y botones en aplicaciones sin API.
+- Resumen de figuras científicas: el modelo describe y resume diagramas y figuras de artículos, lo que facilita la revisión rápida de literatura técnica.
+- Procesamiento local en macOS: al estar en formato MLX, se puede ejecutar en Apple Silicon sin conexión a red ni APIs externas, lo que resulta adecuado para documentos con requisitos de privacidad.
+- Indexación multimodal de documentos: combinado con Granite Embedding Vision, las descripciones y extracciones generadas permiten buscar contenido visual en un corpus documental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye métricas de fidelidad de la cuantización frente al modelo BF16 (divergencia KL media y acuerdo top-1 del modelo de lenguaje):
+El autor publica métricas de fidelidad de la cuantización frente a BF16 (divergencia KL media y acuerdo top-1) en WikiText-2, chat y texto reservado:
 
-| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
+| Versión | Tamaño | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 4-bit | 3,50 GB | 0,036985 | 90,84 % | 0,037632 | 93,30 % | 0,033137 | 90,52 % |
-| MLX 6-bit | 4,29 GB | 0,005763 | 96,63 % | 0,004199 | 97,52 % | 0,003533 | 97,01 % |
-| MLX 8-bit | 5,08 GB | 0,002268 | 97,83 % | 0,001563 | 98,55 % | 0,001554 | 97,90 % |
+| Xylolabs MLX 4-bit | 3,50 GB | 0,036985 | 90,84 % | 0,037632 | 93,30 % | 0,033137 | 90,52 % |
+| Xylolabs MLX 6-bit | 4,29 GB | 0,005763 | 96,63 % | 0,004199 | 97,52 % | 0,003533 | 97,01 % |
+| Xylolabs MLX 8-bit | 5,08 GB | 0,002268 | 97,83 % | 0,001563 | 98,55 % | 0,001554 | 97,90 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 5,1 GB; la inferencia requiere memoria unificada suficiente para los pesos más el estado de activación, no cuantificado en la información disponible.
-- Hardware objetivo: Apple Silicon (formato MLX, librería `mlx-vlm >= 0.8.6`); no está pensado para GPU NVIDIA en este formato.
-- Cabe en equipos Apple con memoria unificada de al menos 8 GB, aunque el margen real depende de la longitud de contexto y la resolución de imagen.
-- Despliegue: `mlx-vlm` mediante `python -m mlx_vlm.generate`; no se indican opciones para vLLM, llama.cpp, Ollama o TGI en este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 5,1 GB en disco con pesos de 8 bits; la memoria necesaria en ejecución será algo superior a esa cifra, aunque no se proporciona un dato medido.
+- GPU recomendadas: el formato MLX está orientado a Apple Silicon (chips M). No se mencionan GPU NVIDIA en la información disponible.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente para alojar los 5,1 GB de pesos más el estado de inferencia.
+- Opciones de despliegue: `mlx-vlm` (>=0.8.6) mediante `python -m mlx_vlm.generate`; también se enlaza la guía de Model Zoo de Xylolabs. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Granite Vision 5.0 4B (MLX 8-bit, este) | 4B | No disponible | Apache-2.0 | Hugging Face (MLX) |
-| Granite Vision 4.1 4B | 4B | No disponible | Apache-2.0 | Hugging Face (BF16) |
-| Granite Docling v2 2B | 2B | No disponible | No disponible | Hugging Face |
-| Granite Embedding Vision 748M r2 | 748M | No disponible | No disponible | Hugging Face |
-
-La comparativa de rendimiento frente a estos modelos no está disponible en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/granite-vision-5.0-4b-MLX-8bit | 4B (no verificado) | No disponible | Apache-2.0 | Hugging Face, MLX | Cuantización 8 bits para Apple Silicon |
+| Xylolabs/granite-vision-5.0-4b-MLX-6bit | 4B (no verificado) | No disponible | Apache-2.0 | Hugging Face, MLX | 4,29 GB; KL 0,005763 en WikiText-2 |
+| Xylolabs/granite-vision-5.0-4b-MLX-4bit | 4B (no verificado) | No disponible | Apache-2.0 | Hugging Face, MLX | 3,50 GB; KL 0,036985 en WikiText-2 |
+| ibm-granite/granite-vision-5.0-4b | 4B | No disponible | Apache-2.0 | Hugging Face | Modelo base en BF16 del que deriva esta cuantización |
+| Granite Docling v2 (2B / 500M) | 2B y 500M | No disponible | No disponible | Hugging Face | Modelo complementario para conversión de páginas completas, no extracción de elementos visuales |
 
 ## Limitaciones y advertencias
 
-- La cuantización de 8 bits introduce una divergencia KL media de 0,002268 en WikiText-2 y un acuerdo top-1 del 97,83 %; no es idéntica al modelo BF16.
-- El modelo está orientado a documentos; su comportamiento fuera de tareas de extracción documental no está documentado.
-- La salida JSON de tablas (`<tables_json>`) se elimina en 5.0; los flujos existentes que la usen deben migrar a HTML u OTSL.
-- El soporte multilingüe de tablas se limita a chino y japonés; el de gráficos a 12 idiomas.
-- Riesgo de alucinación en la extracción de datos de gráficos y tablas no cuantificado en la información disponible.
-- Sesgos conocidos: no disponibles.
-- Licencia Apache-2.0 permite uso comercial; se recomienda revisar el archivo NOTICE del repositorio.
-- Este repositorio es una cuantización de terceros (Xylolabs) del modelo de IBM; la calidad de la cuantización y el soporte dependen del mantenedor.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: el modelo responde a preguntas abiertas sobre imágenes y describe figuras; no se documentan tasas de alucinación, pero como VLM generativo existe riesgo en descripciones y extracciones sin validación posterior.
+- Limitaciones de idioma: el multilingüismo de gráficas cubre 12 idiomas, pero las tablas solo añaden chino y japonés; no se especifica cobertura multilingüe para el resto de tareas.
+- Formatos retirados: la salida JSON de tablas (`<tables_json>`) se elimina en 5.0 en favor de HTML y OTSL, lo que rompe flujos que la usaran en 4.1.
+- Restricciones de licencia: Apache-2.0, permite uso comercial con las obligaciones de atribución y aviso correspondientes; el autor incluye un archivo NOTICE adicional.
+- Caveats para producción: esta cuantización depende de `mlx-vlm` y de hardware Apple Silicon; el recuento de parámetros del repositorio figura como no verificado por parte de Hugging Face; la longitud de contexto no está documentada, lo que dificulta planificar cargas de documentos extensos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-8bit
-- Modelo base: https://huggingface.co/ibm-granite/granite-vision-5.0-4b
-- Cuantización MLX 4-bit: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-4bit
-- Cuantización MLX 6-bit: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-6bit
-- Granite Docling v2 2B: https://huggingface.co/ibm-granite/granite-docling-v2-2b
-- Granite Docling v2 500M: https://huggingface.co/ibm-granite/granite-docling-v2-500m
-- Granite Embedding Vision: https://huggingface.co/ibm-granite/granite-embedding-748m-vision-r2
-- Granite Vision 4.1 4B: https://huggingface.co/ibm-granite/granite-vision-4.1-4b
-- mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
-- Docling: https://github.com/docling-project/docling
-- Benchmarks de cuantización: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-8bit/blob/main/BENCHMARKS.md
-- Precisión por tamaño: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-8bit/blob/main/accuracy-by-size.csv
+- [Hugging Face: Xylolabs/granite-vision-5.0-4b-MLX-8bit](https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-8bit)
+- [Modelo base: ibm-granite/granite-vision-5.0-4b](https://huggingface.co/ibm-granite/granite-vision-5.0-4b)
+- [Versión 4 bits](https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-4bit)
+- [Versión 6 bits](https://huggingface.co/Xylolabs/granite-vision-5.0-4b-MLX-6bit)
+- [Guía de ejecución en Model Zoo](https://modelzoo.xylolabs.com/m/granite-vision-5.0-4b-mlx-8bit/)
+- [Repositorio Neywa-Labs/mlx-vlm](https://github.com/Neywa-Labs/mlx-vlm)
+- [Granite Docling v2 (2B)](https://huggingface.co/ibm-granite/granite-docling-v2-2b)
+- [Granite Embedding Vision](https://huggingface.co/ibm-granite/granite-embedding-748m-vision-r2)
+- [Docling](https://github.com/docling-project/docling)
+- [BENCHMARKS.md](./BENCHMARKS.md) · [accuracy-by-size.csv](./accuracy-by-size.csv) (incluidos en el repositorio)

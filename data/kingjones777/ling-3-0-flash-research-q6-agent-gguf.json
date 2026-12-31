@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Ling-3.0-flash-Research-Q6-AGENT-GGUF",
   "created_at": "2026-08-23T02:05:21.000Z",
-  "updated_at": "2026-12-27T05:30:49.000Z",
+  "updated_at": "2026-12-30T14:11:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 601,
+  "downloads_30d": 608,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",
@@ -51,5 +51,11 @@
   "renamed_to": "kingjones777/Ling-3.0-flash-ROCmFPX-Q6-AGENT-GGUF",
   "renamed_at": "2026-11-14T06:44:08.917Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "What Is a Blockchain Oracle and How Does it Work? 2024 Guide",
+      "url": "https://www.tastycrypto.com/blog/blockchain-oracle-explained/",
+      "snippet": "Mar 4, 2024 · A blockchain oracle is a bridge enabling smart contracts to access external data and systems, including other …"
+    }
+  ]
 }

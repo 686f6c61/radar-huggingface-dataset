@@ -2,102 +2,94 @@
 
 ## Resumen
 
-El modelo `litert-community/nemotron-3.5-asr-streaming-0.6b` es una conversión a LiteRT (formato `.tflite`) del modelo `nvidia/nemotron-3.5-asr-streaming-0.6b` de NVIDIA, un sistema de reconocimiento automático del habla (ASR) en streaming. Lo mantiene la comunidad litert-community usando `litert-torch 0.10.0` y `ai-edge-quantizer 0.10.0` para LiteRT 2.3.0, y está orientado a la ejecución en dispositivos Android con aceleración por NPU, GPU y CPU.
+Nemotron 3.5 ASR Streaming 0.6B para LiteRT es una conversion cuantizada del modelo de reconocimiento automatico del habla en streaming desarrollado por NVIDIA (`nvidia/nemotron-3.5-asr-streaming-0.6b`), empaquetada por la comunidad litert-community en formato TFLite para ejecutarse en CPU, GPU y NPU de dispositivos Android y equipos de escritorio. El modelo transcribe voz a texto en 32 locales de idioma y entrega resultados de forma incremental, procesando el audio en fragmentos de 320 ms conforme llega la senal.
 
-El modelo transcribe audio en fragmentos de 320 ms conforme llegan, mediante un codificador FastConformer con caches y un decodificador RNN-T con prompt de idioma. Con 0,6 mil millones de parámetros, soporta 40 configuraciones de idioma, lo que lo hace relevante para aplicaciones de dictado y transcripción en tiempo real directamente en el dispositivo móvil, sin necesidad de enviar audio a servidores externos.
+La variante incluida en este repositorio utiliza un encoder con pesos de 8 bits, lo que reduce el tamano y acelera la inferencia a costa de un ligero aumento de la tasa de error: sobre 647 grabaciones en ingles, la tasa de palabras erroneas es del 11,3 % frente al 10,9 % de la version anterior. En una Mac M4 Max, 9,6 segundos de audio en ingles se transcriben en 423 ms (frente a 800 ms con los archivos CPU previos); en un Snapdragon Galaxy S26, en 557 ms (frente a 838 ms).
 
-Según la model card, en un subconjunto de 655 utterances de LibriSpeech test-clean, el modelo en NPU de un Galaxy S26 logra un error de palabra (WER) del 2,630 %, prácticamente idéntico al 2,638 % del modelo original en PyTorch float32, con una mediana de 27,0 ms por fragmento sobre ese conjunto.
+Su relevancia radica en que permite ejecutar un modelo ASR de calidad de produccion de forma completamente local y en tiempo real sobre hardware movil, sin depender de la nube, con licencia OpenMDW-1.1 y una integracion directa mediante la API C de LiteRT. La arquitectura es un reconocedor de tipo RNNT con encoder conformer compacto, decoder y joint network, orientado a streaming de baja latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con caches de streaming (24 capas) + decodificador RNN-T (red de predicción y red conjunta) + prompt de idioma |
-| Parametros totales | ~0,6 mil millones (segun el nombre del modelo; no se desglosa el reparto exacto) |
+| Arquitectura | RNNT (Recurrent Neural Network Transducer) con encoder conformer compacto, decoder y joint network |
+| Parametros totales | 0,6B (aproximadamente, segun el nombre del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de streaming por fragmentos de 320 ms (4,040 muestras iniciales + 5,120 muestras nuevas por fragmento); caches de atencion de 56 marcos por capa |
-| Tipos de cuantizacion | Peso float16 con reescalado de LayerNorm (conformer NPU/GPU/CPU), float32 (conformer y decoder para desktop), int8 con una escala por canal de salida (decoder) |
-| Idiomas soportados | 40 configuraciones de idioma: en, es, de, fr, it, ar, ja, ko, pt, ru, hi, zh, vi, he, nl, cs, da, pl, no, sv, th, tr, bg, el, et, fi, hr, hu, lt, lv, ro, sk, uk, mt, sl |
-| Licencia | openmdw-1.1 (OpenMDW License Agreement version 1.1) |
-| Formato de pesos | `.tflite` (LiteRT); tokenizer en JSON |
+| Longitud de contexto | no disponible (procesamiento en streaming por chunks de 320 ms de audio) |
+| Tipos de cuantizacion | INT8 en encoder (variante compacta); FP16 disponible como alternativa (`nemotron_asr_conformer_f16_cpu.tflite`); decoder en INT8 (`decoder_i8`) |
+| Idiomas soportados | 32 locales: en, es, de, fr, it, ar, ja, ko, pt, ru, hi, zh, vi, he, nl, cs, da, pl, no, sv, th, tr, bg, el, et, fi, hr, hu, lt, lv, ro, sk, uk, mt, sl |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | TFLite (`.tflite`), con tokenizer.json y processor_config.json adicionales |
 
 ## Arquitectura y entrenamiento
 
-El modelo original de NVIDIA es un codificador FastConformer cache-aware con decodificador RNN-T y prompt de idioma. La conversión mantiene el diseño de streaming con lookahead 3 (fragmentos de 320 ms): el particionado y los caches siguen la generación en streaming de `Nemotron3_5AsrForRNNT` de la librería `transformers`, y cada cache es una entrada y salida del grafo, de modo que el host transporta el estado de un fragmento al siguiente.
+El modelo es un reconocedor de voz de tipo RNNT (Recurrent Neural Network Transducer), compuesto por un encoder conformer compacto, un decoder y una joint network, segun los archivos distribuidos (`nemotron_asr_conformer_compact.tflite`, `nemotron_asr_decoder_i8.tflite`, `nemotron_asr_mel.tflite`, `nemotron_asr_pre.tflite`). El pipeline completo parte del audio PCM de 16 kHz mono, pasa por una etapa de extraccion de caracteristicas mel (`mel`), un preprocesador (`pre`), el encoder conformer y finalmente el decoder/joint que emite tokens de texto de forma incremental.
 
-El pipeline de inferencia es: audio mono a 16 kHz, fragmentado en bloques de 320 ms, front-end log-mel, submuestreo 8x con tres caches de convolución, conformer de 24 capas con caches de atencion y convolución, decodificación RNN-T voraz y conversión de tokens a texto. Los grafos son módulos PyTorch que leen los pesos del checkpoint (sin NeMo) y se exportaron con `litert-torch`. La versión float16 reescala las entradas de LayerNorm para evitar desbordamientos y reescribe las matrices de posición relativa como capas totalmente conectadas para que XNNPACK ejecute la aritmética en float16. La model card no detalla los datos de entrenamiento (número de tokens, composición del dataset en el original, ni si hubo RLHF/DPO).
+El procesamiento es en streaming: el modelo consume el audio en fragmentos de 320 ms y emite piezas de texto que pueden corresponder a partes de palabras, que deben concatenarse sin espacios. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en la informacion proporcionada. La version de NVIDIA admite un parametro `--language` con claves de `prompt_dictionary` (por ejemplo `en-US`, `es-ES`, `fr-FR`, `de-DE`, `ja-JP`, `ru-RU`) o el valor `auto` para dejar la eleccion al modelo. NVIDIA indica que ocho idiomas adicionales requieren fine-tuning previo: griego, hebreo, leton, lituano, maltes, noruego nynorsk, esloveno y tailandes.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming: transcribe audio conforme llega, en fragmentos de 320 ms con lookahead 3.
-- Soporte multilingüe: 40 configuraciones de idioma, seleccionables mediante el prompt de idioma definido en `prompt_dictionary` de `processor_config.json`.
-- Decodificación RNN-T voraz con red de predicción y red conjunta.
-- Ejecución en dispositivo con tres backends: NPU, GPU y CPU, con grafos `.tflite` específicos para cada uno.
-- Gestión explícita de estado entre fragmentos: caches de atención (56 marcos por capa, 24 capas), caches de convolución y máscara `neg_mask` pasadas como entradas y salidas.
-- Tokenización y postprocesado en host mediante `tokenizer.json` y el script `rnnt_text.py`.
-- Runner de línea de comandos para Android (`nemotron_stream_runner.cc`) con la API C de LiteRT.
-- No incluye, según la información disponible, capacidades de visión, audio más allá del reconocimiento, tool calling ni razonamiento multi-paso.
+- Reconocimiento automatico del habla (ASR) en streaming con latencia de chunk de 320 ms de audio.
+- Transcripcion en 32 locales de idioma, con seleccion explicita de idioma o deteccion automatica (`--language auto`).
+- Ejecucion local en CPU, GPU y NPU mediante LiteRT, incluida integracion nativa en Android (arm64) con la API C de LiteRT.
+- Modo de inferencia por lotes: acepta varias grabaciones y devuelve una linea por archivo.
+- Alternativa de mayor precision con el encoder FP16 (`nemotron_asr_conformer_f16_cpu.tflite`) a cambio de mayor coste computacional.
+- API Python (`Transcriber.stream`) que acepta arrays unidimensionales de floats entre -1 y 1 a 16 kHz o iteradores que los generan conforme llega el audio.
+- Ejecucion multi-hilo configurable en el encoder (`--threads`).
+- Salida intermedia en `out.jsonl` con IDs de token, frames del encoder y tiempos por etapa (`mel_ms`, `pre_ms`, `conf_ms`, `dec_ms`, `chunk_ms`) para diagnostico de latencia.
 
 ## Casos de uso
 
-- **Dictado en el móvil sin conexión**: el modelo procesa audio en bloques de 320 ms con latencias medianas de 27 a 65 ms por fragmento según backend, adecuado para una experiencia de dictado en tiempo real en un teléfono Android.
-- **Subtitulado en directo de reuniones o clases**: la transcripción incremental de audio mono a 16 kHz permite generar subtítulos al vuelo con un retraso asociado al lookahead de 3 fragmentos.
-- **Transcripción multilingüe en aplicaciones de viaje o atención presencial**: el prompt de idioma permite cambiar entre las 40 configuraciones de idioma soportadas, cubriendo conversaciones en español, inglés, alemán, japonés y demás sin salir del dispositivo.
-- **Asistentes de voz integrados en apps Android**: la ejecución en NPU deja la CPU libre para el resto de la aplicación y evita el envío de audio a la nube, lo que simplifica el cumplimiento de privacidad.
-- **Accesibilidad para personas con discapacidad auditiva**: transcripción en directo de conversaciones cara a cara con latencia de decenas de milisegundos por fragmento.
-- **Notas de voz en apps de productividad**: transcripción continua de grabaciones en segundo plano usando la variante CPU (1,26 GB de grafos) cuando no hay NPU disponible.
-- **Prototipado rápido en escritorio**: la variante float32 con el ejemplo en Python (2,46 GB) permite validar y depurar el flujo completo sin un dispositivo Android.
+- Transcripcion en tiempo real en aplicaciones Android: el modelo se integra con la API C de LiteRT y produce texto conforme el usuario habla, con 557 ms para 9,6 segundos de audio en un Snapdragon Galaxy S26. Es adecuado para dictado por voz, notas de voz y subtitulado instantaneo en dispositivos moviles.
+- Subtitulado y transcripcion offline en escritorio: en una Mac M4 Max transcribe 9,6 segundos de audio en 423 ms, lo que permite procesar grabaciones locales sin subir audio a la nube, relevante para entornos con requisitos de privacidad.
+- Asistentes de voz embebidos y automocion: el consumo en streaming por chunks de 320 ms y la ejecucion en NPU/GPU lo hacen apto para dispositivos con recursos limitados que necesitan reconocimiento continuo.
+- Procesamiento por lotes de archivos WAV: el script `transcribe.py` acepta varias grabaciones y devuelve una linea por archivo, util para pipelines de transcripcion masiva de audios de 16 kHz mono PCM.
+- Atencion al cliente por voz en local: permite transcribir conversaciones multi-turno en 32 idiomas sin exponer el audio a terceros, con seleccion de idioma por locale (`es-ES`, `en-US`, etc.).
+- Investigacion en ASR en el borde (edge): el repositorio expone metricas por etapa (`mel_ms`, `pre_ms`, `conf_ms`, `dec_ms`) y permite comparar rendimiento entre encoders INT8 y FP16 en diferentes hilos de CPU.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de WER sobre un subconjunto de 655 utterances de LibriSpeech test-clean, puntuado igual que el Open ASR Leaderboard:
-
 | Metrica | Valor |
 |---|---|
-| WER en NPU (Galaxy S26) | 2,630 % |
-| WER del original en PyTorch float32 | 2,638 % |
+| Tasa de palabras erroneas (WER), 647 grabaciones en ingles, encoder INT8 | 11,3 % |
+| Tasa de palabras erroneas (WER), version anterior, encoder previo | 10,9 % |
+| Latencia de transcripcion, Mac M4 Max, 9,6 s de audio en ingles | 423 ms (frente a 800 ms de los archivos CPU previos) |
+| Latencia de transcripcion, Snapdragon Galaxy S26, 9,6 s de audio en ingles | 557 ms (frente a 838 ms) |
 
-Latencia por fragmento (mediana, en ms) sobre el Galaxy S26:
-
-| Backend | Series cortas (10–25 utterances) | Serie completa (655 utterances) |
-|---|---|---|
-| NPU | 25,4 | 27,0 |
-| GPU | 73,3 | 63,4 |
-| CPU (float16) | 40,2 | 64,7 |
-
-Las mediciones son del 2026-11-02 y 2026-11-03, ejecutando los ficheros `.tflite` de este repositorio con la API C de LiteRT 2.3.0. No hay otros benchmarks publicados en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; los datos anteriores son las unicas metricas proporcionadas por el autor.
 
 ## Requisitos de hardware
 
-- **Tamaño en memoria de los grafos**: la combinación para CPU de móvil (`mel`, `pre`, `conformer_f16_cpu`, `decoder_i8`) suma 1,26 GB; la de NPU (`mel`, `conformer_pre_f16`, `decoder_i8`) 1,22 GB; la de GPU (`mel`, `pre`, `conformer_f16`, `decoder_f32`) 1,30 GB; la de escritorio en Python (`mel`, `pre`, `conformer_f32`, `decoder_f32`) 2,46 GB.
-- **Aceleradores**: el modelo incluye variantes específicas para NPU, GPU y CPU; las latencias reportadas se midieron en un dispositivo Galaxy S26.
-- **GPU de escritorio**: no se reportan requisitos ni latencias para GPUs de escritorio como A100, H100 o RTX 4090 en la información disponible.
-- **Despliegue**: LiteRT 2.3.0 usando la API C en Android (runner incluido `nemotron_stream_runner.cc` con `build_android.sh`) o el ejemplo en Python para escritorio. No se menciona soporte con vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: mediana de 25,4–27,0 ms por fragmento de 320 ms en NPU, 63,4–73,3 ms en GPU y 40,2–64,7 ms en CPU, según series cortas o completas.
+- VRAM estimada: no disponible de forma explicita; el modelo tiene 0,6B de parametros y se distribuye en archivos TFLite cuantizados a INT8/FP16, por lo que la huella en memoria es reducida (el repo completo ocupa 6,7 GB, pero la inferencia usa un subconjunto de archivos).
+- GPU recomendadas: no se especifican GPU de escritorio; el modelo esta orientado a CPU, GPU y NPU de dispositivos moviles Android.
+- Compatibilidad con GPU de consumo: si, cabe en equipos de consumo con CPU moderna (se ha medido en Mac M4 Max) y en telefonos Android (Snapdragon Galaxy S26), sin requerir GPU dedicada.
+- Opciones de despliegue: LiteRT (`ai-edge-litert==2.5.0`), API C de LiteRT para Android arm64, Python 3.11 o superior, y el runner nativo `nemotron_stream_runner.cc` con el script `build_android.sh`; requiere Android NDK r29 para compilacion nativa.
+- Latencia y throughput estimados: 423 ms para 9,6 s de audio en Mac M4 Max (CPU, 1 o 4 hilos, el mas rapido) y 557 ms en Snapdragon Galaxy S26; el modelo procesa audio en chunks de 320 ms.
+- Requisitos adicionales: audio de entrada en WAV de 16 kHz mono con muestras PCM de 16 bits; se recomienda `ffmpeg` para convertir otros formatos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| litert-community/nemotron-3.5-asr-streaming-0.6b (este) | ~0,6B | Streaming 320 ms por fragmento | 2,630 % WER (NPU) en subconjunto LibriSpeech test-clean; 27,0 ms/fragmento | openmdw-1.1 | Hugging Face, LiteRT |
-| nvidia/nemotron-3.5-asr-streaming-0.6b | ~0,6B | Streaming (lookahead 3) | 2,638 % WER en PyTorch float32 | openmdw-1.1 | Hugging Face, pesos del original |
-| Otros modelos ASR de ~0,6B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nemotron 3.5 ASR Streaming 0.6B (LiteRT, este repo) | 0,6B | Streaming, chunks de 320 ms | OpenMDW-1.1 | Hugging Face (litert-community) |
+| `nvidia/nemotron-3.5-asr-streaming-0.6b` (original NVIDIA) | 0,6B | Streaming | OpenMDW-1.1 (segun modelo base) | Hugging Face (nvidia) |
+| Version CPU previa del mismo repositorio LiteRT | 0,6B | Streaming | OpenMDW-1.1 | Hugging Face (litert-community) |
 
-No se dispone en la información proporcionada de benchmarks de otros modelos ASR comparables (por ejemplo, Whisper o Conformer de tamaño similar) para completar la comparativa.
+No se dispone de datos de benchmarks comparativos con otros modelos ASR en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una conversión cuantizada del modelo original de NVIDIA; los resultados de WER reportados corresponden a un subconjunto de 655 utterances de LibriSpeech test-clean en inglés, no a los 40 idiomas declarados.
-- Las latencias reportadas son específicas del Galaxy S26 (2026-11-02/03) y de la API C de LiteRT 2.3.0; no se trasladan a otros dispositivos ni a LiteRT-LM u otras conversiones.
-- El bucle del snippet de `transformers` de la model card original detiene la decodificación antes del último fragmento parcial; la conversión añade 5.520 muestras de ceros al final del audio para cubrir ese tramo, lo que hay que replicar en cualquier integración. En concreto, el bucle se detiene antes del último fragmento parcial y, sin el relleno de ceros, el final del audio no se transcribe.
-- La licencia es `openmdw-1.1` (categoría `other` en Hugging Face); deben revisarse las condiciones de uso comercial del archivo `LICENSE` antes de integrar el modelo en producto.
-- La model card no detalla sesgos, composición del dataset de entrenamiento ni datos sobre alucinación; no hay evidencia publicada en la información disponible.
-- El repositorio pesa 6,1 GB por contener múltiples variantes del conformer (float16 y float32 para distintos backends, además del decoder); no es necesario desplegar todos los ficheros en el dispositivo.
-- El modelo de decodificación RNN-T voraz no admite historial de frases ni revisión lingüística posterior en el propio grafo; se aplica en el host mediante `rnnt_text.py`.
+- La cuantizacion INT8 del encoder incrementa la tasa de palabras erroneas hasta el 11,3 % frente al 10,9 % de la version anterior en ingles; para mayor precision debe usarse el encoder FP16.
+- Ocho idiomas listados en los tags requieren fine-tuning previo segun NVIDIA: griego, hebreo, leton, lituano, maltes, noruego nynorsk, esloveno y tailandes.
+- La salida en streaming puede dividir palabras en piezas; es necesario concatenar sin anadir espacios, lo que exige post-procesado cuidadoso.
+- El modelo requiere audio de 16 kHz mono PCM 16 bits; otro formato necesita conversion previa.
+- El estado de la instancia `Transcriber` debe reiniciarse entre llamadas y no se admite concurrencia sobre la misma instancia.
+- La licencia es OpenMDW-1.1 (etiquetada como `other`), por lo que deben revisarse los terminos del archivo `LICENSE` antes de uso comercial.
+- No se proporcionan datos sobre sesgos, dominios de entrenamiento ni robustez ante ruido en la informacion disponible.
+- Es un modelo de ASR (no un LLM): no realiza generacion de texto general, razonamiento ni tool calling.
 
 ## Enlaces
 
-- [Hugging Face: litert-community/nemotron-3.5-asr-streaming-0.6b](https://huggingface.co/litert-community/nemotron-3.5-asr-streaming-0.6b)
-- [Hugging Face: modelo base nvidia/nemotron-3.5-asr-streaming-0.6b](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b)
-- Ficheros del repositorio: `nemotron_asr_mel.tflite`, `nemotron_asr_pre.tflite`, `nemotron_asr_conformer_f16_cpu.tflite`, `nemotron_asr_conformer_pre_f16.tflite`, `nemotron_asr_conformer_f16.tflite`, `nemotron_asr_conformer_f32.tflite`, `nemotron_asr_decoder_i8.tflite`, `nemotron_asr_decoder_f32.tflite`, `tokenizer.json`, `processor_config.json`, `nemotron_stream_runner.cc`, `build_android.sh`, `rnnt_text.py`, `LICENSE` (todos en la página de Hugging Face del repositorio)
-- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios ni demos.
+- Repositorio Hugging Face: https://huggingface.co/litert-community/nemotron-3.5-asr-streaming-0.6b
+- Modelo base NVIDIA: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- LiteRT (Google): https://ai.google.dev/edge/litert

@@ -1,79 +1,95 @@
 # ambitionmagician/drbrentallenjensen-computer-design
 
 ## Resumen
-El modelo `ambitionmagician/drbrentallenjensen-computer-design` es una adaptación especializada del modelo base SmolLM3-3B de Hugging Face, autoría de Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicada por `ambitionmagician`. Se presenta como un asistente conversacional enfocado en diseño de computadores: principios de diseño hardware, síntesis lógica, análisis de timing, presupuesto de potencia y layout de placas, entre otros temas de diseño digital. Es, según su autor, una versión demo gratuita pensada para estudio y consulta técnica fuera de línea.
 
-El modelo conserva la arquitectura y el tamaño del base (3.075.098.624 parámetros, ~3B) con un adaptador de especialización fusionado y cuantizado en formato GGUF Q4_K_M (~1.9 GB), lo que facilita su ejecución local en máquinas convencionales. La intención es ofrecer respuestas educativas y orientadas a conceptos de ingeniería de computadores sin depender de servicios en la nube, con soporte para ejecución vía Ollama o cualquier runner compatible con llama.cpp.
+`ambitionmagician/drbrentallenjensen-computer-design` es un modelo especializado en diseño de computadores publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un ajuste fino del modelo base SmolLM3-3B de Hugging Face, con un adaptador de dominio fusionado en los pesos y posteriormente cuantizado a GGUF Q4_K_M. Su proposito es responder consultas en lenguaje natural sobre principios de diseño de hardware: sintesis logica, analisis temporal, presupuesto de potencia, caches, buses y esquemas de placas.
 
-Su relevancia radica en ser un caso práctico de especialización ligera mediante adaptadores fusionados sobre un modelo pequeño de código abierto, con licencia Apache-2.0 y distribución en GGUF. El autor reporta una mejora de +0.8397 de F1 medio (token-set) sobre el modelo base en su examen interno de diseño de computadores, aunque advierte explícitamente que se trata de pruebas plantilladas y que no garantizan resultados de campo.
+Con 3.075.098.624 parametros, el modelo esta pensado para ejecutarse de forma local y sin conexion en equipos convencionales, lo que lo hace util como apoyo de estudio en entornos sin red o con requisitos de privacidad. La ficha del autor lo presenta explicitamente como una version demo complementaria de una biblioteca mas amplia de especialistas.
+
+El interes actual radica en su enfoque de "modelo de bolsillo" especializado y offline: un ajuste de dominio sobre un modelo pequeño que el autor evalua con una metrica propia (delta de +0,8397 de F1 por conjuntos de tokens sobre una prueba retenida de diseño de computadores). Es relevante como ejemplo de destilacion de conocimiento especializado en modelos de 3B parametros cuantizados, aunque la evidencia de rendimiento es limitada y procede unicamente del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (herencia de SmolLM3-3B; transformer con capas de atención estándar, no confirmado en la información) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B); detalles internos no disponibles |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (distribución principal); no se listan otras |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un modelo de ~3B parámetros, sobre el que se ha fusionado un adaptador especializado en diseño de computadores. La model card indica que el resultado se cuantiza a GGUF Q4_K_M, con un tamaño de repositorio de ~1.9 GB. No se proporcionan detalles sobre la arquitectura interna (número de capas, dimensiones, mecanismos de atención), ni sobre el número de tokens de entrenamiento, composición del dataset o si hubo ajuste con RLHF/DPO.
 
-Sí se reporta una referencia de evaluación: un "sealed exam receipt" con una delta de +0.8397 de F1 medio (token-set) respecto al modelo base sobre un examen de diseño de computadores de held-out, compuesto por ejercicios plantillados en distribución (in-distribution drills). El autor aclara que esta puntuación es una prueba de examen, no una garantía de rendimiento en campo. No hay información sobre innovaciones técnicas específicas en esta adaptación.
+El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer decoder-only de aproximadamente 3.000 millones de parametros. Sobre ese base, el autor indica que ha fusionado un adaptador especializado en "Computer Design" (ajuste fino por adaptadores de dominio), sin especificar el metodo exacto (LoRA, QLoRA u otro), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. Los pesos resultantes se han cuantizado a GGUF con el esquema Q4_K_M, reduciendo el repositorio a aproximadamente 1,9 GB.
+
+La innovacion declarada no es arquitectonica, sino de proceso y validacion: el autor reporta una "prueba sellada" con una mejora de +0,8397 en F1 de conjuntos de tokens (delta mean token-set F1) frente al modelo base sobre un conjunto de evaluacion retenido de diseño de computadores, compuesto por ejercicios plantillados en distribucion. No se detallan tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento, ni se mencionan etiquetas think en la informacion disponible.
 
 ## Capacidades
-- Generación de texto en inglés con foco en diseño de computadores: principios de hardware, síntesis lógica, análisis de timing, presupuesto de potencia y diseño/layout de placas.
-- Comprensión y explicación de conceptos como CPUs, cachés, buses y diseño digital.
-- Ayuda a esbozar un ordenador pequeño y a estudiar diseño digital.
-- Explicación de ideas de forma sencilla, comparación de opciones, desarrollo de ejemplos trabajados y generación de preguntas o quizzes de estudio (según la model card).
-- Diseñado para uso offline en local, sin conectividad ni registro.
-- No se menciona soporte de tool calling, function calling, capacidades de agente, razonamiento multi-paso avanzado ni modalidad de visión/audio en la información disponible.
-- Capacidades multilingües: solo inglés declarado.
+
+- Generacion de texto en ingles sobre temas de diseño de computadores: CPUs, caches, buses, sintesis logica, analisis temporal, presupuesto de potencia y esquemas de placas.
+- Explicaciones pedagogicas: simplificar conceptos, comparar dos opciones de diseño y desarrollar ejemplos paso a paso.
+- Apoyo al estudio mediante preguntas tipo examen y generacion de preguntas para consultar a un experto.
+- Funcionamiento totalmente offline en equipos locales mediante runners compatibles con GGUF.
+- Contexto conversacional basico (el pipeline es text-generation y la model card lo califica como conversational).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; solo ingles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
-- Estudio guiado de fundamentos de ordenadores: el modelo puede explicar con un enfoque educativo CPU, cachés y buses, adecuado para estudiantes que preparan exámenes de arquitectura y sistemas digitales.
-- Repaso y auto-evaluación: generar preguntas tipo quiz y ejercicios prácticos antes de un examen, aprovechando la especialización declarada en diseño de computadores.
-- Consulta en campo sin conexión: al ejecutarse en local mediante Ollama o llama.cpp, permite consultar conceptos de hardware en entornos sin internet (viajes, laboratorio aislado, campo).
-- Comparación de alternativas técnicas: el modelo puede presentar pros y contras de opciones (por ejemplo, distintas arquitecturas de memoria o estrategias de cronometraje) como punto de partida para el estudio.
-- Generación de borradores de preguntas para consultar a un especialista humano: útil para preparar listas de dudas técnicas antes de reunirse con un ingeniero senior.
-- Asistencia educativa en cursos de lógica y diseño digital: apoyar sesiones de repaso sobre síntesis lógica y análisis de timing para contenidos introductorios, con las cautelas de verificación de todo dato crítico.
+
+- Apoyo de estudio para asignaturas de arquitectura de computadores: el modelo responde en ingles sobre caches, jerarquias de memoria y buses, sirviendo como companero de repaso en entornos sin conexion.
+- Formulacion de preguntas de examen y simulacros: el autor sugiere pedirle que prepare preguntas de repaso y verifique el conocimiento antes de examenes.
+- Comparativas de opciones de diseño a nivel introductorio: preguntas del tipo "que opcion conviene para un cache pequeno frente a uno grande" obtienen respuestas educativas, siempre que se validen con fuentes primarias.
+- Uso en campo o en vuelo sin conectividad: al distribuirse como GGUF de 1,9 GB, puede ejecutarse en un portatil en escenarios sin red o con restricciones de privacidad.
+- Prototipado de material didactico: generar borradores de explicaciones para cursos de logica digital y sintesis, que el autor del curso revisa y corrige posteriormente.
+- Generacion de preguntas para consultores o docentes: redactar consultas concretas sobre diseño de hardware que luego se plantean a un especialista humano.
+- Integracion en flujos de código con librerias GGUF: cargar el archivo en llama.cpp o servidores compatibles para experimentar con asistentes offline especializados.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato reportado por el autor es una mejora de +0.8397 de F1 medio (token-set) sobre el modelo base SmolLM3-3B en su examen interno de diseño de computadores (held-out, drills plantillados en distribución), que no equivale a benchmarks públicos ni a rendimiento garantizado en producción.
+
+| Metrica | Valor | Conjunto | Fuente |
+|---|---|---|---|
+| Mean token-set F1 (delta frente a SmolLM3-3B) | +0,8397 | Prueba retenida de Computer Design del autor (ejercicios plantillados en distribucion) | Model card |
+| MMLU, HumanEval, GSM8K u otros benchmarks publicos | no disponible | - | - |
+
+No se han publicado mas resultados de benchmarks que la metrica propia descrita; la puntuacion corresponde a simulacros en distribucion y el propio autor advierte que no garantiza rendimiento en campo.
 
 ## Requisitos de hardware
-- El modelo se distribuye en GGUF Q4_K_M de ~1.9 GB, lo que permite ejecución local en equipos convencionales con llama.cpp o Ollama.
-- VRAM estimada para inferencia: alrededor de 2-3 GB con Q4_K_M (incluyendo overhead de contexto, no especificado), aunque la información no detalla el consumo exacto.
-- Compatible con GPU de consumo: cabe en GPUs consumer actuales (por ejemplo, tarjetas con 4-8 GB de VRAM); el autor enfatiza que corre en "ordinary machines".
-- GPU recomendadas: no se indican aceleradores específicos (A100, H100, RTX 4090, etc.) en la documentación.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-computer-design`), llama.cpp y cualquier runner compatible con GGUF; etiquetado como `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: aproximadamente 1,9 GB en cuantizacion Q4_K_M; con overhead de contexto se situa en torno a 2-2,5 GB.
+- GPU recomendadas: el modelo es pequeno y la informacion no especifica requisitos; cabe en GPUs de consumo con al menos 3-4 GB de VRAM (por ejemplo, GTX 1660, RTX 3050/3060, RTX 4060) y en CPU.
+- Ejecucion en GPU de gama alta (A100, H100): posible pero innecesaria por el tamano del modelo.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-computer-design`) y cualquier runner compatible con llama.cpp mediante el GGUF Q4_K_M.
+- Latencia y throughput estimados: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-computer-design (este) | 3.075.098.624 | No disponible | Apache-2.0 | GGUF | Especializado en diseño de computadores; adaptador fusionado sobre SmolLM3-3B |
-| HuggingFaceTB/SmolLM3-3B (base) | ~3B | No disponible en la información | Apache-2.0 | No disponible | Modelo base genérico; el especializado reporta +0.8397 F1 en su examen interno |
-| Otros modelos de ~3B especializados | No disponible | No disponible | No disponible | No disponible | No hay comparativas disponibles en la información proporcionada |
+| drbrentallenjensen-computer-design | 3,07 M | no disponible | Apache-2.0 | Diseno de computadores | Hugging Face, Ollama |
+| HuggingFaceTB/SmolLM3-3B (base) | ~3.000 M | no disponible | Apache-2.0 | Generalista | Hugging Face |
+| Otros modelos SmolLM3-3B ajustados | ~3.000 M | no disponible | Apache-2.0 | Variable | no disponible |
 
-No se dispone de datos comparativos adicionales con otros modelos de la misma categoría o tarea en la información suministrada.
+La comparativa mas directa es con su base, SmolLM3-3B, del que hereda arquitectura, tamano y licencia; la diferencia declarada es la especializacion en diseño de computadores, medida con la metrica propia del autor (+0,8397 de F1 en su prueba retenida). No se identifican en la informacion disponible modelos especializados equivalentes de otros autores para contrastar.
 
 ## Limitaciones y advertencias
-- El autor advierte explícitamente de que es un modelo pequeño de demostración: "puede ser fluido y equivocado"; se recomienda verificar cualquier dato crítico contra fuentes primarias.
-- No debe usarse como sustituto de juicio profesional cualificado, normativa vigente o procedimientos de sitio en entornos reales de ingeniería.
-- Riesgo de alucinación desconocido pero probable por su tamaño (3B) y naturaleza conversacional.
-- Solo se declara inglés como idioma; no hay garantía de calidad en castellano u otros idiomas.
-- Longitud de contexto no documentada, lo que limita planificar usos con ventanas largas.
-- La métrica de evaluación reportada procede de drills plantillados en distribución; no representa rendimiento en distribución real ni garantiza calidad en producción.
-- Licencia Apache-2.0: permite uso comercial con atribución y cumplimiento de sus términos; revisar sus condiciones antes de integrarlo en productos.
+
+- El autor advierte explicitamente de que es un "small demo model" que puede ser fluido y estar equivocado ("fluent and wrong"); toda informacion critica debe verificarse con fuentes primarias.
+- Sesgos conocidos: no se documentan sesgos especificos; al ser un modelo en ingles entrenado con datos no descritos, pueden aparecer sesgos propios de su dataset de ajuste y del base.
+- Riesgo de alucinacion: alto en un modelo de 3B con ajuste de dominio; el propio autor indica que puede ser convincente y erroneo.
+- Limitacion de idioma: solo ingles; no se garantiza rendimiento en castellano.
+- Limitaciones de contexto: la longitud de ventana no esta documentada en la informacion disponible.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificaciones con atribucion; sin embargo, el autor lo presenta como demo complementaria de kits de pago y recomienda no usarlo como sustituto de juicio profesional.
+- Advertencia para produccion: no sustituye juicio profesional habilitado, normativas vigentes ni procedimientos de campo; la evaluacion del rendimiento se limita a ejercicios en distribucion hechos por el propio autor.
+- Contenido de la model card con direcciones de criptomonedas para donaciones: no afecta al modelo, pero conviene tratarlas como material no tecnico y no interactuar con ellas de forma automatica.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-computer-design
-- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-computer-design
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B (referenciado como base model)
-- No se han proporcionado otros enlaces (papers, blogs, repos adicionales) en la información disponible.
+
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-computer-design
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-computer-design
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com

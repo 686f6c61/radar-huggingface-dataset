@@ -2,105 +2,101 @@
 
 ## Resumen
 
-llm-jp-4.2-8b-thinking-5.5GB-GGUF es una cuantizacion GGUF no oficial del modelo llm-jp-4.2-8b-thinking, desarrollado por el Instituto Nacional de Informatica de Japon (llm-jp). El modelo base es un transformer de 8.590.200.832 parametros (unos 8,6B) entrenado para razonar antes de responder (modo de pensamiento mediante etiquetas think) y para invocar herramientas, con soporte para japones e ingles.
+llm-jp-4.2-8b-thinking-5.5GB-GGUF es una cuantización en formato GGUF del modelo llm-jp/llm-jp-4.2-8b-thinking, un modelo de lenguaje abierto de 8.590.200.832 parámetros desarrollado por el Instituto Nacional de Informática de Japón (NII). El modelo base está diseñado para razonar antes de responder (modo thinking) y para invocar herramientas (tool calling), con soporte de japonés e inglés. Esta versión ha sido cuantizada por el usuario Me-Daniel para su uso con llama.cpp.
 
-La contribucion principal de esta version es una cuantizacion de 5,5 GB que reduce en un 48% la divergencia KL respecto al modelo original en comparacion con la cuantizacion oficial Q4_K_M, al mismo tamano de archivo. Ademas, corrige la perdida de saltos de linea y tabuladores que sufre la version oficial en llama.cpp 1.2.0, un problema que afecta especialmente a prompts multilinea como codigo pegado.
+La relevancia de esta ficha radica en que la cuantización propietaria reduce la deriva (drift) respecto al modelo original entre un 41% y un 52% en comparación con cuantizaciones estándar del mismo tamaño (Q4_K_M oficial, Q3_K_M e IQ3_XXS), además de corregir un problema de lectura de saltos de línea y tabuladores en llama.cpp 1.2.0. Se ofrecen tres tamaños (3.6 GB, 4.4 GB y 5.5 GB) para adaptarse a distintos presupuestos de memoria.
 
-Es relevante porque permite ejecutar un modelo de razonamiento y tool use en maquinas consumer (por ejemplo, una GPU de 8 GB con contexto de 8192 tokens, o una GPU de 12 GB o mas con 32768 tokens), manteniendo un comportamiento muy cercano al original: con un promedio de divergencia KL de 0,0069 frente a 0,0133 del Q4_K_M oficial, y resultados equivalentes en tareas de tool calling, matematicas e instrucciones exactas en japones.
+El repositorio tiene 13,5 GB, 1031 descargas y 2 likes, con licencia Apache 2.0. El modelo está pensado para entornos con recursos limitados que necesitan inferencia local de un modelo japonés con capacidades de razonamiento y uso de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base llm-jp-4.2-8b-thinking; detalles de capas y atencion no disponibles en la informacion proporcionada) |
+| Arquitectura | Transformer (no se detalla en la informacion disponible) |
 | Parametros totales | 8.590.200.832 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 32768 tokens indicados en los ajustes de llama-server (8192 con 8 GB de VRAM) |
-| Tipos de cuantizacion | GGUF cuantizado, 5,5 GB en total; una forma (tipo de cuantizacion) por capa, 32 capas; imatrix; atencion y parte de los pesos feed-forward con mas bits que el Q4_K_M oficial y capa de salida con menos |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32768 tokens (configurable con `-c`; recomendado 8192, 16384 o 32768 segun el archivo) |
+| Tipos de cuantizacion | GGUF cuantizado en tres tamanos: 3.6 GB, 4.4 GB y 5.5 GB (basados en IQ3_XXS, Q3_K_M y Q4_K_M respectivamente, con optimizacion propia) |
 | Idiomas soportados | Japones (ja) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base llm-jp-4.2-8b-thinking es un transformer de unos 8,6B de parametros del Instituto Nacional de Informatica de Japon, entrenado para razonamiento paso a paso con etiquetas think antes de la respuesta final y con soporte de llamadas a herramientas. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+La arquitectura del modelo base no se detalla en la información proporcionada, pero por el nombre y el tamaño (8.590.200.832 parámetros) se trata de un transformer de 8B. El modelo base llm-jp-4.2-8b-thinking está diseñado para razonar antes de responder (modo thinking) y soporta tool calling, con capacidades multilingües en japonés e inglés.
 
-La cuantizacion de esta ficha se ha generado con tres modificaciones tecnicas sobre el proceso de cuantizacion: (1) asignacion de tokens del vocabulario a los caracteres de salto de linea y tabulador, ya que el vocabulario original carece de ellos y llama.cpp anterior a la build b13464 no los lee; se copiaron los valores de embedding correspondientes del original y la herramienta funciona de forma identica en builds mas recientes; (2) asignacion no uniforme de bits por capa, medida segun la ganancia de precision, dando mas bits a atencion y a parte del feed-forward y menos a la capa de salida; (3) el tokenizer no anade token de inicio, igual que el modelo original.
+La cuantización fue realizada por Me-Daniel utilizando llama.cpp con datos de importancia (imatrix) y una corrección para que los saltos de línea y tabuladores se lean correctamente en llama.cpp 1.2.0. Se generaron tres archivos con diferentes niveles de compresión, cada uno con una forma por capa (32 capas en fila, donde las capas más altas tienen más bits y las seis primeras tienen menos). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se usó RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones e ingles.
-- Razonamiento explicito en modo de pensamiento (etiquetas think), con niveles de esfuerzo de razonamiento configurables en llama.cpp (`low`, `medium`, `high`; `medium` por defecto).
-- Llamada a herramientas (tool use): en BFCL se resuelven 174 de 200 llamadas a herramientas, frente a 175 del original.
-- Matematicas: 95 de 100 problemas de GSM8K resueltos, frente a 93 del original.
-- Cumplimiento de instrucciones exactas en japones: 81 de 100 en M-IFEval, frente a 82 del original.
-- Procesamiento de prompts estructurados y multilinea (codigo pegado), gracias a la correccion de saltos de linea y tabuladores.
-- Soporte de conversaciones multi-turno (tag `conversational`).
-- Compatible con endpoints HTTP de llama.cpp (`llama-server`) y ejecucion con parametros de muestreo recomendados: `--temp 0.8 --top-p 1.0 --top-k 64 --min-p 0`.
+- Generación de texto en japonés e inglés.
+- Razonamiento en modo thinking (etiquetas think) con niveles de esfuerzo configurables (`--reasoning-effort low`, `medium`, `high`).
+- Tool calling / function calling (evaluado con BFCL).
+- Razonamiento matemático (evaluado con GSM8K).
+- Seguimiento de instrucciones exactas en japonés (evaluado con M-IFEval).
+- Conocimiento general en japonés (evaluado con MMMLU).
+- Conversaciones multi-turno con contexto configurable hasta 32768 tokens.
+- Compatible con endpoints y servidor de llama.cpp.
 
 ## Casos de uso
 
-- Atencion al cliente en japones: el modelo gestiona conversaciones multi-turno con contexto de hasta 32768 tokens (en GPU de 12 GB o mas), lo que permite mantener historiales largos y razonar antes de responder en modo thinking.
-- Asistentes con invocacion de herramientas: con un rendimiento de tool calling casi identico al original (174/200 en BFCL), es adecuado para agentes que consultan APIs externas, buscan informacion o ejecutan funciones desde un servidor llama.cpp.
-- Resolucion de problemas matematicos y de razonamiento: el modo thinking con `--reasoning-effort high` es apropiado para problemas paso a paso; GSM8K se mantiene en 95/100, sin degradacion respecto al original.
-- Procesamiento de codigo pegado en prompts: al conservar saltos de linea y tabuladores en llama.cpp 1.2.0, evita el deterioro que el Q4_K_M oficial sufre en entradas con cuatro o mas saltos de linea, como fragmentos de codigo.
-- Despliegue en equipos de desarrollo con GPU consumer: cabe en una GPU de 8 GB (contexto 8192), 12 GB o mas (contexto 32768) o un Mac de 16 GB o mas (contexto 16384), con un archivo de 5,5 GB y ~6,2-9,4 GB de memoria para una conversacion segun contexto.
-- Prototipado y evaluacion de modelos japoneses en local: al estar cuantizado para llama.cpp y licenciado Apache-2.0, permite probar el modelo llm-jp-4.2 sin depender de infraestructura de GPU de centro de datos.
-- Aplicaciones de generacion de texto bilingue ja/en con baja necesidad de VRAM y sin perdida apreciable de calidad respecto al original (KL 0,0069 frente a 0,0133 del Q4_K_M oficial).
+- Atención al cliente automatizada en japonés: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32768 tokens, lo que permite mantener historiales largos y recordar detalles de interacciones previas. Su capacidad de tool calling permite integrarse con sistemas de ticketing o bases de datos.
+- Generación de código en producción: al soportar tool calling y razonamiento, puede integrarse en pipelines de CI/CD para generar fragmentos de código, revisar cambios o invocar herramientas de test. La corrección de saltos de línea en llama.cpp 1.2.0 es especialmente relevante para prompts que incluyen código pegado.
+- Asistente de razonamiento matemático: con un 95,5% en GSM8K (en la versión de 5.5 GB), es adecuado para resolver problemas matemáticos paso a paso en entornos educativos o de análisis financiero.
+- Procesamiento de documentos en japonés con instrucciones exactas: su rendimiento en M-IFEval (66,9% en 5.5 GB) lo hace útil para tareas de extracción de información o transformación de texto siguiendo formatos específicos.
+- Inferencia local en hardware de consumo: las versiones de 3.6 GB y 4.4 GB caben en GPUs de 6-8 GB o Macs con 8-16 GB, permitiendo desplegar un modelo japonés de razonamiento en portátiles o estaciones de trabajo sin GPU dedicada de gama alta.
+- Chatbot multilingüe japonés-inglés: el modelo soporta ambos idiomas, por lo que puede usarse en aplicaciones de soporte o traducción asistida entre japonés e inglés.
+- Agentes de múltiples pasos: gracias al modo thinking y al tool calling, puede encadenar razonamientos y llamadas a herramientas para tareas complejas como consultas a APIs o automatización de flujos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles comparan esta cuantizacion con el Q4_K_M oficial y con el modelo original:
+Los datos proporcionados incluyen resultados en cuatro benchmarks para las tres cuantizaciones y el modelo original (17,2 GB):
 
-| Metrica | Este GGUF | Q4_K_M oficial | Original |
-|---|---|---|---|
-| Divergencia KL (promedio, 96 respuestas) | 0,0069 | 0,0133 | — |
-| Divergencia KL japones (54 respuestas) | 0,0079 | 0,0149 | — |
-| Divergencia KL ingles (42 respuestas) | 0,0059 | 0,0118 | — |
-| BFCL tool calls (200) | 174 | no disponible | 175 |
-| GSM8K (100) | 95 | no disponible | 93 |
-| M-IFEval japones (100) | 81 | no disponible | 82 |
-| Velocidad en M5 Pro (tokens/s) | 42,3 | 46,5 | no disponible |
+| Test | Preguntas | 5.5 GB | 4.4 GB | 3.6 GB | Original (17.2 GB) |
+|---|---:|---:|---:|---:|---:|
+| Tool calls (BFCL) | 400 | 87.5% | 87.5% | 88.3% | 88.8% |
+| Matematicas (GSM8K) | 200 | 95.5% | 95.5% | 97.5% | 95.0% |
+| Instrucciones exactas en japones (M-IFEval) | 172 | 66.9% | 68.0% | 72.1% | 72.1% |
+| Conocimiento en japones (MMMLU) | 200 | 84.5% | 81.0% | 79.5% | 82.5% |
 
-La reduccion media de divergencia KL es del 48% (intervalo de confianza del 95% de la diferencia: 46% a 50% menos), y la cuantizacion fue mas cercana al original en las 96 respuestas evaluadas. La divergencia se midio sobre respuestas generadas por el original con prompts no usados en la creacion del archivo.
+Además, se midió la deriva (KL divergence) respecto al modelo original:
+
+| Deriva (menor es mejor) | Este archivo | Archivo comparado | Diferencia |
+|---|---:|---:|---:|
+| 5.5 GB frente a Q4_K_M oficial (5.50 GB) | 0.0069 | 0.0133 | 48% menos |
+| 4.4 GB frente a Q3_K_M propio (4.37 GB) | 0.0229 | 0.0474 | 52% menos |
+| 3.6 GB frente a IQ3_XXS propio (3.58 GB) | 0.0635 | 0.1079 | 41% menos |
+
+Las mediciones se realizaron sobre 96 respuestas generadas por el modelo original (54 en japonés y 42 en inglés, incluyendo matemáticas, código y tool calls). Los intervalos de confianza del 95% fueron: 46%-50%, 50%-53% y 39%-43% menos de deriva, respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: archivo de 5,5 GB; una conversacion consume aproximadamente 6,2 GB con `-c 8192`, 7,3 GB con `-c 16384` y 9,4 GB con `-c 32768`.
-- GPU de 8 GB: ejecutar con `-c 8192`.
-- GPU de 12 GB o mas: ejecutar con `-c 32768`.
-- Mac con 16 GB o mas: ejecutar con `-c 16384`.
-- Caber en GPU consumer: si, en tarjetas de 8 GB en adelante con los contextos indicados; tambien en Mac con memoria unificada de 16 GB o mas.
-- Despliegue: llama.cpp (`llama-server`) version 1.2.0 o posterior; descarga directa con `-hf Me-Daniel/llm-jp-4.2-8b-thinking-5.5GB-GGUF`; endpoint HTTP en `http://localhost:9931` por defecto; parametros recomendados: `-ngl 99 -np 1 --temp 0.8 --top-p 1.0 --top-k 64 --min-p 0`; opcional `--reasoning-effort low|medium|high`.
-- Latencia y throughput: en un Apple M5 Pro, 42,3 tokens/s de generacion frente a 46,5 tokens/s del Q4_K_M oficial (aproximadamente un 9% mas lento); la velocidad de lectura es similar. No hay datos de throughput en GPU dedicada en la informacion proporcionada.
-- GPU recomendadas no indicadas explicitamente (no hay datos para A100, H100 o RTX 4090 en la informacion proporcionada).
+- VRAM estimada para inferencia (un turno de conversación):
+  - Archivo de 3.6 GB: unos 4.4 GB de memoria con `-c 8192`.
+  - Archivo de 4.4 GB: unos 6.3 GB con `-c 16384`.
+  - Archivo de 5.5 GB: unos 9.4 GB con `-c 32768`; con `-c 16384` unos 7.3 GB; con `-c 8192` unos 6.2 GB.
+- GPU recomendadas: según el tamaño del archivo, se indica:
+  - GPU de 6 GB o Mac de 8 GB: archivo de 3.6 GB con `-c 8192`.
+  - GPU de 8 GB: archivo de 4.4 GB con `-c 16384`.
+  - GPU de 10 GB o más, o Mac de 16 GB o más: archivo de 5.5 GB con `-c 32768`.
+- Cabe en GPU de consumo: sí, en GPUs de 6 GB en adelante (por ejemplo, RTX 3060 6 GB, RTX 4060 8 GB, RTX 4070 12 GB) y en Macs con 8-16 GB de memoria unificada.
+- Opciones de despliegue: llama.cpp (versión 1.2.0 o superior), con `llama-server`. El autor indica que el archivo se descarga automáticamente con el comando `llama-server -hf Me-Daniel/llm-jp-4.2-8b-thinking-GGUF -ngl 99 -np 1 -c 32768 --temp 0.8 --top-p 1.0 --top-k 64 --min-p 0`.
+- Latencia y throughput estimados: no se proporcionan datos concretos de latencia o throughput. El autor menciona que el archivo de 3.6 GB no fue más rápido que el de 4.4 GB en un M5 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este GGUF (Me-Daniel, cuantizacion de llm-jp-4.2-8b-thinking) | 8,59B | Hasta 32768 (limitado por VRAM) | KL 0,0069; BFCL 174/200; GSM8K 95/100; M-IFEval 81/100 | Apache-2.0 | Hugging Face, llama.cpp |
-| Q4_K_M oficial de llm-jp-4.2-8b-thinking | 8,59B | No disponible en la informacion proporcionada | KL 0,0133; 46,5 tokens/s en M5 Pro; pierde saltos de linea y tabuladores en llama.cpp 1.2.0 | Apache-2.0 | Hugging Face, llama.cpp |
-| Modelo original llm-jp-4.2-8b-thinking (pesos completos) | 8,59B | No disponible en la informacion proporcionada | BFCL 175/200; GSM8K 93/100; M-IFEval 82/100 | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de otros modelos de 8B comparables (por ejemplo, de otros laboratorios) en la informacion proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparativa interna entre las tres cuantizaciones y el modelo original se ha incluido en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Es una version de comunidad, no realizada por el equipo llm-jp; el autor lo indica explicitamente.
-- La generacion es aproximadamente un 9% mas lenta que el Q4_K_M oficial en M5 Pro (42,3 frente a 46,5 tokens/s).
-- llama.cpp 1.2.0 sigue perdiendo caracteres ausentes del vocabulario, como algunos emoji; las builds desde b13464 (18 de diciembre de 2026) los leen correctamente.
-- `llama-perplexity` da un valor demasiado alto para este archivo porque puntua los saltos de linea como tokens nuevos; para comparar archivos debe usarse la divergencia KL respecto al original sobre los mismos tokens o un benchmark de tareas.
-- La cuantizacion esta orientada a japones e ingles; no hay informacion sobre otros idiomas.
-- Riesgo de alucinacion y sesgos: no hay datos especificos en la informacion proporcionada; son aplicables los del modelo base llm-jp-4.2-8b-thinking.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar los terminos del modelo base llm-jp-4.2-8b-thinking antes de produccion.
-- El archivo esta pensado para llama.cpp 1.2.0 o posterior; en versiones anteriores puede no leer saltos de linea ni tabuladores.
-- No hay datos de benchmarks independientes ni de rendimiento en GPU dedicada; las cifras de BFCL, GSM8K y M-IFEval son las publicadas por el autor de la cuantizacion.
+- Sesgos conocidos: no se han documentado sesgos específicos en la información disponible.
+- Riesgo de alucinación: como todo modelo de lenguaje, puede generar contenido incorrecto; no se han publicado tasas de alucinación.
+- Limitaciones de contexto o idioma: el modelo está entrenado principalmente en japonés e inglés; no se garantiza un buen rendimiento en otros idiomas. La ventana de contexto es configurable pero depende de la memoria disponible.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial, modificación y distribución, siempre que se mantengan los avisos de copyright y la licencia.
+- Caveats para producción: la cuantización a 3.6 GB presenta una deriva considerablemente mayor (casi tres veces la del archivo de 4.4 GB) y no fue más rápida en las pruebas del autor; se recomienda usar el archivo de 4.4 GB o 5.5 GB siempre que sea posible. En M-IFEval, el archivo de 5.5 GB obtuvo 66,9% frente al 72,1% del original, una diferencia que puede ser real (intervalo de confianza del 95%: hasta 10,5 puntos por debajo). Se recomienda validar el rendimiento en el caso de uso concreto antes de desplegar en producción.
 
 ## Enlaces
 
-- Hugging Face de la cuantizacion: https://huggingface.co/Me-Daniel/llm-jp-4.2-8b-thinking-5.5GB-GGUF
+- Hugging Face: https://huggingface.co/Me-Daniel/llm-jp-4.2-8b-thinking-5.5GB-GGUF
 - Modelo base: https://huggingface.co/llm-jp/llm-jp-4.2-8b-thinking
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Licencia del modelo base: https://huggingface.co/llm-jp/llm-jp-4.2-8b-thinking (Apache-2.0)
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp/releases

@@ -2,83 +2,97 @@
 
 ## Resumen
 
-Solstice Mavis Dracula LoRA es un adaptador LoRA de generacion de imagenes texto-a-imagen desarrollado por ThalisAI sobre el modelo base Solstice 62M Pixel Art, un modelo de difusion especializado en sprites pixel-art de 32x32. El adaptador anade al modelo base la capacidad de generar representaciones coherentes del personaje Mavis Dracula (de la franquicia Hotel Transylvania) en distintos atuendos, poses y vistas, manteniendo el estilo pixel-art del modelo original.
+Solstice Mavis Dracula LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes de pixel art, desarrollado por ThalisAI sobre su modelo base Solstice 62M, un modelo de difusion de 62 millones de parametros especializado en sprites y retratos de 32×32 píxeles. El adaptador incorpora el personaje Mavis Dracula con seis conjuntos de ropa distintos y vistas de cuerpo completo (frontal y trasera) y retrato.
 
-El LoRA funciona tanto con la variante Regular (normal) como con la variante Turbo del modelo base, y se activa colocando el nombre del personaje al inicio del prompt. Aunque el repositorio esta publicado bajo licencia Apache 2.0, el personaje en si pertenece a Sony Pictures Animation y el proyecto no esta afiliado ni respaldado por dicho estudio.
+El modelo resuelve un problema muy concreto: generar sprites coherentes de un personaje concreto dentro de un pipeline de pixel art de baja resolucion, manteniendo consistencia de diseno entre vistas y variantes de vestuario. Es relevante porque demuestra que un LoRA de rango 16 sobre un modelo de difusion de apenas 62M de parametros puede fijar un personaje con fidelidad visual suficiente para prototipado de videojuegos, sin necesidad de modelos de miles de millones de parametros.
 
-Con 0 descargas y 0 likes en el momento de la ficha, se trata de un adaptador muy reciente (creado el 19 de diciembre de 2026) y de nicho, orientado a desarrolladores de videojuegos independientes o artistas que necesiten generar sprites de personajes estilizados con un modelo de solo 62M de parametros y bajo requisito de hardware.
+El adaptador es compatible tanto con la variante Regular (normal) como con la variante Turbo del modelo base, y con tres codificadores de texto distintos: Solstice Prism 60M, Prism 140M y T5Gemma 2B. La fuerza recomendada de aplicacion es 1.0 y el disparador es la cadena "Mavis Dracula" al inicio del prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen Solstice 62M |
-| Parametros totales | No disponible (adaptador; el modelo base tiene 62M de parametros) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (modelo texto-a-imagen; no aplica contexto de texto) |
-| Tipos de cuantizacion | fp32 (archivo principal) y bf16 (archivo reducido a la mitad) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (solo sobre los pesos del adaptador) |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Solstice 62M; rank 16, alpha 16, aplicado a capas de atencion y MLP |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62M de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusion text-to-image; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | Pesos publicados en fp32 y bf16 (safetensors); no se documentan cuantizaciones GGUF ni int8/int4 |
+| Idiomas soportados | No disponible (prompts en ingles en todos los ejemplos de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`mavis-dracula.safetensors` en fp32 y `mavis-dracula.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango bajo aplicado sobre las capas de atencion y MLP del modelo base Solstice 62M Pixel Art. Se entreno con rango y alpha 16, con un 50% de preservacion previa (prior preservation) usando sprites ordinarios generados por el modelo base sin el nombre del personaje. La optimizacion empleo AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), batch de 16 y espejado (mirroring) activado. Tras el entrenamiento se redujo el rango a 6 mediante el comando `reduce` del trainer de publicacion.
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M, que es un modelo de difusion text-to-image especializado en pixel art de 32×32. El entrenamiento se realizo sobre sprites sinteticos generados con Krea 2, incluyendo cuerpo completo y retratos, con aproximadamente un octavo de los datos reservado para validacion.
 
-Los datos de entrenamiento fueron sprites sinteticos de Krea 2 (cuerpo completo y retratos) generados con el LoRA de pixel-art de Krea 2 y adaptadores de personaje de la comunidad, con aproximadamente un octavo reservado para validacion. La version 1.0 (d62-1224) llego al paso 5.000 de 5.000, con perdida de validacion que paso de 0,1182 a 0,0615 (minimo 0,0577 en el paso 2.250). Sobre 156 sprites ordinarios retenidos, la perdida cambio un +0,5% respecto al modelo base, lo que mide deriva (drift) y no parecido (likeness).
+La configuracion de entrenamiento usa preservacion previa del 50% (sprites ordinarios generados por el modelo base sin el nombre del personaje), optimizador AdamW con tasa de aprendizaje 2e-4 (100 pasos de warmup y luego constante), tamano de batch 16 y aumento por espejo activado. Cada caption de entrenamiento fue codificada por uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para una cuarta parte y Prism 140M para la otra cuarta parte. El adaptador se publica con su rango completo de entrenamiento tras 5.000 pasos de 5.000, validado lado a lado con T5Gemma 2B y Prism 60M.
 
 ## Capacidades
 
-- Generacion de sprites pixel-art de 32x32 del personaje Mavis Dracula en cuerpo completo y retratos.
-- Soporte de seis atuendos definidos: vestido de cuello alto negro con medias rayadas, vestido gotico largo, jersey morado con vaqueros, abrigo rojo de viaje, chaqueta roja y negra con alas de murcielago, y vestido de gala morado con motivos de murcielago.
-- Control de proporciones mediante prefijos en el prompt: `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) o ninguno para retratos.
-- Compatible con las variantes Regular y Turbo del modelo base.
-- Funciona con el nodo LoRA de Pixel Art Nodes en ComfyUI y con el script `generate.py` del modelo base.
-- Soporte de vistas controladas por prompt (frontal, de lado izquierdo, tres cuartos) y poses (de pie, sentado).
-- No dispone de tool calling, razonamiento multi-paso, agentes ni capacidades multilingues documentadas.
+- Generacion de sprites de pixel art de 32×32 píxeles del personaje Mavis Dracula en seis conjuntos de ropa distintos.
+- Vistas de cuerpo completo frontal y trasera, y retrato (cabeza y hombros) en vista de tres cuartos.
+- Control de proporciones mediante palabras clave en el prompt: `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) y sin palabra clave para retratos.
+- Control de pose y orientacion mediante texto: `standing`, `front view`, `side view facing left`, `three-quarter view facing left`, `facing the viewer`, prompts de asiento (`seated`).
+- Compatibilidad con Turbo 20-step y Regular, y con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- Disparador unico `Mavis Dracula` como primera cadena del prompt, a fuerza 1.0 por defecto.
+- Reproducibilidad mediante `--seed` (los ejemplos usan seed 0 para vistas frontales y seed 1 para traseras y retratos).
+- Integracion con nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de audio o vision; es exclusivamente text-to-image.
 
 ## Casos de uso
 
-- Prototipado de sprites para videojuegos independientes: el adaptador genera hojas de sprites de 32x32 del personaje en varias poses y vistas que pueden usarse como base para animaciones en un juego 2D, ahorrando trabajo de pixel-art manual.
-- Generacion de retratos para dialogos: con prompts de retrato ("head-and-shoulders portrait, three-quarter view"), se obtienen avatares coherentes del personaje para cajas de dialogo o menus de personaje.
-- Creacion de variantes de vestuario para un mismo personaje: los seis atuendos documentados permiten generar conjuntos de sprites coherentes para distintas escenas o estados del personaje sin reentrenar.
-- Iteracion rapida en pipelines de ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador con otros nodos para experimentar con composiciones y estilos de pixel-art de forma visual.
-- Pruebas comparativas de preservacion previa: investigadores pueden comparar la fila del modelo base con la del adaptador en prompts no relacionados para evaluar tecnicas de regularizacion en LoRA.
-- Educacion y demostracion de tecnicas LoRA: el repositorio incluye configuracion de entrenamiento completa y una version beta, lo que lo convierte en un ejemplo practico de como entrenar adaptadores de rango bajo sobre modelos de difusion pequenos.
+- Prototipado de personajes para videojuegos: generar hojas de sprites en cinco vistas (frontal y trasera de juego, frontal y trasera de pelicula, y retrato) del mismo personaje manteniendo coherencia de diseno entre ellas, lista para integrar en un atlas de texturas.
+- Generacion de variantes de vestuario: producir el mismo personaje con seis conjuntos de ropa predefinidos (vestido de cuello alto negro con medias rayadas rojas, vestido gotico largo, sueter morado con vaqueros, abrigo rojo de viaje, vestido de gala morado con motivos de murcielago, chaqueta roja y negra con alas) para menus de seleccion de personaje o fichas de rol.
+- Integracion en flujos de trabajo de ComfyUI: usar el nodo LoRA de Pixel Art Nodes para encadenar el adaptador dentro de grafos de generacion existentes con el modelo base Solstice 62M.
+- Iteracion rapida de diseno en artistas independientes: gracias a los 62M de parametros del modelo base y al adaptador bf16 (mitad de tamano que fp32, repo de 0.1 GB), el coste de experimentacion es bajo y cabe en hardware modesto.
+- Generacion de retratos de personaje para dialogos: prompts de tipo `Mavis Dracula, black turtleneck, head-and-shoulders portrait, three-quarter view facing left` para obtener avatares de 32×32 coherentes con el resto de sprites.
+- Validacion comparativa frente al modelo base: la model card incluye comparativas con el modelo base sin adaptador (imagenes `base-model.png` y `untriggered.png`) para evaluar que cambia el LoRA en prompts no relacionados con el personaje, util para auditoria de adaptadores.
+- Educacion e investigacion sobre LoRA en modelos de difusion de baja escala: la configuracion completa de entrenamiento (`train-config.json`) y el script de generacion (`prompts.txt`, `generate.py`) publicados permiten reproducir el procedimiento en un caso didactico de 62M de parametros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento documentado es la perdida de validacion del entrenamiento (0,1182 a 0,0615, minimo 0,0577 en el paso 2.250) y la deriva de +0,5% sobre 156 sprites ordinarios retenidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card no incluye metricas cuantitativas (FID, CLIP score, LPIPS, MMLU ni equivalentes para difusion). Solo aporta valiacion visual cualitativa: las imagenes comparativas entre el adaptador a 1.0 y el modelo base con los mismos prompts y semillas, y observaciones cualitativas del autor sobre artefactos (el murcielago pequeno se fusiona con la mano en una mancha marron; las alas de murcielago de la chaqueta roja salen claras; desde atras, el pelo bob negro y el vestido negro se confunden en una forma oscura; los prompts `seated` sientan al personaje).
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de un adaptador sobre un modelo base de 62M de parametros, los requisitos son muy bajos; no hay cifras oficiales publicadas. El archivo principal es fp32 y existe una version bf16 de la mitad de tamano.
-- GPU recomendadas: no disponible en la documentacion; por el tamano del modelo base (62M) es previsible que funcione en cualquier GPU consumer con suficiente VRAM para el modelo base.
-- Cabe en GPU consumer: si, dado que el modelo base es de 62M de parametros, aunque no se especifican minimos exactos.
-- Opciones de despliegue: nodo LoRA en ComfyUI (Pixel Art Nodes) y script `generate.py` del modelo base; no se documentan otros backends como vLLM, llama.cpp o TGI (no aplicables a un modelo de difusion de imagen).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita. El modelo base tiene 62M de parametros y el repo del adaptador ocupa 0.1 GB; con pesos en fp32 o bf16 la huella de memoria del modelo es pequena y los requisitos dominantes vendran del codificador de texto elegido (Prism 60M, Prism 140M o T5Gemma 2B).
+- GPU recomendadas: no disponibles en la informacion proporcionada. El autor no publica requisitos minimos ni configuraciones de GPU concretas.
+- Cabe en GPU de consumo: no confirmado; el tamano de 62M de parametros y un adaptador de 0.1 GB sugieren compatibilidad con GPU de consumo, pero no hay dato publicado que lo confirme.
+- Opciones de despliegue: script `generate.py` del modelo base (con flags `--text-encoder`, `--lora`, `--prompt`, `--seed`, `--output`), y nodo LoRA del repositorio `comfyui-pixel-art-nodes`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (son frameworks de LLM, no aplicables a un modelo de difusion).
+- Latencia y throughput: no disponibles. La model card indica el numero de pasos de muestreo (Turbo 20-step) y que la variante Regular con T5Gemma 2B es mas lenta, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (LoRA de pixel-art de 32x32 sobre un modelo de difusion de 62M).
+No se han documentado modelos comparables en la informacion proporcionada. El campo de estudio es un LoRA sobre un modelo de difusion de 62M de parametros no estandar; la model card no menciona alternativas como adaptadores equivalentes sobre modelos de pixel art de otros autores, y no consta que existan otros adaptadores de personaje para el mismo base model Solstice 62M aparte de otros LoRA del propio autor ThalisAI (el repositorio Solstice LoRA Atlas, referenciado en la cabecera, lista varios).
+
+| Criterio | Solstice Mavis Dracula LoRA | Modelo base Solstice 62M | Otras alternativas |
+|---|---|---|---|
+| Parametros | LoRA de rango 16 sobre base de 62M | 62M | No disponible |
+| Contexto / resolucion | 32×32 píxeles | 32×32 píxeles | No disponible |
+| Rendimiento | Validacion visual sin metricas | Sin metricas | No disponible |
+| Licencia | Apache 2.0 | No disponible en la ficha | No disponible |
+| Disponibilidad | Hugging Face, repo de 0.1 GB | Hugging Face | No disponible |
 
 ## Limitaciones y advertencias
 
-- El personaje Mavis Dracula es propiedad de Sony Pictures Animation; este repositorio no esta afiliado ni respaldado por dicho estudio, y la licencia Apache 2.0 sobre los pesos no concede derechos sobre el personaje, su nombre ni su parecido. Es obligatorio revisar las normas aplicables antes de cualquier uso comercial.
-- La sombrilla de murcielago diminuto se fusiona con la mano formando una mancha marron; las alas de murcielago de la chaqueta roja si salen con claridad.
-- Visto desde atras, el corte bob negro y el vestido negro se funden en una sola forma oscura.
-- El parametro de fuerza (strength) recomendado es 1.0; no se documentan valores alternativos.
-- La deriva sobre prompts no relacionados es de +0,5% en perdida sobre sprites retenidos, aunque esta medida no evalua el parecido del personaje.
-- Riesgo de alucinacion o artefactos en prompts fuera de la distribucion entrenada: no documentado, pero previsible en un adaptador LoRA de rango reducido (rango 6 tras la reduccion).
-- Los datos de entrenamiento son sinteticos (sprites generados con Krea 2); no se han usado fotogramas de juego, fotogramas de pelicula ni imagenes fuente, por lo que el parecido con el material original puede ser limitado.
-- La version beta (d62-1211, paso 750 de 2.000) existe en el repositorio pero no se recomienda como version de produccion.
+- Sesgos conocidos: la model card no documenta sesgos, pero el personaje esta orientado a la representacion de un unico diseno (Mavis Dracula) con rasgos bobalo negro, tez palida y vestuario femenino; el adaptador no esta disenado para generalizar a otros personajes ni a otras etnias o corporaciones.
+- Riesgo de alucinacion visual: el autor documenta artefactos especificos: el murcielago pequeno se fusiona con la mano en una mancha marron, y la parte trasera del personaje fusiona el pelo bob negro con el vestido negro en una unica forma oscura. Los prompts de asiento (`seated`) pueden producir resultados pobres.
+- Limitaciones de contexto e idioma: no se documentan idiomas soportados; todos los ejemplos de prompts estan en ingles y el disparador `Mavis Dracula` debe ir al inicio del prompt. No hay garantia de comportamiento con prompts en castellano.
+- Restricciones de licencia: el adaptador se distribuye bajo Apache 2.0, pero la licencia del modelo base `ThalisAI/solstice-62m-pixel-art` no consta en la informacion proporcionada; conviene verificar su licencia antes de uso comercial.
+- Caveat importante en produccion: el peso se valida a fuerza 1.0 y con semillas concretas (seed 0 para vistas frontales, seed 1 para traseras y retratos); otros valores de fuerza o semilla pueden degradar la fidelidad del personaje. La model card no documenta comportamiento fiable fuera de este rango.
+- Dependencia de codificador de texto: T5Gemma 2B es una descarga con acceso restringido (gated), lo que limita el uso de la configuracion de maxima calidad en entornos sin autenticacion.
+- Diferencias de nomenclatura: la tabla de outfits completa incluye una correspondencia adicional entre fila y prompt (por ejemplo, `long black gothic gown` en cuerpo completo frente a `black neckline` en retrato); usar el prompt exacto de la tabla de outfits es necesario para reproducir las imagenes de la model card.
+- Escala muy pequena: con 62M de parametros y 32×32 píxeles, el modelo no produce texturas de alta resolucion; cualquier uso que exija detalle por encima de 32×32 requerira ampliacion externa y pierde la fidelidad del LoRA.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/ThalisAI/solstice-mavis-dracula-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=mavis-dracula
-- Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRAs de pixel-art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Licencia Apache 2.0: https://huggingface.co/ThalisAI/solstice-mavis-dracula-lora/blob/main/LICENSE
+- Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-mavis-dracula-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=mavis-dracula
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Configuracion de entrenamiento: `train-config.json` (incluido en el repo de Hugging Face)
+- Prompts de ejemplo: `prompts.txt` (incluido en el repo de Hugging Face)

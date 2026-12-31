@@ -1,100 +1,92 @@
 # MATLOWAI/PlatoRead-H3
 
 ## Resumen
+PlatoRead-H3 es un conjunto de puentes lineales en precisión FP16 publicados por MATLOWAI que conectan las representaciones internas del DiT de MiniMax-H3 (bloques 30 y 35, evaluados en σ = 0,001) con el espacio de embeddings visuales de Qwen3-VL-32B (capa 0 y DeepStack ds0..ds2). La propuesta es recuperar prompts nativos de tipo [Shot 1] a partir de latentes de vídeo sin decodificar píxeles ni invocar el torre de visión (ViT) de Qwen3-VL. Es un artefacto de interpretabilidad mecanicista y de ingeniería inversa de representaciones, no un modelo generativo autónomo.
 
-PlatoRead-H3 es un conjunto de pesos lineales en FP16 publicados por MATLOWAI que actúan como puente ("bridge") entre las activaciones internas del DiT de MiniMax-H3 y el espacio de embeddings visuales de Qwen3-VL-32B. Concretamente, lee los bloques 30 y 35 del DiT de MiniMax-H3 en el paso de ruido σ = 0.001 y proyecta esas activaciones directamente a las capas de inyección visual (Layer 0 y DeepStack ds0..ds2) del modelo de lenguaje Qwen3-VL-32B, sin decodificar píxeles ni invocar el vision tower ViT.
+El repositorio ocupa 0,7 GB e incluye dos ficheros safetensors: uno de 421 MiB que lee los bloques 30 y 35 (dimensión de entrada 10.752) y otro de 211 MiB que solo lee el bloque 30 (dimensión 5.376). Ambos proyectan a 5.120 dimensiones, que es la dimensión del slot visual de Qwen3-VL-32B.
 
-El objetivo es la recuperación de prompts nativos `[Shot 1]` a partir de vídeo o latentes de vídeo de forma "zero-pixel": se evita el coste computacional de decodificar el VAE y de pasar la imagen por un ViT, operando únicamente sobre representaciones latentes internas del DiT. El repositorio ocupa 0,7 GB e incluye dos checkpoints (uno con los bloques 30+35 y otro solo con el bloque 30) más el código de entrenamiento e inferencia.
-
-Es relevante para investigadores en interpretabilidad mecanicista y para usuarios de ComfyUI que quieran automatizar la generación de prompts a partir de vídeo con un coste muy inferior al de un pipeline visión-lenguaje convencional. La licencia es Apache 2.0 y el único idioma declarado es inglés.
+Resulta relevante ahora porque propone una alternativa de bajo coste al pipeline estándar video → ViT → LLM: si la representación latente del DiT basta para reconstruir el prompt visual, se eliminan las llamadas al ViT y el coste asociado a decodificar píxeles. Los datos de validación del autor (R² de 0,1757 en el conjunto diverso de 20 clips y hasta el 93,5 % del oráculo ViT por píxeles en clips nativos de H3) sugieren viabilidad parcial, aunque con limitaciones claras fuera de distribución.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente lineal (regresión Ridge) sobre activaciones de DiT MiniMax-H3 hacia espacio visual de Qwen3-VL-32B |
-| Parametros totales | No disponible (pesos lineales: 10.752×5.120 y 5.376×5.120 por cada uno de los 4 objetivos visuales) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el modelo no tiene contexto propio; hereda el de Qwen3-VL-32B) |
-| Tipos de cuantizacion | FP16 (pesos publicados); el autor indica robustez a BF16, FP8 e INT8 en el DiT de origen |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP16, con medias en FP32) |
+| Arquitectura | Puente lineal (regresión ridge) sobre activaciones internas de un DiT (MiniMax-H3); sin transformer propio |
+| Parametros totales | No disponible (los pesos son matrices de 10.752×5.120 o 5.376×5.120 por cada uno de los 4 objetivos, en FP16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo anfitrión Qwen3-VL-32B; el puente procesa 1.215 tokens visuales, 15×27 por fotograma tras promediado temporal en 3 bins) |
+| Tipos de cuantizacion | FP16 (ficheros safetensors publicados); la fórmula de inferencia se ejecuta en FP32 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (12 tensores por fichero: `{t}__W` en float16, `{t}__mu_x` y `{t}__mu_y` en float32, para t ∈ {vit_emb, vit_ds0, vit_ds1, vit_ds2}) |
 
 ## Arquitectura y entrenamiento
+Cada fichero contiene una proyección afín por objetivo: Y_t = mu_y + (X − mu_x) @ W, donde X es la concatenación (o el bloque 30 solo) de los tokens de vídeo capturados en la salida del DiT a σ_v = 0,001 con texto de sondeo neutro. La captura se temporaliza promediando 3 bins y se pasa de [1215, 5376] (bloque 30) o [1215, 10.752] (bloques 30+35) a [1215, 5.120], la dimensión de los slots visuales de Qwen3-VL-32B (vit_emb, ds0, ds1, ds2).
 
-Cada archivo `.safetensors` contiene 12 tensores que cubren los 4 objetivos de inyección visual de Qwen3-VL-32B (`vit_emb`, `vit_ds0`, `vit_ds1`, `vit_ds2`). Para cada objetivo `t` se almacenan `{t}__W` de forma `[D_in, 5120]` en FP16 (con `D_in = 10.752` para B30+B35 o `5.376` para B30), `{t}__mu_x` de forma `[D_in]` en FP32 y `{t}__mu_y` de forma `[5120]` en FP32. La inferencia es una transformación lineal afín en FP32: `Y_t = mu_y + (X_fp32 - mu_x) @ W_fp32`, produciendo una matriz `[1215, 5120]`.
-
-Las entradas `X_fp32` se obtienen ejecutando el DiT de MiniMax-H3 con σ_v = 0.001 (t_v = 0.999, t_a = 0.0) y un texto sonda neutro ("A video clip showing an action scene."), capturando los tokens de vídeo `[T, 15, 27, 5376]` en los bloques 30 y 35, promediando temporalmente en 3 bins `[(0,7), (7,15), (15,22)]` y concatenando ambos bloques en el eje de características hasta `[1215, 10752]`.
-
-El entrenamiento usa Ridge en precisión FP64 con media desplazada sobre 420 vídeos disjuntos por escena y 510.300 parches alineados de 32×32. El hiperparámetro α se seleccionó exclusivamente sobre un conjunto `val_internal` de 16 clips sin mirar el test. El autor reporta un escalado del manifold de 2,46× en R² de `vit_emb` al pasar de N=20 a N=420 (de +0,0714 a +0,1757, con cCos = 0,4212 y 3,92× por encima de `raw_vae`), y un R² de `ds0` de +0,3915.
+El entrenamiento usó regresión ridge en streaming con FP64 y medias desplazadas exactas sobre 420 vídeos disjuntos por escena (510.300 parches alineados de 32×32); el hiperparámetro α se seleccionó únicamente sobre un conjunto interno de validación de 16 clips. No hay RLHF ni DPO: se trata de un ajuste supervisado de proyección sobre pares latente-representación de prompt. El autor reporta robustez a cuantización: un 2 % de ruido simulado en las activaciones del DiT produce una deriva de R² de −0,00025 (+0,17570 → +0,17545), lo que indica compatibilidad con checkpoints BF16, FP8 y ConvRot INT8 de MiniMax-H3.
 
 ## Capacidades
-
-- Proyección zero-pixel de latentes de vídeo de MiniMax-H3 al espacio visual de Qwen3-VL-32B sin decodificar píxeles ni invocar el ViT.
-- Recuperación de prompts nativos `[Shot 1]` a partir de vídeo o latentes de vídeo.
-- Integración directa con ComfyUI mediante nodos personalizados (`ComfyUI-PlatoRead`).
-- Compatible con checkpoints de MiniMax-H3 en BF16, FP8 e INT8 (robustez verificada: 2 % de ruido simulado en activaciones del DiT produce una deriva de R² de solo -0,00025).
-- Dos modos de operación: lectura de bloques 30+35 (recomendado, mayor fidelidad) o solo bloque 30 (más ligero y rápido, salida temprana).
-- No dispone de generación de texto propia, tool calling, capacidades de agente ni razonamiento multi-paso: todas esas funciones las aporta el LM Qwen3-VL-32B aguas abajo.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Reconstrucción de prompts nativos de MiniMax-H3 a partir de latentes de vídeo, sin decodificar píxeles ni ejecutar el ViT de Qwen3-VL.
+- Inyección directa en cuatro puntos del espacio visual de Qwen3-VL-32B (vit_emb, ds0, ds1, ds2) para condicionar la generación de texto.
+- Lectura selectiva de bloques del DiT (30 solo o 30+35) para elegir coste/calidad.
+- Extracción de etiquetas de interpretabilidad mecanicista sobre representaciones internas de un DiT.
+- Generación de prompt orientada a vídeo (video-to-prompt) mediante el LLM Qwen3-VL-32B como decodificador.
+- Integración con ComfyUI mediante nodos personalizados (repo `matlowai/ComfyUI-PlatoRead`).
+- No dispone de capacidad propia de generación de texto, visión, audio, tool calling ni razonamiento autónomo: ese papel recae en el modelo anfitrión.
 
 ## Casos de uso
-
-- **Automatización de prompts en ComfyUI**: integrar el puente en un flujo de vídeo a prompt para generar descripciones `[Shot 1]` de clips existentes sin pasar por un pipeline VAE+ViT, reduciendo el coste de inferencia en el nodo `ComfyUI-PlatoRead`.
-- **Investigación en interpretabilidad mecanicista**: analizar qué información semántica contienen los bloques 30 y 35 del DiT de MiniMax-H3 midiendo cuánto del prompt original es recuperable linealmente desde esas activaciones.
-- **Análisis de latentes sin decodificación**: inspeccionar vídeos representados como latentes (por ejemplo, salidas intermedias de un pipeline de generación) y obtener una descripción textual sin materializar los píxeles.
-- **Generación de metadatos en pipelines de vídeo**: etiquetar automáticamente clips en un corpus de entrenamiento o de archivo produciendo prompts reutilizables para re-renderizado o búsqueda.
-- **Re-renderizado controlado**: usar el prompt recuperado para reinyectarlo en un pipeline de generación y comparar el resultado con el clip original, tal como se muestra en el Space `MATLOWAI/PlatoRead`.
-- **Evaluación de robustez de cuantización**: aprovechar la tolerancia del puente a BF16/FP8/INT8 para medir cómo afecta la cuantización del DiT a la información semántica recuperable de sus activaciones.
-- **Prototipado de puentes zero-pixel para otros modelos**: reutilizar el código de entrenamiento (etapas 1A/1B/1C) como plantilla para construir puentes equivalentes sobre otros DiT o modelos de difusión.
+- Etiquetado de latentes de vídeo sin renderizado: permite recuperar descripciones de escena para vídeos generados en latent space por MiniMax-H3, evitando el coste de decodificar píxeles cuando solo se necesita texto.
+- Pipelines de curaduría de datasets: aplicar el puente sobre lotes de latentes para generar prompts de entrenamiento de forma masiva, reduciendo el consumo de GPU al eliminar el ViT.
+- Depuración e interpretabilidad de DiT: inspeccionar qué información visual codifican los bloques 30 y 35 del DiT de MiniMax-H3 comparando la salida proyectada con el prompt real.
+- Integración en ComfyUI: nodo adicional para recuperar el prompt desde un vídeo o latente generado dentro de un flujo de producción, útil para reproducir resultados y auditorías.
+- Investigación de transferencia de representaciones: evaluar si los latentes de un DiT contienen suficiente información semántica para sustituir a un ViT en tareas de comprensión.
+- Análisis comparativo de checkpoints cuantizados: como el puente es robusto a ruido de activación, permite comparar BF16, FP8 e INT8 midiendo el impacto en la calidad de la reconstrucción del prompt.
+- Generación automatizada de descripciones para archivado: a partir de latentes de clips generados, obtener prompts de tipo [Shot 1] para clasificación posterior sin almacenar píxeles.
 
 ## Benchmarks y rendimiento
+Resultados reportados por el autor (2026-12-17, entrenamiento con ridge sobre 420 vídeos):
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Escalado de manifold (`diverse20`, `vit_emb` R²) | +0,0714 (N=20) → +0,1757 (N=420), factor 2,46× |
-| `diverse20` `vit_emb` cCos | 0,4212 (3,92× sobre `raw_vae`) |
-| `diverse20` `ds0` R² | +0,3915 |
-| `diverse20` `vit_emb` R² (B30 solo) | +0,1703 |
-| Robustez a cuantización (2 % ruido en activaciones del DiT) | Deriva de R² de -0,00025 (+0,17570 → +0,17545) |
-| Recuperación cerrada de prompt (16 clips held-out, Qwen3-VL-32B BF16, max_new_tokens=1024) | 128/128 terminaciones naturales en EOS, MeanGen = 278,49, MaxGen = 418, Cutoffs = 0, RepeatLoops = 0 |
-| `heldout_pilot5` (clips nativos H3), zero-pixel Stage 1B + cProjCos | +0,20305 frente a +0,21725 del ViT Oracle con píxeles reales (93,5 % del oráculo) |
-| Out-of-distribution (`ood_gopro3`, vídeo real con cámara inestable) | Deriva en objetos finos respecto al ViT con píxeles (caveat declarado por el autor) |
+| `diverse20` vit_emb R² (B30+B35) | +0,1757 (cCos = 0,4212; 3,92× frente a `raw_vae`) |
+| `diverse20` ds0 R² (B30+B35) | +0,3915 |
+| `diverse20` vit_emb R² (B30 solo) | +0,1703 |
+| Escalado de manifold N=20 → 420 | 2,46× (+0,0714 → +0,1757) |
+| Held-out nativos H3 (`heldout_pilot5`) Stage 1B + cProjCos | +0,20305 frente a +0,21725 del oráculo ViT con píxeles reales (93,5 % del oráculo) |
+| Robustez a ruido de activación (2 %) | −0,00025 de R² (+0,17570 → +0,17545) |
+| Decodificación cerrada (16 clips, Qwen3-VL-32B BF16, max_new_tokens=1024) | 128/128 decodes terminados en EOS; MeanGen = 278,49; MaxGen = 418; Cutoffs = 0; RepeatLoops = 0 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es un LM generativo, sino un puente de proyección.
+El autor no ha publicado comparativas formales frente a otros puentes o modelos equivalentes; los números anteriores son mediciones internas del propio repositorio.
 
 ## Requisitos de hardware
-
-- **VRAM para el puente**: los pesos ocupan 421 MiB (B30+B35) o 211 MiB (B30) en FP16, por lo que caben holgadamente en cualquier GPU consumer.
-- **VRAM total del pipeline**: el cuello de botella no es el puente, sino el DiT de MiniMax-H3 y el LM Qwen3-VL-32B. El autor reporta ejecuciones con Qwen3-VL-32B en BF16; el requisito exacto de VRAM para el LM y el DiT no está disponible en la información proporcionada.
-- **GPU recomendadas**: no disponible de forma explícita; por el tamaño del LM (32B) se requiere al menos una GPU de 40-80 GB para BF16, o cuantización para GPUs consumer.
-- **Compatibilidad con GPU consumer**: el puente en sí cabe en cualquier GPU con más de 1 GB libre; el pipeline completo depende de la cuantización del LM y del DiT.
-- **Opciones de despliegue**: nodos personalizados de ComfyUI (`matlowai/ComfyUI-PlatoRead`), carga directa de safetensors con la librería `safetensors`, y el código de investigación del repositorio `matlowai/PlatoRead-H3`. No se mencionan vLLM, llama.cpp, Ollama ni TGI porque el artefacto no es un LM.
-- **Latencia y throughput**: no disponible; el autor reporta longitud media de generación de 278,49 tokens (máximo 418) para Qwen3-VL-32B en el bucle cerrado, pero sin tiempos por segundo.
+- VRAM del puente en sí: los safetensors pesan 421 MiB (B30+B35) y 211 MiB (B30) en FP16; la inferencia de la fórmula se hace en FP32 sobre activaciones de [1215, 10.752], que consumen aproximadamente 50 MB adicionales.
+- El coste real de VRAM viene del modelo anfitrión: MiniMax-H3 (DiT, no se especifica tamaño en la información disponible) y Qwen3-VL-32B (~32B parámetros), que exigen GPUs de alta gama como A100 80 GB, H100 80 GB o H200, y en la mayoría de casos despliegue multi-GPU o cuantización FP8/INT8.
+- No cabe en GPU de consumo (RTX 4090, 24 GB) si se ejecuta Qwen3-VL-32B en BF16; con cuantización agresiva (INT4/INT8) del anfitrión sería posible cargarlo, aunque el tamaño del DiT de MiniMax-H3 no está confirmado.
+- Opciones de despliegue: nodos de ComfyUI (`matlowai/ComfyUI-PlatoRead`, colocando los ficheros en `ComfyUI/models/platoread/`); vLLM o TGI para el modelo anfitrión; llama.cpp no es aplicable al puente (no es un LM), pero sí podría usarse para Qwen3-VL-32B cuantizado a GGUF.
+- Latencia y throughput estimados: no disponibles. El autor menciona la opción de usar solo el bloque 30 como salida temprana más rápida, pero no publica cifras.
 
 ## Comparativa con modelos similares
+No se han identificado modelos comparables en la información disponible. El artefacto es específico de un par arquitectónico concreto (DiT de MiniMax-H3 y Qwen3-VL-32B) y no existen en la información proporcionada otros puentes latente-a-prompt equiparables.
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (puentes lineales zero-pixel sobre activaciones de DiT hacia espacios visuales de LMs). El autor cita como referencias técnicas `alisson-anjos/ComfyUI-H3-Text-Encoders`, `alisson-anjos/TARA-H3`, el trabajo *Plato's Key* de Stanford Hazy Research y `kohya-ss/musubi-tuner`, pero no se ofrecen métricas comparativas frente a ellos.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PlatoRead-H3 (B30+B35) | No disponible | No disponible | R² = +0,1757 en diverse20; 93,5 % del oráculo ViT | Apache-2.0 | Hugging Face, 0 descargas, 2 likes |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- **Sesgos**: no se documentan sesgos específicos; al depender de MiniMax-H3 y Qwen3-VL-32B, hereda los sesgos de ambos modelos.
-- **Riesgo de alucinación**: el prompt recuperado lo genera Qwen3-VL-32B a partir de embeddings proyectados, por lo que puede inventar detalles no presentes en el vídeo original.
-- **Limitación out-of-distribution**: en vídeo real con cámara inestable (`ood_gopro3`) el puente puede derivar en objetos finos respecto a un ViT con píxeles reales; el autor lo declara explícitamente como caveat.
-- **Idioma**: solo inglés; no hay soporte declarado para otros idiomas.
-- **Dependencia de versiones concretas**: el puente está entrenado para los bloques 30 y 35 del DiT de MiniMax-H3 en σ = 0.001 y para las capas Layer 0 + DeepStack ds0..ds2 de Qwen3-VL-32B. Cambios en esos modelos o en sus checkpoints invalidan la proyección.
-- **Resolución temporal fija**: la entrada se promedia en 3 bins temporales `[(0,7), (7,15), (15,22)]`, lo que limita la granularidad temporal de la descripción recuperada.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el uso efectivo depende también de las licencias de MiniMax-H3 y Qwen3-VL-32B, que deben verificarse por separado.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación es 2026-12-18; se trata de un artefacto de investigación reciente sin adopción comunitaria demostrada.
-- **Ausencia de benchmarks estándar**: no hay métricas de MMLU, HumanEval ni similares porque el artefacto no es un LM; la evaluación se limita a métricas de recuperación (R², cCos) y de generación de prompt.
+- Es un puente, no un modelo autónomo: sin MiniMax-H3 para extraer latentes y Qwen3-VL-32B para decodificar, no produce texto.
+- Rendimiento moderado en sentido absoluto: R² de +0,1757 sobre `diverse20` indica que una fracción significativa de la varianza de la representación visual no se recupera.
+- Advertencia explícita del autor sobre dominio OOD: en vídeos reales con movimiento de cámara tembloroso (`ood_gopro3`), el puente puede derivar en objetos finos respecto al ViT de píxeles.
+- Solo cubre texto/slots visuales; no reproduce audio ni flujos de voz, aunque el autor menciona que una futura versión podría leer el stream de audio.
+- Idioma limitado al inglés en las etiquetas y en los prompts de entrenamiento (`language: en`); no hay evidencia de soporte multilingüe.
+- Riesgo de alucinación en los prompts generados: el decodificador es un LLM libre (Qwen3-VL-32B) y puede completar detalle ausente en la representación latente.
+- Licencia Apache-2.0 permite uso comercial, pero las obligaciones de atribución deben respetarse y conviene revisar la licencia de MiniMax-H3 y Qwen3-VL-32B (el puente no las hereda automáticamente).
+- Repositorio sin descargas registradas y con datos de evaluación internos sin terceros: las cifras no están verificadas externamente.
+- Dependencia significativa de la versión concreta de MiniMax-H3: si la arquitectura del DiT cambia (bloques, tamaño o σ), el puente deja de ser válido.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/MATLOWAI/PlatoRead-H3
-- Nodos personalizados de ComfyUI: https://github.com/matlowai/ComfyUI-PlatoRead
-- Space interactivo de demostración: https://huggingface.co/spaces/MATLOWAI/PlatoRead
-- Código de investigación y entrenamiento: https://github.com/matlowai/PlatoRead-H3
-- Roadmap y playbook de escalado: https://github.com/matlowai/ComfyUI-PlatoRead/blob/main/docs/ROADMAP_AND_SCALING_PLAYBOOK.md
-- Referencia citada: https://github.com/alisson-anjos/ComfyUI-H3-Text-Encoders
-- Referencia citada: https://github.com/alisson-anjos/TARA-H3
+- Hugging Face: https://huggingface.co/MATLOWAI/PlatoRead-H3
+- Nodos de ComfyUI: https://github.com/matlowai/ComfyUI-PlatoRead
+- Space de demostración: https://huggingface.co/spaces/MATLOWAI/PlatoRead
+- Código de investigación y entrenamiento (Stages 1A/1B/1C): https://github.com/matlowai/PlatoRead-H3
+- Documento de hoja de ruta y escalado: https://github.com/matlowai/ComfyUI-PlatoRead/blob/main/docs/ROADMAP_AND_SCALING_PLAYBOOK.md
+- Repositorios de referencia citados por el autor: `alisson-anjos/ComfyUI-H3-Text-Encoders`, `alisson-anjos/TARA-H3` (no se dispone de URL directa en la información proporcionada)

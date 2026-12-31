@@ -1,112 +1,102 @@
 # kingjones777/Ornith-1.5-35B-A3B-Abliterated-ROCmFP4-GGUF
 
 ## Resumen
+Ornith-1.5-35B-A3B-Abliterated-ROCmFP4-GGUF es una escalera de cuantizaciones en formato GGUF (seis ficheros, entre 18,64 GB y 36,39 GB) para el modelo MoE Ornith-1.5-35B-A3B, derivada de la variante "abliterated" de huihui-ai que elimina los rechazos reforzados por el entrenamiento. La sube el usuario kingjones777 (repositorio Super Roc) y su valor diferencial no está en el modelo, sino en el formato de cuantización ROCmFP4/ROCmFPX, diseñado específicamente para GPUs AMD y pensado para la APU Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada.
 
-Ornith-1.5-35B-A3B-Abliterated-ROCmFP4-GGUF es un repositorio de cuantizaciones GGUF en formatos ROCmFP4 y ROCmFPX del modelo MoE Ornith-1.5-35B-A3B en su variante "abliterated", es decir, con los mecanismos de rechazo del modelo original eliminados. Lo publica el usuario kingjones777 y su aportación se limita a la escalera de cuantizaciones, la compilación de doble backend (HIP/ROCm y Vulkan) y las mediciones; el modelo base es de ornith-ai, la abliteración de huihui-ai y el GGUF BF16 de partida de PocketAiHub.
+El modelo base tiene 34.660.610.688 parámetros totales y una activación aproximada de 3B (arquitectura MoE con nombre A3B). El contexto medido en las pruebas del autor es de 131.072 tokens. Se distribuye bajo licencia Apache-2.0 y está etiquetado como modelo conversacional y compatible con endpoints. Es relevante ahora porque permite ejecutar un MoE de 35B en hardware AMD de consumo/entusiasta con un motor de inferencia (Super Roc) que unifica los backends HIP (ROCm) y Vulkan en un mismo binario, y porque demuestra empíricamente que la elección del backend importa mucho más que la del nivel de cuantización.
 
-El modelo tiene 34.660.610.688 parámetros en pesos completos, es de tipo mixture-of-experts con 3B de parámetros activos por token y soporta una ventana de contexto de 131.072 tokens. El repositorio ocupa 162,7 GB e incluye seis variantes que van de 18,64 GB (Q4_0 ROCmFP4) a 36,39 GB (Q8_0 ROCmFPX).
-
-Su relevancia radica en que está optimizado para GPUs AMD, en concreto el Ryzen AI Max+ 395 / Radeon 8060S (gfx1151, Strix Halo), con un formato de 4 bits propio de ROCm que permite ejecutar un MoE de 35B en 18,6 GB de memoria. El autor reporta 1783 tok/s de prompt processing y 73,2 tok/s de generación en esa configuración.
+La documentación del autor indica que en esta APU se obtienen 1783,0 tok/s de prefill (prompt de 1k), 1847,1 tok/s de prefill con prompt de 8k, 73,2 tok/s de generación y 73,8 tok/s en generación de código, con un tiempo de carga de 20 s y una caché de prompt que reutiliza 6962 de 6986 tokens en el segundo turno.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con capas recurrentes, atención y expertos compartidos; routers en FP32 |
-| Parametros totales | 34.660.610.688 (~35B) |
-| Parametros activos | 3B (según la nomenclatura A3B del nombre del modelo) |
-| Longitud de contexto | 131.072 tokens (cargados y verificados en las mediciones) |
-| Tipos de cuantizacion | ROCmFP4 4,25 bits (1 escala/32 pesos) y 4,5 bits (2 escalas/32 pesos); ROCmFPX 6,5 y 8,25 bits; Q6_K, Q8_0; router en FP32 |
+| Arquitectura | Transformer MoE (mixture of experts), con capas recurrentes y expertos compartidos; routers en FP32 |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | A3B segun el nombre del modelo (no se detalla cifra exacta) |
+| Longitud de contexto | 131.072 tokens (contexto cargado en las mediciones del autor) |
+| Tipos de cuantizacion | ROCmFP4 4.25 bits (un escala por 32 pesos) y 4.5 bits (dos escalas por 32 pesos); ROCmFPX 6.5 y 8.25 bits; Q6_K (6.56 bits); Q8_0 (8.5 bits); sino tambien un mmproj en FP16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (6 ficheros de 18,64 a 36,39 GB) + mmproj F16 de 0,9 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (con tipos de tensor ROCmFP4/ROCmFPX; Hugging Face aun no los reconoce) |
 
 ## Arquitectura y entrenamiento
+Ornith-1.5-35B-A3B es un modelo de mezcla de expertos de 34,66 B de parámetros y unos 3 B activos por token. Los ficheros publicados conservan las capas recurrentes, la atención, el embedding de entrada, los expertos y los expertos compartidos en cuantización de baja precisión, mientras que los routers se mantienen en FP32 para no degradar la selección de expertos. El head de salida se guarda en Q6_K (6,56 bits) o Q8_0 (8,5 bits) según el fichero. Según el autor, ROCmFP4 es un formato de 4 bits con escalas de granularidad 1/32 (4,25 bits/peso) y 2/32 (4,5 bits/peso), derivado del trabajo de ROCmFPX sobre llama.cpp.
 
-El modelo es un transformer con arquitectura mixture-of-experts que combina capas de atención, capas recurrentes y expertos compartidos, con los routers manteniéndose en precisión completa FP32 durante la cuantización. Los ficheros de este repositorio distribuyen la precisión de forma heterogénea: en las variantes ROCmFP4 los expertos, la atención, el embedding de entrada, las capas recurrentes y los expertos compartidos se guardan a 4,25 o 4,5 bits, mientras que la cabeza de salida (y en COHERENT también el embedding de entrada) se mantiene en Q6_K a 6,56 bits. En las variantes ROCmFPX se emplean 6,5 y 8,25 bits según el tensor.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base ornith-ai/Ornith-1.5-35B-A3B. La variante "abliterated" proviene de huihui-ai y consiste en la eliminación de la dirección de rechazo en los pesos del modelo original. Como innovación técnica destacable, este repositorio introduce los formatos ROCmFP4 y ROCmFPX para GPUs AMD y una compilación única de Super Roc que selecciona el backend HIP o Vulkan mediante un flag en tiempo de ejecución (`-dev`), sin recompilar.
+No se dispone de datos de entrenamiento (composición del dataset, número de tokens, fases de SFT, RLHF o DPO) para el modelo base Ornith-1.5-35B-A3B ni para la variante abliterated. Lo que sí documenta el repositorio es el proceso de cuantización: se parte del BF16 GGUF de PocketAiHub, generado a partir del modelo ornith-ai y abliterado por huihui-ai. El "abliteration" es una técnica de ablación direccional de las direcciones de rechazo, que produce versiones "uncensored" del modelo; no se han publicado evaluaciones de cuánto afecta a la calidad o a la seguridad.
 
 ## Capacidades
-
-- Generación de texto conversacional en formato chat, con soporte de modo de razonamiento activable por petición mediante `chat_template_kwargs.enable_thinking` (el README lo denomina thinking, con etiquetas think).
-- Tool calling y function calling: las mediciones del autor reportan 7/8 llamadas correctas en modo required y 7/8 en modo auto.
-- Generación de código: 73,8 tok/s de media en dos prompts de código en el hardware de referencia.
-- Caché de prompt entre turnos: en la segunda vuelta se reutilizaron 6962 de 6986 tokens.
-- Capacidad multilingüe: no disponible en la información.
-- Visión: el repositorio incluye el fichero `mmproj-Ornith-1.5-35B-A3B-Abliterated-F16.gguf`, pero la compilación de Super Roc utilizada no soporta visión según las mediciones publicadas.
-- Comportamiento sin restricciones de rechazo (uncensored) por efecto de la abliteración.
+- Generación de texto conversacional multi-turno, con caché de prompt efectiva (6962 de 6986 tokens reutilizados en el segundo turno).
+- Modo de razonamiento opcional, activable por petición con `enable_thinking` en `chat_template_kwargs` y desactivado por defecto mediante `--think off` en la línea de comandos.
+- Soporte de tool calling, verificado por el autor con 7/8 en modalidad required y 7/8 en automática.
+- Generación de código, con 73,8 tok/s medidos sobre dos prompts de código.
+- Capacidad de contexto largo verificada hasta 131.072 tokens con prefill de 8k a 1847,1 tok/s.
+- Visión: los ficheros incluyen un `mmproj` en FP16 de 0,9 GB, pero la build documentada declara que la visión no está soportada.
+- Multilingüe: sin datos en la información disponible.
 
 ## Casos de uso
-
-- Inferencia local en AMD Strix Halo (Ryzen AI Max+ 395, 128 GB): el modelo cabe entero en la memoria unificada con la variante Q4_0 ROCmFP4 STRIX_LEAN (18,73 GB), dejando margen para el contexto de 131.072 tokens y otras cargas del sistema.
-- Escritorio y portátiles con GPU AMD de menos memoria: las variantes de 4 bits (18,64–19,84 GB) permiten ejecutar el modelo desde Super Roc con backend Vulkan, que rinde entre un 8,6 % y un 14,4 % más en decodificación que ROCm en este modelo.
-- Procesamiento de contextos largos (RAG por lotes, resumen de documentos extensos): el prefill de 1783 tok/s a 1K y 1847 tok/s a 8K con backend ROCm hace viable el reprocesado de prompts de decenas de miles de tokens.
-- Asistentes conversacionales en conversaciones multi-turno: la caché de prompt reutiliza la práctica totalidad del prefijo (6962 sobre 6986 tokens en la segunda vuelta), lo que reduce el coste de cada turno.
-- Flujos agénticos con tool calling: la tasa de 7/8 llamadas correctas en modo automático permite construir pipelines con herramientas externas sin bucle de reconsideración.
-- Code assistant local: la velocidad de generación de código (73,8 tok/s en el hardware medido) es suficiente para asistencia interactiva de edición y autocompletado en un entorno de desarrollo local con GPU AMD.
-- Investigación sobre seguridad y alineamiento: la eliminación de restricciones hecha por huihui-ai y las cuantizaciones aquí publicadas sirven para estudiar el impacto de la cuantización sobre el comportamiento "abliterated" y su coherencia.
+- Asistente local de larga conversación sobre APU AMD: la ventana de 131.072 tokens permite mantener un historial extenso de documentos y diálogo sin re-embeddings externos; el prefill sostenido a ~1,8k tok/s sobre Strix Halo hace viables prompts de miles de tokens en segundos.
+- Copiloto de código offline: con 73,8 tok/s de generación de código y tool calling funcional en 7 de 8 intentos, es utilizable en editores que invocan herramientas de fichero o de búsqueda desde un único motor local con backend Vulkan o ROCm.
+- Agentes de varios pasos con herramientas: el soporte auto y required de tool calling permite construir bucles de agente que consulten APIs locales o bases de datos, siempre que se acepte que la tasa de acierto observada no es total.
+- Clasificación y extracción sobre lotes largos: el throughput de prefill de 1847,1 tok/s con prompt de 8k lo hace apto para procesar documentos de decenas de miles de tokens en tareas de extracción estructurada.
+- Prototipado de asistentes sin filtros en entornos cerrados: la variante abliterated evita rechazos en dominio técnico (exploits, seguridad defensiva, contenido sensible de investigación), adecuada solo para despliegues controlados y con revisión humana.
+- Despliegue en una estación de trabajo con Ryzen AI Max+ 395: la cuantización Q4_0 ROCmFP4 STARX_LEAN (18,73 GB) o FAST (18,64 GB) deja margen en 128 GB de memoria unificada para el KV cache completo de 131k y otros procesos.
+- Inferencia local en variedad de GPUs AMD RDNA 3 / 3.5 / 4: la build de vista previa descrita en el repositorio cubre gfx1100 a gfx1201 además de gfx1151, con la advertencia de que quien tenga menos memoria que el modelo descargará capas a memoria de sistema a menor velocidad.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K o similares) en la información disponible. Lo que el autor sí publica son mediciones de rendimiento de inferencia en Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0, una petición cada vez, medidas el 23 de noviembre de 2026:
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican mediciones de rendimiento de inferencia en Ryzen AI Max+ 395, 128 GB, con Super Roc 0.20.0 y una petición a la vez, medidas el 2026-11-23:
-
-| Metrica | Valor |
-|---|---|
-| Tiempo de carga | 20 s |
-| Prompt tok/s (p1k) | 1783,0 |
-| Prompt tok/s (p8k) | 1847,1 |
-| Generación tok/s (p1k) | 73,2 |
-| Generación tok/s (p8k) | 67,25 |
-| Generación de código tok/s | 73,8 (media de 2 prompts) |
-| Tool calls (required / auto) | 7/8 y 7/8 |
-| Prefijo de prompt en caché (turno 2) | 6962 / 6986 tokens |
-| Contexto cargado | 131.072 tokens |
+| Métrica | Valor |
+|---|---:|
+| Tiempo de carga (s) | 20 |
+| Prompt tok/s (p1k) | 1783.0 |
+| Prompt tok/s (p8k) | 1847.1 |
+| Generación tok/s (p1k) | 73.2 |
+| Generación tok/s (p8k) | 67.25 |
+| Generación de código tok/s | 73.8 (media de 2 prompts) |
+| Tool calls (required / auto) | 7/8 / 7/8 |
+| Caché de prompt turno 2 (cached / prompt) | 6962 / 6986 |
+| Contexto cargado | 131072 tokens |
 | Visión | no soportada en esta build |
-| Drafter (decodificación especulativa) | desactivado |
+| Drafter | off |
 
-Comparación entre backends y cuantizaciones, según el autor: Vulkan rinde entre un 8,6 % y un 14,4 % más en decodificación que ROCm, mientras que ROCm rinde entre un 45 % y un 67 % más en prefill. Las tres variantes de 4 bits están entre sí a menos del 1,5 %, por lo que la elección de backend pesa aproximadamente 10 veces más que la de nivel de cuantización.
+Comparativa de backends documentada por el autor en este modelo: Vulkan es +8,6 % a +14,4 % superior en decodificación, mientras que ROCm es +45 % a +67 % superior en prefill; las tres escalas de 4 bits quedan dentro del 1,5 % entre sí. No hay datos de otros chips AMD publicados.
 
 ## Requisitos de hardware
-
-- Memoria para inferencia: 18,64 GB (Q4_0 ROCMFP4 FAST), 18,73 GB (STRIX_LEAN), 19,84 GB (COHERENT), 32,27 GB (Q6_0 ROCMFPX AGENT), 35,83 GB (Q8_0 ROCMFPX) y 36,39 GB (Q8_0 ROCMFPX AGENT), más 0,9 GB si se carga el mmproj y espacio para la caché KV de hasta 131.072 tokens.
-- Hardware de referencia y objetivo: Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) y 128 GB de memoria unificada. Es el único chip con velocidades publicadas.
-- Otras GPUs AMD: preview build para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), publicado en el tag amd-preview-1 de Super Roc; sin velocidades publicadas, con petición de reportes en el issue #4.
-- GPUs con menos memoria: el motor puede mantener algunas capas en memoria del sistema, a menor velocidad.
-- Despliegue: Super Roc (servidor HTTP con `superroc serve`) y Lemonade (`lemonade pull Ornith-1.5-35B-A3B-Abliterated-ROCmFP4`). No se mencionan vLLM, llama.cpp estándar, Ollama ni TGI en la información disponible; el repositorio es compatible con endpoints conversacionales según los tags del Hub.
-- Latencia y throughput: los valores de la tabla de la sección de benchmarks (73,2 tok/s de generación a 1K de contexto, 67,25 tok/s a 8K, 1783–1847 tok/s de prefill).
+- Memoria: los ficheros ocupan 18,64 GB (Q4_0 ROCmFP4 FAST), 18,73 GB (Q4_0 ROCmFP4 STARX_LEAN), 19,84 GB (Q4_0 ROCmFP4 COHERENT), 32,27 GB (Q6_0 ROCmFPX AGENT), 35,83 GB (Q8_0 ROCmFPX) y 36,39 GB (Q8_0 ROCmFPX AGENT). Hay que añadir el KV cache para el contexto que se configure (hasta 131.072 tokens) y 0,9 GB si se carga el mmproj.
+- Capacidad probada: Ryzen AI Max+ 395 / Radeon 8060S (gfx1151, Strix Halo) con 128 GB de memoria unificada y 131k de contexto cargado.
+- Otras GPUs AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201). El autor advierte de que sin memoria suficiente parte de las capas pasan a memoria de sistema a menor velocidad y no publica mediciones para esos chips.
+- GPUs NVIDIA: no se documentan; los formatos ROCmFP4/ROCmFPX son específicos de AMD y el motor recomendado es Super Roc.
+- Despliegue: Super Roc 0.20.0 (backend HIP/ROCm o Vulkan elegido en tiempo de ejecución con `-dev`), con integración documentada para Lemonade (`lemonade config set llamacpp.rocm_bin=/opt/superroc/lemonade`, `lemonade pull`, `lemonade chat`). No hay instrucciones para vLLM, TGI, Ollama o llama.cpp estándar, y Hugging Face no reconoce todavía los tipos de tensor ROCmFP4/ROCmFPX.
+- Latencia y throughput: 1783,0 / 1847,1 tok/s de prefill (p1k / p8k) y 73,2 / 67,25 tok/s de generación en Strix Halo; carga en 20 s.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Ornith-1.5-35B-A3B-Abliterated-ROCmFP4-GGUF | 34,66 B totales, ~3 B activos (A3B) | 131.072 tokens | 1783 tok/s prefill y 73,2 tok/s generación en Ryzen AI Max+ 395; sin benchmarks académicos | Apache-2.0 | GGUF cuantizado en ROCmFP4/ROCmFPX, 4670 descargas |
+| PocketAiHub/Ornith-1.5-35B-A3B-Abliterated-GGUF (BF16) | Mismo modelo base | no disponible | no disponible | no disponible (heredada del modelo base) | GGUF BF16 |
+| huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated | Mismo modelo base | no disponible | no disponible | no disponible | Pesos del modelo abliterated |
+| ornith-ai/Ornith-1.5-35B-A3B | Mismo modelo base | no disponible | no disponible | Apache-2.0 | Modelo original |
 
-| Modelo | Parametros | Contexto | Cuantizacion minima | Licencia | Notes |
-|---|---|---|---|---|---|
-| Este repositorio (ROCmFP4 GGUF, abliterated) | 35B totales / 3B activos | 131.072 | 18,64 GB (4,3 bits/param) | Apache 2.0 | Optimizado para gfx1151; backend HIP y Vulkan |
-| Ornith-1.5-35B-A3B (ornith-ai, base) | 35B totales / 3B activos | 131.072 | no disponible | no disponible | Modelo original con restricciones de rechazo |
-| Huihui-Ornith-1.5-35B-A3B-abliterated (huihui-ai) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Abliteración de origen, sin cuantizaciones ROCmFP |
-| PocketAiHub/Ornith-1.5-35B-A3B-Abliterated-GGUF | 35B totales / 3B activos | no disponible | BF16 según el README | no disponible | GGUF de partida que este repositorio cuantiza |
-
-Los datos de licencia y cuantización de las dos últimas filas no están confirmados en la información disponible. La diferenciación del repositorio frente a sus antecesores es el formato ROCmFP4/ROCmFPX y las mediciones en Strix Halo; no hay diferencias de arquitectura ni de capacidades declaradas.
+Los tres ficheros listados como `base_model` son versiones del mismo modelo, no alternativas independientes; no consta en la información disponible ningún modelo comparable de otro proveedor con la misma arquitectura MoE A3B.
 
 ## Limitaciones y advertencias
-
-- Modelo "abliterated": las restricciones de rechazo se han eliminado de forma deliberada, por lo que puede producir contenido que el modelo base rechazaría. Requiere evaluación de seguridad propia antes de cualquier despliegue público.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks de calidad; la cuantización a 4 bits añade degradación no medida frente al BF16.
-- El modelo de 4 bits es el que presenta menor margen de seguridad de calidad: las variantes Q6/Q8 duplican el tamaño (32–36 GB) a cambio de presumiblemente mayor fidelidad, aunque el autor no publica comparativas de calidad entre niveles.
-- Visión anunciada pero no operativa en la build medida: el mmproj existe pero el motor reporta visión no soportada.
-- Idiomas soportados no documentados: no se puede asumir un rendimiento fiable fuera de los idiomas del entrenamiento original, del que no hay datos.
-- Velocidades publicadas únicamente para gfx1151; en RDNA 3, RDNA 3.5 y RDNA 4 el soporte es de preview y sin mediciones, y en GPUs con menos memoria que el modelo se recurre a memoria del sistema con caída de rendimiento.
-- Todo el rendimiento reportado es en un único shard de doble backend con una petición concurrente; no hay datos de concurrencia, throughput agregado ni batching continuo.
-- Licencia Apache 2.0 declarada en el Hub, pero las licencias del modelo base y de la abliteración no aparecen en la información; conviene verificarlas antes de uso comercial.
-- Los routers se mantienen en FP32 y el repositorio ocupa 162,7 GB por contener seis cuantizaciones; descargar el repo completo es innecesario para usar una sola variante.
+- La variante "abliterated" elimina los mecanismos de rechazo del modelo base; puede generar contenido sensible o inseguro sin filtrar. No se aportan evaluaciones del impacto sobre la calidad ni sobre la seguridad.
+- Riesgo de alucinación: no hay datos de evaluación del modelo base ni de la variante abliterated, por lo que no puede acotarse.
+- La cuantización a 4,25–4,5 bits por peso introduce pérdida de precisión; el autor solo demuestra que las tres escalas de 4 bits rinden entre sí dentro del 1,5 %, no que mantengan la calidad del modelo en BF16.
+- El licenciamiento Apache-2.0 se declara en la tarjeta del repositorio, pero las licencias de los eslabones (huihui-ai y ornith-ai) no se detallan en la información disponible; conviene verificarlas antes de un uso comercial.
+- La visión no funciona en la build medida pese a incluirse el fichero `mmproj` en FP16.
+- Los formatos ROCmFP4/ROCmFPX no están soportados por Hugging Face ni, presumiblemente, por motores genéricos como vLLM, TGI, Ollama o llama.cpp estándar; la etiqueta de cuantización que muestre la plataforma puede no coincidir con la real de los tensores.
+- Las mediciones corresponden a una única petición simultánea y a una sola máquina (Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0 en su release candidate); no hay datos de concurrencia ni de latencia bajo carga.
+- Las builds para RDNA 3, RDNA 3.5 y RDNA 4 son de vista previa, sin velocidades publicadas.
+- El soporte de tool calling medido es 7 de 8 en ambas modalidades, es decir, no es perfecto; los agentes en producción deben incluir validación de las llamadas.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Ornith-1.5-35B-A3B-Abliterated-ROCmFP4-GGUF
-- Modelo base de la cuantización: https://huggingface.co/PocketAiHub/Ornith-1.5-35B-A3B-Abliterated-GGUF
-- Abliteración de origen: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
-- Modelo original: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Motor de inferencia Super Roc: https://github.com/kingjones30/superroc
-- Guía de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Build preview para otras AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
-- Formatos ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Motor Super Roc: https://github.com/kingjones30/superroc
+- Release de vista previa AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes para otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4
+- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Modelo abliterated de huihui-ai: https://huggingface.co/huihui-ai
+- GGUF BF16 de PocketAiHub: https://huggingface.co/PocketAiHub
+- Modelo base de ornith-ai: https://huggingface.co/ornith-ai

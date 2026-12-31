@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "Neogenea/lightonocr3-1b-pitie-lora",
+  "slug": "neogenea-lightonocr3-1b-pitie-lora",
+  "author": "Neogenea",
+  "url": "https://huggingface.co/Neogenea/lightonocr3-1b-pitie-lora",
+  "created_at": "2026-12-31T10:51:15.000Z",
+  "updated_at": "2026-12-31T10:51:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "handwriting",
+    "htr",
+    "ocr",
+    "genealogy",
+    "archives",
+    "image-text-to-text",
+    "fr",
+    "base_model:lightonai/LightOnOCR-3-1B",
+    "base_model:adapter:lightonai/LightOnOCR-3-1B",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 153205624,
+  "storage_human": "153 MB",
+  "context_length": null,
+  "base_model": "lightonai/LightOnOCR-3-1B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Neogenea — Fiches matricules militaires recherchables par nom",
+      "url": "https://neogenea.fr/",
+      "snippet": "Mais retrouver une fiche parmi des dizaines de milliers exige de connaître la classe de recrutement — une information rarement …"
+    },
+    {
+      "title": "Recherche — Neogenea",
+      "url": "https://neogenea.fr/search.html",
+      "snippet": "Recherchez un ancêtre soldat par nom parmi plus de 13,2 millions de fiches matricules militaires françaises. Lien direct vers la fiche …"
+    },
+    {
+      "title": "Neogenea, une indexation innovante des fiches matricules militaires",
+      "url": "https://www.rfgenealogie.com/infos/neogenea-une-indexation-innovante-des-fiches-matricules-militaires",
+      "snippet": "Oct 21, 2026 · Bien connu de tous les généalogistes, le Grand Mémorial indexe les conscrits des classes 1887 à 1921. Voici …"
+    }
+  ]
+}

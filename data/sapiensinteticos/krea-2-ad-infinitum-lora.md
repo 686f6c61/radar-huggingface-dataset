@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Krea 2 Ad Infinitum es un LoRA de estilo para generación de imágenes por texto, desarrollado por Sapiensinteticos y publicado sobre el modelo base krea/Krea-2-Turbo (con variantes adicionales para MOSS Image). Su función es reproducir la estética de la publicidad impresa clásica —tarjetas comerciales, carteles y anuncios de revista entre 1885 y 1948— con tipografía de época, cabecera en mayúsculas gruesas y promesas comerciales ilustradas. Es relevante porque cubre un nicho estilístico muy concreto con dos disparadores diferenciados: uno para recrear anuncios históricos tal cual y otro para aplicar ese mismo lenguaje visual a productos tecnológicos actuales.
+Krea 2 Ad Infinitum es un LoRA de estilo (adaptador de bajo rango) para generacion de imagenes de texto, desarrollado por el usuario Sapiensinteticos y disenado para producir ilustraciones publicitarias de estetica vintage y retrofuturista. Se monta sobre el modelo base Krea-2-Turbo (y tambien sobre MOSS Image en dos de sus variantes) y reproduce el lenguaje visual de anuncios impresos de finales del siglo XIX y principios del XX: cromos comerciales, carteles y anuncios de revista, trasladado tambien a productos contemporaneos como aspiradoras robot o altavoces inteligentes.
 
-El repositorio se distribuye como adaptadores de bajo rango en formato safetensors con cuatro variantes: dos para Krea 2 (218 MB cada una) y dos para MOSS Image (138 MB cada una), cada par dividido en versión Classic y Future Vintage. El paquete completo ocupa 0,8 GB. La licencia es la sint-fyi-model-license, una licencia propia distinta de las habituales de código abierto.
+El modelo se distribuye en cuatro ficheros safetensors de dos versiones (Classic y Future Vintage) y dos bases (Krea 2 y MOSS Image), con pesos de entre 138 MB y 218 MB. La activacion del estilo se controla mediante dos palabras disparadoras, `adnclsk` para la variante Classic y `adincsint` para Future Vintage, con fuerzas recomendadas de 0,7 a 1,0.
 
-La ficha se apoya únicamente en la información pública del repositorio, que no incluye datos de arquitectura del modelo base, parámetros, contexto, benchmarks ni requisitos de hardware detallados.
+Su relevancia actual radica en que permite generar piezas graficas coherentes con tipografia de epoca, composicion de cartel y paletas propias de la publicidad historica sin entrenar un modelo completo, integrándose en flujos ComfyUI o via API en navegador. La licencia es propia del autor (sint-fyi-model-license) y no se han publicado datos de benchmarks en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión; arquitectura del base no disponible |
-| Parámetros totales | No disponible (adaptadores de 138 MB y 218 MB según variante) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image (Krea-2-Turbo / MOSS Image) |
+| Parametros totales | No disponible (pesos del adaptador: 138 MB en MOSS, 218 MB en Krea 2) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (la generación de texto en imagen usa prompts en inglés en los ejemplos publicados) |
-| Licencia | sint-fyi-model-license (licencia propia; categoría "other") |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | No disponible (se distribuye en safetensors) |
+| Idiomas soportados | No disponibles (prompts en texto; el renderizado de tipografia se limita al texto incluido en el prompt) |
+| Licencia | sint-fyi-model-license (licencia propia del autor, `license: other`) |
+| Formato de pesos | safetensors (4 ficheros) |
+
+Ficheros publicados:
+
+| Fichero | Base | Version | Tamano |
+|---|---|---|---|
+| `krea-2-ad-infinitum_moss-1-0-future-vintage.safetensors` | MOSS Image | MOSS 1.0 Future Vintage | 138 MB |
+| `krea-2-ad-infinitum_moss-1-0-classic.safetensors` | MOSS Image | MOSS 1.0 Classic | 138 MB |
+| `krea-2-ad-infinitum_krea-1-0-future-vintage.safetensors` | Krea 2 | Krea 1.0 Future Vintage | 218 MB |
+| `krea-2-ad-infinitum_krea-1-0-classic.safetensors` | Krea 2 | Krea 1.0 Classic | 218 MB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA para modelos de difusión de texto a imagen, no de un modelo completo. Se aplica sobre krea/Krea-2-Turbo y, según el autor, también sobre MOSS Image. El repositorio incluye cuatro archivos: `krea-2-ad-infinitum_krea-1-0-classic.safetensors` y `krea-2-ad-infinitum_krea-1-0-future-vintage.safetensors` (218 MB cada uno, para Krea 2) y `krea-2-ad-infinitum_moss-1-0-classic.safetensors` y `krea-2-ad-infinitum_moss-1-0-future-vintage.safetensors` (138 MB cada uno, para MOSS Image).
+Se trata de un adaptador LoRA, no de un modelo autonomo: modula las capas de un modelo de difusion text-to-image subyacente (Krea-2-Turbo, y MOSS Image en las dos variantes correspondientes). El autor no especifica detalles de arquitectura interna del LoRA, dimension de rango, capas objetivo ni hiperparametros de entrenamiento.
 
-El autor no publica detalles del conjunto de datos de entrenamiento, del número de pasos ni de la metodología de ajuste. Sí documenta el uso: dos palabras disparadoras, `adnclsk` para la variante Classic (fuerza recomendada 0,7 en Krea 2 y entre 0,7 y 1,0 en MOSS Image) y `adincsint` para Future Vintage (fuerza recomendada 1,0 en Krea 2). La variante Classic apunta a publicidad de 1885 a 1948; la variante Future Vintage reutiliza ese lenguaje visual para productos contemporáneos como robots aspiradores, drones de reparto o altavoces inteligentes.
+La informacion disponible no detalla el dataset de entrenamiento, el numero de imagenes ni si se aplicaron tecnicas de regularizacion como DreamBooth o LoRA con captions estructurados. Si se describe el comportamiento esperado mediante dos palabras disparadoras (`adnclsk` y `adincsint`) y fuerzas recomendadas: 0,7 para Classic en Krea 2, 0,7 a 1,0 para Classic en MOSS Image y 1,0 para Future Vintage en ambas bases.
 
 ## Capacidades
 
-- Generación de imágenes por texto con estética publicitaria de época: carteles, tarjetas comerciales y anuncios de revista.
-- Tipografía de época integrada en la imagen, con cabeceras en mayúsculas gruesas y líneas de texto secundario.
-- Composición de escena con figuras humanas, producto y texto en una misma página publicitaria.
-- Variante Future Vintage para ilustrar productos tecnológicos actuales con el mismo estilo retrofuturista.
-- Disparadores independientes (`adnclsk` y `adincsint`) para separar estilo histórico de estilo retrofuturista.
-- Compatibilidad declarada con los ecosistemas Krea 2, MOSS Image, diffusers y ComfyUI.
-- Capacidad de generar texto legible controlado mediante el prompt: los ejemplos publicados especifican literalmente las cadenas que deben aparecer.
+- Generacion de ilustraciones publicitarias de estilo vintage: cromos comerciales, carteles y anuncios de revista de 1885 a 1948 en la variante Classic.
+- Variante Future Vintage: aplica la misma estetica de epoca a productos contemporaneos (aspiradoras robot, drones de reparto, gafas inteligentes, altavoces inteligentes) y ocasionalmente introduce insignias de marca y sellos de fecha futura.
+- Composicion de cartel con titular en mayusculas de displa y tipografia de epoca, cuando el prompt indica el texto exacto que debe aparecer.
+- Ilustracion figurativa con personajes, escenas de interior y bodegones propios del anuncio impreso.
+- Control de fuerza del adaptador para graduar la intensidad del estilo.
+- Compatible con flujos ComfyUI (carpeta `models/loras`) y con ejecucion online mediante AItag Connect o Civitai.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni vision.
 
 ## Casos de uso
 
-- Creación de carteles publicitarios retro: usar `adnclsk` con fuerza 0,7 para generar anuncios de época con tipografía y composición coherentes, útil para producción de ambientación histórica o editorial.
-- Retroilustración de productos actuales: aplicar `adincsint` a un robot aspirador, un altavoz inteligente o unas gafas inteligentes para obtener una pieza satírica o de branding con estética de anuncio antiguo.
-- Diseño de piezas para eventos temáticos: mercados vintage, exposiciones de historia de la publicidad o ferias de diseño que necesiten material gráfico con estética de 1885-1948.
-- Prototipado rápido de conceptos publicitarios: generar variantes de titular, producto y eslogan antes de producir la pieza final, con el texto definido explícitamente en el prompt.
-- Contenido editorial y humor gráfico: ilustrar artículos sobre publicidad engañosa o sobre promesas tecnológicas mediante la variante Future Vintage, que replica el esquema clásico de promesa y beneficio.
-- Integración en flujos ComfyUI: cargar el safetensors en `models/loras` y encadenarlo sobre Krea 2 o MOSS Image para producción local dentro de un pipeline ya existente.
-- Generación sin GPU: el autor ofrece ejecución en navegador a través de AItag Connect a 0,05 dólares por imagen, con 1 dólar de crédito de prueba en cuentas nuevas, y también una página en Civitai.
+- Direccion de arte para marcas con estetica retro: generar anuncios completos con titular, disposicion de epoca y producto, usando `adnclsk` con fuerza 0,7 sobre Krea 2 para piezas inspiradas en carteles de 1885 a 1948.
+- Prototipado de carteles promocionales de estilo retrofuturista: emplear `adincsint` con fuerza 1,0 para ilustrar productos actuales (drones, robots, dispositivos smart) con el lenguaje visual de la publicidad antigua.
+- Creacion de contenido editorial o narrativo ambientado en epoca: ilustrar portadas de revistas, articulos divulgativos o relatos con imagenes coherentes con el periodo.
+- Composicion de fichas y catalogos creativos: generar una serie de imagenes con el mismo estilo y personajes para presentaciones o moodboards de un proyecto.
+- Materiales para juegos de rol o proyectos transmedia con estetica vintage: producir ilustraciones de anuncios o carteles ficticios dentro del universo narrativo.
+- Experimentacion artistica y de investigacion sobre control de estilo: usar el LoRA como caso de estudio para medir la transferencia de estilo mediante palabras disparadoras y distintos valores de fuerza.
+- Generacion rapida en navegador sin GPU local: ejecutar el adaptador a traves de AItag Connect (coste indicado de 0,05 dolares por imagen) o de la pagina de Civitai.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas cuantitativas de calidad, fidelidad estilística ni comparativas numéricas con otros LoRA.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los adaptadores son pequeños (138 MB para MOSS Image y 218 MB para Krea 2), por lo que el coste de carga adicional sobre el modelo base es bajo.
-- La VRAM necesaria depende íntegramente del modelo base Krea 2 o MOSS Image, cuyos requisitos no están publicados en la información disponible.
-- No se indican GPU recomendadas ni estimaciones de latencia o throughput.
-- Despliegue local: ComfyUI (colocando el archivo en `models/loras` y cargándolo sobre MOSS Image o Krea 2), o mediante la librería diffusers.
-- Despliegue sin hardware propio: AItag Connect en navegador (0,05 dólares por imagen) y la página del modelo en Civitai.
+- Los pesos del adaptador son ligeros (138 MB en MOSS, 218 MB en Krea 2), pero el requisito real de VRAM lo impone el modelo base Krea-2-Turbo o MOSS Image; no se ha publicado la VRAM exacta necesaria.
+- No hay lista de GPU recomendadas en la informacion disponible; en funcion del modelo base se asume ejecucion en GPU con suficiente VRAM para un modelo text-to-image, sin datos concretos del autor.
+- No se puede confirmar si cabe en GPU de consumo (RTX 4090 y similares) con los datos disponibles.
+- Opciones de despliegue documentadas: ComfyUI (carpeta `models/loras`), AItag Connect (ejecucion en navegador, 0,05 dolares por imagen) y la pagina de Civitai.
+- No se indican latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Krea 2 Ad Infinitum LoRA | LoRA de estilo sobre Krea 2 / MOSS Image | 138-218 MB por adaptador | No disponible | sint-fyi-model-license | Hugging Face, ComfyUI, Civitai, AItag Connect |
-| Otros LoRA de estilo sobre Krea 2 | LoRA de estilo | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de modelos comparables en la información proporcionada.
+No se ha proporcionado informacion sobre modelos comparables (otros LoRA de estilo vintage, LoRA de publicidad retro o adaptadores para Krea-2-Turbo). No disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia sint-fyi-model-license: es una licencia propia, no una licencia estándar de código abierto; conviene revisar `LICENSE.md` antes de cualquier uso comercial.
-- La licencia del modelo base (krea/Krea-2-Turbo) se aplica además de la del adaptador; no está detallada en la información disponible.
-- No hay información sobre sesgos del conjunto de entrenamiento; la estética publicitaria de 1885-1948 reproduce estereotipos de género y de representación corporal propios de esa época, algo visible en los ejemplos del propio autor.
-- Riesgo de alucinación tipográfica: aunque los ejemplos especifican literalmente los textos, la generación de cadenas largas en imagen sigue siendo propensa a errores de deletreo.
-- El resultado depende del modelo base: la variante Krea 1.0 no funciona sobre MOSS Image y viceversa; hay que elegir el archivo correspondiente.
-- Las fuerzas recomendadas difieren entre variantes (0,7 frente a 1,0); fuera de ese rango el estilo puede degradarse o contaminar el resultado.
-- Los prompts de ejemplo están en inglés; no hay información sobre el comportamiento con prompts en castellano.
-- El modelo se orienta exclusivamente a generación de imágenes; no dispone de capacidades de texto, razonamiento ni tool calling.
+- Licencia sint-fyi-model-license propia del autor: las condiciones de uso comercial deben consultarse en el fichero LICENSE.md antes de emplear el modelo en produccion.
+- El adaptador depende del modelo base (Krea-2-Turbo o MOSS Image); el rendimiento y los resultados cambian segun la base y la fuerza aplicada.
+- Los prompts requieren describir con precision el texto exacto que debe aparecer en la imagen; el renderizado tipografico puede fallar o contener errores.
+- El estilo esta entrenado para publicidad de 1885 a 1948 y productos contemporaneos en clave retrofuturista; fuera de esos ambitos no hay garantias de calidad estilistica.
+- Riesgo de alucinacion tipografica y de marcas: en la variante Future Vintage pueden aparecer insignias o sellos inventados.
+- No se documentan sesgos conocidos ni capacidad multilingue (la informacion de idiomas no esta disponible).
+- Uso en produccion: recomendable validar legalmente la licencia y revisar cada generacion por contenido tipografico incorrecto.
 
 ## Enlaces
 
-- [Hugging Face: Sapiensinteticos/Krea-2-Ad-Infinitum-LoRA](https://huggingface.co/Sapiensinteticos/Krea-2-Ad-Infinitum-LoRA)
-- [AItag Connect (ejecución en navegador)](https://www.aitag.app/connect/krea-2-ad-infinitum?utm_source=huggingface&utm_medium=card&utm_campaign=krea-2-ad-infinitum)
-- [Página en Civitai](https://civitai.com/models/3039759)
-- Licencia: `LICENSE.md` (sint-fyi-model-license), en el propio repositorio
-- Modelo base: krea/Krea-2-Turbo (referenciado en el repositorio)
+- Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Ad-Infinitum-LoRA
+- AItag Connect (demo en navegador): https://www.aitag.app/connect/krea-2-ad-infinitum
+- Civitai: https://civitai.com/models/3039759
+- Banner de Civitai: https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/576202ae-b301-4e82-b9ac-31512b46be78/original=true/banner-adinfinitum.png
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo

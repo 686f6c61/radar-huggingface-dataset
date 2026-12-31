@@ -1,109 +1,117 @@
 # ngtongsheng/pii-sense
 
 ## Resumen
-pii-sense es un modelo de clasificación de tokens (token-classification) especializado en detección de información personal identificable (PII) en texto libre. Lo desarrolla el usuario ngtongsheng y está afinado a partir del modelo base multilingüe jhu-clsp/mmBERT-base, una arquitectura ModernBERT orientada a idiomas de baja disponibilidad de recursos. El modelo identifica 20 categorías de datos personales —nombres, correos, teléfonos, direcciones, tarjetas, IBAN, identificadores nacionales específicos de Malasia, Hong Kong, China continental y Tailandia, entre otros— con el objetivo de permitir revisión o redacción (redaction) antes de compartir texto sensible.
 
-La relevancia actual reside en su enfoque de despliegue local y sin conexión: se distribuye en formato ONNX con un wheel de Python que solo requiere `numpy`, `onnxruntime`, `pydantic` y `tokenizers`, sin dependencia de PyTorch. Cubre inglés, malayo, chino, cantonés y tailandés, un conjunto poco común en herramientas de anonimización. El autor advierte explícitamente de que el modelo no detecta todo y no debe usarse como única salvaguarda.
+pii-sense (renombrado a rredact en su model card) es un modelo de clasificacion de tokens para deteccion de informacion personal identificable (PII) en texto. Lo desarrolla el usuario ngtongsheng y esta afinado a partir de jhu-clsp/mmBERT-base, un modelo basado en ModernBERT de la Universidad Johns Hopkins. Su proposito es localizar datos personales como nombres, telefonos, correos, numeros de identificacion nacional o credenciales antes de que el texto se comparta.
+
+El modelo cubre 20 etiquetas de PII especificas, incluyendo identificadores nacionales de Malasia (MY_NRIC), Hong Kong (HKID), China continental (CN_RESIDENT_ID) y Tailandia (TH_NATIONAL_ID). Soporta cinco idiomas: ingles, malayo, chino, cantonés y tai, y se distribuye en formato ONNX con un paquete Python que ejecuta la inferencia en CPU sin necesidad de GPU ni de PyTorch.
+
+Su relevancia actual radica en que ofrece una alternativa local, sin envio de datos por red, para tareas de redaccion y cumplimiento de privacidad, con resultados publicados frente a GLiNER2-PII y el Privacy Filter de OpenAI, aunque el propio autor advierte que las metricas publicadas estan infladas por solapamiento de fuentes entre entrenamiento y test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (base: jhu-clsp/mmBERT-base), encoder para token-classification |
-| Parametros totales | no disponible (modelo base mmBERT-base; no se indica el recuento en la ficha) |
+| Arquitectura | Transformer encoder (ModernBERT, via jhu-clsp/mmBERT-base) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en fp32; no se listan variantes cuantizadas) |
-| Idiomas soportados | en (inglés), ms (malayo), zh (chino), yue (cantonés), th (tailandés) |
+| Tipos de cuantizacion | no disponible (se distribuye en fp32, ~1,2 GB en ONNX) |
+| Idiomas soportados | en, ms, zh, yue, th |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`, ~1,2 GB en fp32); tokenizer en `tokenizer.json` (~34 MB); wheel Python `pii_sense-0.1.0-py3-none-any.whl` |
+| Formato de pesos | ONNX (model.onnx) + tokenizer.json |
 
 ## Arquitectura y entrenamiento
-El modelo parte de jhu-clsp/mmBERT-base, un encoder de la familia ModernBERT, y se ha afinado como tarea de etiquetado de secuencias (token classification) con 20 etiquetas: `PERSON`, `EMAIL`, `PHONE`, `ADDRESS`, `DATE_OF_BIRTH`, `CREDIT_CARD`, `BANK_ACCOUNT`, `IP_ADDRESS`, `URL`, `USERNAME`, `PASSWORD`, `PASSPORT`, `DRIVER_LICENSE`, `TAX_ID`, `VEHICLE_PLATE`, `MY_NRIC`, `HKID`, `CN_RESIDENT_ID`, `TH_NATIONAL_ID` y `NATIONAL_ID_OTHER`. Los nombres de empresa quedan excluidos por definición.
 
-El entrenamiento se realizó sobre siete conjuntos de datos sintéticos y corpus publicados: ai4privacy/pii-masking-openpii-1.5m, nvidia/Nemotron-PII, gretelai/synthetic_pii_finance_multilingual, Wismut/nym-pii-multilingual-data, CheezOne/pii-synthetic-chinese-japanese-korean-english, pythainlp/thainer-corpus-v2.2 y DuckerMaster/Thai-PII-Synthetic. No se documenta el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (en una tarea de etiquetado supervisado no serían el mecanismo habitual). Tampoco se describe ninguna innovación técnica específica más allá del uso de ModernBERT y la exportación a ONNX. El autor indica que parte de sus datos de evaluación propios ("own gold") provienen del mismo generador que los datos de entrenamiento, lo que sesga al alza las métricas correspondientes.
+El modelo es un fine-tuning de jhu-clsp/mmBERT-base para token-classification, es decir, un encoder tipo ModernBERT adaptado a etiquetado de secuencias de PII. Se exporta a ONNX y se ejecuta mediante onnxruntime sobre CPU, con dependencias limitadas a numpy, onnxruntime, pydantic y tokenizers. No se distribuye en safetensors ni en GGUF, y la model card no detalla el numero de parametros del backbone ni el regimen de entrenamiento (tokens, epocas, learning rate o uso de RLHF/DPO), por lo que esos datos se consideran no disponibles.
+
+Los datos de entrenamiento provienen de siete datasets publicos: ai4privacy/pii-masking-openpii-1.5m, nvidia/Nemotron-PII, gretelai/synthetic_pii_finance_multilingual, Wismut/nym-pii-multilingual-data, CheezOne/pii-synthetic-chinese-japanese-korean-english, pythainlp/thainer-corpus-v2.2 y DuckerMaster/Thai-PII-Synthetic. La model card indica que se eliminaron filas de entrenamiento cuyo texto coincidia con filas de test, pero tambien reconoce que varios conjuntos de evaluacion comparten fuente con los datos de entrenamiento, lo que afecta a la interpretacion de las metricas.
 
 ## Capacidades
-- Detección de PII con 20 etiquetas en texto UTF-8 plano.
-- Tres comandos de línea de órdenes: `check` (booleano `{"pii": true/false}`), `extract` (lista JSON con etiqueta, texto, offsets y puntuación) y `redact` (sustituye cada hallazgo por su etiqueta, p. ej. `[PERSON]`).
-- Soporte multilingüe para inglés, malayo, chino, cantonés y tailandés.
-- Ejecución 100 % local en CPU mediante ONNX Runtime, sin envío de datos por red.
-- Soporte de entrada por fichero o por `stdin` (con salvedades en PowerShell 5.1 con texto no inglés).
-- Códigos de salida definidos: `check` devuelve 0 si no hay hallazgos y 1 si los hay; `extract` y `redact` devuelven 0; todo error devuelve 2 ("no comprobado").
-- No incluye tool calling, modo de razonamiento ni capacidades de visión o audio: es un modelo de etiquetado, no generativo.
-- Reconocimiento de identificadores nacionales por país específico (MY_NRIC, HKID, CN_RESIDENT_ID, TH_NATIONAL_ID, NATIONAL_ID_OTHER).
+
+- Deteccion de 20 categorias de PII: PERSON, EMAIL, PHONE, ADDRESS, DATE_OF_BIRTH, CREDIT_CARD, BANK_ACCOUNT, IP_ADDRESS, URL, USERNAME, PASSWORD, PASSPORT, DRIVER_LICENSE, TAX_ID, VEHICLE_PLATE, MY_NRIC, HKID, CN_RESIDENT_ID, TH_NATIONAL_ID y NATIONAL_ID_OTHER.
+- Modo `check`: devuelve un booleano `{"pii": true/false}` con codigos de salida 0 (limpio) y 1 (encontrado), adecuado para pipelines automatizados.
+- Modo `extract`: devuelve una lista JSON con etiqueta, texto, posicion de inicio, posicion de fin y puntuacion de cada hallazgo.
+- Modo `redact`: sustituye cada hallazgo por su etiqueta entre corchetes (por ejemplo, `[PERSON]`).
+- Multilingue en ingles, malayo, chino, cantonés y tai.
+- Ejecucion exclusivamente local en CPU, sin trafico de red ni dependencia de PyTorch.
+- No realiza deteccion de nombres de empresa ni de fechas distintas de la fecha de nacimiento.
+- No dispone de soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Anonimización previa a compartir texto con terceros: `redact` sustituye nombres, correos y números por etiquetas antes de enviar un documento a un proveedor externo, manteniendo el resto del texto intacto.
-- Cumplimiento de RGPD/PDPA en pipelines de ingesta: el modelo puede actuar como filtro previo en un ETL que procesa correos o tickets y marcar registros con PII para su tratamiento o exclusión.
-- Bloqueo de fugas en registros de depuración: detectar contraseñas, tokens de API, claves de recuperación y `PASSWORD` en logs antes de enviarlos a sistemas de agregación.
-- Preprocesado de datos para entrenamiento de modelos: localizar y enmascarar PII en corpus antes de usarlos en modelos secundarios, con `extract` para obtener offsets precisos.
-- Atención al cliente multilingüe en el sudeste asiático: el modelo cubre malayo, tailandés, chino y cantonés, lo que permite anonimizar conversaciones antes de análisis interno o escalada.
-- Revisión de formularios y documentos fiscales: detectar `TAX_ID`, `BANK_ACCOUNT`, `PASSPORT` y `DRIVER_LICENSE` en ficheros de texto extraído antes de su archivo o intercambio.
-- Clasificación rápida de bandejas de entrada: usar `check` sobre cada correo entrante para decidir si contiene PII y debe pasar a un flujo seguro.
+
+- Redaccion previa a compartir textos con terceros: el comando `redact` reemplaza nombres, telefonos y direcciones por etiquetas antes de exportar u enviar un documento, lo que encaja en flujos de desensibilizacion de informes internos.
+- Cumplimiento de privacidad en ingesta de datos: el modo `check` con codigo de salida 1 permite filtrar automaticamente registros que contengan PII antes de almacenarlos en un data lake o de incorporarlos a un conjunto de entrenamiento.
+- Procesamiento de atencion al cliente multilingue en Asia-Pacifica: al cubrir malayo, chino, cantonés y tai, puede aplicarse a transcripciones de chat o correo procedentes de esas regiones para localizar identificadores nacionales (MY_NRIC, HKID, CN_RESIDENT_ID, TH_NATIONAL_ID).
+- Auditoria de documentos financieros: detecta numeros de tarjeta, cuentas bancarias/IBAN y numeros de identificacion fiscal (TAX_ID) en extractos y formularios antes de compartirlos con auditores externos.
+- Deteccion de credenciales filtradas: la etiqueta PASSWORD cubre contrasenas, PIN, claves API, tokens de acceso y codigos de recuperacion, lo que permite analizar logs o tickets de soporte en busca de secretos expuestos.
+- Analisis forense en maquinas sin GPU: al ejecutarse en CPU con ONNX, es utilizable en estaciones de trabajo de analistas donde no hay acelerador disponible y donde los datos no pueden salir del equipo.
+- Preprocesado para anonimizacion en pipelines de RGPD/LGPD locales: sirve como primera capa de deteccion antes de un revisor humano, aprovechando el alto recall reportado (0,971 en SPY).
 
 ## Benchmarks y rendimiento
-El autor publica métricas estrictas (un hallazgo solo cuenta si coinciden inicio, fin y etiqueta) y las compara con `fastino/gliner2-privacy-filter-PII-multi` y `openai/privacy-filter`:
 
-| Modelo | F1 en benchmarks públicos | Recall en benchmarks públicos | F1 con gold propio | Recall con gold propio |
+El autor publica metricas strict (inicio, fin y etiqueta correctos) frente a `fastino/gliner2-privacy-filter-PII-multi` (GLiNER2-PII) y `openai/privacy-filter`:
+
+| Modelo | F1 en benchmarks publicos | Recall en benchmarks publicos | F1 con gold propio | Recall con gold propio |
 |---|---:|---:|---:|---:|
-| pii-sense | 0,757 | 0,929 | 0,872 | 0,962 |
+| rredact (pii-sense) | 0,757 | 0,929 | 0,872 | 0,962 |
 | GLiNER2-PII | 0,512 | 0,636 | 0,559 | 0,626 |
 | OpenAI Privacy Filter | 0,395 | 0,446 | 0,364 | 0,402 |
 
-| Modelo | F1 sin SPY | Recall sin SPY |
+Resultados sobre SPY (unico test sin fuente compartida con el entrenamiento):
+
+| Modelo | F1 en SPY | Recall en SPY |
 |---|---:|---:|
-| pii-sense | 0,873 | 0,908 |
-| GLiNER2-PII | 0,568 | 0,605 |
-| OpenAI Privacy Filter | 0,399 | 0,350 |
+| rredact (pii-sense) | 0,526 | 0,971 |
+| GLiNER2-PII | 0,400 | 0,699 |
+| OpenAI Privacy Filter | 0,386 | 0,639 |
 
-Recall por idioma (pii-sense):
-
-| Idioma | Recall | Medido en |
-|---|---:|---|
-| Inglés | 0,9631 | benchmarks públicos |
-| Malayo | 0,9770 | ai4privacy y gold propio |
-| Chino | 0,9506 | solo ai4privacy |
-| Cantonés | 0,9959 | solo gold propio |
-| Tailandés | 0,9935 | solo gold propio |
-
-Advertencias del propio autor sobre estas cifras: la columna "con gold propio" se basa en datos generados por el mismo generador que el entrenamiento y, por tanto, favorece a pii-sense; las columnas públicas son la comparación más justa. SPY etiqueta una sola persona por texto, por lo que encontrar a todas penaliza la precisión. Los modelos comparados se construyeron para listas de etiquetas distintas, lo que puede restar puntos en esta evaluación. El recall en chino (0,9506) apenas supera el umbral de 0,95 que fijó el autor para publicar el modelo.
+Advertencias del autor sobre estas cifras: el conjunto "public benchmarks" promedia ai4privacy, PIIBench y SPY; en PIIBench, 1.272 de 1.480 spans puntuados (86 %) provienen de Nemotron-PII y Gretel, presentes en entrenamiento. El gold propio (malayo, cantonés y tai, entre 198 y 199 textos por idioma) proviene del mismo generador que los datos de entrenamiento. La model card tambien indica que solo se comparo con dos modelos y que existen modelos mas fuertes no evaluados.
 
 ## Requisitos de hardware
-- Memoria en disco: `model.onnx` ~1,2 GB en fp32 y `tokenizer.json` ~34 MB, lo que supone un repositorio de 1,3 GB.
-- La ejecución es en CPU con ONNX Runtime; no se publica requisito de VRAM.
-- Al tratarse de un encoder de tipo base y ejecutarse en fp32, cabe en memoria principal de un portátil estándar con varios GB de RAM; el modelo completo se mantiene cargado en memoria durante la inferencia.
-- Despliegue: paquete Python `pii_sense-0.1.0-py3-none-any.whl` que depende de `numpy`, `onnxruntime`, `pydantic` y `tokenizers`. No requiere PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (orientados a modelos generativos).
-- Latencia y throughput: no disponible.
-- El wheel requiere Python 3.12 o superior.
+
+- Inferencia en CPU: el modelo ONNX ocupa aproximadamente 1,2 GB en fp32 y se mantiene en memoria mientras se ejecuta; no requiere GPU.
+- VRAM estimada: no disponible para GPU; el autor no publica requisitos en CUDA.
+- GPU recomendadas: no aplica segun la documentacion; el diseno esta orientado a CPU. No se mencionan A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no disponible como requisito, aunque en principio el archivo ONNX de 1,2 GB podria cargarse en GPU usando onnxruntime-gpu; el autor no lo documenta.
+- Opciones de despliegue: paquete Python `pii_sense-0.1.0-py3-none-any.whl` con onnxruntime, comandos CLI `check`, `extract` y `redact`. No se documentan vLLM, llama.cpp, Ollama ni TGI, coherente con el formato ONNX y la tarea de clasificacion de tokens.
+- Latencia y throughput: no publicados.
+- Requisito de entorno: Python 3.12 o superior; en PowerShell 5.1 se recomienda pasar archivo en lugar de tuberia por problemas de codificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | F1 público | Recall público | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| pii-sense | ModernBERT token-classification ONNX | en, ms, zh, yue, th | 0,757 | 0,929 | Apache-2.0 | HF (`ngtongsheng/pii-sense`) |
-| GLiNER2-PII (`fastino/gliner2-privacy-filter-PII-multi`) | no disponible en la ficha | no disponible | 0,512 | 0,636 | no disponible | HF |
-| OpenAI Privacy Filter (`openai/privacy-filter`) | no disponible en la ficha | no disponible | 0,395 | 0,446 | no disponible | HF |
+| Modelo | Tipo | Contexto | F1 publico | F1 SPY | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| pii-sense / rredact | ModernBERT ONNX | no disponible | 0,757 | 0,526 | apache-2.0 | Hugging Face (repo propio) |
+| fastino/gliner2-privacy-filter-PII-multi | GLiNER2 | no disponible | 0,512 | 0,400 | no disponible | Hugging Face |
+| openai/privacy-filter | no disponible | no disponible | 0,395 | 0,386 | no disponible | Hugging Face |
 
-El autor advierte de que los modelos comparados están entrenados para listas de etiquetas distintas, por lo que la comparación no es completamente equivalente. No se publican sus recuentos de parámetros, contextos ni licencias en la información disponible.
+Datos de parametros y contexto de los modelos comparables no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El autor declara explícitamente que el modelo no detecta todo y que no debe usarse como única salvaguarda.
-- Falsos positivos en códigos y números largos: uno o dos caracteres de facturas, números de seguimiento o cadenas de fecha pueden marcarse aislados.
-- Confusión entre tipos de identificador: un código o número desnudo puede recibir la etiqueta de ID equivocada, y un código aleatorio puede dividirse en fragmentos con etiquetas distintas.
-- Se omiten algunos valores, como nombres cortos de lugar o números de habitación en formularios.
-- Algunas palabras comunes se marcan erróneamente como `PERSON`.
-- El recall en chino (0,9506) está justo por encima del umbral fijado; los datos de cantonés y tailandés provienen solo del gold propio generado por el mismo sistema que los datos de entrenamiento, por lo que las cifras de esos idiomas están sesgadas al alza.
-- Solo procesa texto UTF-8 plano: no lee ficheros de Word ni PDF.
-- No se documentan sesgos por género, etnia o idioma más allá de lo expuesto.
-- El riesgo de alucinación en sentido estricto es reducido (es un modelo de extracción, no generativo), pero persiste el riesgo de falsos positivos y falsos negativos.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y avisos de licencia.
-- El código de salida 2 indica error de ejecución y debe tratarse como "no comprobado", nunca como texto limpio.
-- En PowerShell 5.1 los caracteres no ingleses se convierten en `?` al usar tuberías, por lo que se recomienda pasar un fichero.
+
+- El propio autor advierte: "no lo detecta todo; no lo use como unica salvaguarda".
+- Las metricas publicadas estan probablemente infladas porque la mayoria de los conjuntos de test comparten fuente con los datos de entrenamiento (ai4privacy, PIIBench, gold propio).
+- En SPY, el F1 baja a 0,526 porque SPY etiqueta una persona por texto y el modelo tiene alto recall con menor precision.
+- Solo se ha comparado con dos modelos; pueden existir alternativas mas solventes no evaluadas.
+- No detecta nombres de empresa como PII ni fechas distintas de la fecha de nacimiento.
+- Solo procesa texto UTF-8 plano; no lee archivos Word ni PDF.
+- Cobertura limitada a cinco idiomas (en, ms, zh, yue, th); no hay evidencia de rendimiento en otros.
+- Riesgo de alucinacion no documentado; en clasificacion de tokens se manifiesta como falsos positivos, lo que en el modo `check` puede bloquear textos limpios.
+- Licencia Apache 2.0, permisiva para uso comercial, pero la ausencia de guarantees oficiales de calidad en dominios fuera de los datasets de entrenamiento desaconseja su uso como unico control de cumplimiento normativo.
+- Requisito de Python 3.12+ y empaquetado como wheel local; no esta publicado en PyPI.
+- Nota de compatibilidad: el paquete conserva el nombre `pii_sense` aunque la app se llame Redact.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/ngtongsheng/pii-sense
+
+- Hugging Face: https://huggingface.co/ngtongsheng/pii-sense
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Modelo comparado GLiNER2-PII: https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi
-- Modelo comparado OpenAI Privacy Filter: https://huggingface.co/openai/privacy-filter
-- Datasets citados: ai4privacy/pii-masking-openpii-1.5m, nvidia/Nemotron-PII, gretelai/synthetic_pii_finance_multilingual, Wismut/nym-pii-multilingual-data, CheezOne/pii-synthetic-chinese-japanese-korean-english, pythainlp/thainer-corpus-v2.2, DuckerMaster/Thai-PII-Synthetic (todos en Hugging Face)
+- ai4privacy/pii-masking-openpii-1.5m: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
+- nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
+- gretelai/synthetic_pii_finance_multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
+- Wismut/nym-pii-multilingual-data: https://huggingface.co/datasets/Wismut/nym-pii-multilingual-data
+- CheezOne/pii-synthetic-chinese-japanese-korean-english: https://huggingface.co/datasets/CheezOne/pii-synthetic-chinese-japanese-korean-english
+- pythainlp/thainer-corpus-v2.2: https://huggingface.co/datasets/pythainlp/thainer-corpus-v2.2
+- DuckerMaster/Thai-PII-Synthetic: https://huggingface.co/datasets/DuckerMaster/Thai-PII-Synthetic
+- fastino/gliner2-privacy-filter-PII-multi: https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi
+- openai/privacy-filter: https://huggingface.co/openai/privacy-filter

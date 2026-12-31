@@ -2,81 +2,100 @@
 
 ## Resumen
 
-Harmony es un modelo publicado en Hugging Face bajo el identificador `xinyulu/harmony` por el usuario xinyulu. La model card disponible es mínima: únicamente declara la licencia MIT, sin descripción del modelo, arquitectura, tamaño, datos de entrenamiento ni capacidades. El repositorio aparece con un tamaño de 0.0 GB, lo que sugiere que no contiene pesos descargables o que la información del repositorio está incompleta.
+HARMONY es un framework de aprendizaje profundo desarrollado por Xinyu Lu y colaboradores (publicado en arXiv:2611.16342) para predecir espectros vibracionales experimentales —infrarrojo (IR) y Raman— a partir de estructuras moleculares. El paquete de pesos publicado en Hugging Face reúne siete checkpoints entrenados en dos etapas: seis modelos EquiformerV3 que optimizan geometrías y calculan espectros armónicos sobre el conjunto QMe14S, y HarmoNet, una red de grafos con cross-attention que transforma esos espectros armónicos en espectros experimentales.
 
-Por la ausencia total de documentación técnica, no es posible determinar qué problema resuelve, qué arquitectura utiliza ni en qué categoría de modelos se encuadra. Su relevancia actual es limitada: se trata de un repositorio sin descargas ni likes registrados, creado y actualizado en la misma fecha (28 de diciembre de 2026), lo que apunta a una publicación reciente sin validación de la comunidad.
+El modelo resuelve un problema caro computacionalmente: los métodos de química cuántica (DFT) para calcular espectros vibracionales requieren horas de cálculo por molécula y, aun así, producen espectros armónicos que no coinciden con las medidas experimentales. HARMONY aprende directamente la corrección entre espacio armónico y espacio experimental condicionada por las condiciones de medida.
 
-Esta ficha se redacta con la información disponible y marca explícitamente como "no disponible" todos los datos que la model card no proporciona. Cualquier evaluador debe tratar el modelo con cautela hasta que el autor publique especificaciones verificables.
+Los pesos ocupan aproximadamente 1,0 GB en el repositorio (257.120.637 parámetros en total) y se distribuyen bajo licencia MIT, lo que facilita su uso comercial y su integración en pipelines de química computacional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | EquiformerV3 (grafos equivariantes, nivel 6, canales 128, grado 6) para la etapa 1; HarmoNet (red de grafos con cross-attention sobre todos los nodos pesados, variante `harmonet_graph_crossattn_all_heavy_nodes_seam`) para la etapa 2 |
+| Parametros totales | 257.120.637 (siete checkpoints) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de grafos moleculares, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (entrada basada en SMILES y metadata de medida, no texto libre) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio figura con 0.0 GB) |
+| Formato de pesos | safetensors (cargable con PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card. No consta si se trata de un transformer, un modelo MoE, un SSM o una arquitectura híbrida, ni el número de parámetros totales o activos.
+HARMONY se organiza en dos etapas encadenadas. La primera consta de seis modelos EquiformerV3 (configuración `equiformer_v3_l6_c128_d6`) entrenados sobre QMe14S para predecir energía, fuerzas atómicas, bloques diagonales y fuera de diagonal de la hessiana, derivadas del dipolo y derivadas de la polarizabilidad. Cada checkpoint se especializa en una magnitud y tiene su propio número de épocas (energy: 151, forces: 185, Hi: 199, Hij: 198, dedipole: 197, depolar: 91). A partir de estas predicciones se construye la geometría optimizada y el espectro armónico de IR y Raman.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas destacables como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+La segunda etapa es HarmoNet, entrenada durante 99 épocas sobre el conjunto HarmoSpec v3. Toma como entrada el espectro armónico, el grafo molecular y las condiciones de medida (metadata del experimento), y mediante cross-attention sobre todos los nodos pesados predice el espectro experimental. No se ha publicado información sobre el tamaño exacto de los datasets ni sobre el uso de RLHF o DPO, ya que no se trata de un modelo de lenguaje.
+
+La salida de espectros se muestrea en 1.024 puntos entre 400 y 4.000 cm⁻¹, lo que estandariza la resolución de los espectros IR y Raman generados.
 
 ## Capacidades
 
-- Generación de texto: no disponible (no hay documentación que la confirme).
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Visión: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas figura como no disponible).
-- Modo de razonamiento con etiquetas think: no disponible.
-- Audio u otras modalidades: no disponible.
+- Predicción de espectros IR experimentales a partir de SMILES y condiciones de medida.
+- Predicción de espectros Raman experimentales con el mismo pipeline.
+- Optimización de geometría molecular mediante la combinación de los seis checkpoints EquiformerV3.
+- Cálculo de propiedades moleculares derivadas: energía, fuerzas atómicas, hessiana (bloques diagonales y fuera de diagonal), derivadas del dipolo y derivadas de la polarizabilidad.
+- Uso condicionado por metadata de medición (p. ej. estado de agregación: líquido puro, disolución), relevante para ajustar el espectro experimental.
+- Evaluación directa sobre el test set HarmoSpec (1.921 moléculas) usando únicamente `harmonet.safetensors` (9,1 MB) y espectros armónicos precalculados.
+- Sin capacidades de tool calling, agentes, visión ni procesamiento de lenguaje natural; el modelo no es un LLM.
+- Ejecución en CPU o GPU (`--device cpu` aparece en los ejemplos de la model card).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos con base en la información disponible, ya que la model card no describe ninguna capacidad verificable. A modo de orientación general, un modelo con licencia MIT y sin especificaciones publicadas solo podría considerarse en los siguientes escenarios, siempre tras una evaluación propia:
-
-- Experimentación en entornos de investigación: el modelo podría servir como objeto de estudio para analizar su comportamiento, pero antes sería necesario verificar que el repositorio contiene pesos descargables, dado que figura con 0.0 GB.
-- Evaluación comparativa interna: si el autor publicase pesos y documentación, podría incluirse en baterías de pruebas propias junto a modelos de referencia de la misma categoría.
-- Prototipado con licencia permisiva: la licencia MIT permite uso comercial y modificación, lo que facilita su incorporación en prototipos si el modelo resulta funcional.
-- Integración en pipelines de CI/CD: solo sería viable si se confirmase soporte de tool calling y un formato de pesos estándar, datos ambos no disponibles.
-- Atención al cliente automatizada: no evaluable sin conocer la longitud de contexto y las capacidades multilingües.
-- Generación de código en producción: no evaluable sin benchmarks ni documentación de entrenamiento.
-- Despliegue en GPU de consumo: no evaluable sin conocer el número de parámetros ni los formatos de cuantización.
+- Identificación de sustancias en laboratorio analítico: dado un SMILES candidato y las condiciones de medida, HARMONY genera el espectro IR/Raman experimental esperado para compararlo con la muestra medida en un espectrofotómetro, acelerando la asignación de picos sin recurrir a DFT.
+- Cribado virtual de moléculas en descubrimiento de fármacos: se pueden predecir espectros IR/Raman de miles de candidatos antes de sintetizarlos y priorizar aquellos con firmas espectroscópicas fáciles de detectar, gracias a la etapa de grafos que no requiere optimización DFT por molécula.
+- Control de calidad en química fina: predicción de espectros de referencia para comparar con espectros reales de lotes producidos, detectando impurezas o desviaciones estructurales.
+- Docencia e interpretación espectroscópica: generación rápida de espectros IR/Raman para moléculas propuestas por estudiantes, con la ventaja de partir solo de SMILES.
+- Corrección de espectros armónicos DFT: cuando un grupo ya dispone del espectro armónico calculado con DFT, HARMONY (etapa 2) lo transforma en un espectro experimental realista sin recalcular.
+- Análisis de líquidos puros y disoluciones: el modelo condiciona la predicción por metadata de medida, por lo que resulta adecuado para predecir espectros de líquidos puros como el etanol (ejemplo incluido en la model card).
+- Integración en pipelines de química computacional: los pesos son safetensors con licencia MIT, fáciles de cargar en scripts de Python y de automatizar dentro de frameworks existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluación oficial sobre HarmoSpec (1.921 moléculas) con espectros armónicos precalculados:
+
+| Modalidad | Número de espectros | Similitud coseno media |
+|---|---:|---:|
+| IR | 3.343 | 0,912481 |
+| Raman | 252 | 0,909501 |
+
+No se han publicado resultados de benchmarks adicionales (MAE, RMSE, MMLU, HumanEval) en la información disponible, ni comparaciones con modelos de referencia externos. La model card no aporta tiempos de inferencia ni comparativas con DFT u otros predictores de espectros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio figura con 0.0 GB, por lo que no consta que existan pesos en formatos safetensors o GGUF.
-- Latencia y throughput estimados: no disponible.
+- Tamaño total de pesos: 1,03 GB (los siete checkpoints); para solo evaluar HarmoSpec basta con `harmonet.safetensors` (9,1 MB).
+- VRAM estimada: no disponible. Por tamaño de parámetros (257 M en total), la inferencia completa cabría en GPUs de gama consumer modernas (8–12 GB) y la etapa 2 (harmonet) es prácticamente ejecutable en cualquier GPU o CPU.
+- GPU recomendadas: no especificadas en la model card. Dado el tamaño reducido, GPU consumer como RTX 3060/4060/4090 deberían ser suficientes; GPU de datacenter (A100, H100) sobran para el modelo.
+- Ejecución en CPU documentada en los ejemplos (`--device cpu`).
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplica; es un modelo de grafos, no de lenguaje). El despliegue se hace vía scripts de Python del repositorio GitHub.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre arquitectura, tamaño y rendimiento impide identificar modelos comparables de la misma categoría.
+| Modelo | Enfoque | Entrada | Salida | Parámetros | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| HARMONY | EquiformerV3 + HarmoNet (grafos) | SMILES + metadata de medida | Espectros IR y Raman experimentales | 257,1 M (7 ckpt) | MIT | HF + GitHub |
+| DFT convencional | Cálculo ab initio | Estructura 3D | Espectro armónico (no experimental) | no aplica | según software | software comercial/libre |
+| Modelos ML de espectros tipo Graph Neural Networks | GNN sobre grafos moleculares | Grafos moleculares | Espectros predichos | no disponible | variable | en la literatura |
+
+No se dispone en la información proporcionada de comparativas directas con otros modelos abiertos con el mismo objetivo (predicción de espectros IR/Raman experimentales), por lo que los números de referencia de la tabla respecto a alternativas concretas no están disponibles. El modelo más directamente asimilable es la propia comparación con DFT, que HARMONY sustituye permitiendo predicciones en segundos en lugar de horas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentación sobre datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinación: no evaluable sin benchmarks ni descripción del entrenamiento.
-- Limitaciones de contexto o idioma: no disponible; el campo de idiomas no está informado.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificación y redistribución, con la obligación habitual de incluir el aviso de copyright y la licencia.
-- Caveat importante para producción: el repositorio figura con 0.0 GB y sin descargas ni likes, por lo que no hay evidencia de que contenga pesos utilizables. Antes de cualquier uso en producción debe verificarse que el autor publique artefactos descargables y documentación técnica.
-- Fecha de creación y actualización idénticas (28 de diciembre de 2026): indica una publicación sin iteraciones posteriores ni mantenimiento visible.
+- Sesgo de entrenamiento: HARMONY se entrenó sobre QMe14S y HarmoSpec, que están orientados a moléculas pequeñas; su validez en moléculas grandes, polímeros o sistemas complejos no está documentada.
+- Sesgo según condiciones de medida: el modelo depende de metadata experimental; si faltan o son erróneas, la predicción de espectros experimentales puede degradarse.
+- Riesgo de alucinación química: como todo modelo de ML, puede predecir espectros plausibles pero incorrectos para moléculas fuera de distribución; se recomienda validar la optimización de geometría (ver `report.json`) antes de usar los espectros en decisiones críticas.
+- Limitación de idioma: la model card declara inglés como único idioma, y el modelo no procesa texto libre, por lo que las etiquetas de metadata deben seguir el formato documentado.
+- Licencia MIT en los pesos, pero los datasets de origen conservan sus propios términos (ver DATA_NOTICE.md en el repositorio GitHub); revisar antes de usar en producción.
+- Modelo con 0 descargas y recién publicado (28 de diciembre de 2026): el ecosistema, la documentación y el soporte de la comunidad son todavía incipientes.
+- No disponible: número de parámetros por checkpoint, datos detallados de entrenamiento (tokens, composición), benchmarks numéricos frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xinyulu/harmony
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio GitHub: https://github.com/X1nyuLu/harmony
+- Guía de instalación: https://github.com/X1nyuLu/harmony/blob/main/documentation/INSTALLATION.md
+- Manifest con checksums SHA-256: https://github.com/X1nyuLu/harmony/blob/main/models/release/manifest.json
+- Aviso sobre datasets de origen: https://github.com/X1nyuLu/harmony/blob/main/DATA_NOTICE.md
+- Preprint arXiv: https://arxiv.org/abs/2611.16342
+- Licencia MIT: https://huggingface.co/xinyulu/harmony/blob/main/LICENSE

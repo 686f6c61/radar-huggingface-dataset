@@ -2,81 +2,79 @@
 
 ## Resumen
 
-`chomeed/maniskill3_lift_peg_upright` es un repositorio de artefactos para la tarea **LiftPegUpright** del entorno de simulacion robotica ManiSkill3, publicado por el autor `chomeed` como material complementario del articulo *Online Robot Policy Refinement via Dynamics–Value Decomposition* (DVD), presentado a ICLR 2027. No es un modelo de lenguaje generico, sino un paquete completo de pesos y datos para investigacion en robotica y aprendizaje por refuerzo: demostraciones, politicas base, modelos de dinamica, modelos de valor, un adaptador de un modelo de vision-lenguaje-accion (RoboMeter-4B) y politicas refinadas.
+`chomeed/maniskill3_lift_peg_upright` es un paquete de artefactos para la tarea robótica LiftPegUpright del benchmark ManiSkill3, publicado por el autor `chomeed` como material complementario del artículo *Online Robot Policy Refinement via Dynamics–Value Decomposition* (DVD), aceptado en ICLR 2027. No es un modelo de lenguaje: es un conjunto de políticas robóticas, datos de demostración, modelos de dinámica, modelos de valor y adaptadores de recompensa entrenados con aprendizaje por refuerzo e imitación sobre un simulador físico.
 
-El metodo propone refinar una politica de imitacion congelada mediante aprendizaje por refuerzo en linea (online RL). En lugar de una funcion Q, DVD puntua un bloque de acciones (action chunk) prediciendo el siguiente estado latente con un modelo de dinamica y evaluando esa prediccion con un modelo de valor. La relevancia actual radica en que muestra un flujo de trabajo completo y reproducible (con datos en formato LeRobot, checkpoints y configuraciones) para adaptar politicas de robot preentrenadas en simulacion, un area de gran actividad en IA encarnada.
+El repositorio contiene 13 GB repartidos en seis bloques funcionales: 1.200 demostraciones en formato LeRobot dataset v3.0, una política base congelada de tipo flow-matching (DiT multi-tarea) que propone chunks de 8 acciones, un modelo de dinámica basado en Transformer sobre características congeladas de DINOv2-S/14, un ensamble de tres modelos de valor con lectura por atención multi-query, un adaptador LoRA de RoboMeter-4B que etiqueta el progreso de cada rollout, y varias políticas refinadas mediante RL online (DICE-RL con DVD, DSRL y baselines Direct-Q).
 
-El repositorio ocupa 13,0 GB e incluye componentes heterogeneos con tamanos desde 0,03 GB (modelos de valor) hasta 9,44 GB (RoboMeter-4B con LoRA y modelo fusionado). No se indica licencia ni idiomas soportados (el concepto de idiomas no aplica de forma directa a un pipeline de control robotico).
+Su relevancia es metodológica: DVD propone refinar una política de imitación congelada mediante RL online sin Q-function, puntuando cada chunk de acciones por predicción del siguiente estado latente con un modelo de dinámica y su evaluación con un modelo de valor. El repositorio permite reproducir la comparativa completa de métodos y semillas, aunque solo incluye una ejecución DICE-RL+DVD de LiftPegUpright (seed 43, 600k pasos de entorno). El resto de ejecuciones se quedó en otro cluster y no está publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de componentes: politica de imitacion flow-matching (DiT multi-tarea) sobre bloques de 8 acciones; modelo de dinamica Transformer sobre caracteristicas de parches congeladas de DINOv2-S/14 de dos camaras; conjunto de 3 modelos de valor con lectura por atencion de 4 consultas por camara; adaptador LoRA sobre RoboMeter-4B |
-| Parametros totales | No disponible (solo se publican tamanos de archivo; el componente mayor es RoboMeter-4B, con 9,44 GB incluyendo adaptador y modelo fusionado) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (la prediccion del modelo de dinamica cubre 8 pasos hacia adelante, no una ventana de contexto de texto) |
-| Tipos de cuantizacion | No disponible (store en pesos originales: safetensors, `.pt`, LoRA) |
-| Idiomas soportados | No disponible (aplicacion de robotica; el modelo RoboMeter-4B puede recibir instrucciones de tarea, pero no se documenta cobertura linguistica) |
+| Arquitectura | Paquete multi-componente: política flow-matching DiT, Transformer de dinámica sobre DINOv2-S/14, ensamble de 3 modelos de valor con atención multi-query, adaptador LoRA sobre RoboMeter-4B |
+| Parametros totales | No disponible de forma agregada. Componentes: base_policy 1,00 GB; dynamics 0,06 GB; value 0,03 GB; RoboMeter+LoRA 9,44 GB; refined_policies 0,49 GB; demos 1,98 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible. Los chunks de acción son de 8 pasos; el modelo de dinámica predice 8 pasos hacia delante |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (politica base y RoboMeter), `.pt` (dinamica, valor y DICE-RL), `.zip` y `.pt` (DSRL), JSON de configuracion, dataset LeRobot v3.0 |
+| Formato de pesos | `safetensors` (según etiquetas del repo), `.pt`, `.json` de configuración, `.zip` (DSRL), LoRA adapter y modelo fusionado para RoboMeter |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa seis componentes. La carpeta `demos/` contiene 1.200 demostraciones (204.782 fotogramas a 20 Hz, dos camaras de 224×224) en formato LeRobot dataset v3.0, con 1,98 GB. La politica base (`base_policy/`, 1,00 GB) es una politica de imitacion flow-matching basada en un DiT multi-tarea que propone bloques de 8 acciones y se entreno por imitacion sobre las demostraciones durante 10.000 pasos. El modelo de dinamica (`dynamics/`, 0,06 GB) es un predictor Transformer que opera sobre caracteristicas de parches congeladas de DINOv2-S/14 de dos camaras; dado un bloque de acciones, predice las caracteristicas y la propiocepcion 8 pasos hacia adelante. El modelo de valor (`value/`, 0,03 GB) antes del refinamiento es un conjunto de 3 redes con lectura de atencion de 4 consultas por camara; se inicializa con etiquetas de progreso de RoboMeter o con retornos Monte Carlo de despliegues de la politica base (variante `mc_return`).
+La política base (`base_policy/`) es un DiT multi-tarea de flow-matching entrenado por imitación sobre las 1.200 demostraciones (204.782 fotogramas a 20 Hz con dos cámaras de 224×224) durante 10.000 pasos. Produce chunks de 8 acciones. El modelo de dinámica (`dynamics/`) es un Transformer que opera sobre características congeladas de parches de DINOv2-S/14 de las dos cámaras: dado un chunk de acciones, predice las características visuales y la propiocepción a 8 pasos de distancia. El modelo de valor (`value/`) es un ensamble de tres redes con una lectura de atención de 4 queries por cámara. RoboMeter-4B se ajusta con LoRA sobre la tarea durante 1.000 pasos para etiquetar el progreso de cada fotograma de rollout; la variante `failure_cut` corta los rollouts fallidos en el punto en que el fallo se vuelve irreversible antes del ajuste.
 
-El componente RoboMeter (`robometer/`, 9,44 GB) es RoboMeter-4B ajustado con LoRA durante 1.000 pasos; etiqueta cada fotograma de despliegue con el progreso de la tarea y alimenta la inicializacion del modelo de valor. La variante `failure_cut` recorta los despliegues fallidos en el punto de fallo irreversible antes del ajuste. Las politicas refinadas (`refined_policies/`, 0,49 GB) proceden de DICE-RL y DSRL con distintos evaluadores (`dvd` para el evaluador propio y `q` para la linea base Direct-Q) y semillas; el checkpoint presentado es DICE-RL con seed 43 tras 600.000 pasos de entorno. Un checkpoint DVD incluye tambien el modelo de dinamica y el de valor tal como quedan tras el refinamiento en linea. El metodo selecciona el modelo de dinamica `wm_dinov2s14_ph_conv_150k_cont150k` y el modelo de valor `robometer_progress` (entrenado con etiquetas de RoboMeter `failure_cut`).
+El refinamiento viene dado por DVD: sin Q-function, la puntuación de un chunk de acciones se obtiene prediciendo el siguiente estado latente con el modelo de dinámica y evaluándolo con el modelo de valor. El papel del artículo es refinar una política de imitación congelada mediante RL online (DICE-RL+DVD) y compararla con baselines Direct-Q que usan solo la política base. No consta uso de RLHF ni DPO; el único ajuste supervisado adicional es el LoRA de RoboMeter para etiquetado de progreso.
 
 ## Capacidades
 
-- Control robotico en simulacion para la tarea LiftPegUpright de ManiSkill3: elevacion y orientacion vertical de una estaca.
-- Generacion de acciones como bloques de 8 pasos mediante politica flow-matching DiT.
-- Prediccion futura del estado latente y de la propiocepcion a 8 pasos vista por dos camaras (modelo de dinamica).
-- Puntuacion de bloques de acciones mediante modelo de valor (sin Q-function), usado en el bucle de refinamiento DVD.
-- Refinamiento online de una politica congelada mediante RL: las politicas refinadas de DICE-RL y DSRL pueden cargarse por separado.
-- Etiquetado automatico de progreso de tarea a partir de fotogramas, con RoboMeter-4B ajustado por LoRA.
-- Puntuacion de entornos mediante dos evaluadores (`dvd` y `q`), documentados en la nomenclatura de carpetas.
-- Capacidades especiales: formacion en linea, regimen de fallo irreversible (`failure_cut`) en los datos de RoboMeter y camaras de 224×224 a 20 Hz.
+- Generación de chunks de acción de 8 pasos para un brazo robótico en la tarea LiftPegUpright del simulador ManiSkill3.
+- Política multi-tarea en la fase base (DiT multi-tarea), aunque este repositorio solo incluye la tarea LiftPegUpright.
+- Predicción de dinámica latente a 8 pasos vista sobre características DINOv2-S/14 de dos cámaras.
+- Estimación de valor para seleccionar entre chunks de acciones (lectura por atención de 4 queries por cámara, ensamble de 3 redes).
+- Etiquetado de progreso de tarea sobre fotogramas de rollout con RoboMeter-4B ajustado con LoRA.
+- Políticas refinadas con RL online: DICE-RL+DVD, DSRL y baselines Direct-Q, con configuraciones de método, evaluador y semilla.
+- No soporta tool calling, agentes en el sentido de LLM, generación de texto, visión general ni audio.
 
 ## Casos de uso
 
-- Reproduccion del metodo DVD: cargar `demos/`, `base_policy/`, `dynamics/` y `value/` con `scripts/fetch_assets.sh --task lift_peg --with refined` para ejecutar el refinamiento online desde la politica base congelada.
-- Investigacion en aprendizaje por refuerzo aplicado a robotica: comparar DICE-RL+DVD con la linea base Direct-Q en la politica base para validar la ganancia del refinamiento en LiftPegUpright.
-- Linea base para nuevas politicas: usar la politica flow-matching y sus 1.200 demostraciones como conjunto de referencia para entrenar politicas de imitacion en la misma tarea y en el simulador ManiSkill3.
-- Evaluacion de modelos de valor: probar la inicializacion `robometer_progress` frente a `mc_return` para medir el efecto de las etiquetas de progreso frente a retornos Monte Carlo.
-- Aprendizaje de tasas de progreso de tarea: reciclar el adaptador LoRA de RoboMeter-4B (o su modelo fusionado) para etiquetar fotogramas de despliegue propios con probabilidad de exito o progreso.
-- Despliegue de politicas refinadas en simulacion: cargar `refined_policies/dicerl_dvd/seed43/` con su `config.json` para replicar el checkpoint de 600.000 pasos de entorno.
-- Construccion de un conjunto de datos reproducible: emplear el formato LeRobot v3.0 de las demostraciones como plantilla para generar nuevas tareas en el mismo simulador.
+- Reproducción del artículo DVD: el repositorio contiene los artefactos exactos de la ejecución principal (DICE-RL+DVD, seed 43, 600k pasos de entorno), con los configs de cada ejecución, para replicar la curva de refinamiento.
+- Evaluación comparativa de métodos de refinamiento: sirve para confrontar DICE-RL+DVD frente a DSRL y frente a baselines Direct-Q entrenados sobre la misma política base y con los mismos evaluadores.
+- Ablación de inicialización del modelo de valor: los modelos `mc_return` y `robometer_progress` permiten comparar inicializar el valor con retornos Monte Carlo frente a etiquetas de progreso de RoboMeter.
+- Estudio de modelos de dinámica en robótica: el Transformer sobre características DINOv2-S/14 sirve como punto de partida para experimentar con predictores de estado latente en tareas de manipulación.
+- Investigación en uso de modelos de recompensa de progreso: el adaptador LoRA de RoboMeter-4B (`failure_cut`) puede reutilizarse para etiquetar rollouts de otras tareas del simulador.
+- Integración en código de robótica: el script `scripts/fetch_assets.sh --task lift_peg --with refined` deja cada componente en la ruta esperada por el código, lo que facilita lanzar entrenamientos desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de tasas de éxito ni comparativas numéricas entre métodos; solo describe qué método usa qué componente.
 
 ## Requisitos de hardware
 
-- Vram para inferencia: no especificada en la model card. Por tamanos de archivo, los componentes mas pesados son RoboMeter-4B (9,44 GB incluyendo adaptador y modelo fusionado; el fusionado permite cargar sin adaptador) y la politica base (1,00 GB). Los modelos de dinamica (0,06 GB) y de valor (0,03 GB) son muy pequenos. La composicion exacta de vram no se documenta.
-- GPU recomendadas: no disponibles; el autor no publica GPU de referencia ni requisitos.
-- Cabe en GPU de consumidor: no confirmado en la informacion disponible; los tamanos sugieren que la politica base y los modelos de dinamica y valor caben con holgura, mientras que RoboMeter-4B requiere mas analisis.
-- Opciones de despliegue: no se documenta estandar de servidor (vLLM, llama.cpp, Ollama, TGI). La carga se hace con librerias Python (`huggingface_hub.snapshot_download` y scripts propios del repositorio).
-- Latencia y rendimiento: no disponibles.
+- VRAM estimada para inferencia: no disponible. La política base ocupa 1,00 GB en disco, el modelo de dinámica 0,06 GB y el modelo de valor 0,03 GB, pero la model card no desglosa qué fracción es de parámetros y qué fracción es de optimizador.
+- GPU recomendadas: no disponibles. El repositorio se describe como material de investigación para simulación, no como un artefacto de despliegue.
+- ¿Cabe en GPU consumer? El tamaño de los componentes de política, dinámica y valor sugiere que cabe en GPU consumer, pero no hay confirmación en la model card.
+- Opciones de despliegue: las del código del proyecto en `github.com/chomeed/dvd`, con el script de descarga `scripts/fetch_assets.sh`. No constan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Para RoboMeter-4B (9,44 GB de pesos en el repo) se requiere una GPU con VRAM suficiente para un modelo de 4B en precisión bf16 o fp16; no se especifican valores concretos.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no permite comparar con otros paquetes equivalentes de politicas de robotica.
+No disponible. La model card no lista políticas robóticas alternativas de referencia; solo describe las variantes internas del propio repositorio (DICE-RL+DVD, DSRL y Direct-Q).
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no puede asumirse uso comercial de los pesos, datos ni codigo asociados.
-- Aplicacion limitada a una tarea y un entorno: los pesos estan especializados en LiftPegUpright de ManiSkill3; no se proporciona rendimiento fuera de ese dominio.
-- Dependencias externas no incluidas: el repositorio no contiene los codificadores congelados DINOv2-S/14 y CLIP ViT-B/16 ni el modelo base RoboMeter-4B; hay que obtenerlos por separado.
-- Artefactos no incluidos: no se publican buffers de reproduccion ni checkpoints intermedios; la carpeta de politicas refinadas solo incluye un run de DICE-RL (seed 43) y otros runs de LiftPegUpright se entrenaron en otro cluster y no estan disponibles.
-- Riesgo de alucinacion: no aplica como en modelos de lenguaje; el riesgo equivalente es que el modelo de dinamica se desvie de la realidad y degrade el refinamiento.
-- Calidad de datos: el ajuste de RoboMeter depende de etiquetas de progreso; la variante `failure_cut` asume que el fallo irreversible puede identificarse, lo que es una suposicion del metodo.
-- Herramientas y agentes: el repositorio no documenta soporte de tool calling, function calling ni agentes; se orienta a control de robot y puntuacion.
-- Uso en produccion: no se aportan cifras de latencia, throughput ni pruebas de estabilidad, por lo que no se recomienda sin validacion adicional.
+- Solo hay ejecución DICE-RL+DVD de LiftPegUpright (seed 43, 600k pasos). Las demás ejecuciones de lift peg se entrenaron en otro cluster y no está aquí.
+- No se incluyen replay buffers ni checkpoints intermedios, por lo que no se puede reanudar el entrenamiento ni auditar la curva completa.
+- Faltan los encoders congelados DINOv2-S/14 y CLIP ViT-B/16 y la base de RoboMeter-4B, que provienen de sus releases originales.
+- La tarea es LiftPegUpright en ManiSkill3 (simulación); no hay garantía de transferencia directa a un robot físico.
+- No consta licencia explícita: antes de uso comercial o redistribución hay que contactar con el autor.
+- No hay datos de sesgos ni de alucinación porque no es un modelo de lenguaje.
+- No hay información sobre cuantización; el despliegue en hardware con VRAM limitada no está probado en la documentación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chomeed/maniskill3_lift_peg_upright
-- Codigo del proyecto: https://github.com/chomeed/dvd
-- Coleccion del metodo DVD: https://huggingface.co/collections/chomeed/dvd-6acf4093c7708d288bf0c223
+- Repositorio de Hugging Face: https://huggingface.co/chomeed/maniskill3_lift_peg_upright
+- Código: https://github.com/chomeed/dvd
+- Colección DVD (otras tareas): https://huggingface.co/collections/chomeed/dvd-6acf4093c7708d288bf0c223

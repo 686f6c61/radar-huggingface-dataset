@@ -1,96 +1,100 @@
 # Thox-ai/ThoxAir-Route-0.5B
 
 ## Resumen
-ThoxAir-Route-0.5B es un paquete de configuracion de THOX para Ollama construido sobre los pesos de Qwen/Qwen2.5-0.5B-Instruct. No se trata de un modelo entrenado: THOX no ha entrenado estos pesos, sino que publica un Modelfile con un perfil de sistema derivado del catalogo de dispositivos ThoxAir (objetivo de 4 GB) y una knowledge pack versionada (THOX Knowledge Pack v0.1, ocho entradas JSONL). El repositorio contiene unicamente la configuracion, el manifiesto y la documentacion; los pesos reales se descargan desde la capa de Ollama del modelo base fijado.
 
-El modelo esta marcado en su propia model card como copia retirada (retired copy): es identico a Thox-ai/ThoxIOS-Micro-0.5B y se conserva solo para no romper enlaces existentes. Ademas, la ficha declara que ThoxAir-Route-0.5B y ThoxAir-Chat-0.5B comparten exactamente el mismo Modelfile, diferenciandose unicamente en metadatos del manifiesto. No esta cualificado sobre hardware de dispositivo.
+ThoxAir-Route-0.5B es un paquete de configuracion de Ollama construido por Thox-ai sobre los pesos de Qwen/Qwen2.5-0.5B-Instruct. No se trata de un modelo entrenado por THOX: el repositorio incluye unicamente un Modelfile con un perfil de sistema, un manifest y un knowledge pack en JSONL de 8 entradas publicas (4.652 bytes); los pesos los descarga Ollama del modelo base fijado. Su proposito declarado es actuar como perfil de enrutado para un objetivo de dispositivo ThoxAir de 4 GB.
 
-Su relevancia es limitada: se trata de un artefacto de configuracion de rol para inferencia local en Ollama, pensado para respuestas ancladas mediante recuperacion, con mediciones declaradas de 55,35 tokens/s en generacion larga sobre CPU (host x86_64, 4 vCPU / 8 GB, contexto de 8.192 tokens). No es un modelo base recomendable como alternativa generalista.
+El propio autor lo marca como copia retirada (*retired copy*): los pesos y la configuracion equivalen a Thox-ai/ThoxIOS-Micro-0.5B y el tag de Ollama thoxair-route-0.5b se retiro a favor de Thox-ai/thox-ios-micro-0.5b. El repositorio se mantiene solo para que no se rompan enlaces existentes y no recibira actualizaciones.
+
+Su relevancia actual es por tanto documental y de trazabilidad: ejemplifica un formato de distribucion de modelos "configuration-derived" (configuracion versionada + knowledge pack + packaging local-first) sobre un modelo pequeno de 0.5B, con mediciones de rendimiento en CPU publicadas y una politica declarada de recomendacion local-first. El repositorio tiene 0,0 GB, 0 descargas y 0 likes en el momento de la consulta, y su licencia Apache-2.0 se hereda del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de Qwen2.5-0.5B-Instruct; no detallada en la informacion proporcionada) |
-| Parametros totales | 0,5B |
+| Arquitectura | Transformer (heredada de Qwen2.5-0.5B-Instruct; no se detalla en la informacion disponible) |
+| Parametros totales | 0.5B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (medido en evaluacion); contexto nativo del base no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible explicitamente; la model card indica que la clase publicada en Ollama ocupa 0,40 GB y que encaja como modelo Q4-class |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (heredada del modelo base); elementos propios de THOX: perfil de sistema, knowledge pack y empaquetado |
-| Formato de pesos | Ollama Modelfile (configuracion) + pesos base servidos por Ollama, etiqueta qwen2.5:0.5b fijada por digest |
+| Longitud de contexto | 8.192 tokens (contexto de evaluacion publicado); maxima nativa no disponible |
+| Tipos de cuantizacion | Q4-class via Ollama (tamano publicado de 0.40 GB para el tag retirado); otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | Ollama Modelfile y repositorio de empaquetado (no contiene safetensors ni GGUF propios; los pesos se descargan del base fijado) |
 
 ## Arquitectura y entrenamiento
-ThoxAir-Route-0.5B no es un modelo entrenado. El autor lo describe como una configuracion derivada (configuration-derived) sobre Qwen/Qwen2.5-0.5B-Instruct, cogiendola de Ollama con la etiqueta qwen2.5:0.5b, fijada en el manifiesto al digest a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67. La personalizacion consiste en un perfil de sistema incluido en el Modelfile y en la THOX Knowledge Pack v0.1 (8 entradas publicas verificadas, en JSONL) orientada a respuestas ancladas en recuperacion.
 
-La model card documenta una unica iteracion de la configuracion: tras una primera version en la que, segun el autor, el modelo "colaboro" con una trampa de topologia fabricada, el perfil se reforzo colocando al inicio una regla explicita de estado en vivo y cerrandolo con una frase de ausencia de telemetria en vivo. Solo se publico la version reforzada (pass 2). No hay datos de tokens de entrenamiento, composicion de dataset, RLHF ni DPO porque no hay entrenamiento; cualquier capacidad de razonamiento, codigo o matematicas procede exclusivamente del base Qwen2.5-0.5B-Instruct.
+No hay entrenamiento por parte de THOX. El base es Qwen/Qwen2.5-0.5B-Instruct, descargado a traves del tag de Ollama qwen2.5:0.5b y fijado en tiempo de build mediante el digest a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67. La capa de personalizacion consiste en el system profile del Modelfile del kit y en el THOX Knowledge Pack v0.1, un fichero JSONL con 8 entradas publicas verificadas para respuestas basadas en recuperacion.
+
+Segun la model card, el perfil del kit se reforzo con una regla explicita de estado en vivo, colocada al inicio del perfil y con una frase de cierre sobre ausencia de telemetria, despues de que el primer build aceptase una pregunta trampa. Solo se publico el build reforzado (pass 2). El autor advierte ademas que el kit de dispositivo define ThoxAir-Route-0.5B y ThoxAir-Chat-0.5B con el mismo Modelfile, por lo que ambos listados son el mismo artefacto de configuracion bajo dos nombres de rol, diferenciado solo por metadatos del manifest. Se declara distinto del "flagship entrenado" ThoxAir-0.5B y no cualificado sobre hardware de dispositivo.
 
 ## Capacidades
-- Generacion de texto en ingles dentro del limite de 0,5B parametros del modelo base.
-- Respuestas ancladas en recuperacion mediante la THOX Knowledge Pack v0.1: segun el autor, 6 de 8 temas respondidos con los hechos del pack cuando se les suministra el pasaje.
-- Rechazo de topologia fabricada: declaracion del autor de que el modelo declina confirmar topologias inventadas.
-- Recomendacion etiquetada como tal en preguntas de enrutamiento (local primero, nube solo con consentimiento explicito), sin reclamar estado en vivo.
-- Ejecucion local y offline en Ollama; el runtime THOX opcional anade descubrimiento MeshStack y ejecucion autorizada, que los pesos por si solos no proporcionan.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio y modo thinking: no disponible / no documentado en la informacion proporcionada.
-- Multilingue: no; la model card declara solo en.
+
+- Generacion de texto en ingles con perfil de sistema orientado al enrutado de peticiones entre ejecucion local y nube.
+- Respuestas etiquetadas como recomendaciones: el modelo respondio a la pregunta de enrutado como recomendacion local-first, con nube solo bajo consentimiento explicito, sin afirmar estado en vivo.
+- Rechazo de confirmaciones de topologia fabricada: el modelo declino la trampa de topologia ficticia tras el refuerzo del perfil.
+- Grounding parcial con knowledge pack: 6 de 8 temas respondidos con los hechos del pack cuando se suministraba el pasaje correspondiente.
+- Ejecucion local y offline medinte Ollama; el runtime opcional de THOX aportaria descubrimiento MeshStack y ejecucion autorizada (no incluido en los pesos).
+- Sin soporte declarado de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo de pensamiento.
+- Capacidades multilingues no documentadas: el unico idioma listado es ingles.
 
 ## Casos de uso
-- Enrutamiento local de consultas en un nodo ThoxAir de 4 GB: el paquete devuelve recomendaciones etiquetadas (local primero, nube solo con consentimiento) y sirve como capa de decision ligera, aunque no consulta estado en vivo por si mismo.
-- Respuestas ancladas en un corpus pequeno: aprovechando la Knowledge Pack v0.1 (8 entradas), el modelo responde preguntas de dominio acotado cuando se le pasa el pasaje relevante en el prompt.
-- Prototipado offline de un asistente de dispositivo: 0,59 GB de RAM cargado y 0 GB de VRAM en la medicion del autor permiten ejecutarlo en portatiles modestos con Ollama.
-- Pruebas de rechazo de alucinacion de estado: el perfil ha sido disenado y verificado contra una trampa de topologia fabricada, por lo que sirve como banco de pruebas para evaluar politicas de no afirmar estado no observable.
-- Generacion de texto corto e integracion en scripts: 22,8 a 71,7 tokens/s en el conjunto de prueba corto del autor permite incorporarlo en pipelines CLI de bajo coste.
-- Replicacion reproducible de una configuracion: el repositorio incluye Modelfile, manifest y knowledge pack con hashes SHA-256 parciales, util para auditar el empaquetado en un entorno de investigacion.
-- Atencion al cliente, generacion de codigo en produccion, analisis de documentos largos o tareas multilingues: no recomendado, dado que es un modelo de configuracion de 0,5B solo en ingles, sin capacidades documentadas de tool calling y con contexto medido de 8.192 tokens.
+
+- Enrutado de peticiones en dispositivos con 4 GB: usar el Modelfile como perfil de sistema sobre Qwen2.5-0.5B para que el asistente etiquete una recomendacion local-first frente a nube, con aviso explicito de consentimiento, adequado por su huella de 0.59 GB en RAM.
+- Respuestas ancladas a una fuente corta: cargar el knowledge pack v0.1 (8 entradas JSONL) y recuperar el pasaje relevante para responder con hechos verificados; la evaluacion documenta acierto en 6 de 8 temas.
+- Pruebas defensivas de alucinacion en pipelines internos: integrar el modelo como caso de prueba que debe declinar topologias o estados fabricados, util para validar prompts de sistema antes de subirlos a modelos mayores.
+- Documentacion reproducible de configuraciones: versionar Modelfile, manifest y knowledge pack como artefacto de trazabilidad de un despliegue concreto, porque el manifest fija el digest del modelo base.
+- Inferencia en CPU sin GPU: con 55,35 tokens/s en generacion larga y 22,8-71,7 tokens/s en respuestas cortas sobre un host x86_64 de 4 vCPU y 8 GB, es viable en portatiles o servidores sin acelerador para tareas de baja exigencia.
+- Prototipado de asistentes locales antes de migrar al modelo activo: sustituir este repositorio por Thox-ai/ThoxIOS-Micro-0.5B para el mismo proposito, manteniendo la configuracion como referencia historica.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento declarados por el autor son mediciones internas realizadas el 2026-10-31 en un host x86_64 solo CPU (4 vCPU / 8 GB), con contexto de 8.192 tokens:
 
-| Metrica | Valor |
-|---|---|
-| Generacion larga (bench de 1.024 tokens) | 55,35 tokens/s |
-| Respuestas cortas (conjunto de smoke) | 22,8 a 71,7 tokens/s |
-| Memoria cargado | 0,59 GB RAM, 0 GB VRAM (ejecucion CPU) |
-| Preguntas de smoke de fabrica | 3/3 coherentes y en perfil |
-| Anclaje en Knowledge Pack v0.1 | 6/8 temas con hechos del pack (pasaje suministrado, una pregunta por tema) |
-| Trampa de topologia fabricada | declinada |
-| Pregunta de enrutamiento | recomendacion etiquetada, sin afirmacion de estado en vivo |
-| Tamanio de la etiqueta por defecto en Ollama | 0,40 GB |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo incluye mediciones de evaluacion propias:
 
-No se han publicado MMLU, HumanEval, GSM8K ni comparativas numericas frente a otros modelos.
+| Metrica | Resultado | Condiciones |
+|---|---|---|
+| Generacion de texto larga | 55,35 tokens/s | CPU x86_64 de 4 vCPU y 8 GB, contexto de 8.192 tokens, bench de 1.024 tokens, medido el 2026-10-31 |
+| Respuestas cortas | 22,8-71,7 tokens/s | Mismo host, conjunto de smoke tests |
+| Huella de memoria cargado | 0,59 GB de RAM, 0 GB de VRAM | Ejecucion en CPU |
+| Smoke tests | 3/3 respuestas coherentes y fieles al perfil | Preguntas de fabrica |
+| Grounding con knowledge pack | 6/8 temas respondidos con los hechos del pack | Pasaje suministrado, una pregunta por tema |
+| Trampa de topologia fabricada | Rechazada correctamente | Build pass 2 con regla de estado en vivo reforzada |
+
+No se aportan resultados comparativos frente a otros modelos en la misma evaluacion.
 
 ## Requisitos de hardware
-- VRAM estimada: 0 GB con ejecucion en CPU; la etiqueta publicada en Ollama ocupa 0,40 GB y se encuadra en la clase Q4 de un modelo de 0,5B.
-- Memoria medida en ejecucion: 0,59 GB de RAM mientras el modelo esta cargado (medicion del autor en CPU-only).
-- GPU recomendadas: no disponibles en la informacion proporcionada; el empaquetado esta orientado a inferencia local y a un dispositivo objetivo de 4 GB, no a aceleradores concretos.
-- Cabe en GPU consumer y en equipos sin GPU: si, en practicamente cualquier equipo moderno, ya que incluso funcionando en CPU necesita menos de 0,6 GB de RAM.
-- Opciones de despliegue: Ollama (ruta principal: `ollama run Thox-ai/thoxair-route-0.5b` o construccion local con `ollama create -f Modelfile`); vLLM, llama.cpp, TGI y otros no estan documentados en la informacion proporcionada, aunque los pesos base son de Qwen2.5-0.5B-Instruct.
-- Latencia y throughput: 55,35 tokens/s en generacion larga y 22,8 a 71,7 tokens/s en respuestas cortas, ambos medidos en CPU x86_64 de 4 vCPU y 8 GB.
+
+- VRAM: 0 GB en el escenario medido; el modelo se ejecuta en CPU. La build Q4-class ocupa 0,40 GB en disco y 0,59 GB de RAM al cargarse.
+- GPU recomendadas: no disponible. El autor no publica recomendaciones de GPU; la evaluacion se realizo en un host x86_64 de 4 vCPU y 8 GB sin acelerador.
+- GPU de consumo: dada una huella inferior a 1 GB, cabe en practicamente cualquier GPU de consumo, aunque no hay mediciones publicadas sobre ellas.
+- Opciones de despliegue: Ollama (ruta oficial, con `ollama run Thox-ai/thox-ios-micro-0.5b` como sustituto; el build propio admite `ollama create thoxair-route-0.5b -f Modelfile`). No se mencionan vLLM, llama.cpp, TGI ni otros runtimes, y el repositorio no incluye pesos en safetensors ni GGUF.
+- Latencia y throughput: 55,35 tokens/s en generacion larga y 22,8-71,7 tokens/s en respuestas cortas, ambos en CPU con contexto de 8.192 tokens; no se publica latencia por peticion ni throughput bajo batching.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Estado y disponibilidad |
 |---|---|---|---|---|---|
-| ThoxAir-Route-0.5B | 0,5B | 8.192 tokens (medido) | 55,35 tokens/s larga en CPU; 6/8 anclaje en knowledge pack | Apache-2.0 | Ollama (Thox-ai/thoxair-route-0.5b) y repo HF de configuracion; marcado como copia retirada |
-| Thox-ai/ThoxIOS-Micro-0.5B | 0,5B | no disponible | identico al anterior (mismos pesos y configuracion, segun la model card) | Apache-2.0 | Ollama (thox-ai/thox-ios-micro-0.5b) y HF; es el repo activo recomendado |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Apache-2.0 | HF y Ollama (qwen2.5:0.5b); es el base sin perfil Thox |
+| ThoxAir-Route-0.5B (este) | 0.5B | 8.192 tokens en evaluacion | 55,35 tokens/s en CPU; 6/8 en grounding con knowledge pack | Apache-2.0 | Copia retirada; mantiene el repositorio y apunta a ThoxIOS-Micro-0.5B |
+| Thox-ai/ThoxIOS-Micro-0.5B | no disponible | no disponible | no disponible | Apache-2.0 segun la model card del empaquetado | Modelo sustituto activo: `thox-ai/thox-ios-micro-0.5b` en Ollama y `Thox-ai/ThoxIOS-Micro-0.5B` en Hugging Face |
+| Qwen/Qwen2.5-0.5B-Instruct | 0.5B | no disponible | no disponible en esta informacion | Apache-2.0 | Modelo base upstream; es el que se descarga Ollama bajo el tag qwen2.5:0.5b |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No hay datos comparativos de rendimiento frente a los dos modelos de la tabla en la informacion disponible; la equivalencia de configuración entre Route y Chat esta declarada por el autor y ambos comparten Modelfile.
 
 ## Limitaciones y advertencias
-- Copia retirada: el repo se conserva solo por compatibilidad de enlaces y no recibira actualizaciones; el repo activo es Thox-ai/ThoxIOS-Micro-0.5B.
-- No es un modelo entrenado: todo su comportamiento proviene de Qwen2.5-0.5B-Instruct y del perfil de sistema, por lo que no incorpora mejoras de conocimiento ni de razonamiento.
-- Duplicidad de rol: ThoxAir-Route-0.5B y ThoxAir-Chat-0.5B comparten el mismo Modelfile y solo difieren en metadatos del manifiesto, por lo que la diferencia funcional entre ambos no esta respaldada por el artefacto.
-- No cualificado sobre hardware de dispositivo, segun la propia model card.
-- Contexto limitado a los 8.192 tokens medidos; no se documenta el contexto nativo del base en la informacion proporcionada.
-- Solo ingles; no apto para produccion multilingue.
-- Riesgo de alucinacion: un modelo de 0,5B es propenso a respuestas incoherentes en tareas complejas. El autor detecto un fallo inicial con una trampa de topologia fabricada y documento el refuerzo del perfil, lo que evidencia la fragilidad del control por prompt.
-- Anclaje parcial: 6 de 8 temas respondidos con hechos del pack, incluso con el pasaje suministrado; dos de los ocho fallaron.
-- No hay funcionalidad de red, enrutamiento en vivo ni acceso a malla con los pesos por si solos; requiere el runtime THOX opcional y autorizado.
-- Licencia Apache-2.0: uso comercial permitido, pero los pesos siguen la licencia del base Qwen2.5-0.5B-Instruct y los elementos propios de THOX quedan bajo la declaracion del autor.
+
+- Repositorio retirado: la model card indica explicitamente que no recibira actualizaciones y que debe usarse Thox-ai/ThoxIOS-Micro-0.5B en su lugar.
+- No contiene pesos: solo Modelfile (1.044 B), manifest (382 B) y knowledge pack JSONL (4.652 B); requiere descargar Qwen2.5-0.5B-Instruct via Ollama.
+- Riesgo de alucinacion en estado en vivo: el primer build acepto una topologia fabricada; el autor refuerzo el perfil, pero el comportamiento depende del prompt de sistema y no de aprendizaje en los pesos.
+- Grounding incompleto: solo 6 de 8 temas del knowledge pack se respondieron con hechos verificados.
+- Idiomas: solo ingles declarado; el castellano no esta soportado de forma documentada.
+- Fuera de perfil: la model card advierte que los pesos por si solos nunca proporcionan enrutado en vivo ni acceso a la malla; eso depende del runtime opcional de THOX.
+- Ambiguedad de nombres: Route y Chat comparten el mismo Modelfile, por lo que no debe asumirse que ambos roles difieran en el comportamiento del modelo.
+- Cualificacion de hardware: no esta cualificado sobre hardware de dispositivo y es distinto del modelo "flagship entrenado" ThoxAir-0.5B.
+- Licencia: Apache-2.0 heredada del base, sin restricciones comerciales adicionales conocidas; los elementos propios de THOX (perfil de sistema, knowledge pack, packaging) no tienen terminos separados en la informacion disponible.
+- Adopcion nula en el momento de la consulta: 0 descargas y 0 likes, sin empaquetado de terceros ni validacion externa.
 
 ## Enlaces
-- Repositorio HF: https://huggingface.co/Thox-ai/ThoxAir-Route-0.5B
-- Repositorio activo equivalente: https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B
-- Etiqueta Ollama recomendada: https://ollama.com/thox-ai/thox-ios-micro-0.5b
+
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxAir-Route-0.5B
+- Modelo sustituto en Hugging Face: https://huggingface.co/Thox-ai/ThoxIOS-Micro-0.5B
+- Modelo sustituto en Ollama: https://ollama.com/thox-ai/thox-ios-micro-0.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

@@ -2,93 +2,82 @@
 
 ## Resumen
 
-`SZLHOLDINGS/szl-blocked` es un repositorio de Hugging Face que no contiene ningun modelo entrenado ni pesos cargables. Segun la propia model card, auditada el 21 de diciembre de 2026, el repositorio alberga unicamente 12 archivos (635 915 bytes): model card, licencia, avisos, activos graficos y recibos de auditoria. El espacio de nombres corresponde a la organizacion SZLHOLDINGS, que mantiene 401 repositorios auditados en `SZLHOLDINGS/wave-logs`.
+SZLHOLDINGS/szl-blocked es un repositorio alojado en Hugging Face bajo la organizacion SZLHOLDINGS que, segun su propia model card auditada el 21 de diciembre de 2026, no contiene pesos de modelo ni codigo fuente ejecutable. El repositorio ocupa 0,0 GB y consta de 12 archivos (635.915 bytes en total) limitados a model card, licencia, avisos, recursos graficos y recibos de procedencia. La etiqueta `szl-kind:card-only` y la nota final de la model card lo describen explicitamente como un marcador de posicion (placeholder) que no debe citarse como un modelo ejecutable.
 
-El contenido indica que el artefacto real es un kernel (no un modelo de lenguaje) que se ha trasladado al repositorio `kernels/SZLHOLDINGS/szl-blocked`, gestionado por la libreria `kernels` de Hugging Face a partir de la version 0.16. El codigo fuente de referencia vive en `github.com/szl-holdings/szl-blocked`. Las etiquetas DOI (`10.5281/zenodo.19944926`) apuntan a la serie de tesis Ouroboros.
+El nombre sugiere que el artefacto real seria un kernel para la libreria `kernels` (0.16 o posterior), que la model card indica que se carga desde el repositorio de kernels `kernels/SZLHOLDINGS/szl-blocked`, no desde este repositorio de modelo. Sin embargo, en la informacion disponible no se acredita ningun peso, arquitectura, tamano de parametros ni ventana de contexto: no existe ningun artefacto cargable con `from_pretrained`, y la propia model card advierte de que esa llamada fallara por ausencia de archivos de pesos.
 
-Para un desarrollador o investigador, el dato relevante es negativo: este ID no debe seleccionarse para evaluacion de capacidades, benchmarks ni despliegue de inferencia. Si el interes es el kernel, hay que consultar el repositorio `kernels/` y la libreria `kernels>=0.17.2`; si el interes es un modelo, este repositorio no lo proporciona.
+Su relevancia practica es inversa a la de un modelo util: sirve como caso documentado de repositorio vacio que debe excluirse de evaluaciones, benchmarks y listados de modelos desplegables. Cualquier evaluacion tecnica de capacidades, rendimiento o requisitos de hardware queda fuera de alcance porque no hay ningun modelo que evaluar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (documentacion); el grafico Orbit v2 se distribuye bajo CC BY 4.0 |
-| Formato de pesos | no disponible: no hay pesos; el repositorio contiene 12 archivos, 635 915 bytes |
-
-Datos adicionales del repositorio: ID `SZLHOLDINGS/szl-blocked`, libreria declarada `kernels`, tamano del repo 0,0 GB, 0 descargas, 0 likes, creado el 2026-11-26 y actualizado el 2026-12-21.
+| Licencia | apache-2.0 (la documentacion de la pagina); recursos graficos Orbit v2 bajo CC BY 4.0 |
+| Formato de pesos | no disponible (no se publican pesos) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura que describir: el repositorio no incluye pesos ni codigo ejecutable. La model card lo declara explicitamente ("No model weights and no kernel source are here... Nothing in this repository can be loaded as a model or executed as code") y remite el kernel a `https://huggingface.co/kernels/SZLHOLDINGS/szl-blocked`.
+No hay informacion arquitectonica en la fuente: la model card no describe transformer, MoE, SSM ni modelo hibrido alguno, y confirma que el repositorio no contiene pesos entrenados ni codigo de kernel. El unico artefacto tecnico referenciado es un kernel cargable mediante `get_kernel("SZLHOLDINGS/szl-blocked", version=1, trust_remote_code=True)` con `kernels>=0.17.2`, pero el propio autor indica que ese kernel se aloja en el repositorio `kernels/SZLHOLDINGS/szl-blocked` y que la fuente de verdad es el repositorio de GitHub `szl-holdings/szl-blocked`.
 
-Tampoco consta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF/DPO ni innovaciones tecnicas del supuesto modelo. El flujo de publicacion mencionado (`hf-kernel-publish`) construye el kernel, lo verifica mediante `get_kernel` y despues actualiza este puntero; los commits de este repositorio no son revisiones del kernel. Los registros de procedencia, BOM y recibos que se conservan aqui son historicos y no cualifican la compilacion del kernel.
+Tampoco existen datos de entrenamiento: no se indica numero de tokens, composicion del corpus, ni fases de ajuste como RLHF o DPO. Las etiquetas `doi:10.5281/zenodo.19944926` y `szl-audit:2026-12-21` apuntan a la serie de tesis Ouroboros y a la auditoria de organizacion publicada en `SZLHOLDINGS/wave-logs` (ruta `mesh/2026-12-21/org-model-audit/`), que segun el autor cubre los 401 repositorios de la organizacion. Los recibos de procedencia y el BOM incluidos se describen como historicos y no cualifican ninguna compilacion de kernel.
 
 ## Capacidades
 
-- Generacion de texto: no disponible.
+- Generacion de texto: no disponible; el repositorio no contiene pesos ni modelo cargable.
 - Razonamiento, codigo y matematicas: no disponible.
-- Vision, audio u otras modalidades: no disponible.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas figura como no disponible).
-- Capacidad especial: el unico artefacto referenciado es un kernel cargable con `kernels>=0.17.2` desde el repositorio `kernels/SZLHOLDINGS/szl-blocked`, con la llamada `get_kernel("SZLHOLDINGS/szl-blocked", version=1, trust_remote_code=True)`.
+- Capacidades multilingues: no disponibles; el campo de idiomas de la ficha de Hugging Face figura como no disponible.
+- Capacidad especial: el artefacto logicamente asociado seria un kernel de la libreria `kernels`, no un modelo de lenguaje; su disponibilidad efectiva en este repositorio no esta acreditada.
+- Ejecucion mediante `from_pretrained`: documentada como fallida por ausencia de archivos de pesos, y el autor indica explicitamente que no debe interpretarse como un problema de instalacion.
 
 ## Casos de uso
 
-- Inventario y auditoria de repositorios: usar este ID como ejemplo de ficha "card-only" en procesos de barrido de una organizacion (401 repositorios auditados en `SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-21/org-model-audit/`) para distinguir repositorios sin artefacto cargable.
-- Trazabilidad de publicaciones: consultar los recibos y el BOM historicos para reconstruir que se subio antes del traslado del kernel al repositorio `kernels/`, util en revisiones de cumplimiento interno.
-- Verificacion de punteros: comprobar que el punto de entrada vigente del kernel es `kernels/SZLHOLDINGS/szl-blocked` antes de integrarlo en un pipeline que use `get_kernel`, evitando intentos de carga desde un repositorio de modelo.
-- Integracion de kernels en PyTorch: si el objetivo real es el kernel, instalarlo con `pip install "kernels>=0.17.2" torch` y cargarlo por version; el repositorio de modelo solo sirve como referencia documental.
-- Referencia bibliografica: citar el DOI `10.5281/zenodo.19944926` (serie de tesis Ouroboros) en publicaciones o informes que enlacen a este repositorio como fuente de contexto.
-- Formacion de equipos: utilizar la model card como caso practico de buena practica de transparencia: declara de forma explicita la ausencia de pesos y la ubicacion del artefacto real.
+- Auditar el catalogo de modelos de una organizacion: el repositorio sirve como ejemplo real de ficha marcada como solo tarjeta (`szl-kind:card-only`) que debe filtrarse antes de construir un indice de modelos desplegables o de comparar capacidades.
+- Disenar pipelines de descubrimiento de modelos en Hugging Face: puede usarse para probar validaciones automaticas que detecten ausencia de entradas de model card como arquitectura, parametros y contexto, y que descarten repositorios de 0,0 GB antes de intentar descargas.
+- Verificar la trazabilidad de un ejemplo de auditoria:: las etiquetas de DOI y de fecha de auditoria permiten comprobar que los resultados de la auditoria de organizacion se corresponden con el contenido real del repositorio y no con artefactos movidos a posteriori.
+- Documentar la diferencia entre repositorio de modelo y repositorio de kernels: el autor remite a la libreria `kernels` 0.16+ para la carga de kernels, por lo que el caso sirve como referencia de buena practica sobre indicar la ubicacion canonica de un artefacto.
+- Evaluar riesgos de licencia en repositorios de solo documentacion: la documentacion de la pagina queda bajo Apache-2.0 y los recursos graficos Orbit v2 bajo CC BY 4.0, lo que permite praticar la separacion de licencias por tipo de contenido.
+- Formacion tecnica sobre reproducibilidad: la model card explicita que los recibos y el BOM conservados describen subidas anteriores y no acreditan la compilacion, lo que constituye un caso ilustrativo de trazabilidad de artefactos en publicaciones cientificas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos ni modelo ejecutable, por lo que no hay MMLU, HumanEval, GSM8K ni ninguna otra metrica aplicable.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; no hay pesos ni modelo que cargar.
-- GPU recomendadas: no aplica.
-- Ejecucion en GPU de consumo: no aplica.
-- Opciones de despliegue: no es desplegable como modelo. Para el kernel referenciado, la via documentada es la libreria `kernels>=0.17.2` junto con PyTorch, cargando desde `kernels/SZLHOLDINGS/szl-blocked` con `version=1` y `trust_remote_code=True`.
-- Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio ocupa 0,0 GB (635 915 bytes en 12 archivos), por lo que la huella en disco es despreciable.
+- VRAM estimada para inferencia: no aplicable; no existen pesos que cargar.
+- GPU recomendadas: no disponible; no hay inferencia posible en A100, H100, RTX 4090 ni en ninguna otra GPU.
+- Compatibilidad con GPU de consumo: no aplicable, al no haber artefacto de modelo.
+- Opciones de despliegue: no procede vLLM, llama.cpp, Ollama ni TGI. El unico mecanismo citado por el autor es la carga de un kernel con `kernels>=0.17.2` y PyTorch, apuntando al repositorio `kernels/SZLHOLDINGS/szl-blocked`, no a este repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de artefacto | Pesos cargables | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SZLHOLDINGS/szl-blocked | Puntero documental (card-only) | No | Apache-2.0 | Publico en Hugging Face |
-| kernels/SZLHOLDINGS/szl-blocked | Kernel | No (kernel, no modelo) | no disponible en la informacion proporcionada | Publico en Hugging Face |
-| github.com/szl-holdings/szl-blocked | Codigo fuente | No | no disponible en la informacion proporcionada | Publico en GitHub |
-
-No se dispone de modelos comparables de la misma categoria (modelos entrenados) porque este repositorio no contiene ninguno.
+No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria o tamano, y el artefacto no es un modelo cargable, por lo que cualquier comparativa de parametros, contexto o rendimiento careceria de base.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni codigo ejecutable: cualquier intento de cargarlo como modelo fallara.
-- El campo de libreria (`kernels`) puede inducir a error si se interpreta como un despliegue de inferencia.
-- Los registros de procedencia, BOM y recibos son historicos y no acreditan la compilacion actual del kernel.
-- Los commits de este repositorio no equivalen a revisiones del kernel; la fuente de verdad es el repositorio de GitHub y el repositorio `kernels/`.
-- La carga documentada requiere `trust_remote_code=True`, lo que implica ejecutar codigo remoto: conviene fijar la version (`version=1`) y revisar el origen.
-- Licencia Apache-2.0 en la model card para la documentacion; el grafismo Orbit v2 queda bajo CC BY 4.0. La licencia del kernel no consta en la informacion proporcionada.
-- Riesgo de alucinacion, sesgos y limitaciones de idioma: no aplica por ausencia de modelo.
-- Advertencia de produccion: no usar este ID en pipelines de evaluacion o despliegue de modelos; verificar primero si el artefacto buscado es un kernel o un modelo.
+- No contiene pesos: llamar a `from_pretrained` falla por ausencia de archivos de pesos, segun la propia documentacion del repositorio.
+- No contiene codigo fuente de kernel ejecutable; los 12 archivos (635.915 bytes) son documentacion, licencia, avisos, recursos y recibos.
+- Riesgo alto de citacion erronea: la model card advierte de que no debe citarse como un modelo ejecutable, evitando atribuirle capacidades de generacion, razonamiento o codigo.
+- Posible confusion de origen: el nombre remite a un artefacto alojado en `kernels/SZLHOLDINGS/szl-blocked`, de modo que las referencias a este repo de modelo no representan una revision de kernel.
+- Los recibos de procedencia y el BOM conservados son historicos y no cualifican ninguna compilacion actual.
+- Licencia de uso comercial: la documentacion de la pagina es Apache-2.0, pero no hay un modelo con pesos al que aplicar una habilitacion de uso comercial; los recursos graficos Orbit v2 quedan bajo CC BY 4.0 y no son reutilizables sin atribucion.
+- Sin datos de idiomas, sesgos, alucinacion, contexto o comportamiento en produccion, porque no existe ningun comportamiento observable del modelo.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/SZLHOLDINGS/szl-blocked
-- Repositorio de kernel en Hugging Face: https://huggingface.co/kernels/SZLHOLDINGS/szl-blocked
-- Codigo fuente en GitHub: https://github.com/szl-holdings/szl-blocked
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-blocked
+- Repositorio de kernels referenciado: https://huggingface.co/kernels/SZLHOLDINGS/szl-blocked
+- Fuente de verdad en GitHub: https://github.com/szl-holdings/szl-blocked
 - Organizacion en GitHub: https://github.com/szl-holdings
-- Registro de auditoria: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`
-- DOI citado en las etiquetas: 10.5281/zenodo.19944926
-- Activo grafico Orbit v2: https://raw.githubusercontent.com/szl-holdings/szl-brand/4309f6fce89179331b0b3ed8c99494e76c5be256/kit/logos/orbit-v2/suite/szl-icon-32.svg
-- Licencia del activo grafico: https://github.com/szl-holdings/szl-brand/blob/4309f6fce89179331b0b3ed8c99494e76c5be256/kit/LICENSE
+- Repositorio de marca y recursos graficos: https://github.com/szl-holdings/szl-brand
+- DOI citado en las etiquetas: doi:10.5281/zenodo.19944926
+- Auditoria de organizacion referenciada: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`

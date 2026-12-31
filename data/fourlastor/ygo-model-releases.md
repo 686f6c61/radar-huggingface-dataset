@@ -2,77 +2,79 @@
 
 ## Resumen
 
-`ygo-model-releases` es un repositorio de pesos de redes neuronales entrenadas con aprendizaje por refuerzo para jugar duelos de Yu-Gi-Oh!, desarrollado por el autor fourlastor como parte del proyecto `ygo-training`. No se trata de un modelo de lenguaje, sino de una coleccion de redes de politica (policy networks) publicadas junto a cada release del entrenamiento, empaquetadas en formato `safetensors` con sus checksums SHA-256 para garantizar la integridad de los ficheros.
+`ygo-model-releases` es un repositorio de pesos publicados por el desarrollador fourlastor que reúne las redes neuronales entrenadas con refuerzo (reinforcement learning) del proyecto `ygo-training`, capaces de jugar duelos de Yu-Gi-Oh!. El repositorio no es un modelo de lenguaje, sino un catálogo versionado de redes de ajedrez-like para un juego de cartas, con pesos en formato `safetensors` (1,2 GB en total), ficheros de definición de entrada y vectores de salida para validar portabilidades.
 
-El repositorio resuelve el problema de distribucion y verificacion de los pesos entrenados: cada red se acompana de un fichero JSON que define como procesa su entrada (segun la especificacion de `ygo-model-input`) y de un fichero de salidas de referencia (`outputs.json`) que permite validar portes e implementaciones alternativas. La informacion disponible no detalla arquitectura, numero de parametros, longitud de contexto ni composicion del dataset de entrenamiento.
+El problema que resuelve es la distribución reproducible de agentes de juego: cada red se publica con el mismo checksum SHA-256 que en su release original en GitHub, junto a `releases.json`, que ordena las redes de la más reciente a la más antigua e incluye metadatos como el tag de release, título, fecha de publicación, URL, red, hash y `seat_view` (`shown` o `full`). La entrada del modelo (qué información del duelo ve y cómo se codifica) está definida por el proyecto `ygo-model-input`.
 
-Por su naturaleza, el modelo esta orientado exclusivamente a la investigacion en IA para juegos y al desarrollo de agentes que jueguen a Yu-Gi-Oh!. Su relevancia es acotada: interesara a quien trabaje en reinforcement learning aplicado a juegos de cartas con espacio de estados complejo y a quien quiera reimplementar o verificar la inferencia de estas redes fuera del ecosistema original.
+Es relevante en el nicho de game AI porque ofrece un formato limpio y auditable para cargar agentes entrenados sin depender del código de entrenamiento, y porque separa explícitamente la licencia de los pesos (Apache 2.0) de la del motor de juego y los scripts de cartas (AGPLv3), lo que obliga a revisar la cadena de licencias antes de integrarlo en un producto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (red de politica para RL; detalles no publicados en la informacion disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos); el motor de duelo y los scripts de cartas son AGPL v3 |
-| Formato de pesos | safetensors (con ficheros JSON de configuracion de entrada y de salidas de referencia) |
+| Arquitectura | Red neuronal de política/valor para reinforcement learning; arquitectura interna no disponible |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantización | No disponible; pesos en `safetensors` (y `.pt` en el repositorio de entrenamiento) |
+| Idiomas soportados | No disponible (dominio de juego de cartas, no texto multilingüe) |
+| Licencia | Apache 2.0 para los pesos; el motor y scripts de cartas son AGPLv3 |
+| Formato de pesos | `safetensors`; también `NETWORK.pt` en ygo-training |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna de las redes (capas, dimensiones, tipo de encoder de estado). Lo que si se indica es el metodo de entrenamiento: aprendizaje por refuerzo, dentro del proyecto `ygo-training`, que produce releases sucesivos; cada release anade sus redes a este repositorio con los mismos ficheros y checksums que el release original.
+No se detalla la arquitectura interna de las redes en la información disponible (ni capas, ni tamaño de embedding, ni tipo de red). Se sabe que el entrenamiento se realizó mediante reinforcement learning sobre duelos de Yu-Gi-Oh! con el proyecto `ygo-training`, y que cada red se acompaña de un fichero `NETWORK.json` que describe cómo lee su entrada. El proyecto `ygo-model-input` define exactamente qué información del duelo se muestra a la red y cómo se convierte en vector de entrada; los ficheros `NETWORK.outputs.json` contienen las respuestas esperadas a los vectores de prueba de ese proyecto, presumiblemente para verificar implementaciones portadas.
 
-La interfaz de entrada esta formalizada en el proyecto `ygo-model-input`: cada red incluye un fichero `NETWORK.json` que especifica como se transforma el estado de un duelo en el vector de entrada, y un fichero `NETWORK.outputs.json` con las respuestas esperadas a los vectores de decision de `ygo-model-input`, utilizable como test de conformidad al portar la inferencia. No se detalla el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de ajuste adicionales.
+El repositorio incluye dos tipos de vista de asiento (`seat_view`): `shown`, que corresponde a la información abierta del duelo, y `full`, que corresponde a todo lo que un jugador puede saber. Las redes con `seat_view` distinto de `full` se excluyen cuando el programa necesita mostrar el estado completo. No consta información sobre número de tokens/duelos de entrenamiento, composición del dataset, ni uso de RLHF/DPO (en este dominio no aplican directamente).
 
 ## Capacidades
 
-- Jugar duelos de Yu-Gi-Oh! mediante una politica entrenada con reinforcement learning.
-- Procesar el estado de un duelo segun la especificacion de entrada de `ygo-model-input`.
-- Producir decisiones verificables contra las salidas de referencia incluidas en cada release.
-- Seleccion de red por release: el fichero `releases.json` lista todas las redes, con release, titulo, fecha de publicacion, URL de GitHub, nombre de red y SHA-256 de los pesos.
-- No soporta generacion de texto, codigo, vision, audio, tool calling ni razonamiento multi-paso en el sentido de un LLM.
+- Juego de duelos de Yu-Gi-Oh! mediante política aprendida por refuerzo, en los dos asientos.
+- Inferencia determinista verificable mediante los vectores de salida (`NETWORK.outputs.json`) para comprobar portabilidades.
+- Metadatos completos por red: release, título, fecha, URL, SHA-256, `seat_view`.
+- Compatibilidad con entornos que carguen `safetensors` y con las herramientas de `ygo-training` que usan `.pt`.
+- No es un modelo de lenguaje: no dispone de generación de texto, tool calling, agentes multi-paso, razonamiento matemático, visión ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigacion en reinforcement learning para juegos de cartas: usar las redes como linea base o punto de partida para experimentos con un espacio de estados parcialmente observable y gran numero de acciones legales, como es el caso de Yu-Gi-Oh!.
-- Verificacion de portes de inferencia: comparar las salidas de una implementacion propia contra `NETWORK.outputs.json` para validar que la transformacion de entrada y el forward pass coinciden con los del autor.
-- Evaluacion comparativa entre releases: cargar redes de distintas versiones listadas en `releases.json` y medir su tasa de victoria o calidad de decision para estudiar la evolucion del entrenamiento.
-- Construccion de un agente jugador completo: integrar la red con el motor de duelo y los scripts de cartas (bajo AGPL v3) para levantar un bot funcional en entornos de prueba.
-- Reproducibilidad de resultados: los checksums SHA-256 permiten auditar que los pesos usados en un experimento son exactamente los publicados en un release concreto.
-- Docencia y divulgacion: ilustrar un pipeline completo de RL aplicado a un juego complejo, desde la definicion de la observacion hasta la publicacion de pesos verificables.
+- Motor de partidas de Yu-Gi-Oh! con oponente automático: cargar la red más reciente de `releases.json` y mostrar su `seat_view` correspondiente en un simulador o cliente para partidas contra la IA.
+- Validación de portabilidad a otros lenguajes o motores: ejecutar los vectores de `NETWORK.outputs.json` y comparar los hashes y salidas antes de integrar la red en un stack nuevo.
+- Benchmarking de agentes: comparar redes de releases distintas sobre los mismos duelos usando el mismo `seat_view` y el mismo motor AGPLv3.
+- Análisis de agentes de juego: estudiar decisiones de política en situaciones concretas del duelo cargando pesos con `safetensors` y trazando entradas/salidas.
+- Reproducibilidad de experimentos: el SHA-256 de cada red permite fijar una versión exacta en un pipeline de evaluación o en una publicación técnica.
+- Educación en RL: usar el repositorio como ejemplo de publicación limpia de pesos (checksums, contratos de entrada/salida, separación de licencias) en un curso o taller.
+- Integración en herramientas de escritorio: al ser pesos `safetensors` de 1,2 GB en total, se pueden distribuir o descargar redes individuales según necesidad, sin arrastrar el repositorio de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la pagina de cada release en GitHub para conocer como se entrenaron y midieron las redes, pero esos datos no forman parte de la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano de cada red, que no se especifica.
-- GPU recomendadas: no disponible. Dado el caracter de red de politica para un juego de cartas, es plausible que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: carga directa de `safetensors` con las herramientas de `ygo-training` (que tambien distribuye los ficheros `.pt`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 1,2 GB, por lo que una red individual es sustancialmente menor, pero no se especifica el tamaño de cada una.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: presumiblemente sí para redes individuales, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: carga directa de `safetensors` desde cualquier runtime compatible; herramientas propias de `ygo-training` (`.pt`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de red.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de RL para Yu-Gi-Oh! ni datos de rendimiento que permitan una comparacion fundamentada.
+No disponible en la información proporcionada. Los proyectos comparables de game AI para juegos de cartas o tablero (por ejemplo, redes de AlphaZero-like o agentes de poker) no se mencionan en la documentación; no se pueden dar cifras ni comparaciones fiables sin datos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; solo produce decisiones de juego a partir de vectores de estado definidos por `ygo-model-input`.
-- La licencia Apache 2.0 cubre unicamente los pesos. Para jugar con ellos se necesita el motor de duelo y los scripts de cartas, sujetos a AGPL v3, lo que impone obligaciones de copyleft sobre el conjunto desplegado.
-- El repositorio sigue el ciclo de releases de `ygo-training`; las redes se anaden cuando se publica un release, por lo que la lista puede quedar desactualizada respecto al proyecto principal.
-- Sin datos publicos de benchmarks en la informacion disponible, no es posible estimar la fuerza de juego ni comparar releases de forma objetiva sin evaluarlos uno mismo.
-- Riesgo de alucinacion: no aplica en el sentido de un LLM, pero una red de politica puede tomar decisiones de baja calidad en estados poco representados durante el entrenamiento.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de idioma: no aplica.
+- No es un modelo de lenguaje: no sirve para generación de texto, código, visión ni tareas de propósito general.
+- Solo cubre el juego Yu-Gi-Oh! según la implementación del motor y los scripts de cartas del ecosistema `ygo-training`.
+- La licencia de los pesos es Apache 2.0, pero para jugar o integrar en producción es necesario el motor de duelos y los scripts de cartas, licenciados bajo AGPLv3; esta copyleft puede afectar a la distribución del producto final.
+- La arquitectura, tamaño por red y rendimiento real no están documentados en la información disponible, lo que dificulta estimar recursos y calidad antes de descargar.
+- El comportamiento de cada red depende de `seat_view`; usar una red `shown` en un contexto que requiera `full` puede dar entradas incompatibles y la propia doc indica que se excluyen en esos casos.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí la posibilidad de decisiones subóptimas o ilegales según la versión del motor; conviene validar con los `outputs.json` antes de confiar en la red.
+- Sesgos conocidos: no disponible.
+- Uso comercial: permitido para los pesos por Apache 2.0, pero debe revisarse el cumplimiento de AGPLv3 del motor y scripts de cartas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fourlastor/ygo-model-releases
-- Proyecto de entrenamiento: https://github.com/fourlastor/ygo-training
-- Releases de `ygo-training`: https://github.com/fourlastor/ygo-training/releases
-- Especificacion de entrada del modelo: https://github.com/fourlastor/ygo-model-input
+- Hugging Face: https://huggingface.co/fourlastor/ygo-model-releases
+- Repositorio de entrenamiento: https://github.com/fourlastor/ygo-training
+- Releases del entrenamiento: https://github.com/fourlastor/ygo-training/releases
+- Definición de entrada: https://github.com/fourlastor/ygo-model-input

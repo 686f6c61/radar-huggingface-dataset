@@ -2,94 +2,102 @@
 
 ## Resumen
 
-`qwen2.5-7b-ticket-triage-qlora` es un adaptador LoRA (entrenado con QLoRA) publicado por el usuario `manavshrivastava` sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`. Su propósito es clasificar tickets de soporte empresarial en cuatro colas —`billing`, `technical`, `account` y `feature_request`— y devolver la clasificación como JSON estricto. El adaptador se ha entrenado con SFT supervisado sobre 576 filas sintéticas del dataset `manavshrivastava/enterprise-ticket-triage`.
+`manavshrivastava/qwen2.5-7b-ticket-triage-qlora` es un adaptador QLoRA (PEFT/LoRA) sobre el modelo base `Qwen/Qwen2.5-7B-Instruct` que resuelve una tarea concreta de empresa: enrutar tickets de soporte a una de cuatro colas predefinidas (billing, technical, account o feature_request) devolviendo estrictamente JSON. Lo publica Manav Shrivastava, arquitecto de soluciones de IA empresarial, dentro de su coleccion "Enterprise AI Fine-Tuning Ladder", en la que aborda una misma tarea de triaje con cinco metodos distintos de fine-tuning y evaluacion honesta.
 
-El repositorio ocupa 0,2 GB y se distribuye como pesos PEFT en `safetensors`, no como un modelo completo: requiere cargar el modelo base de 7.000 millones de parámetros en precisión de 4 bits (NF4 con doble cuantización) y aplicar el adaptador encima. La relevancia es metodológica: sirve como ejemplo reproducible de ajuste eficiente en una GPU T4 gratuita de Colab, no como un sistema validado para producción.
+El artefacto no es un modelo completo, sino un adaptador de 0,2 GB que se carga sobre el base de 7B en 4 bits, lo que lo hace ejecutable en hardware de consumo (el autor lo entreno en una T4 gratuita de Colab). Su relevancia practica es doble: sirve como ejemplo reproducible de entrenamiento de un adaptador de 7B con recursos limitados y como pieza de primera pasada en un flujo de triaje humano-en-el-bucle.
 
-La evaluación del autor se limita a 8 tickets sintéticos retenidos con decodificación greedy: tanto el modelo base como el adaptador obtienen validez JSON 8/8, y el adaptador mejora la precisión de cola de 7/8 a 8/8. El propio autor lo describe como una comprobación de aprendizaje de formato, no como una afirmación de rendimiento en producción.
+La evaluacion se limita a 8 tickets sinteticos retenidos y el propio autor la califica de comprobacion de aprendizaje de formato, no de garantia de produccion. Por tanto, debe tratarse como plantilla metodologica y experimento, no como solucion lista para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer del modelo base Qwen2.5-7B-Instruct, con adaptador LoRA acoplado (rango r=16, alpha=32, dropout 0.05) sobre proyecciones q/k/v/o y gate/up/down |
-| Parametros totales | No disponible para el adaptador (el repositorio ocupa 0,2 GB); el modelo base Qwen2.5-7B-Instruct tiene 7.000 millones |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA; base congelado en 4 bits NF4 double-quantized, computo bf16 |
+| Parametros totales | No disponible (base Qwen2.5-7B; el adaptador LoRA ocupa ~0,2 GB en repo) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no se especifica en la model card) |
-| Tipos de cuantizacion | Entrenamiento en 4 bits NF4 con doble cuantizacion y computo en bf16; pesos del adaptador en safetensors |
+| Longitud de contexto | No disponible (depende del base Qwen2.5-7B-Instruct; no se especifica en la model card) |
+| Tipos de cuantizacion | 4-bit NF4 double-quantized durante entrenamiento; cuantizacion de inferencia no disponible |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA, libreria `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `Qwen/Qwen2.5-7B-Instruct` congelado en 4 bits NF4 con doble cuantización, con cómputo en bf16. Los módulos LoRA se aplican a las proyecciones de atención (q, k, v, o) y a las proyecciones del MLP (gate, up, down), con rango 16, alpha 32 y dropout 0,05. El entrenamiento es SFT con pérdida restringida a los tokens completados (completion-only), sobre 576 filas sintéticas del dataset `manavshrivastava/enterprise-ticket-triage`, con batch efectivo de 16, tasa de aprendizaje 1e-4, optimizador `paged_adamw_8bit` y 2 épocas en una T4 de Colab gratuita.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 con dropout 0,05 aplicado a las proyecciones q/k/v/o y gate/up/down del bloque Qwen2.5-7B-Instruct, que se mantiene congelado en formato 4-bit NF4 de doble cuantizacion con computo en bf16. El entrenamiento es SFT con perdida solo sobre los tokens de la sala adivinada (completion-only SFT) sobre 576 filas sinteticas del dataset `manavshrivastava/enterprise-ticket-triage`, con batch efectivo 16, learning rate 1e-4, optimizador paged_adamw_8bit y 2 epocas, todo en una GPU T4 gratuita de Colab.
 
-No se documenta ningún proceso de RLHF, DPO ni decodificación especulativa. La única innovación relevante del experimento es la combinación de cuantización NF4 en el modelo base con LoRA para permitir el ajuste en aproximadamente 16 GB de VRAM. La model card no detalla la composición del dataset sintético más allá de las cuatro colas y de motivos plantillados (*templated reasons*).
+No se menciona RLHF, DPO ni tecnicas de decodificacion especulativa. La innovacion del publico objetivo es practica: mostrar un flujo reproducible de QLoRA sobre un base de 7B con hardware gratuito y una evaluacion comparativa frente al base con adaptador deshabilitado, en lugar de introducir cambios de arquitectura.
 
 ## Capacidades
 
-- Clasificación de tickets de soporte en cuatro colas: `billing`, `technical`, `account` y `feature_request`.
-- Generación de salida en JSON estricto, validada 8/8 en el conjunto de evaluación sintético.
-- Codificación de un motivo de clasificación, aunque la model card indica que los motivos son plantillados.
-- Generación de texto conversacional, heredada del modelo base Qwen2.5-7B-Instruct.
-- Herramientas de tool calling y agentes: no validadas para el adaptador; no disponible información sobre su integración en pipelines de function calling.
-- Capacidades multilingües: el adaptador está entrenado y etiquetado únicamente para inglés.
-- Visión o audio: no soportados (modelo de texto).
-- Razonamiento multi-paso: no evaluado en la model card.
+- Generacion de texto orientada a produccion de JSON estricto para triaje de tickets.
+- Clasificacion de tickets en cuatro colas: billing, technical, account y feature_request.
+- Generacion de motivos ("reasons") con plantillas a partir de datos sinteticos.
+- Aprendizaje de formato: la evaluacion reporta 8/8 de validez JSON tras el ajuste.
+- Uso conversacional (hereda la naturaleza chat del base Qwen2.5-7B-Instruct).
+- Capacidades generales del base (razonamiento, codigo, matematicas) no se reivindican; el adaptador esta especializado en la tarea de triaje.
+- Soporte de tool calling, agentes y vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento inicial de tickets en una bandeja de correo: el adaptador clasifica el asunto y el cuerpo del ticket en una de las cuatro colas y devuelve JSON consumible por una cola de mensajes (por ejemplo, SQS o RabbitMQ) para asignar el ticket al equipo correspondiente.
-- Etiquetado previo en un CRM: integrar el adaptador en un servicio que recibe tickets desde una API REST y escribe la cola como etiqueta antes de pasar a un agente humano, reduciendo la cola de triaje manual.
-- Prototipo de clasificación de incidencias internas: en un entorno de desarrollo, usar el modelo como primera capa de enrutado entre equipos de facturación, infraestructura y cuentas, con revisión humana antes de aplicar acciones.
-- Ejemplo docente de QLoRA y PEFT: servir como material de laboratorio para reproducir un flujo de entrenamiento y despliegue de un adaptador de clasificación en una GPU T4, con el dataset sintético incluido.
-- Generación de datos de pseudo-etiquetas: usar la salida JSON del adaptador para pre-anotar un lote de tickets reales y después revisar manualmente las etiquetas antes de reentrenar.
-- Evaluación de pipelines de serving de adaptadores PEFT: cargar el modelo base en vLLM o en `transformers` con `PeftModel` y medir el sobrecoste de servir un adaptador LoRA junto al modelo base.
+- Triaje de primera pasada en una mesa de ayuda: el adaptador recibe el texto del ticket y devuelve una cola asignada en JSON estricto, reduciendo el trabajo manual inicial en volumen alto. Es adecuado porque garantiza validez JSON segun la evaluacion y coincide con la intencion declarada (first-pass routing).
+- Enrutamiento en un pipeline de ticketing (Zendesk, Jira Service Management, Freshdesk): integrable como llamada de inferencia previa a la creacion del ticket o como webhook que fija la cola por defecto antes de la revision humana.
+- Confirmacion mediante revision humana: casos ambiguos derivan a un operador, tal como recomienda el autor al excluir el cierre automatico.
+- Prototipo interno para explorar umbrales de clasificacion: 4 colas predefinidas permiten medir la tasa de acierto y calibrar antes de invertir en un modelo propio.
+- Base para fine-tuning posterior: el adaptador sirve de punto de partida o como referencia de configuraccion QLoRA (r=16, alpha=32, dropout 0.05) aplicable a otros dominios de la misma organizacion.
+- Ejemplo educativo y de evaluacion reproducible: apropiado como caso de estudio en formacion interna sobre QLoRA y evaluacion honesta con conjuntos retenidos.
+- Comparativa metodologica: al compararse con el base con adaptador deshabilitado, permite analizar cuanto aporta SFT en una tarea de formato y clasificacion.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Metrica | Modelo base | Adaptador QLoRA |
-|---|---|---|---|
-| 8 tickets sinteticos retenidos, greedy | Validez de JSON | 8/8 | 8/8 |
-| 8 tickets sinteticos retenidos, greedy | Precision de cola | 7/8 | 8/8 |
+Resultados declarados por el autor en la model card (evaluacion sobre 8 tickets sinteticos retenidos, decodificacion greedy; base medido con adaptador deshabilitado). **No verificados.**
 
-La model card advierte de que este conjunto de 8 ejemplos sintéticos es una comprobación de aprendizaje de formato y no una afirmación de rendimiento en producción. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+| Modelo | Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|---|
+| qwen2.5-7b-ticket-triage-qlora | Ticket queue routing | Enterprise Ticket Triage (split test) | Queue accuracy (8/8) | 1.00 |
+| qwen2.5-7b-ticket-triage-qlora | Ticket queue routing | Enterprise Ticket Triage (split test) | JSON validity (8/8) | 1.00 |
+| Qwen/Qwen2.5-7B-Instruct (adaptador deshabilitado) | Ticket queue routing | Enterprise Ticket Triage (split test) | Queue accuracy (7/8) | 0.875 |
+| Qwen/Qwen2.5-7B-Instruct (adaptador deshabilitado) | Ticket queue routing | Enterprise Ticket Triage (split test) | JSON validity (8/8) | 1.00 |
+
+No hay resultados publicados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo base de 7.000 millones en 4 bits NF4 requiere aproximadamente 5,5-6,5 GB de VRAM para los pesos, más overhead de activaciones y KV cache según contexto; el adaptador añade decenas de megabytes.
-- GPU recomendadas: T4 (usada en el entrenamiento), RTX 3090/4090 (24 GB) para inferencia cómoda con contexto medio, A10G, L4, A100 y H100 para producción o contextos largos.
-- Cabe en consumer GPU: sí, en RTX 3090, RTX 4090 y GPUs de 16-24 GB con cuantización NF4; en 12 GB (RTX 3060/4070) solo con contexto corto y cuidado con el overhead del runtime.
-- Opciones de despliegue: `transformers` con `PeftModel` y `bitsandbytes` para 4 bits, vLLM con soporte de adaptadores LoRA, y exportación a GGUF mediante fusión del adaptador si el formato resultante lo permite; llama.cpp y Ollama no se mencionan en la model card, pero permitirían el despliegue si se fusiona el adaptador.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada para inferencia: no disponible como cifra oficial; al ser un adaptador sobre Qwen2.5-7B-Instruct en 4-bit, la huella de pesos ronda los 4-5 GB en cuantizacion NF4 (estimacion orientativa; el autor no la reporta).
+- GPU recomendadas: no especificadas por el autor; en entrenamiento se uso una T4 gratuita de Colab (16 GB).
+- Compatibilidad en GPU de consumo: cabe en GPUs de consumo con al menos 8 GB de VRAM en cuantizacion 4-bit (cifra orientativa, no confirmada en la model card).
+- Opciones de despliegue: libreria `peft` para cargar el adaptador sobre el base; se puede combinar con `transformers` y cuantizacion bitsandbytes. Soporte en vLLM, llama.cpp, Ollama o TGI no se menciona en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `manavshrivastava/qwen2.5-7b-ticket-triage-qlora` | Base 7.000 millones + adaptador LoRA | No disponible | 8/8 JSON y 8/8 cola en 8 tickets sintéticos | Apache-2.0 | Hugging Face, 0 descargas |
-| `Qwen/Qwen2.5-7B-Instruct` | 7.000 millones | No disponible en esta ficha | 8/8 JSON y 7/8 cola en el mismo conjunto | Apache-2.0 | Hugging Face |
-| Clasificador de tickets dedicado (fuera de alcance) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| qwen2.5-7b-ticket-triage-qlora | Base 7B + adaptador LoRA (~0,2 GB) | No disponible | Queue accuracy 1.00 (8 tickets); JSON validity 1.00 | Apache-2.0 | Hugging Face (36 descargas) |
+| Qwen/Qwen2.5-7B-Instruct | 7B | No disponible en la informacion | Queue accuracy 0.875; JSON validity 1.00 | Apache-2.0 | Hugging Face (referencia base) |
+| Otros modelos de triaje de tickets comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con modelos de la misma categoría no está disponible en la información proporcionada. El único punto de comparación documentado es el modelo base sin adaptador, que ya produce JSON válido y falla en una de los ocho casos de cola.
+No se dispone de otros modelos de la misma tarea en la informacion proporcionada para establecer una comparativa externa fiable.
 
 ## Limitaciones y advertencias
 
-- Los datos son sintéticos y en inglés: 576 filas de entrenamiento y 8 filas de evaluación, lo que no permite extrapolar a tickets reales.
-- La evaluación se realizó sobre tickets generados por plantilla y con motivos plantillados; el rendimiento puede degradarse en texto real, con ruido, abreviaturas, errores tipográficos o formatos no vistos.
-- El autor recomienda sustituir el dataset sintético por tickets reales etiquetados y un conjunto retenido más grande antes de cualquier uso real.
-- Riesgo de sesgo heredado del modelo base Qwen2.5-7B-Instruct y del proceso de generación del dataset sintético; no se documenta ninguna mitigación.
-- Riesgo de alucinación en la explicación del ticket (campo de motivo) y en la asignación de cola cuando el texto es ambiguo.
-- Limitación de idioma: únicamente inglés; se espera degradación en castellano u otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las obligaciones correspondientes deben respetarse también en los pesos derivados y en los avisos de atribución.
-- El adaptador no se ha validado en pipelines con tool calling ni en entornos de agentes; no asumir capacidades de function calling.
-- El modelo base debe cargarse en 4 bits con `bitsandbytes` o convertirse a otro formato para servir fuera de `transformers`; no hay instrucciones de despliegue en la model card.
+- Conjunto de evaluacion minimo: 8 tickets sinteticos retenidos; el propio autor indica que no soporta ninguna afirmacion de precision en produccion.
+- Datos sinteticos y en ingles: solo texto en ingles, plantillas y motivos generados sinteticamente; no se ha validado con tickets reales multilingues.
+- Cuatro colas gruesas: la tarea cubre solo billing, technical, account y feature_request; no ofrece subclasificacion ni prioridad.
+- Riesgo de alucinacion y formato: aunque la validez JSON fue 8/8 en la prueba, no hay historial en entradas fuera de la distribucion; debe validarse el JSON en la aplicacion.
+- Uso previsto restringido: no se recomienda para cierre automatico de tickets ni para respuestas dirigidas al cliente; requiere revision humana en casos ambiguos.
+- Restricciones de licencia: licencia Apache-2.0 (uso comercial permitido segun la licencia declarada), pero la idoneidad legal para entornos regulados no se ha evaluado ni documentado.
+- Advertencia operativa: los valores de benchmark figuran como no verificados por el autor y deben reproducirse antes de integrarlos en un flujo de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/manavshrivastava/qwen2.5-7b-ticket-triage-qlora
+- Modelo en Hugging Face: https://huggingface.co/manavshrivastava/qwen2.5-7b-ticket-triage-qlora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/manavshrivastava/enterprise-ticket-triage
-- Documentación de PEFT: https://huggingface.co/docs/peft
-- Documentación de QLoRA (artículo): https://arxiv.org/abs/2305.14314
+- Dataset: https://huggingface.co/datasets/manavshrivastava/enterprise-ticket-triage
+- Coleccion "Enterprise AI Fine-Tuning Ladder": https://huggingface.co/collections/manavshrivastava/enterprise-ai-fine-tuning-ladder-6b3213ac16faac3c93e31aae
+- Sitio personal del autor: https://manavshrivastavagit.github.io
+- GitHub del autor: https://github.com/manavshrivastavagit
+- Newsletter en LinkedIn: https://www.linkedin.com/newsletters/ai-at-scale-7434854339673772032/
+- Medium: https://medium.com/@manavshrivastava
+- Substack: https://substack.com/@manavshrivastav
+- Google Scholar: https://scholar.google.com/citations?user=pnl6W3MAAAAJ&hl=en
+- Libro "AI at Scale" en Amazon India: https://www.amazon.in/dp/B0GR1R17YR

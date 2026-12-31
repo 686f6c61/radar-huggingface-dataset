@@ -2,114 +2,116 @@
 
 ## Resumen
 
-ADA Text Fixer v0.3 es un modelo de etiquetado de tokens (token classification) desarrollado por el usuario abishek-aiml, publicado el 25 de diciembre de 2026, que convierte la salida de sistemas de reconocimiento automático del habla (speech-to-text) en texto legible. Añade signos de puntuación (puntos, comas, interrogantes), aplica mayúsculas en inglés ("truecasing") y convierte palabras numéricas en cifras (inverse text normalization), además de corregir algunas erratas claras en tamil. No añade ni elimina palabras: actúa como un etiquetador que, para cada token, predice el signo que le sigue y, en inglés, si lleva mayúscula.
+ADA Text Fixer v0.3 es un modelo de etiquetado de tokens (token classification) desarrollado por abishek-aiml que reconstruye la puntuación, las mayúsculas y la normalización numérica en texto procedente de sistemas de reconocimiento automático del habla (ASR). Parte de una versión recortada de MuRIL base (Google), reducida a 9 capas y al vocabulario de tamil e inglés, y se distribuye en formato ONNX para ejecutarse en CPU sin PyTorch ni GPU. El repositorio ocupa aproximadamente 0,1 GB (107 MB de descarga) y la inferencia de una línea de 20 palabras tarda unos 0,02 segundos en 4 hilos de CPU.
 
-Está construido a partir de MuRIL de Google (google/muril-base-cased), recortado a 9 capas y a un vocabulario de tamil e inglés. Se distribuye como un artefacto ONNX de 107 MB (tamaño del repositorio 0,1 GB) pensado para ejecutarse en CPU sin PyTorch: según el autor, una línea de 20 palabras tarda unos 0,02 segundos con 4 hilos de CPU. Su relevancia actual radica en que resuelve un cuello de botella típico de los pipelines de ASR en idiomas indios (tamil) y en inglés con un modelo enano, licencia CC BY 4.0 y ejecución local en hardware modesto.
+El modelo resuelve un problema concreto del pipeline de voz a texto: las transcripciones suelen llegar como una única línea sin puntuación, sin mayúsculas y con los números escritos en palabras. ADA Text Fixer añade puntos, comas y signos de interrogación, aplica mayúsculas en inglés y convierte palabras numéricas en dígitos mediante reglas; en tamil, además, corrige un subconjunto de errores ortográficos claros. Su relevancia radica en que compite con modelos multilingües de puntuación y truecasing de más de 1 GB con un artefacto diez veces más pequeño, lo que permite integrarlo en despliegues en producción sobre infraestructura sin acelerador.
 
-La integración se realiza mediante la librería `ada-speech` (extra `[fix]`) y también por línea de comandos (`ada-stt talk.wav | ada-fix`), detectando el idioma a partir del alfabeto del texto de entrada.
+Está orientado a dos idiomas (tamil e inglés), se publica con licencia CC BY 4.0 para los pesos y MIT para el código, y forma parte del ecosistema `ada-speech`, cuya librería y playground en línea permiten evaluarlo directamente desde el navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (MuRIL, base de google/muril-base-cased). Configuracion concreta tras el recorte: 9 capas identificadas |
-| Parametros totales | no disponible (tamano del repositorio 0,1 GB; artefacto ONNX de 107 MB) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer encoder (MuRIL base recortado a 9 capas y vocabulario tamil/inglés), cabeza de token classification |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos exportados a ONNX; el autor no documenta cuantizaciones adicionales) |
-| Idiomas soportados | Tamil (ta) e ingles (en) |
-| Licencia | CC BY 4.0 (codigo MIT; modelo base MuRIL bajo Apache 2.0) |
+| Tipos de cuantizacion | no disponible (distribución en ONNX, 107 MB) |
+| Idiomas soportados | tamil (ta) e inglés (en) |
+| Licencia | CC BY 4.0 (pesos); MIT (código) |
 | Formato de pesos | ONNX |
-| Pipeline | token-classification |
+| Tamano del repositorio | 0,1 GB (107 MB de descarga) |
 | Libreria | ada-speech |
+| Pipeline | token-classification |
 | Modelo base | google/muril-base-cased |
-| Tarea | punctuation, truecasing, inverse-text-normalization |
-| Hardware objetivo | CPU con 4 hilos |
-| Intervalo de parametros | no disponible |
-| Imagen | no aplica |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un etiquetador de tokens basado en el encoder MuRIL de Google, deriva de google/muril-base-cased y reducido a 9 capas y a un vocabulario restringido al tamil y al inglés. Para cada palabra de entrada predice el signo de puntuación que la sigue y, en inglés, la capitalización. Completa el pipeline un componente determinista de normalización numérica por reglas que convierte palabras numéricas en cifras (por ejemplo, "two hundred fifty" pasa a "250").
+El modelo es un etiquetador pequeño que, para cada palabra, predice la marca de puntuación que la sigue y, en inglés, si debe llevar mayúscula inicial. No puede insertar ni eliminar palabras del texto de entrada. Se construyó a partir de MuRIL (Google, Apache 2.0), recortado a 9 capas y al vocabulario de tamil e inglés, y se entrenó con frases de corpus paralelos y párrafos web en ambos idiomas, además de conversaciones de tareas en inglés. La entrada se formateó imitando la salida de ADA-STT, es decir, sin puntuación y con números escritos en palabras.
 
-El entrenamiento combinó frases de corpus paralelos (Bharat Parallel Corpus Collection, de AI4Bharat), párrafos web de FineWeb y FineWeb-2 (Hugging Face, procedentes de Common Crawl) en tamil e inglés y conversaciones de tareas en inglés (Taskmaster, de Google). El texto de entrada se formateó tal como lo genera ADA-STT, es decir, sin puntuación ni mayúsculas. La corrección ortográfica del tamil aplica reglas basadas en una lista léxica amplia: en sus pruebas, modificó el 0,13 % de palabras correctas y reparó el 49 % de erratas. La corrección ortográfica del inglés está desactivada por defecto porque modificaba demasiados nombres propios. La selección de hiperparámetros se hizo sobre frases de desarrollo separadas y el conjunto de test se evaluó una única vez al final.
+La conversión de números a dígitos se realiza por reglas, no por aprendizaje. La corrección ortográfica en tamil aplica una lista léxica amplia: solo modifica una palabra cuando no está en el diccionario y existe una palabra común muy cercana; según la model card, en las pruebas modificó el 0,13 % de palabras correctas y reparó el 49 % de los errores tipográficos. La corrección ortográfica en inglés está desactivada por defecto porque alteraba demasiados nombres propios. La selección del modelo se hizo sobre frases de desarrollo separadas y el conjunto de test se evaluó una única vez al final.
+
+El entrenamiento utilizó como datos el Bharat Parallel Corpus Collection (AI4Bharat), FineWeb y FineWeb-2 (Hugging Face, ODC-BY 1.0) y conversaciones de Taskmaster (Google, CC BY 4.0). No se menciona en la documentación disponible el uso de RLHF, DPO u otras técnicas de alineación por refuerzo.
 
 ## Capacidades
 
-- Restauración de puntuación: puntos de fin de oración, comas e interrogantes en tamil e inglés.
-- Truecasing en inglés: capitaliza nombres propios y palabras al inicio de oración.
-- Inverse text normalization por reglas: convierte palabras numéricas en cifras en ambos idiomas (`digits=False` deja las palabras como están).
-- Corrección ortográfica ligera en tamil (sobre lista léxica); en inglés está desactivada por defecto.
-- Procesamiento sin GPU y sin PyTorch (artefacto ONNX).
-- Detección automática de idioma por el alfabeto del texto.
-- Entrada robusta a salidas de ASR sin puntuación ni mayúsculas.
-- Integración por API Python (`ada.fix.Fixer`) y por línea de comandos (`ada-fix`).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento.
+- Restauración de puntuación: añade puntos de fin de oración, comas y signos de interrogación en tamil e inglés.
+- Truecasing en inglés: aplica mayúsculas iniciales a nombres propios y comienzos de oración.
+- Normalización numérica inversa: convierte palabras numéricas en dígitos mediante reglas (por ejemplo, "two hundred fifty" -> "250").
+- Corrección ortográfica en tamil sobre errores claros, con umbral de confianza controlado por diccionario.
+- Detección automática de idioma a partir del sistema de escritura del texto de entrada.
+- Ejecución en CPU sin PyTorch ni GPU, mediante ONNX.
+- Integración como filtro de post-procesado en pipelines de speech-to-text (`ada-stt talk.wav | ada-fix`).
+- Opción `digits=False` para desactivar la conversión de números.
+- No soporta tool calling, function calling, agentes, visión ni audio de forma nativa; su función es exclusivamente de post-proceso textual.
 
 ## Casos de uso
 
-- Postprocesado de transcripciones de llamadas en tamil: introducir signos e interrogantes en la salida de un ASR local antes de archivarla, aprovechando la latencia de unos 0,02 segundos por línea de 20 palabras con 4 hilos de CPU.
-- Subtitulación broadcaster: restaurar puntuación y capitalización en subtítulos generados por ASR en inglés y tamil sin depender de GPU.
-- Normalización de dígitos en memorandos clínicos hablados: convertir "ten thirty" en cifras (las limitaciones han de tenerse en cuenta: los tiempos salen como dos números y se pierden los ceros a la izquierda).
-- Pipelines de atención al cliente: limpiar la salida de un sistema de diálogo transcrito (dominio Schema-Guided Dialogue) para reenviarla a un CRM o a un analista.
-- Generación de texto legible a partir de notas de voz de campo y mensajería: combinar `ada-stt` y `ada-fix` en un mismo flujo de línea de comandos (`ada-stt talk.wav | ada-fix`).
-- Investigación en ASR de bajos recursos: comparar modelos de restauración de puntuación en tamil con el dataset de benchmark asociado (`ada-punctuation-bench`).
-- Corrección leve de erratas en tamil dentro de formularios transcritos, con un 49 % de reparaciones documentadas sobre el conjunto de prueba.
+- Post-proceso de transcripciones ASR en producción: encadenar la salida de un sistema de speech-to-text con `ada-fix` para obtener texto legible con puntuación y mayúsculas, con 0,02 s por línea de 20 palabras en 4 hilos de CPU.
+- Subtitulado y transcripción de reuniones en inglés o tamil: el modelo inserta signos de interrogación y comas que facilitan la segmentación posterior en frases para generar subtítulos.
+- Atención al cliente por voz: las conversaciones transcritas (incluidas las del dominio de diálogo de tareas, presente en el entrenamiento) salen con puntuación correcta, lo que mejora su lectura por agentes humanos o su indexación en bases de conocimiento.
+- Normalización de cifras para formularios y extracción de datos: convierte "two hundred fifty" en "250" o "ten thirty" en "10 30", lo que simplifica el parseo posterior de cantidades, horas y precios.
+- Limpieza de corpus web o de transcripciones para entrenamiento de modelos de lenguaje: aplicar el fixer a texto sin puntuar de FineWeb-2 en tamil o inglés mejora la calidad del corpus con un coste de CPU bajo.
+- Despliegue en dispositivos sin GPU o en servidores de bajo coste: al pesar 107 MB y ejecutarse en ONNX sobre CPU, es viable en contenedores ligeros, edge computing o entornos con presupuesto de memoria reducido.
+- Corrección ligera de errores tipográficos en tamil: en textos mecanografiados o transcripciones con erratas evidentes, repara cerca de la mitad de los errores de tecleo modificando solo el 0,13 % de palabras correctas.
 
 ## Benchmarks y rendimiento
 
-El autor publica F1 por marca de puntuación (cuanto más alto, mejor) comparando con [1-800-BAD-CODE](https://huggingface.co/1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase) y [Horizon-Labs](https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-base):
+Resultados publicados en la model card (F1, mayor es mejor):
 
-| Benchmark (F1) | ADA Text Fixer v0.3 | 1-800-BAD-CODE | Horizon-Labs |
+| Benchmark | ADA Text Fixer v0.3 | 1-800-BAD-CODE | Horizon-Labs |
 |---|---|---|---|
-| Tamil, fin de oración | **91,2** | 85,5 | — |
-| Tamil, comas | **70,8** | 60,7 | — |
-| Tamil, interrogantes | **97,2** | 88,9 | — |
-| Inglés, fin de oración | **91,3** | — | 89,7 |
-| Inglés, comas | **69,5** | — | 69,1 |
-| Inglés, interrogantes | **90,2** | — | 86,9 |
+| Tamil, fin de oración | 91,2 | 85,5 | no disponible |
+| Tamil, comas | 70,8 | 60,7 | no disponible |
+| Tamil, signos de interrogación | 97,2 | 88,9 | no disponible |
+| Inglés, fin de oración | 91,3 | no disponible | 89,7 |
+| Inglés, comas | 69,5 | no disponible | 69,1 |
+| Inglés, signos de interrogación | 90,2 | no disponible | 86,9 |
 | Descarga | 107 MB | 1.112 MB | 1.230 MB |
 
-Metodología declarada por el autor: puntuación media F1 de las tres marcas de tamil de 86,4 frente a 78,3 del mejor modelo abierto testado (intervalo del 95 % de la ventaja: 5,5 a 10,8); en inglés, 82,8 frente a 81,2 (0,8 a 2,5), con aproximadamente una décima parte del tamaño. Las frases consecutivas se unieron en tamil a partir del test de TICO-19 (783 líneas) y en inglés de NTREX-128 (noticias) y Schema-Guided Dialogue (1.623 líneas), y se escribieron como lo haría un ASR antes de pedir a cada sistema que repusiera las marcas. En grabaciones reales (FLEURS, transcritas con ADA-STT y sus errores), los fines de oración obtienen 82,3 en tamil y 89,2 en inglés, y las comas 55,7 y 68,8.
+Media de F1 de las tres marcas: tamil 86,4 frente a 78,3 (intervalo de confianza del 95 % de la ventaja: 5,5 a 10,8); inglés 82,8 frente a 81,2 (0,8 a 2,5). El conjunto de evaluación se construyó uniendo oraciones vecinas del test de TICO-19 (tamil, 783 líneas) y de NTREX-128 y Schema-Guided Dialogue (inglés, 1.623 líneas), escritas como las produce un ASR. En grabaciones reales (FLEURS transcrito con ADA-STT, con sus errores), los fines de oración obtienen 82,3 en tamil y 89,2 en inglés, y las comas 55,7 y 68,8 respectivamente. En noticias en inglés el modelo empata con Horizon-Labs (76,7 frente a 77,9); en noticias en tamil empata con 1-800-BAD-CODE (73,1 frente a 72,4) y queda por debajo en signos de interrogación (73,5 frente a 79,5).
 
 ## Requisitos de hardware
 
-- Sin necesidad de VRAM: el modelo está diseñado para inferencia en CPU (artefacto ONNX de 107 MB).
-- 4 hilos de CPU ofrecen del orden de 0,02 segundos por línea de 20 palabras según el autor; no se documentan otras medidas de throughput ni latencia.
-- Cabe en cualquier ordenador de consumo sin depender de GPU; no se documentan GPU recomendadas ni pruebas en A100, H100 ni RTX 4090 (no disponible).
-- Despliegue mediante la librería `ada-speech` (extra `[fix]`) con el backend ONNX, bien desde Python (`ada.fix.Fixer`) o desde línea de comandos (`ada-fix`). No se documenta soporte propio para vLLM, TGI, llama.cpp ni Ollama.
-- No requiere PyTorch en tiempo de inferencia.
+- Inferencia exclusivamente en CPU: no requiere GPU ni PyTorch; el artefacto ONNX pesa 107 MB.
+- Latencia: aproximadamente 0,02 segundos por línea de 20 palabras con 4 hilos de CPU.
+- VRAM estimada: no aplica (ejecución en CPU); el consumo de memoria RAM no está detallado en la información disponible.
+- GPU recomendadas: no disponibles ni necesarias.
+- Cabe en cualquier equipo consumer, incluidos portátiles y dispositivos edge, por su tamaño y su dependencia de ONNX Runtime.
+- Opciones de despliegue: librería `ada-speech` (`pip install -U "ada-speech[fix]"`), CLI `ada-fix`, y ejecución directa del modelo ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: no disponible más allá de la cifra de 0,02 s por línea en 4 hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media F1, 3 marcas) | Licencia | Tamano de descarga |
+| Modelo | Tamano de descarga | Idiomas | F1 medio (tamil / inglés) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ADA Text Fixer v0.3 | no disponible (encoder recortado a 9 capas) | no disponible | Tamil 86,4 / Inglés 82,8 | CC BY 4.0 | 107 MB |
-| 1-800-BAD-CODE (xlm-roberta_punctuation_fullstop_truecase) | no disponible | no disponible | Tamil 78,3 (referencia del autor) | no disponible | 1.112 MB |
-| Horizon-Labs (multilingual-punctuation-truecase-base) | no disponible | no disponible | Inglés 81,2 (referencia del autor) | no disponible | 1.230 MB |
+| ADA Text Fixer v0.3 | 107 MB | ta, en | 86,4 / 82,8 | CC BY 4.0 (pesos), MIT (código) | Hugging Face, PyPI, playground |
+| 1-800-BAD-CODE (xlm-roberta punctuation fullstop truecase) | 1.112 MB | multilingüe | 78,3 / no disponible | no disponible | Hugging Face |
+| Horizon-Labs multilingual-punctuation-truecase-base | 1.230 MB | multilingüe | no disponible / 81,2 | no disponible | Hugging Face |
 
-La ventaja declarada de ADA Text Fixer v0.3 es el tamaño (aproximadamente una décima parte de los comparadores) con F1 superior en las tres marcas evaluadas en ambos idiomas. En noticias, según admite el autor, el inglés queda a la par de Horizon-Labs (76,7 frente a 77,9) y el tamil a la par de 1-800-BAD-CODE (73,1 frente a 72,4), pero con interrogantes más débiles en tamil en ese dominio (73,5 frente a 79,5).
+El modelo se posiciona como la alternativa más ligera del grupo: diez veces menos peso que los comparables y mejor F1 en tamil y ligeramente superior en inglés, a cambio de cubrir solo dos idiomas frente a los modelos multilingües.
 
 ## Limitaciones y advertencias
 
-- Las comas son en parte cuestión de criterio; es previsible que disienta en algunas.
-- No corrige palabras mal reconocidas por el ASR, salvo las erratas claras del tamil tratadas por la lista léxica; en inglés la corrección ortográfica está desactivada por defecto.
-- Las expresiones de tiempo salen como dos números ("ten thirty" pasa a "10 30") y se eliminan los ceros a la izquierda ("zero eight" pasa a 8).
-- Las noticias son el dominio más difícil: en inglés queda ligeramente por debajo de Horizon-Labs en noticias (76,7 frente a 77,9); en tamil pierde en interrogantes frente a 1-800-BAD-CODE (73,5 frente a 79,5), aunque ese conjunto de noticias en tamil se usó también para ajustar.
-- El test de tamil es texto sanitario con solo 35 interrogantes, lo que reduce la potencia estadística de esa métrica.
-- Solo tamil e inglés; en texto mixto, las palabras inglesas dentro de una frase en tamil no reciben mayúsculas.
-- No se documentan tasa de alucinación ni sesgos específicos (no disponible), si bien al no poder añadir ni eliminar palabras el riesgo de contenido inventado se limita a marcas y capitalización.
-- Restricciones de licencia: modelo bajo CC BY 4.0 (atribución obligatoria), código MIT, modelo base MuRIL bajo Apache 2.0 y uso sujeto, según el autor, a las condiciones de las fuentes de los datasets (Bharat Parallel Corpus Collection con términos distintos por fuente; FineWeb y FineWeb-2 bajo ODC-BY 1.0).
-- No se ha publicado información sobre licencia o condiciones de los modelos comparadores (no disponible).
+- Las comas son en parte una cuestión de estilo; se esperan discrepancias en algunas colocaciones.
+- No corrige palabras mal reconocidas por el ASR más allá de los errores ortográficos claros descritos.
+- Los tiempos se emiten como dos números separados ("ten thirty" -> "10 30") y se eliminan los ceros iniciales ("zero eight" -> 8).
+- Noticias es el dominio más difícil: en inglés empata con Horizon-Labs y en tamil queda por debajo en signos de interrogación; además, ese conjunto de noticias en tamil se usó para ajuste.
+- El conjunto de test en tamil es texto sanitario con solo 35 signos de interrogación, lo que reduce la fiabilidad de esa métrica.
+- Solo tamil e inglés; en texto mixto, las palabras inglesas dentro de una oración en tamil no reciben mayúsculas.
+- La corrección ortográfica en inglés está desactivada por defecto porque modificaba demasiados nombres propios.
+- Licencia CC BY 4.0 para los pesos: permite uso comercial con atribución; el código es MIT. Los datos de entrenamiento tienen términos propios por fuente (BPCC, FineWeb/FineWeb-2 con ODC-BY 1.0, Taskmaster con CC BY 4.0), por lo que conviene revisar sus condiciones antes de un uso comercial a gran escala.
+- Riesgo de alucinación bajo en el sentido generativo, ya que el modelo no crea ni elimina palabras; el riesgo real es de clasificación errónea de marcas de puntuación y mayúsculas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abishek-aiml/ada-text-fixer
-- Perfil del autor: https://huggingface.co/abishek-aiml
+- Playground: https://huggingface.co/spaces/abishek-aiml/ada-playground
 - Paquete PyPI: https://pypi.org/project/ada-speech/
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Dataset de test (benchmark): https://huggingface.co/datasets/abishek-aiml/ada-punctuation-bench
+- Dataset de benchmark: https://huggingface.co/datasets/abishek-aiml/ada-punctuation-bench
 - Dataset de entrenamiento: https://huggingface.co/datasets/abishek-aiml/ada-punctuation-train
-- Modelo base: https://huggingface.co/google/muril-base-cased
-- Comparador 1-800-BAD-CODE: https://huggingface.co/1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase
-- Comparador Horizon-Labs: https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-base
+- Modelo base MuRIL: https://huggingface.co/google/muril-base-cased
+- Modelo comparable 1-800-BAD-CODE: https://huggingface.co/1-800-BAD-CODE/xlm-roberta_punctuation_fullstop_truecase
+- Modelo comparable Horizon-Labs: https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-base
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Perfil del autor: https://huggingface.co/abishek-aiml

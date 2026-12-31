@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Ling-3.0-tiny-base-30T-ROCmFP4-COHERENT-GGUF",
   "created_at": "2026-08-22T02:26:47.000Z",
-  "updated_at": "2026-12-27T05:30:34.000Z",
+  "updated_at": "2026-12-30T14:13:45.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 394,
+  "downloads_30d": 398,
   "trending_score": 0,
   "parameters": 8209997600,
   "parameters_human": "8.21B",

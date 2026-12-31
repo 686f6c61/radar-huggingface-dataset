@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MiniMaxAI/MiniMax-H3 · Hugging Face",
-      "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "PulpCut/MiniMax-H3-Turbo-INT8-ConvRot · Hugging Face",
-      "url": "https://huggingface.co/PulpCut/MiniMax-H3-Turbo-INT8-ConvRot",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - MiniMax-AI/MiniMax-H3 · GitHub",
-      "url": "https://github.com/MiniMax-AI/MiniMax-H3",
-      "snippet": "Contribute to MiniMax-AI/MiniMax-H3 development by creating an account on GitHub."
-    },
-    {
-      "title": "MiniMax H3 Remix - bf16 v0.6 | Hailuo H3 by MiniMax Checkpoint | Civitai",
-      "url": "https://civitai.com/models/2879272/minimax-h3-remix",
-      "snippet": "INT8 ConvRot variant has minor precision loss compared to BF16. If you observe obvious detail degradation on key creative projects, switch over to the BF16 version. This is a Checkpoint Merge, not a native trained H3 checkpoint. Some edge‑case rare concepts may behave differently from original base H3 models."
-    },
-    {
-      "title": "ModelTC/Minimax-H3-Turbo: Distill Minimax-H3 into 4 steps - GitHub",
-      "url": "https://github.com/ModelTC/Minimax-H3-Turbo",
-      "snippet": "Distill Minimax-H3 into 4 steps. Contribute to ModelTC/Minimax-H3-Turbo development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

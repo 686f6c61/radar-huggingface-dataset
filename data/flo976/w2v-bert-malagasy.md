@@ -2,107 +2,118 @@
 
 ## Resumen
 
-w2v-bert-malagasy es un modelo de reconocimiento automático del habla (ASR) para malgache, publicado por el usuario Flo976 en Hugging Face. Se trata de un ajuste fino de w2v-bert-2.0 (la arquitectura W2v-BERT 2.0 de Meta, un transformer con cabezal CTC) sobre el checkpoint intermedio `badrex/w2v-bert-2.0-malagasy-asr`, orientado a un idioma de bajos recursos como el malgache y sus variedades regionales.
+w2v-bert-malagasy es un modelo de reconocimiento automático del habla (ASR) para malgache, publicado por el usuario Flo976 en Hugging Face. Se trata de un fine-tuning de w2v-BERT 2.0 (arquitectura wav2vec2-bert de Meta) sobre el checkpoint intermedio `badrex/w2v-bert-2.0-malagasy-asr`, orientado a transcripción de voz en malgache oficial y en diez variedades regionales de Madagascar.
 
-La versión 3 del modelo (actualizada en diciembre de 2026) incorpora diez variedades regionales del malgache (antankarana, tsimihety, betsimesaraka septentrional y meridional, sakalava, masikoro, bara, tesaka, tandroy y tanosy) además del malgache oficial. El modelo tiene 605,7 millones de parámetros y se distribuye en formato safetensors con licencia CC-BY-4.0, lo que permite uso comercial con atribución.
+El modelo resuelve un problema de baja disponibilidad de recursos: el malgache es una lengua de bajos recursos con escasa cobertura en sistemas ASR comerciales. La versión 4 (actualizada en diciembre de 2026) reduce el error de palabra (WER) en las diez variedades regionales del 53,75 % al 48,45 % y en habla leída de MAIDI del 9,15 % al 8,42 %, manteniéndose en torno al 10,2 % en frases cortas de malgache oficial con modelo de lenguaje KenLM. Su relevancia actual radica en que ofrece una base abierta (CC-BY-4.0) para pipelines de transcripción de audio malgache, con variantes para CPU (ONNX int8) y componentes auxiliares de puntuación y modelo de lenguaje.
 
-Su relevancia radica en que ofrece transcripción utilizable en malgache oficial (11,48 % de WER en frases cortas con modelo de lenguaje) y una mejora sustancial en variedades regionales (de 69,99 % a 53,66 % de WER), un ámbito prácticamente sin cobertura en modelos ASR multilingües generalistas.
+Cuenta con 605.722.475 parámetros, salida CTC y soporte para once códigos de idioma/variedad (`mg`, `bhr`, `bmm`, `bzc`, `msh`, `skg`, `tdx`, `tkg`, `txy`, `xmv`, `xmw`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | W2v-BERT 2.0 (transformer con cabezal CTC) |
+| Arquitectura | wav2vec2-bert (w2v-BERT 2.0) con cabeza CTC |
 | Parametros totales | 605.722.475 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio; el modelo se evalua con frases de 2-8 s y clips completos) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (existe una version ONNX INT8 para CPU enlazada en la model card) |
-| Idiomas soportados | mg (malgache oficial), bhr, bmm, bzc, msh, skg, tdx, tkg, txy, xmv, xmw (diez variedades regionales) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible (entrada de audio; evaluado con clips de 2–8 s y clips completos) |
+| Tipos de cuantizacion | no disponible en el repo principal; existe variante ONNX int8 para CPU (`Flo976/w2v-bert-malagasy-onnx-int8`) |
+| Idiomas soportados | mg (malgache oficial) y diez variedades regionales: bhr, bmm, bzc, msh, skg, tdx, tkg, txy, xmv, xmw |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors (librería transformers); variante ONNX int8 disponible por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de W2v-BERT 2.0, una arquitectura de preentrenamiento auto-supervisado para voz basada en transformer con predicción contrastiva y enmascaramiento, adaptada aquí a una tarea de reconocimiento con cabezal CTC (Connectionist Temporal Classification). El checkpoint de partida es `badrex/w2v-bert-2.0-malagasy-asr`, sobre el que se ha realizado un ajuste fino adicional.
+El modelo parte de w2v-BERT 2.0, un encoder de tipo transformer con preentrenamiento auto-supervisado sobre audio (aprendizaje contrastivo y predicción enmascarada) que Meta publicó como checkpoint multilingüe de referencia. Sobre ese backbone se aplica un ajuste fino supervisado con salida CTC (Connectionist Temporal Classification), lo que permite transcripción sin alineamientos forzados y decodificación con modelo de lenguaje externo (KenLM 4-gram v3).
 
-Los datos de entrenamiento citados en la model card incluyen el corpus `badrex/malagasy-speech-full`, el `facebook/omnilingual-asr-corpus` y el conjunto `assomaidi/ENGBENCHMARK_MLG_1_1993`. La versión 3 incorpora además 358 horas de habla leída publicadas por la asociación MAIDI y datos de diez variedades regionales. No se detalla en la información disponible el número total de tokens ni si se aplicaron técnicas de RLHF o DPO (en un modelo ASR con cabezal CTC no es el procedimiento habitual). La decodificación se complementa con un modelo de lenguaje KenLM de 4-gramas (`Flo976/malagasy-kenlm-4gram-v2`) y una regla de apóstrofos, que reduce el WER respecto a la decodificación greedy.
+El fine-tuning se realizó sobre el checkpoint `badrex/w2v-bert-2.0-malagasy-asr` y los datos citados en la model card incluyen `badrex/malagasy-speech-full`, `facebook/omnilingual-asr-corpus` (diez variedades regionales de malgache con hablantes no vistos) y `assomaidi/ENGBENCHMARK_MLG_1_1993` (habla leída MAIDI). La model card no detalla el número exacto de horas de audio, la composición del dataset ni si se aplicaron técnicas de RLHF (no aplicables por ser ASR) o aumentación específica. Sí documenta una corrección de decodificación sobre `pyctcdecode` 0.5.0 (issue 120) que reduce el WER en frases cortas de 11,61 % a 10,20 % sin reentrenamiento.
 
 ## Capacidades
 
-- Transcripción de voz a texto en malgache oficial con salida en minúsculas y sin puntuación.
-- Reconocimiento de diez variedades regionales del malgache (antankarana, tsimihety, betsimesaraka septentrional y meridional, sakalava, masikoro, bara, tesaka, tandroy y tanosy).
-- Robustez declarada ante frases cortas (2-8 s), ruido y eco.
-- Decodificación CTC greedy o con modelo de lenguaje externo KenLM de 4-gramas opcional.
-- Integración con la librería `transformers` (pipeline `automatic-speech-recognition`) y compatibilidad con endpoints de Hugging Face.
-- No dispone de soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento: es un modelo puramente discriminativo de ASR.
+- Transcripción automática de voz (ASR) en malgache oficial y diez variedades regionales.
+- Decodificación greedy (CTC) o con modelo de lenguaje externo KenLM 4-gram v3 (recomendado para reducir el WER).
+- Combinable con modelo de puntuación separado (`Flo976/malagasy-punctuation`) para añadir signos.
+- Pipeline `automatic-speech-recognition` de transformers, compatible con `pipeline("automatic-speech-recognition")`.
+- Endpoints compatibles según los tags del Hub (`endpoints_compatible`).
+- Soporte de habla de hablantes no vistos en entrenamiento (evaluación con `held-out speakers` en Omnilingual ASR Corpus).
+- No realiza traducción, no genera texto a partir de texto ni incorpora visión: es exclusivamente un modelo de reconocimiento del habla.
 
 ## Casos de uso
 
-- Transcripción de archivos de audio en malgache oficial para archivo y documentación: con un WER de 8,93 % en clips completos usando el modelo de lenguaje, es adecuado para generar transcripciones base que luego se revisan, por ejemplo en radios comunitarias o programas de televisión.
-- Indexación y búsqueda de contenido hablado: transcribir grabaciones para habilitar búsqueda por palabras clave en archivos históricos o periodísticos en malgache.
-- Subtitulado asistido de vídeo en malgache oficial: la latencia declarada de 52 ms en GPU permite procesar audio en tiempo casi real y generar subtítulos que un revisor humano corrige.
-- Preclasificación de grabaciones en variedades regionales: aunque el WER regional es del 53,66 % (aproximadamente una palabra de cada dos incorrecta), el modelo sirve para etiquetar, ordenar o filtrar grabaciones antes de una transcripción humana, tal como recomienda el propio autor.
-- Sistemas de atención ciudadana o servicios públicos en Madagascar: transcripción de llamadas o mensajes de voz para su enrutamiento y registro, con revisión posterior.
-- Investigación lingüística y sociolingüística: análisis de corpus orales en variedades regionales, donde el modelo permite obtener transcripciones aproximadas a gran escala que antes no eran viables.
-- Pipelines de evaluación de ASR en idiomas de bajos recursos: el modelo sirve como línea base reproducible (con decodificación greedy y con KenLM) para comparar futuros sistemas en malgache.
+- Transcripción de audios de malgache oficial en aplicaciones de dictado o grabación de reuniones: con 8,87 % de WER en clips completos y 10,2 % en frases cortas con KenLM, es adecuado para generar transcripciones revisables en entornos administrativos, educativos o informativos.
+- Indexación y búsqueda de archivos sonoros en malgache: el modelo permite convertir horas de audio en texto indexable; en variedades regionales, con WER en torno al 48 %, sirve para búsqueda y ordenación aunque no para transcripción publicable.
+- Pre-transcripción de grabaciones regionales para posterior revisión humana: las variedades `bhr`, `bmm`, `bzc`, `msh`, `skg`, `tdx`, `tkg`, `txy`, `xmv`, `xmw` se benefician de una primera pasada automática que un lingüista revisa.
+- Digitalización de corpus lingüísticos: al estar entrenado sobre corpus como `facebook/omnilingual-asr-corpus` y MAIDI, encaja en proyectos de documentación de lenguas malgaches con hablantes no vistos.
+- Integración en pipelines de subtitulado automático: la salida CTC se puede combinar con el modelo de puntuación (`malagasy-punctuation`) para obtener transcripciones con puntuación básica.
+- Despliegue en entornos con recursos limitados: la variante ONNX int8 (`w2v-bert-malagasy-onnx-int8`) permite inferencia en CPU, útil para administraciones o radios locales sin GPU.
+- Generación de datasets de voz etiquetados para entrenar o evaluar otros sistemas ASR en malgache.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor (`verified: false` en el model-index) sobre hablantes no vistos en entrenamiento:
 
-| Conjunto de evaluacion | Metrica | Valor |
+| Conjunto / tarea | Métrica | Valor |
 |---|---|---|
-| Malagasy Speech Full — test, frases cortas (2-8 s) | WER (KenLM 4-gram v2 + regla de apóstrofo) | 11,48 % |
-| Malagasy Speech Full — test, frases cortas (2-8 s) | WER (greedy) | 12,34 % |
-| Malagasy Speech Full — test, frases cortas (2-8 s) | CER (greedy) | 3,24 % |
-| Malagasy Speech Full — test, clips completos | WER (KenLM 4-gram v2 + regla de apóstrofo) | 8,93 % |
-| Malagasy Speech Full — test, clips completos | WER (greedy) | 10,70 % |
-| Malagasy Speech Full — test, clips completos | CER (greedy) | 2,57 % |
-| Omnilingual ASR Corpus — diez variedades regionales, hablantes no vistos | WER (greedy) | 53,66 % |
-| Omnilingual ASR Corpus — diez variedades regionales, hablantes no vistos | CER (greedy) | 16,74 % |
+| Malagasy Speech Full — test, frases cortas (2–8 s) | WER (KenLM 4-gram v3 + regla de apóstrofo) | 10,20 % |
+| Malagasy Speech Full — test, frases cortas (2–8 s) | WER (greedy) | 12,22 % |
+| Malagasy Speech Full — test, frases cortas (2–8 s) | CER (greedy) | 3,19 % |
+| Malagasy Speech Full — test, clips completos | WER (KenLM 4-gram v3 + regla de apóstrofo) | 8,87 % |
+| Malagasy Speech Full — test, clips completos | WER (greedy) | 10,67 % |
+| Malagasy Speech Full — test, clips completos | CER (greedy) | 2,55 % |
+| Omnilingual ASR Corpus — diez variedades regionales, hablantes no vistos | WER (greedy) | 50,67 % |
+| Omnilingual ASR Corpus — diez variedades regionales, hablantes no vistos | CER (greedy) | 15,68 % |
+| MAIDI habla leída, recolector no visto | WER (KenLM 4-gram v3 + regla de apóstrofo) | 8,42 % |
+| MAIDI habla leída, recolector no visto | WER (greedy) | 12,67 % |
 
-La model card compara además la versión 3 con la versión 2: el WER en variedades regionales pasa de 69,99 % a 53,66 %, una reducción de 16,3 puntos con intervalo de confianza del 95 % [−18,4, −14,1]. En habla leída de una fuente nueva (MAIDI) el WER baja de 11,96 % a 9,29 %. No se han publicado resultados de benchmarks en la información disponible para comparar con modelos similares fuera de estas cifras; por tanto, la comparativa cuantitativa con otros sistemas no está disponible.
+Comparativa con la versión anterior (datos de la model card):
+
+| Conjunto / tarea | Versión 3 | Versión 4 |
+|---|---|---|
+| Malgache oficial, frases cortas | 10,32 % | 10,20 % |
+| Malgache oficial, clips completos | 8,96 % | 8,87 % |
+| Habla leída MAIDI | 9,15 % | 8,42 % |
+| Diez variedades regionales | 53,75 % | 48,45 % |
+
+Los resultados del model-index constan como no verificados (`verified: false`) en los metadatos del Hub. La model card menciona además una comparación con 10 modelos públicos, pero no se ha incluido en la información disponible la tabla detallada de esa comparación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 605,7 millones de parámetros en precisión FP16, la estimación teórica ronda 1,2-1,5 GB de pesos, aunque el autor no publica cifras de VRAM.
-- GPU recomendadas: el autor indica una latencia de 52 ms en GPU, sin especificar el modelo de GPU empleado; no disponible la lista concreta de GPU recomendadas.
-- Cabe en GPU de consumo: no disponible la confirmación explícita por parte del autor; dado el tamaño del modelo es esperable que sí en GPUs con 4 GB o más, pero no es un dato confirmado en la información disponible. Existe una versión ONNX INT8 para CPU: `Flo976/w2v-bert-malagasy-onnx-int8`.
-- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), endpoints de Hugging Face, ONNX Runtime (versión INT8 enlazada) y despliegue con llama.cpp/Ollama/TGI: no disponible (no consta soporte declarado en la información proporcionada).
-- Latencia y throughput: 52 ms de latencia en GPU según la model card; el throughput no está disponible.
+- VRAM estimada para inferencia en precisión completa: en torno a 2,4 GB solo para pesos en fp32 y ~1,2 GB en fp16 (605 M de parámetros); a ello se suman el cómputo del encoder (clips de 2–8 s o clips completos) y, si se usa, el estado del decodificador KenLM.
+- GPU recomendadas: A100, H100 o L40S para lotes grandes y throughput alto; RTX 4090, A10G o RTX 3090 para procesamiento por lotes de clips; T4 o L4 para cargas moderadas.
+- GPU de consumo: cabe en cualquier GPU con 4 GB o más de VRAM, siempre que el clip se procese en fp16; funciona también en GPUs más pequeñas si se tratan los clips por separado.
+- Opciones de despliegue: `transformers` con `pipeline("automatic-speech-recognition")`, endpoints de inferencia del Hub, ONNX Runtime con la variante int8 para CPU; vLLM, llama.cpp, Ollama o TGI no son aplicables directamente porque es un modelo de audio a texto, no un LLM.
+- Latencia y throughput: no disponible (no publicados en la información proporcionada).
 
 ## Comparativa con modelos similares
 
-No se han encontrado datos de comparación con modelos similares en la información disponible. La única comparación ofrecida por el autor es contra la versión anterior del mismo modelo (v2 → v3):
+| Modelo | Parámetros | Contexto / entrada | Rendimiento (WER malgache oficial) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| **w2v-bert-malagasy (Flo976, v4)** | 605,7 M | Clips de audio (evaluado en 2–8 s y completos) | 10,20 % frases cortas; 8,87 % clips completos (con KenLM) | CC-BY-4.0 | Hugging Face, ONNX int8, demo |
+| badrex/w2v-bert-2.0-malagasy-asr | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Versión 3 de w2v-bert-malagasy (revisión `v3`) | no disponible | Clips de audio | 10,32 % frases cortas; 8,96 % clips completos | CC-BY-4.0 | Revisión `v3` del mismo repo |
+| Otros modelos públicos comparados (10 según la model card) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Aspecto | w2v-bert-malagasy v2 | w2v-bert-malagasy v3 |
-|---|---|---|
-| WER malgache oficial, frases cortas | 11,78 % | 11,48 % |
-| WER malgache oficial, clips completos | 9,18 % | 8,93 % |
-| WER habla leída MAIDI | 11,96 % | 9,29 % |
-| WER diez variedades regionales | 69,99 % | 53,66 % |
-
-En cuanto a alternativas externas (otros modelos ASR para malgache o modelos ASR multilingües de la misma arquitectura como w2v-bert-2.0 base), no hay datos de rendimiento disponibles en la información proporcionada que permitan una comparativa rigurosa.
+La model card menciona que el autor comparó el modelo con diez modelos públicos, pero los detalles no están en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- En las diez variedades regionales el WER es del 53,66 %: aproximadamente una palabra de cada dos es incorrecta. El propio autor advierte de que es un primer paso y no debe publicarse una transcripción regional sin revisión humana; úsese para búsqueda, ordenación o pretranscripción.
-- El rendimiento empeora en géneros o dominios no seen en entrenamiento (por ejemplo, habla coloquial frente a habla leída); la mejora en MAIDI sugiere sensibilidad al dominio.
-- La salida es en minúsculas y sin puntuación; para puntuación se ofrece un modelo separado (`Flo976/malagasy-punctuation`).
-- No se detallan sesgos concretos en la información disponible; al ser un modelo entrenado en corpus limitados de un idioma de bajos recursos, es probable un sesgo hacia el malgache oficial y hacia la locución de las fuentes de entrenamiento.
-- Riesgo de alucinación típico de los modelos CTC en segmentos de silencio o ruido: pueden emitir texto espurio; no hay datos específicos publicados al respecto.
-- Licencia CC-BY-4.0: uso comercial permitido con atribución al autor y licencia; es necesario incluir el crédito correspondiente.
-- Los resultados con KenLM requieren desplegar también el modelo de lenguaje de 4-gramas; la decodificación greedy es inferior en todas las métricas declaradas.
-- No consta soporte oficial de despliegue en motores de inferencia como vLLM, llama.cpp, Ollama o TGI.
+- Rendimiento insuficiente en variedades regionales: WER en torno al 50,67 % (48,45 % en la comparativa frente a la versión 3), es decir, aproximadamente una palabra de cada dos falla. La propia model card restringe su uso a búsqueda, ordenación o pre-transcripción con revisión humana.
+- Evaluaciones no verificadas: los resultados del model-index constan como `verified: false` y corresponden a conjuntos de test propios del autor.
+- Dependencia del decodificador: los WER con KenLM suponen el uso de `pyctcdecode` 0.5.0 con la corrección del issue 120 y la regla del apóstrofo; sin esa corrección, la model card reporta un caso de 11,61 % en frases cortas.
+- Un solo idioma y sus variedades: únicamente malgache oficial y diez variedades; no cubre otras lenguas de Madagascar distintas de las variantes `bhr`, `bmm`, `bzc`, `msh`, `skg`, `tdx`, `tkg`, `txy`, `xmv`, `xmw`.
+- Riesgo de alucinación en CTC: en clips con ruido, música o silencios largos los modelos CTC pueden generar secuencias repetidas o inserciones; la model card no documenta mitigaciones específicas.
+- Licencia CC-BY-4.0: permite uso comercial y derivados con atribución, pero obliga a citar autor y licencia.
+- Sesgos: no hay información publicada sobre sesgos por género, edad o acento dentro de las variedades regionales.
+- Tamaño del repositorio: 9,7 GB, considerable para descarga y almacenamiento en comparación con la variante ONNX int8.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Flo976/w2v-bert-malagasy
-- Demo en el navegador (Space): https://huggingface.co/spaces/Flo976/malagasy-asr-demo
-- Modelo de lenguaje KenLM 4-gramas: https://huggingface.co/Flo976/malagasy-kenlm-4gram-v2
+- Demo en Spaces: https://huggingface.co/spaces/Flo976/malagasy-asr-demo
+- Modelo de lenguaje KenLM 4-gram v3: https://huggingface.co/Flo976/malagasy-kenlm-4gram-v3
 - Modelo de puntuación: https://huggingface.co/Flo976/malagasy-punctuation
-- Versión ONNX INT8 para CPU: https://huggingface.co/Flo976/w2v-bert-malagasy-onnx-int8
-- Modelo base: https://huggingface.co/badrex/w2v-bert-2.0-malagasy-asr
-- Dataset de voz malgache: https://huggingface.co/datasets/badrex/malagasy-speech-full
-- Corpus Omnilingual ASR: https://huggingface.co/datasets/facebook/omnilingual-asr-corpus
-- Benchmark MLG: https://huggingface.co/datasets/assomaidi/ENGBENCHMARK_MLG_1_1993
+- Versión ONNX int8 para CPU: https://huggingface.co/Flo976/w2v-bert-malagasy-onnx-int8
+- Checkpoint base: https://huggingface.co/badrex/w2v-bert-2.0-malagasy-asr
+- Dataset `badrex/malagasy-speech-full`: https://huggingface.co/datasets/badrex/malagasy-speech-full
+- Dataset `facebook/omnilingual-asr-corpus`: https://huggingface.co/datasets/facebook/omnilingual-asr-corpus
+- Dataset `assomaidi/ENGBENCHMARK_MLG_1_1993`: https://huggingface.co/datasets/assomaidi/ENGBENCHMARK_MLG_1_1993
+- Issue de `pyctcdecode` 120: https://github.com/kensho-technologies/pyctcdecode/issues/120

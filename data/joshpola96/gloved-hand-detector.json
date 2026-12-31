@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "JoshPola96/gloved-hand-detector",
+  "slug": "joshpola96-gloved-hand-detector",
+  "author": "JoshPola96",
+  "url": "https://huggingface.co/JoshPola96/gloved-hand-detector",
+  "created_at": "2026-12-31T06:38:35.000Z",
+  "updated_at": "2026-12-31T06:39:45.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolov8",
+    "gloves",
+    "hands",
+    "ppe",
+    "workplace-safety",
+    "object-detection",
+    "dataset:JoshPola96/gloved-vs-bare-hands",
+    "base_model:Ultralytics/YOLOv8",
+    "base_model:finetune:Ultralytics/YOLOv8",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 52029266,
+  "storage_human": "52 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLOv8",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Gloved vs Bare Hands",
+      "metric": null,
+      "value": 0.578
+    },
+    {
+      "task": null,
+      "dataset": "Gloved vs Bare Hands",
+      "metric": null,
+      "value": 0.369
+    },
+    {
+      "task": null,
+      "dataset": "Gloved vs Bare Hands",
+      "metric": "mAP@50",
+      "value": 0.38
+    },
+    {
+      "task": null,
+      "dataset": "Gloved vs Bare Hands",
+      "metric": "mAP@50-95",
+      "value": 0.22
+    }
+  ],
+  "sources": []
+}

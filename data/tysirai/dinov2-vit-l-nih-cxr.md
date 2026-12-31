@@ -2,94 +2,99 @@
 
 ## Resumen
 
-DINOv2-ViT-L-NIH-CXR es un modelo de clasificacion multilabel de imagenes de radiografia de torax publicado por TysirAI bajo el identificador `tysirai/DINOv2-ViT-L-NIH-CXR`. No es un modelo entrenado desde cero: es un cabezal lineal de regresion logistica por hallazgo montado sobre el codificador visual DINOv2 ViT-L/14 congelado (`timm/vit_large_patch14_dinov2.lvd142m`), ajustado para predecir los 14 hallazgos del conjunto NIH ChestX-ray14.
+DINOv2-ViT-L-NIH-CXR es un modelo de clasificación multietiqueta de radiografías de tórax publicado por TysirAI, que reutiliza el codificador ViT-L/14 de DINOv2 (Facebook Research, TMLR 2024) congelado y le añade una cabeza lineal para las 14 patologías del conjunto NIH ChestX-ray14. El modelo se distribuye como "hosted" dentro del ecosistema TysirAI: no publica los pesos del codificador en su propio repositorio, sino que los carga desde `timm/vit_large_patch14_dinov2.lvd142m` en un commit fijado y verificados por SHA-256; el repositorio contiene únicamente la cabeza lineal.
 
-El modelo resuelve la tarea `medical/classification/multilabel`: recibe un lote de imagenes y devuelve una matriz de logits y probabilidades de forma `Tensor(B, K)` para los 14 hallazgos. Su interes practico reside en que demuestra un flujo de trabajo reproducible de adaptacion lineal con codificador congelado sobre un backbone de vision self-supervised, con una metrica publicada y verificable (AUROC medio de 0,751 en el split de test oficial).
+La propuesta es un linear probe clásico sobre características visuales auto-supervisadas: 14 regresiones logísticas independientes (una por hallazgo) entrenadas sobre 86.524 imágenes del split train_val, con selección del hiperparámetro C mediante validación agrupada por paciente. El rendimiento comunicado en el test oficial es de 0,751 de AUROC medio (intervalo del 95 %: 0,747-0,756).
 
-Se trata de un artefacto de investigacion con cero descargas y cero likes en el momento de la consulta, con pesos del encoder referenciados externamente a un commit fijado y comprobados por SHA-256, y con la advertencia explicita de uso solo en investigacion y no para diagnostico.
+Su relevancia es doble: por un lado, sirve como referencia reproducible de cómo un backbone de visión generalista preentrenado en imágenes naturales (LVD-142M) transfiere a radiología torácica sin fine-tuning; por otro, ilustra un formato de empaquetado de modelos (grafo + pesos externos versionados) orientado a trazabilidad y auditoría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-L/14 (DINOv2, Vision Transformer self-supervised) congelado + cabezal lineal de regresion logistica multilabel |
-| Parametros totales | no disponible (el autor no publica el recuento; el repo ocupa 0.0 GB porque no aloja los pesos del encoder) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de vision; no hay ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | ViT-L/14 (DINOv2) congelado + cabeza lineal de regresiones logisticas (14 salidas) |
+| Parametros totales | No disponible (el repo tiene 0,0 GB: solo aloja la cabeza; el codificador se carga externamente) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada de imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (tarea de vision, sin componente textual) |
 | Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no publicos, sujetos a los terminos del NIH Clinical Center |
-| Formato de pesos | safetensors (el cabezal lineal en el repo; el encoder se carga desde `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1cafbf45415e77074bb0cb42dba76c8684a`) |
+| Formato de pesos | safetensors (cabecera lineal); codificador cargado desde timm en el commit 4741e1cafbf45415e77074bb0cb42dba76c8684a |
+
+Otras especificaciones: biblioteca `tysirai`, pipeline `image-classification`, tarea `medical/classification/multilabel`, versión v1, creado el 2026-12-28, 190 descargas y 1 like en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El componente de vision es DINOv2 ViT-L/14, un Vision Transformer de 14x14 píxeles de patch entrenado de forma self-supervised sobre LVD-142M (imagenes naturales) segun Oquab et al., TMLR 2024. El codificador se mantiene congelado y se usa como extractor de caracteristicas; sobre esas caracteristicas se ha ajustado un cabezal lineal.
+El codificador es un Vision Transformer grande con parches de 14x14 (`vit_large_patch14_dinov2.lvd142m`), preentrenado por DINOv2 mediante aprendizaje auto-supervisado sobre el conjunto LVD-142M de imágenes naturales. En este modelo el codificador se mantiene congelado y actúa como extractor de características (`enc:features`); sobre esas características se ajustan 14 regresiones logísticas independientes, una por cada hallazgo de NIH ChestX-ray14, con estandarización previa plegada en la propia cabeza.
 
-El cabezal es una regresion logistica de scikit-learn por cada uno de los 14 hallazgos, sobre caracteristicas estandarizadas con la estandarizacion plegada dentro del cabezal, con hiperparametro C = 0,001. Se entreno sobre el split oficial `train_val` de NIH ChestX-ray14 (86.524 imagenes), con el valor de C seleccionado maximizando el AUROC medio sobre un holdout del 10 % de `train_val` formado por pacientes enteros (no imagenes sueltas). No hay RLHF, DPO ni ajuste fino del backbone: el unico entrenamiento es el de los coeficientes del cabezal lineal.
+El ajuste se realizó con la receta `probe/1` sobre el split train_val de `tysirai/NIH-ChestXray14-Cls@v1` (86.524 filas, 14 clases). Se probó una rejilla de 9 valores de C (1e-05 a 10,0) y se seleccionó C = 0,001 según el AUROC medio en un holdout del 10 % dibujado por pacientes completos (8.652 filas, AUROC medio 0,7782). Semilla 0, `max_iter` 1000, `batch_size` 32; el ajuste se ejecutó sobre una NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16.
 
-La receta esta versionada en el propio repositorio (`src/tysirai/packs/cxr/recipes/dinov2-vitl-nih14-v1.yaml`) y el pipeline se carga con la libreria `tysirai`. El commit del encoder externo y su SHA-256 se comprueban en la carga del grafo.
+Un detalle relevante de trazabilidad: la model card indica que el ajuste no registró un commit que contenga su código, por lo que la receta ejecutada se incluye literalmente en JSON. La salida es doble: `multilabel:logits` (Tensor B x K) y `multilabel:probs` (opcional), con tolerancias de fidelidad de `atol` 0,001 y 0,0001 respectivamente.
 
 ## Capacidades
 
-- Clasificacion multilabel de radiografias de torax en los 14 hallazgos de NIH ChestX-ray14.
-- Salida de logits (`multilabel:logits`, `Tensor(B, K)` numerico) y, de forma opcional, probabilidades (`multilabel:probs`).
-- Procesamiento por lotes de imagenes (`B` arbitrario).
-- Extraccion implicita de caracteristicas visuales mediante DINOv2 ViT-L/14 (heredada del backbone).
-- No soporta generacion de texto, razonamiento simbolico, codigo, matematicas, tool calling, agentes, vision-lenguaje, audio ni modo de pensamiento.
-- No hay capacidades multilingues: el modelo no procesa lenguaje natural.
+- Clasificación multi-etiqueta de 14 hallazgos radiológicos a partir de una radiografía de tórax en entrada RGB (los logits y las probabilidades se emiten por etiqueta de forma independiente).
+- Extracción de características visuales mediante el backbone DINOv2 congelado, reutilizable para otras tareas de imagen si se accede al grafo subyacente.
+- Inferencia por lotes: la interfaz acepta tensores `(B, 3, H, W)` y devuelve `(B, K)`, lo que permite procesar series completas.
+- Salida con logits crudos y probabilidades, apta para umbralización ajustable por hallazgo.
+- Sin capacidad de texto, generación, tool calling, agentes, razonamiento multi-paso ni multilingüismo: es exclusivamente un clasificador de imagen.
 
 ## Casos de uso
 
-- Triaje de priorizacion en investigacion clinica: dado un lote de radiografias, obtener probabilidades por hallazgo y ordenar los estudios por probabilidad de patologia para revisar primero los de mayor riesgo, aprovechando el procesamiento por lotes del cabezal.
-- Reproduccion de la linea base oficial: evaluar el modelo sobre el split de test de NIH ChestX-ray14 bajo el protocolo `cxr/nih14@v1` para obtener el AUROC medio de referencia (0,751) y comparar contra futuros cabezales o backbones.
-- Estudio de adaptacion lineal con backbones congelados: usar este modelo como referencia para medir cuanto aporta un backbone self-supervised de vision frente a alternativas CNN o modelos medicos especificos en la misma tarea.
-- Filtrado previo de datasets de investigacion: reducir un corpus de imaxes de torax a las que presentan probabilidad alta de algun hallazgo antes de un etiquetado manual mas caro.
-- Generacion de etiquetas debiles para entrenamiento posterior: usar las probabilidades del modelo como pseudoetiquetas en pipelines de aprendizaje semi-supervisado, siempre con validacion humana.
-- Analisis de sensibilidad de las caracteristicas DINOv2 en imagenes medicas: congelando el encoder y reemplazando el cabezal, se pueden probar rapidamente nuevas definiciones de etiqueta o subconjuntos de los 14 hallazgos.
+- Triaje de estudios en un servicio de radiología: procesar lotes de radiografías en un pipeline y ordenar las peticiones por probabilidad de hallazgos para priorizar la lectura del radiólogo; el modelo ofrece probabilidades por etiqueta que se pueden umbralizar según la sensibilidad requerida.
+- Etiquetado asistido de datasets internos: usar las 14 probabilidades como sugerencias iniciales para preanotar estudios y reducir el coste de revisión manual, con auditoría humana posterior.
+- Investigación epidemiológica sobre series retrospectivas: extraer distribuciones de probabilidad por hallazgo en cohortes de rayos X para análisis estadísticos, dado que el modelo se entrenó sobre datos a gran escala de NIH ChestX-ray14.
+- Control de calidad de conjuntos y modelos de imagen médica: medir el AUROC medio por hallazgo frente al split oficial y detectar cambios de distribución en conjuntos nuevos comparando la calibración de las salidas.
+- Implementación de referencia para evaluar transferencia de backbones auto-supervisados: permite comparar otros codificadores con la misma receta `probe/1`, usando el C elegido y la partición agrupada por paciente como protocolo reproducible.
+- Educación y prototipado en ingeniería de modelos médicos: el ejemplo de código de la model card (descarga de una radiografía PA desde un repositorio público y consulta de logits y probs) sirve como plantilla mínima de integración de modelos "hosted" con pesos externos verificados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto / protocolo |
+| Metrica | Valor | Protocolo |
 |---|---|---|
-| AUROC medio (14 hallazgos) | 0,751 (IC 95 %: 0,747 a 0,756) | NIH ChestX-ray14, split de test oficial, protocolo `cxr/nih14@v1` |
+| AUROC medio (14 hallazgos) en test | 0,751 (IC 95 %: 0,747-0,756) | Split oficial test de NIH ChestX-ray14, protocolo `cxr/nih14@v1` |
+| AUROC medio en holdout de entrenamiento | 0,7782 | 10 % de train_val agrupado por paciente (8.652 filas), C = 0,001 |
+| Fidelidad de salida `multilabel:logits` | atol 0,001, rtol 0 | Conjunto `fidelity` |
+| Fidelidad de salida `multilabel:probs` | atol 0,0001, rtol 0 | Conjunto `fidelity` |
 
-El intervalo de confianza resamplea imagenes, no pacientes; segun el autor, una evaluacion que resamplee pacientes enteros produciria un intervalo mas ancho. No se han publicado resultados de benchmarks adicionales (por ejemplo, AUROC desglosado por hallazgo) en la informacion disponible.
+No se han publicado en la información disponible resultados desglosados por hallazgo ni comparaciones con otras cabezas sobre el mismo split.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor advierte que el recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU consumer: no disponible.
-- Opciones de despliegue: carga via la libreria `tysirai` (`tysirai.load("hf://tysirai/DINOv2-ViT-L-NIH-CXR@v1")`) con el grafo que carga el encoder desde `timm/vit_large_patch14_dinov2.lvd142m`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Al ser un ViT-L/14 (tamaño no verificado en el repo, que ocupa 0,0 GB y solo aloja la cabeza) y recepcionar lotes `(B, 3, H, W)`, el consumo depende del tamaño de lote y la resolución de entrada; no se proporcionan cifras.
+- GPU recomendadas: el ajuste se ejecutó en una NVIDIA L4; para inferencia no se indica una recomendación específica.
+- GPU de consumo: no se confirma que quepa en tarjetas de consumo; el dato no está disponible.
+- Opciones de despliegue: la librería `tysirai` (con `tysirai.load("hf://tysirai/DINOv2-ViT-L-NIH-CXR@v1")`); el codificador se obtiene desde `timm` en el commit fijado con comprobación de SHA-256, por lo que se necesita `timm` y `torchvision`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoria | Backbone | Tarea | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| tysirai/DINOv2-ViT-L-NIH-CXR | Clasificacion multilabel CXR | DINOv2 ViT-L/14 congelado + regresion logistica | 14 hallazgos NIH ChestX-ray14 | Imagenes; sin contexto textual | Apache-2.0 (pesos del cabezal); encoder Apache-2.0 | HF, 0 descargas |
-| timm/vit_large_patch14_dinov2.lvd142m | Vision backbone | DINOv2 ViT-L/14 | Representaciones de imagen | Imagenes | Apache-2.0 | HF (dependencia externa) |
-| Benchmarks publicados en NIH ChestX-ray14 (literatura) | Clasificacion multilabel CXR | Varios | 14 hallazgos | Imagenes | no disponible | no disponible |
+| Modelo | Parametros | Contexto / entrada | Rendimiento comunicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/DINOv2-ViT-L-NIH-CXR | No disponible (pesos del codificador externos) | Imagen RGB, 14 salidas multilabel | AUROC medio 0,751 en test NIH | Apache-2.0 (codigo y pesos) | Hugging Face, formato hosted TysirAI |
+| timm/vit_large_patch14_dinov2.lvd142m | No disponible | Imagen; backbone sin cabeza | No aplica (modelo de caracteristicas) | Apache-2.0 | Hugging Face (timm) |
+| tysirai/DINOv2-ViT-L@v1 | No disponible | Imagen | No disponible | No disponible | Referenciado como encoder en la model card |
 
-No se dispone en la informacion proporcionada de otros modelos comparables en la misma tarea con datos verificables, por lo que las filas comparativas son de referencia estructural.
+No se dispone en la informacion proporcionada de otros modelos comparables de clasificacion multilabel sobre NIH ChestX-ray14.
 
 ## Limitaciones y advertencias
 
-- Uso solo en investigacion: el autor indica explicitamente que no es para diagnostico clinico.
-- Sesgos conocidos: no se documentan; el entrenamiento usa el conjunto NIH ChestX-ray14, cuyas caracteristicas demograficas y de sesgo no se detallan en la informacion disponible.
-- Riesgo de alucinacion: aplica el riesgo inherente a la clasificacion multilabel con sensibilidad y especificidad imperfectas; el modelo puede producir falsos positivos y falsos negativos en cada uno de los 14 hallazgos.
-- Metrica limitada: el AUROC medio de 0,751 es agregado y no se desglosa por hallazgo ni se acompanha de calibracion ni de curvas de precision-recall.
-- Datos de entrenamiento no publicos: los datos de entrenamiento del backbone (LVD-142M) y del conjunto CXR tienen licencias distintas; los datos CXR quedan bajo los terminos del NIH Clinical Center, por lo que la reutilizacion debe revisarse.
-- Pesos no alojados: el repo no contiene los pesos del encoder; la inferencia requiere descargar `timm/vit_large_patch14_dinov2.lvd142m` en el commit fijado. Un cambio en ese commit o la retirada del repo externo romperia la carga (aunque la verificacion SHA-256 mitiga el riesgo de manipulacion).
-- Dependencia de la libreria `tysirai`: no se documentan exportaciones a formatos estandar (ONNX, GGUF) ni integraciones con servidores de inferencia habituales.
-- Cuantizacion no documentada: no se indica soporte para reducir precision, lo que limita el despliegue en hardware de baja capacidad.
-- Identificador con 0 descargas y 0 likes: el artefacto es muy reciente (creado el 2026-12-28) y no cuenta aun con validacion comunitaria.
-- Fidelidad: el autor documenta tolerancias de fidelidad para las salidas (atol 0,001 en logits y 0,0001 en probabilidades, rtol 0), lo que indica que las salidas deben reproducirse dentro de ese margen en una implementacion conforme.
+- Aviso explícito del autor: "Research use only; not for diagnosis" (solo uso en investigación, no para diagnóstico clínico). Cualquier uso clínico exigiría validación regulatoria independiente.
+- Licencia: código y pesos Apache-2.0, pero los datos de entrenamiento no son públicos y quedan bajo los términos del NIH Clinical Center; conviene revisar esas condiciones antes de cualquier uso comercial o de redistribución de datos derivados.
+- Sesgos: no se documentan análisis de subgrupos por edad, sexo, institucion ni etnia; el diseño de la partición agrupada por paciente evita fugas, pero no demuestra equidad entre poblaciones.
+- Riesgo de alucinación/falsos positivos y negativos no cuantificado por etiqueta: el AUROC medio de 0,751 no informa del umbral operativo ni de la calibración; las probabilidades requerirán recalibración y umbralización por hallazgo.
+- El intervalo de confianza publicado resamplea imagenes, no pacientes, por lo que la model card advierte que en un análisis agrupado por paciente el intervalo sería más ancho.
+- Limitaciones de trazabilidad: el ajuste no registró un commit con el código; solo la receta JSON del ajuste está documentada. Además, los pesos del codificador no se alojan en el repo y dependen de un commit externo de `timm` (riesgo operativo si ese repositorio cambia).
+- Ausencia de datos de contexto o idioma: cualquier aplicación mixta (informes, metadatos) queda fuera del alcance del modelo.
+- Coste de inferencia no documentado: no hay mediciones de latencia, throughput ni de memoria para lotes grandes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-NIH-CXR
-- Encoder externo (timm): https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
-- Pesos del encoder en el commit fijado: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors
+- Paper de DINOv2: Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024
 - Codigo original de DINOv2: https://github.com/facebookresearch/dinov2
-- Paper: Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024
+- Backbone en timm: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
+- Commit del backbone: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors
+- Receta de ajuste: https://github.com/tysirai/tysirai/blob/4e05803b3758284c565d0bf5515e4b18cd9daec6/src/tysirai/packs/cxr/recipes/dinov2-vitl-nih14-v1.yaml
+- Ejemplo de inferencia: https://github.com/tysirai/examples/blob/samples-v1/samples/cxr/chest-pa.jpg
+- Conjunto de datos de entrenamiento: tysirai/NIH-ChestXray14-Cls@v1

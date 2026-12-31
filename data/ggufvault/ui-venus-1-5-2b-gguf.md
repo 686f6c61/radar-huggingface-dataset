@@ -2,89 +2,89 @@
 
 ## Resumen
 
-UI-Venus-1.5-2B-GGUF es la version cuantizada en formato GGUF del modelo multimodal inclusionAI/UI-Venus-1.5-2B, preparada por ggufvault con llama.cpp para su despliegue local. El modelo original es un modelo de vision-lenguaje orientado a comprension de interfaces graficas y tareas de agente GUI, construido sobre la arquitectura Qwen3-VL.
+UI-Venus-1.5-2B-GGUF es la version cuantizada en formato GGUF del modelo multimodal inclusionAI/UI-Venus-1.5-2B, publicada por el usuario ggufvault. Se trata de un modelo de vision-lenguaje orientado a la comprension de interfaces graficas y a la automatizacion de agentes sobre GUI, es decir, recibe una imagen de pantalla junto con texto y genera respuestas o acciones en texto.
 
-Esta variante ofrece pesos en cuantizacion estatica K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) junto con el proyector multimodal mmproj, lo que permite ejecutar inferencia image-text-to-text en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin necesidad de GPU de gran capacidad. El repositorio ocupa 7,7 GB e incluye la plantilla de chat ChatML del modelo base.
+El modelo base emplea la arquitectura Qwen3VLForConditionalGeneration (familia qwen3_vl) y cuenta con aproximadamente 2.031.739.904 parametros segun los metadatos del Hub, aunque la model card declara 2,44B. Esta distribuido en cuatro cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, lo que permite ejecutarlo en local con Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-La relevancia de esta publicacion radica en que reduce la barrera de entrada para experimentar con agentes GUI y automatizacion de escritorio en hardware de consumo, manteniendo la licencia Apache 2.0 del modelo original.
+Su relevancia actual reside en que ofrece un modelo multimodal pequeno y con licencia Apache 2.0, ejecutable en hardware de consumo, especializado en tareas de agente GUI, un nicho donde la mayoria de alternativas requieren GPU de datacenter o modelos de mayor tamano. El repositorio incluye el proyector multimodal (mmproj) y una plantilla de chat ChatML con soporte de tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3VLForConditionalGeneration (qwen3_vl), transformer multimodal vision-lenguaje |
-| Parametros totales | 2,03 B segun metadatos del Hub (2,44 B segun la model card del cuantizador) |
+| Arquitectura | Qwen3VLForConditionalGeneration (qwen3_vl), transformer multimodal con vision encoder |
+| Parametros totales | 2.031.739.904 (metadatos del Hub); 2,44B segun la model card |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); variantes iMatrix en repositorio i1 separado |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector mmproj separado para vision |
+| Formato de pesos | GGUF (con mmproj para el proyector visual) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3VLForConditionalGeneration, un transformer multimodal que procesa texto e imagenes mediante tokens especiales de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y tokens de video (`<|video_pad|>`). La plantilla de chat ChatML del modelo base se incluye embebida en el GGUF (5.291 caracteres, compatible con `--jinja`) y define el formato de mensajes system/user/assistant con etiquetas `<|im_start|>` y `<|im_end|>` como EOS.
+El modelo base sigue la arquitectura Qwen3VLForConditionalGeneration de la familia Qwen3-VL, un transformer multimodal que combina un encoder de vision con un decoder de lenguaje y un proyector intermedio. La plantilla de chat embebida en el GGUF incluye marcadores especificos de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), lo que indica soporte tanto de imagenes como de video como entrada. La cuantizacion se ha realizado mediante conversion estatica K-Quant con llama.cpp.
 
-La cuantizacion se realizo mediante conversion estatica K-Quant en llama.cpp. El corpus de calibracion empleado, denominado `bartowski_v6` (GGUFVault v6 Hybrid), combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de cubrir chat multiturno, llamadas a herramientas, razonamiento matematico y codigo. No se dispone de informacion sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset o uso de RLHF/DPO).
+La model card de esta cuantizacion no detalla el corpus de entrenamiento del modelo base ni si hubo fases de RLHF o DPO. Si documenta el corpus de calibracion empleado para generar las cuantizaciones: bartowski_v6, una mezcla estratificada que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, orientada a chat multi-turno, tool calling, razonamiento matematico con cadena de pensamiento y codigo.
 
 ## Capacidades
 
-- Comprension de imagenes y texto (pipeline image-text-to-text) con soporte de tokens de vision y video en la plantilla de chat.
-- Generacion de texto conversacional en formato ChatML multiturno.
-- Llamadas a herramientas y funciones mediante etiquetas XML `<tool_call>` con argumentos en JSON, segun la plantilla incluida.
-- Orientado a tareas de agente GUI: analisis de capturas de pantalla e interaccion con interfaces de escritorio (tags `gui`, `agent`).
-- Soporte de razonamiento de varios pasos segun la model card del cuantizador (calibracion con cadena de pensamiento).
-- Plantilla de chat compatible con `--jinja`, lo que habilita tool calling en llama.cpp, Ollama y LM Studio.
-- Parametros de muestreo por defecto del modelo base: `temperature=0.7`, `top_p=0.8`, `top_k=20`, `repetition_penalty=1.0`.
-- Idiomas concretos soportados: no disponibles.
+- Comprension de imagenes de interfaz (capturas de pantalla) y generacion de texto asociado.
+- Entrada multimodal image-text-to-text, con marcadores de plantilla que tambien contemplan video.
+- Tool calling / function calling mediante bloques XML `<tool_call>` con nombre y argumentos en JSON.
+- Orientado a agentes GUI: etiquetado como `gui` y `agent` en el repositorio.
+- Conversacion multi-turno con plantilla ChatML.
+- Generacion de codigo y razonamiento matematico (reflejado en el corpus de calibracion).
+- Modo pensamiento (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Automatizacion de escritorio con agentes GUI: el modelo puede recibir capturas de pantalla como entradas de vision y decidir clics o acciones, aprovechando los tags `gui` y `agent` para prototipar agentes de interfaz en local con llama.cpp u Ollama.
-- Asistentes de accesibilidad: descripcion de pantallas e interfaces mediante el procesador de vision, integrable en herramientas de lectura de bajo consumo en GPU consumer.
-- Automatizacion de pruebas de interfaz: analisis visual de paginas o aplicaciones para detectar elementos y generar acciones de prueba sin depender de selectores DOM.
-- Chat multimodal local en escritorio: ejecucion en LM Studio, Jan u Open WebUI para conversaciones que combinen preguntas sobre imagenes con seguimiento multiturno en ChatML.
-- Copiloto de documentacion tecnica: interpretacion de diagramas o capturas de interfaces para redactar guias de uso, aprovechando la entrada image-text-to-text.
-- Integracion de tool calling en pipelines internos: la plantilla ChatML con `<tool_call>` permite conectar el modelo a funciones locales (por ejemplo, captura de pantalla, control de ventanas) sin un servidor en la nube.
-- Prototipado educativo e investigacion en agentes multimodales: el tamano de 2 B parametros y las cuantizaciones Q4_K_M/Q8_0 facilitan experimentar en un portatil con 8-16 GB de VRAM o RAM.
+- Automatizacion de agentes GUI: el modelo recibe capturas de pantalla y genera la siguiente accion o el elemento objetivo, gracias a su soporte nativo de entrada visual y salida estructurada de tool calls. Es adecuado porque es ligero y puede ejecutarse en local sin enviar pantallas a un servicio externo.
+- RPA asistida por vision en escritorio: integrado con un entorno tipo pyautogui o Playwright, el modelo interpreta el estado de la pantalla y propone clics o entradas de texto; su tamano de 2B permite latencias bajas en GPU de consumo.
+- Accesibilidad y lectura de interfaces: el modelo describe el contenido de una captura de pantalla y responde preguntas sobre controles, menus y formularios, util para asistentes de accesibilidad.
+- Extraccion de datos de documentos y formularios capturados: dada una imagen de pantalla o un formulario digitalizado, responde preguntas concretas con el contenido; su licencia Apache 2.0 facilita su uso comercial.
+- Pipeline de pruebas de interfaz con verificacion visual: en CI/CD, el modelo compara capturas esperadas y reales y genera descripciones de las diferencias, integrándose como paso de tool calling.
+- Prototipado local de asistentes de escritorio: con Ollama o LM Studio, se puede montar un asistente que observe ventanas y responda en tiempo real sin costes de API, usando cuantizaciones Q4_K_M o Q5_K_M.
+- Filtrado y moderacion de imagenes con descripcion textual: permite clasificar capturas o contenido visual y emitir etiquetas y justificacion en texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta el corpus de calibracion empleado, sin metricas de evaluacion (MMLU, HumanEval, GSM8K u otras) para el modelo base ni para las cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2-3 GB en Q4_K_M para los pesos de texto de 2 B parametros, mas una cantidad adicional para el proyector mmproj y los tokens de vision; el repositorio completo tiene 7,7 GB.
-- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM (RTX 3060 6 GB, RTX 4060 8 GB, RTX 4090 para mayor margen y velocidad); tarjetas de datacenter como A100 o H100 no son necesarias para un modelo de este tamano.
-- Cabe en GPU consumer: si, incluso en tarjetas antiguas de 4 GB con Q4_K_M y en CPU por via de llama.cpp/Ollama.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card; requiere archivo mmproj para el procesamiento de imagenes.
-- Latencia y throughput estimados: no disponible; dependen de la cuantizacion elegida y del hardware, nada documentado en la ficha.
+- VRAM estimada para inferencia: el repo pesa 7,7 GB en total, pero ese tamano incluye todas las cuantizaciones; con Q4_K_M de un modelo de ~2B se estima aproximadamente 1,5-2 GB de VRAM, con Q6_K en torno a 2,5 GB y con Q8_0 alrededor de 3,5 GB, mas el coste del proyector visual (mmproj). Son estimaciones basadas en el tamano del modelo, no publicadas por el autor.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060, RTX 4090 o superiores; A100 y H100 como opcion de servidor aunque sobredimensionadas para 2B.
+- Cabe en GPU de consumo: si, en modelos como RTX 3060, RTX 4060, RTX 4070 o incluso laptops con 4-6 GB de VRAM para cuantizaciones Q4_K_M y Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card; el tag `endpoints_compatible` sugiere compatibilidad con APIs estilo OpenAI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UI-Venus-1.5-2B-GGUF (este) | 2,03 B (Hub) / 2,44 B (card) | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF en Hugging Face |
-| inclusionAI/UI-Venus-1.5-2B (base) | 2 B | No disponible | Sin benchmarks publicados | Apache 2.0 | Pesos originales en Hugging Face |
-| Modelos Qwen3-VL de 2 B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| UI-Venus-1.5-2B-GGUF | ~2,03B (metadatos) / 2,44B (card) | No disponible | No disponible | Apache 2.0 | Hugging Face (GGUF + i1-GGUF) |
+| inclusionAI/UI-Venus-1.5-2B | 2,44B | No disponible | No disponible | Apache 2.0 | Hugging Face (modelo base) |
+| Qwen3-VL (familia base) | Variable, desde ~2B | No disponible | No disponible | Apache 2.0 (segun repositorio Qwen) | Hugging Face |
+| Modelos GUI-agent de mayor tamano (p. ej. familia UI-Venus completa) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; los unicos modelos identificables son el propio base y otros derivados de Qwen3-VL, sin resultados publicados en la informacion suministrada.
+No se dispone de datos de benchmarks comparativos entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en tareas de vision (descripciones de imagenes, interpretacion de interfaces), agravado por el tamano reducido (2 B parametros) y la cuantizacion.
-- La model card no documenta los sesgos del modelo base, por lo que deben tratarse como desconocidos y validarse antes de uso en produccion.
-- No hay informacion publicada sobre idiomas soportados ni calidad de salida fuera del ingles; el castellano no esta confirmado.
-- Longitud de contexto no disponible: no se puede garantizar el manejo de conversaciones largas o imagenes de alta resolucion sin perdida de calidad.
-- Las cuantizaciones Q4_K_M y Q5_K_M introducen perdidas de precision respecto al modelo original; para tareas de agente GUI sensibles, preferir Q8_0 si el hardware lo permite.
-- Requiere gestionar dos archivos: el GGUF del modelo y el proyector mmproj; usar solo texto sin mmproj pierde la capacidad multimodal.
-- Licencia Apache 2.0 permite uso comercial, pero el usuario debe conservar la atribucion y las notas de licencia del modelo base inclusionAI/UI-Venus-1.5-2B.
-- los parametros totales discrepan entre el Hub (2,03 B) y la model card del cuantizador (2,44 B); esta ultima probablemente incluye el proyector de vision, aunque no se explicita.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al ser un derivado de Qwen3-VL y de un modelo especializado en GUI, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no se ha publicado evaluacion de fidelidad; en tareas de agentes GUI, una accion incorrecta sobre la interfaz es un riesgo directo, por lo que conviene validar en entorno controlado.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide garantizar el rendimiento multilingue ni el uso con conversaciones extensas.
+- Restricciones de licencia: el modelo base y esta cuantizacion se distribuyen bajo Apache 2.0, permisiva para uso comercial con atribucion y aviso de licencia; conviene verificar los terminos del modelo base inclusionAI/UI-Venus-1.5-2B antes de su uso en produccion.
+- Caveat para produccion: las cuantizaciones K-Quant estaticas (Q4_K_M inclusive) pueden degradar la precision del modelo base; en tareas criticas de agentes GUI, se recomienda validar con Q6_K o Q8_0.
+- La model card de esta cuantizacion no incluye evaluacion del mmproj ni instrucciones de integracion del proyector en todos los runtimes, por lo que el soporte multimodal dependera de la version de llama.cpp/Ollama utilizada.
+- Discrepancia de parametros: los metadatos del Hub reportan 2.031.739.904 parametros mientras la card declara 2,44B; no se ha aclarado la causa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/UI-Venus-1.5-2B-GGUF
-- Modelo base: https://huggingface.co/inclusionAI/UI-Venus-1.5-2B
-- Variante iMatrix iQuants: https://huggingface.co/ggufvault/UI-Venus-1.5-2B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Hugging Face (repositorio GGUF): https://huggingface.co/ggufvault/UI-Venus-1.5-2B-GGUF
+- Variantes iMatrix iQuants: https://huggingface.co/ggufvault/UI-Venus-1.5-2B-i1-GGUF
+- Perfil del cuantizador ggufvault: https://huggingface.co/ggufvault
+- Modelo base inclusionAI/UI-Venus-1.5-2B: https://huggingface.co/inclusionAI/UI-Venus-1.5-2B
+- llama.cpp (repositorio): https://github.com/ggml-org/llama.cpp

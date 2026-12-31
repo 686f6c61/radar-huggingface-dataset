@@ -2,91 +2,86 @@
 
 ## Resumen
 
-WS_Cinematic_Glitch_LoRa es un adaptador LoRA de audio publicado por el usuario MartinS9001 en Hugging Face, entrenado sobre el modelo base SA3-Medium. Su objetivo es especializar un generador de audio en la estética del banco de sonidos "Cinematic Glitch" del autor: impactos, one-shots, stingers y efectos glitch lo-fi procesados a partir de una Roland TR-505 pasada por pedales analógicos de guitarra y plugins de distorsión.
+WS_Cinematic_Glitch_LoRa es un adaptador LoRA de generacion de audio texto-a-audio (text-to-audio), no un modelo fundacional completo. Lo desarrolla el usuario MartinS9001 y se publica en Hugging Face el 28 de diciembre de 2026 bajo licencia MIT. Se construye sobre el modelo base SA3-Medium (StableAudio3), un modelo de difusion para sintesis de audio, y anade un estilo concreto: diseno de sonido cinematografico con caracteristicas de glitch, distorsion y efectos de ciencia ficcion.
 
-El adaptador está pensado para diseño sonoro cinematográfico y de ciencia ficción, capas de sintetizador, dubstep y música electrónica, y se activa mediante una combinación de palabras clave (trigger words) que condicionan el estilo de la generación. El repositorio ocupa 0,1 GB y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales.
+El adaptador se entrena a partir de la biblioteca de sonidos propia del autor, generada procesando una caja de ritmos Roland TR-505 a traves de pedales de guitarra analogicos y plugins. Incluye impactos, one-shots, stingers y material lo-fi con artefactos de glitch, orientado a produccion electronica tipo dubstep, bandas sonoras de ciencia ficcion y capas de sintetizador. El repositorio pesa 0,1 GB, lo que confirma que se trata de pesos LoRA ligeros y no de un modelo completo.
 
-La relevancia de esta ficha es limitada en términos de datos verificables: el modelo no registra descargas ni likes, no detalla arquitectura, número de parámetros ni resultados de benchmarks, y la model card contiene errores de plantilla (se refiere a "image generation" en un adaptador de audio). Se documenta todo ello con la información disponible.
+Su relevancia es acotada pero clara: permite a disenadores de sonido y productores musicales ajustar el estilo de salida de StableAudio3 sin reentrenar el modelo base, usando palabras de activacion (trigger words) especificas como "Genre: WS Cinematic Glitch" o "DSGNImpt_WeirdShit". No hay informacion sobre idiomas, benchmarks ni requisitos de hardware en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base SA3-Medium |
+| Arquitectura | LoRA sobre modelo de difusion texto-a-audio (base SA3-Medium / StableAudio3) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (aplica el contexto del modelo base) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible (el prompting de texto se documenta en ingles) |
 | Licencia | MIT |
-| Formato de pesos | archivos LoRA en el repositorio (formato exacto no disponible; tamano del repo 0,1 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA (Low-Rank Adaptation) entrenado sobre SA3-Medium, un modelo de generación de audio cuya arquitectura interna no se detalla en la información disponible. El adaptador se aplica como un conjunto de pesos de bajo rango que modifican el comportamiento del modelo base sin reentrenarlo por completo, de forma que el modelo resultante hereda las capacidades de SA3-Medium y añade la especialización de estilo.
+El adaptador es un LoRA (Low-Rank Adaptation) aplicado sobre SA3-Medium, que segun las etiquetas del repositorio es un modelo de difusion para generacion de audio a partir de texto. No se documentan en la model card detalles sobre el rango del LoRA, las capas adaptadas, la tasa de aprendizaje ni el numero de pasos de entrenamiento.
 
-El entrenamiento se realizó sobre el banco de sonidos propietario del autor, "Cinematic Glitch" (disponible en weirdshit.gumroad.com), compuesto por sonidos procesados de una Roland TR-505 a través de pedales analógicos de guitarra y plugins. La model card indica que el conjunto incluye impactos, one-shots, stingers y material glitch lo-fi mas o menos ruidoso. No se documentan el número de pasos de entrenamiento, el tamaño del dataset, la tasa de aprendizaje ni si se emplearon técnicas de RLHF o DPO. El prompt de instancia declarado es: "Genre: WS Cinematic Glitch; DSGNImpt_WeirdShit, Decapitator, Punch, SciFi, Glitch, Distorted, Delay, Kicks, Impact".
+El entrenamiento se realizo sobre la biblioteca de sonido del autor, descrita como sonidos procesados de una Roland TR-505 a traves de pedales analogicos de guitarra y plugins. La model card define una instruccion de instancia (instance_prompt) compuesta por el genero "WS Cinematic Glitch" y terminos como "DSGNImpt_WeirdShit", "Decapitator", "Punch", "SciFi", "Glitch", "Distorted", "Delay", "Kicks" e "Impact", que actuan como palabras de activacion. No se indica el volumen del dataset, la composicion exacta ni si hubo etapas de ajuste adicionales.
 
 ## Capacidades
 
-- Generación de audio a partir de texto (text-to-audio) condicionada por palabras clave de estilo.
-- Transformación de audio existente (audio-to-audio) hacia la estética glitch y cinematográfica del adaptador.
-- Producción de impactos, one-shots, stingers, capas de sintetizador y efectos de sonido de ciencia ficción.
-- Aplicación de características de procesado de hardware y plugins: saturación ("Decapitator"), compresión contundente ("Punch"), distorsión, delay y glitch.
-- Control de estilo mediante trigger words: `Genre: WS Cinematic Glitch; DSGNImpt_WeirdShit`, `Decapitator`, `Punch`, `SciFi`, `Glitch`, `Distorted`, `Delay`, `Kicks` e `Impact`.
-- Soporte de prompts relacionados con percusión y efectos (por ejemplo, "TrackType: SFX monster roar, deep, huge, gutteral, slimey, bassy" aparece en el ejemplo del widget).
-- Tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de voz y capacidades multilingües: no disponibles o no aplicables, dado que es un adaptador de generación de audio.
+- Generacion de efectos de sonido (SFX) a partir de prompts de texto, mediante el modelo base SA3-Medium y el estilo aprendido por el LoRA.
+- Diseno de sonido cinematografico con caracteristicas de glitch, distorsion, delay y saturacion analogica.
+- Produccion de impactos, one-shots y stingers para bandas sonoras y produccion electronica.
+- Generacion de capas de sintetizador y texturas lo-fi con artefactos de glitch.
+- Soporte de palabras de activacion (trigger words) para controlar el estilo: "Genre: WS Cinematic Glitch", "DSGNImpt_WeirdShit", "Decapitator", "Punch", "SciFi", "Glitch", "Distorted", "Delay", "Kicks", "Impact".
+- Prompts de ejemplo documentados: "crazy laughs, waltz", "crazy laughs", "Distorted evil laugh", "dinosoar roar".
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio de entrada: no disponible (no aplica a este tipo de modelo).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Diseño de efectos para cine y videojuegos de ciencia ficción: usar el adaptador con SA3-Medium para generar stingers, impactos y transiciones glitch coherentes con una estética retrofuturista, evitando buscar cada sonido por separado en bancos de sonidos.
-- Producción musical electrónica y dubstep: generar one-shots de bombo, impactos y capas ruidosas que encajen en arreglos de alta energía, aprovechando las trigger words `Punch`, `Kicks` y `Impact`.
-- Capas de sintetizador y texturas para ambient experimental: emplear audio-to-audio para transformar grabaciones propias (por ejemplo, una caja de ritmos) hacia un timbre distorsionado y con delay, sin necesidad de encadenar pedales físicos.
-- Prototipado rápido en trailers y presentaciones: generar stingers y golpes de sonido en minutos para validar una idea antes de la producción final, con la ventaja de que la licencia MIT permite utilizarlos comercialmente.
-- Biblioteca personal de efectos glitch lo-fi: ampliar un banco de efectos propio con variaciones generadas a partir de un estilo consistente, manteniendo la coherencia sonora entre piezas.
-- Integración en pipelines generativos de audio: aplicar el LoRA en un flujo automatizado de composición (por ejemplo, generación de capas de SFX para escenas) siempre que el modelo base SA3-Medium esté soportado por el entorno de inferencia.
-- Efectos de sonido para contenido audiovisual en redes: generar transiciones y cortinillas cortas con carácter retro-arcade o glitch para vídeos cortos, dado el reducido tamaño del adaptador (0,1 GB) y la licencia permisiva.
+- Diseno de efectos de sonido para cine y videojuegos: generar impactos, stingers y one-shots con textura distorsionada para escenas de ciencia ficcion o terror, usando las palabras de activacion del LoRA sobre SA3-Medium.
+- Produccion musical electronica: crear capas de sintetizador y sonidos de glitch para pistas de dubstep o electronica, manteniendo la estetica analogica de la TR-505 procesada por pedales.
+- Bibliotecas de sonido para motion graphics y trailers: sintetizar risas distorsionadas, rugidos o efectos erraticos como los prompts de ejemplo documentados, sin necesidad de grabacion fisica.
+- Prototipado rapido en sesiones de sound design: generar variantes de un efecto en segundos cambiando terminos del prompt (por ejemplo "Glitch", "Delay" o "Impact") para comparar alternativas antes de producir la version final.
+- Integracion en pipelines de sintesis de audio: al ser un adaptador LoRA ligero (0,1 GB en safetensors), puede cargarse junto al modelo base StableAudio3 en un flujo automatizado para generar bancos de efectos por lotes.
+- Personalizacion de modelos de audio open source: sirve como ejemplo de adaptacion LoRA a StableAudio3 para desarrolladores que quieran ajustar el estilo de un modelo de difusion de audio con datos propios.
+- Experimentacion artistica en ciencia ficcion sonora: generar paisajes y efectos "weird" con prompts que combinen genero y glitch para instalaciones, demos o cortometrajes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas objetivas (FAD, CLAP, MOS ni similares), y la model card únicamente aporta cuatro ejemplos de audio generado en formato WAV.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende íntegramente del modelo base SA3-Medium, cuyas dimensiones no se especifican. El adaptador LoRA en sí ocupa aproximadamente 0,1 GB.
-- GPU recomendadas: no disponibles. La model card no indica requisitos mínimos ni recomendados.
-- Cabe en GPU de consumo: no determinable sin los requisitos de SA3-Medium.
-- Opciones de despliegue: no se documentan frameworks de inferencia compatibles (vLLM, llama.cpp, Ollama, TGI y similares no son aplicables a generación de audio). El uso dependerá del ecosistema de SA3-Medium.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Al ser un LoRA de 0,1 GB sobre SA3-Medium, la VRAM requerida la determina principalmente el modelo base StableAudio3, cuyos requisitos no se detallan en esta informacion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan en la model card. El formato safetensors sugiere carga directa junto al modelo base StableAudio3 en el ecosistema de Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI (que, por lo demas, no son herramientas especificas para difusion de audio).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| WS_Cinematic_Glitch_LoRa | LoRA de audio (base SA3-Medium) | no disponible | no disponible | sin benchmarks | MIT | Hugging Face (0 descargas, 0 likes) |
-| SA3-Medium (modelo base) | Modelo de generación de audio | no disponible | no disponible | no disponible en esta información | no disponible | referenciado como base |
-| Otros LoRA de audio para diseño sonoro | LoRA de audio | no disponible | no disponible | no disponible | variable | Hugging Face |
+| WS_Cinematic_Glitch_LoRa | LoRA texto-a-audio | SA3-Medium (StableAudio3) | no disponible | no disponible | MIT | Hugging Face |
+| Modelos comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas. Cualquier comparación numérica requeriría consultar la documentación del modelo base SA3-Medium y de los adaptadores LoRA competidores, datos que no figuran en la información proporcionada.
+No se dispone de informacion sobre otros adaptadores LoRA de audio en la misma categoria para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card contiene errores de plantilla: habla de "image generation" y de triggers para imágenes cuando el adaptador es de audio. Conviene interpretar las trigger words como condicionantes de estilo para generación de audio.
-- El repositorio no documenta arquitectura, número de parámetros, dataset de entrenamiento ni evaluación objetiva, por lo que la reproducibilidad y la fiabilidad del comportamiento son bajas sin pruebas propias.
-- Riesgo de alucinación sonora: al ser un LoRA entrenado sobre un banco de sonidos relativamente específico y posiblemente reducido, es probable que el modelo reproduzca artefactos o memorice fragmentos del banco original en lugar de generalizar.
-- Sesgo estilístico fuerte: el adaptador empuja las generaciones hacia una estética concreta (glitch, distorsión, delay, impactos). Su uso en otros estilos dará resultados pobres o inesperados.
-- Sin indicios de soporte multilingüe ni de condicionamiento semántico complejo; los prompts deben basarse en trigger words y descripciones breves de tipo de sonido.
-- Licencia MIT: permite uso comercial, modificación y redistribución, pero no se especifica la licencia de SA3-Medium ni del banco de sonidos original, por lo que el uso comercial del modelo base y de los sonidos resultantes debe verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay comunidad ni mantenimiento documentado.
-- No hay pruebas de audio evaluadas por terceros ni de robustez ante prompts fuera de distribución.
-- Fecha de creación y actualización: 2026-12-28; el proyecto es muy reciente y puede cambiar sin aviso.
+- Sesgos conocidos: no disponible. El modelo se entrena con una biblioteca de sonido propia de un unico autor, lo que puede sesgar el estilo hacia esa estetica concreta.
+- Riesgo de alucinacion: no aplica en el sentido de texto, pero el modelo puede generar audio que no se corresponda exactamente con el prompt; la model card no documenta tasas de fidelidad.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; los prompts de ejemplo estan en ingles y hacen referencia a etiquetas propias ("Genre: WS Cinematic Glitch"), por lo que prompts en otros idiomas podrian no funcionar igual de bien.
+- Dependencia del modelo base: el LoRA requiere SA3-Medium/StableAudio3 para funcionar; no es un modelo autonomo y su comportamiento depende del modelo base.
+- Restricciones de licencia: MIT permite uso comercial y modificacion, pero debe verificarse la licencia del modelo base SA3-Medium, que no se detalla en la informacion proporcionada.
+- Caveats para produccion: el repositorio tiene 0 descargas y 4 likes, lo que indica un uso muy limitado y poca validacion externa; no hay informacion sobre pruebas de estabilidad, calidad de salida ni latencia.
+- La model card menciona "image generation" en la seccion de palabras de activacion, lo que parece un error de redaccion del autor (el modelo es de audio); conviene interpretar esas instrucciones como aplicables a generacion de audio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MartinS9001/WS_Cinematic_Glitch_LoRa
-- Banco de sonidos original del autor: https://weirdshit.gumroad.com/l/cinematic_glitch?layout=profile
-- Ejemplos de audio en la model card (CDN de Hugging Face):
-  - https://cdn-uploads.huggingface.co/production/uploads/66bc7de4bea9edc1b7e236bc/hZnY2GMs819J2iwb_ojvP.wav
-  - https://cdn-uploads.huggingface.co/production/uploads/66bc7de4bea9edc1b7e236bc/ezm2TztHIbON4IC5sjnX6.wav
-  - https://cdn-uploads.huggingface.co/production/uploads/66bc7de4bea9edc1b7e236bc/0rKd1Se9IPA7FAM6Xkqte.wav
-  - https://cdn-uploads.huggingface.co/production/uploads/66bc7de4bea9edc1b7e236bc/vyIWXzwPEr6fCGkR_jVdz.wav
+- Biblioteca de sonido del autor en Gumroad: https://weirdshit.gumroad.com/l/cinematic_glitch?layout=profile
+- Ejemplos de audio del repositorio: https://huggingface.co/MartinS9001/WS_Cinematic_Glitch_LoRa/tree/main/audio_examples
+- Archivos y versiones: https://huggingface.co/MartinS9001/WS_Cinematic_Glitch_LoRa/tree/main

@@ -2,100 +2,107 @@
 
 ## Resumen
 
-HIP-turkish-128k es un tokenizador BPE de nivel de byte (byte-level BPE) para turco, desarrollado por el usuario PiotrSty y publicado en Hugging Face bajo licencia Apache-2.0. No es un modelo de lenguaje con parámetros entrenados, sino un componente de tokenización de vocabulario de 128 000 merges, diseñado específicamente para texto turco.
+HIP-turkish-128k es un tokenizador byte-level BPE para turco desarrollado por PiotrSty (Piotr Styla), publicado en Hugging Face bajo licencia Apache-2.0. No es un modelo generativo con pesos entrenados, sino un componente de preprocesamiento: un vocabulario de 128.068 entradas (128.000 base mas 68 merges adicionales alineados con cadenas de sufijos morfologicos) destinado a ser usado como pieza de un LM turco. Su problema objetivo es la alta aglutinacion del turco, que penaliza a los tokenizadores multilingues genericos: la palabra `Çekoslovakyalılaştıramadıklarımızdanmışsınız` se codifica en 6 tokens, frente a 18 con el tokenizador o200k de GPT-4o.
 
-El tokenizador está entrenado sobre una mezcla de 192 millones de caracteres, con predominio de web turca limpia (100 M de caracteres de web + 100 M de fuentes curadas como Wikipedia, Wikisource, legislación, noticias y libros). Su objetivo es reducir la fertilidad (tokens por palabra) en texto web turco neutral, donde los tokenizadores multilingües genéricos como el de GPT-4o presentan tasas notablemente peores.
+La version v2 anade 68 merges agrupados por armonia vocalica que cubren cadenas flexivas (evidencial + persona, progresivo + persona, pasado + persona con alomorfos d/t, futuro, necesitativo, plural + posesivo + caso). El resultado es una fertilidad de 1,4443 tokens por palabra sobre la validacion turca de `allenai/c4` (112.180 palabras) y 5,746 bytes por token, con ida y vuelta exacta del 100 % verificada.
 
-Es relevante ahora porque ofrece una alternativa sin pérdida (round-trip del 100%) con mejor fertilidad que BERTurk y Bilge en dominio web, aunque como tokenizador aislado requiere integrarse en un pipeline propio de entrenamiento o inferencia, ya que no viene emparejado con pesos de modelo. Su estado en el repositorio es recién creado (0 descargas, 0 likes), por lo que su adopción y validación externa son aún inexistentes.
+Es relevante ahora porque los tokenizadores subword son un cuello de botella infravalorado en lenguas aglutinantes: una reduccion de fertilidad de ~1,73 (TURNA 32k) a 1,44 se traduce en menos tokens procesados por documento, menor coste de inferencia y menor degradacion de la ventana de contexto efectiva. El proyecto va acompanado de variantes SuperBPE (1,3775 de fertilidad) y de scripts de entrenamiento y evaluacion abiertos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: tokenizador byte-level BPE (vocabulario de 128 000 merges, sin normalizador, `byte_fallback=true`) |
-| Parámetros totales | No aplica: no es un modelo con pesos; es un `tokenizer.json` |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantización | No aplica |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Byte-level BPE con `byte_fallback=true` y `normalizer: null` |
+| Parametros totales | No aplica (tokenizador, no modelo neuronal) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (la ventana de contexto la fija el modelo que use el tokenizador); el sufijo del nombre, 128k, referencia el tamano de vocabulario, no la ventana |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Turco (`tr`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `tokenizer.json` (librería `tokenizers`); compatible con `PreTrainedTokenizerFast` de `transformers` |
+| Formato de pesos | `tokenizer.json` (formato de la libreria `tokenizers`), mas `tokenizer_config.json`; consumible con `PreTrainedTokenizerFast` |
+
+Detalles adicionales: vocabulario de 128.068 entradas (128.000 base de v1 + 68 merges morfologicos); sobre el vocabulario de v1 no se modifico ningun merge existente, los nuevos se anaden al final para mantener la compatibilidad con embeddings ya entrenados.
 
 ## Arquitectura y entrenamiento
 
-El tokenizador usa un modelo BPE con `unk_token=None`, `byte_fallback=True`, `fuse_unk=False` e `ignore_merges=False`, con un vocabulario de 128 000 entradas y `min_frequency=2`. El pre-tokenizador es una secuencia de dos pasos: primero un `Split` con patrón `[\r\n]|(?:\S+| (?=\S))+|[^\S\r\n]{1,16}` en modo aislado, y después `ByteLevel(add_prefix_space=False, use_regex=False, trim_offsets=True)`. El decodificador es `ByteLevel`. No se aplica normalización Unicode (`normalizer: null`), decisión deliberada para preservar la ortografía turca (İ/i/ı y diacríticos ç/ğ/ş/ö/ü), alineada con la elección de Bilge.
+El tokenizador se entrena con Byte Pair Encoding a nivel de byte sobre datos abiertos: turco de `allenai/c4` y la Wikipedia turca con fecha de volcado 20231101. La configuracion es deliberadamente minimalista: `byte_fallback=true` garantiza cobertura de cualquier secuencia UTF-8 y `normalizer: null` evita la normalizacion Unicode, lo que permite una ida y vuelta exacta del 100 %, verificada sobre 200 documentos aleatorios de validacion mas casos limite (emoji, codigo, numeros, NFD y bytes crudos).
 
-La mezcla de entrenamiento son 192 M de caracteres en total: 100 M de caracteres de web turca limpia y 100 M de texto turco curado (Wikipedia, Wikisource, legislación, noticias, libros). La proporción orientada a web es lo que mejora frente a BERTurk y Bilge en texto web fuera de dominio. El repositorio incluye los scripts `train_mix.py` y `benchmark_tr2.py` para reproducción.
+La innovacion de la v2 no procede de un reentrenamiento, sino de la extension del vocabulario con 68 merges seleccionados por criterio linguistico y ordenados por armonia vocalica: cadenas de sufijos flexionados como `larımızdan`, `lerimizden`, `larınızdan`, patrones de evidencial mas persona, progresivo, pasado con alomorfos d/t, futuro, necesitativo y combinaciones plural + posesivo + caso. Todos los merges nuevos se apendizan sin alterar los existentes, de modo que un modelo entrenado con el vocabulario de v1 puede adoptar la v2 conservando los embeddings previos. La construccion se documenta en el script `build_v2.py` y la evaluacion en `benchmark_tr2.py` y `train_mix.py`.
+
+El compromiso conocido es la penalizacion en entrada ya descompuesta en NFD: un 49,2 % de perdida de eficiencia frente a un 71 % en Bilge y un 39 % en BERTurk. Es una perdida de eficiencia, no de fidelidad: la codificacion sigue siendo reversible.
 
 ## Capacidades
 
-- Tokenización y decodificación exacta de texto turco con round-trip del 100%.
-- Codificación sin pérdida de bytes crudos y secuencias no UTF-8 gracias a `byte_fallback=True`.
-- Manejo correcto de emoji, código mixto, números, fechas y monedas.
-- Fertilidad de 1,4445 tokens por palabra y 5,745 bytes/token en validación de `allenai/c4` (tr).
-- Prueba de estrés de aglutinación: la palabra `Çekoslovakyalılaştıramadıklarımızdanmışsınız` se tokeniza en 8 tokens.
-- Sin normalización Unicode: comportamiento idéntico para variantes NFC/NFD a nivel de corrección (aunque la eficiencia cae en NFD).
-- Integración con la librería `tokenizers` y con `PreTrainedTokenizerFast` de `transformers`.
-- No tiene capacidades de generación, razonamiento, visión ni tool calling, por ser un tokenizador.
+- Tokenizacion y detokenizacion byte-level reversible al 100 % para turco.
+- Cobertura total de bytes mediante `byte_fallback`: no hay tokens desconocidos para emoji, codigo, simbolos matematicos ni bytes arbitrarios.
+- Segmentacion morfologicamente alineada de sufijos turcos, con reduccion especifica del numero de tokens en palabras largas y aglutinadas.
+- Evaluacion reproducible de eficiencia: fertilidad (1,4443 tokens/palabra sobre `allenai/c4` turco) y bytes por token (5,746).
+- Integracion directa con la libreria `tokenizers` (`Tokenizer.from_file`) y con `transformers` mediante `PreTrainedTokenizerFast`.
+- No dispone de capacidades de generacion, razonamiento, codigo, tool calling, agentes, vision ni audio: es exclusivamente un tokenizador.
+- No es compatible con multiples idiomas: la evaluacion y el entrenamiento se han realizado solo sobre turco.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje turcos desde cero: el tokenizador puede usarse como base para preentrenamiento en turco con menores costes de cómputo derivados de la baja fertilidad en texto web.
-- Adaptación de modelos multilingües al turco: sustituir el tokenizador genérico (como o200k con fertilidad 2,3610) por este reduce el número de tokens en la misma longitud de texto, abaratando inferencia.
-- Sistemas RAG en turco: permite trocear y codificar documentos web turcos con una tokenización más eficiente y sin pérdida de información en la reconstrucción del texto.
-- Preprocesamiento de corpus legales, periodísticos o de Wikipedia: la mezcla de entrenamiento cubre estos dominios, adecuado para pipelines de clasificación o etiquetado.
-- Telemetría y conteo de tokens en producción: con 5,745 bytes/token, permite estimar con precisión el coste de peticiones turcas en un servicio con LLM.
-- Análisis de robustez ortográfica: `byte_fallback` permite procesar texto mal codificado o cadenas latin-1 sin errores de codificación.
-- Investigación de tokenizadores: el repositorio incluye scripts reproducibles para comparar fertilidad y round-trip frente a BERTurk, Bilge, NC-128k y TURNA.
+- Entrenamiento de modelos de lenguaje en turco: usar HIP-turkish-128k como vocabulario base reduce el numero de tokens que el modelo debe procesar por documento frente a tokenizadores multilingues como o200k (fertilidad 2,3610 frente a 1,4443), lo que mejora el aprovechamiento de la ventana de contexto y la eficiencia de entrenamiento.
+- Reduccion de coste de inferencia en produccion: al codificar cada documento en menos tokens, decrece el coste por peticion en proveedores de GPU con precio por token, sin tocar el modelo.
+- Normalizacion y canonizacion de corpus turcos: la reversibilidad exacta permite tokenizar y detokenizar documentos para pipelines de indexacion, deduplicacion o preprocesado sin perdida de informacion.
+- Investigacion en morfologia computacional: el vocabulario de 128.068 entradas con merges agrupados por armonia vocalica sirve para estudiar segmentacion morfologica y comparar estrategias BPE frente a SuperBPE.
+- Analisis comparativo de tokenizadores: el repositorio incluye scripts de benchmark y resultados en JSON, utiles para reproducir la tabla de fertilidad y bytes/token sobre un corpus de validacion propio.
+- Ajuste fino de modelos existentes con vocabulario ampliado: los merges de la v2 se apendizan sin modificar los existentes, por lo que se puede inicializar con los embeddings de v1 y reservar vectores nuevos solo para los 68 tokens anadidos.
+- Tratamiento de texto ruidoso y codigo incrustado: gracias a `byte_fallback` y `normalizer: null`, el tokenizador procesa emoji, codigo, numeros y bytes crudos sin errores de vocabulario.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card (todos sobre validación de `allenai/c4` en tr para fertilidad y bytes/token, prueba de estrés para la palabra famosa y sondeo de round-trip):
+| Tokenizador | Fertilidad ↓ (`c4-tr` val) | Bytes/token ↑ | Palabra famosa (tokens) ↓ |
+|---|---:|---:|---:|
+| HIP-turkish-128k (v2) | 1,4443 | 5,746 | 6 |
+| HIP-turkish-128k (v1) | 1,4445 | 5,745 | 8 |
+| BERTurk 128k | 1,5058 | 5,511 | 8 |
+| NC-128k | 1,5226 | 5,450 | 9 |
+| Bilge-9B 144k | 1,6347 | 5,077 | 10 |
+| TURNA 32k | 1,7268 | 4,806 | 10 |
+| o200k (GPT-4o) | 2,3610 | 3,515 | 18 |
 
-| Métrica | HIP-turkish-128k | Bilge-9B (144k) | BERTurk (128k) | NC-128k | TURNA (32k) | o200k (GPT-4o) |
-|---|---:|---:|---:|---:|---:|---:|
-| Fertilidad en c4-tr validación (↓) | 1,4445 | 1,6347 | 1,5058 | 1,5226 | 1,7268 | 2,3610 |
-| Bytes/token (↑) | 5,745 | 5,077 | 5,511 | 5,450 | 4,806 | 3,515 |
-| Tokens de la palabra famosa (↓) | 8 | 10 | 8 | 9 | 10 | 18 |
-| Round-trip sin pérdida | 100% | 100% | 0,1% | 100% | 13% | 100% |
-
-Además, el tokenizador reporta una degradación del ~49% en eficiencia cuando la entrada ya llega en NFD; Bilge sufre un +71% en la misma prueba. No se han publicado resultados en benchmarks estándar de modelos (MMLU, HumanEval, GSM8K) porque no es un modelo de lenguaje.
+Metodologia: 4.000 lineas de la division de validacion turca de `allenai/c4`, 112.180 palabras; fertilidad definida como tokens/palabra (menor es mejor); bytes/token contados en UTF-8 antes de la tokenizacion (mayor es mejor). La palabra de prueba es `Çekoslovakyalılaştıramadıklarımızdanmışsınız`, que en v2 se descompone como `Çekoslovak · yal · ılaştır · amadık · larımızdan · mışsınız`. No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K y similares) en la informacion disponible, porque el artefacto no es un modelo con pesos.
 
 ## Requisitos de hardware
 
-- No requiere GPU: un tokenizador BPE es un componente en CPU que trabaja en memoria del proceso.
-- El archivo `tokenizer.json` de 128 000 entradas ocupa del orden de decenas de MB; no se ha publicado el tamaño exacto en el repositorio.
-- No aplican cuantizaciones ni opciones de despliegue como vLLM, llama.cpp, Ollama o TGI, porque no hay pesos de red neuronal.
-- Se puede integrar en cualquier pipeline Python mediante `tokenizers` o `transformers`, en CPU, y en servicios de inferencia de terceros que admitan tokenizadores personalizados.
-- Latencia y throughput no disponibles.
+- VRAM para inferencia: no procede; un tokenizador BPE de 128.068 entradas con `tokenizer.json` ocupa del orden de megabytes y se ejecuta en CPU, no en GPU.
+- GPU recomendadas: ninguna; la ejecucion es en CPU y la velocidad de codificacion, del orden de miles de palabras por segundo por nucleo, es la esperada de implementaciones Rust de la libreria `tokenizers` (dato exacto de latencia no disponible).
+- Cabe en cualquier entorno, incluidos portatiles sin GPU, contenedores pequenos y entornos serverless.
+- Opciones de despliegue: `tokenizers` (Rust/Python), `transformers` con `PreTrainedTokenizerFast`, y conversiones a formatos compatibles con servidores de inferencia (vLLM, TGI, llama.cpp, Ollama) cuando se use dentro de un modelo que los soporte; no hay conversiones publicadas mas alla de `tokenizer.json`.
+- La memoria necesaria la determina el modelo que consuma el tokenizador, con especial atencion a los embeddings: un vocabulario de 128.068 entradas implica matrices de embedding y de proyeccion de salida de 128.068 filas.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Fertilidad c4-tr | Bytes/token | Round-trip | Licencia |
-|---|---:|---:|---:|---:|---|
-| HIP-turkish-128k | 128 000 | 1,4445 | 5,745 | 100% | Apache-2.0 |
-| Bilge-9B (tokenizador) | 144 000 | 1,6347 | 5,077 | 100% | No disponible en la información |
-| BERTurk (tokenizador) | 128 000 | 1,5058 | 5,511 | 0,1% | No disponible en la información |
-| NC-128k | 128 000 | 1,5226 | 5,450 | 100% | No disponible en la información |
-| TURNA | 32 000 | 1,7268 | 4,806 | 13% | No disponible en la información |
-| o200k (GPT-4o) | 200 000 | 2,3610 | 3,515 | 100% | No disponible en la información |
+| Tokenizador | Vocabulario | Fertilidad (`c4-tr`) | Bytes/token | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| HIP-turkish-128k (v2) | 128.068 | 1,4443 | 5,746 | Apache-2.0 | Hugging Face |
+| HIP-turkish-superbpe-128k | 128.000 | 1,3775 | no disponible | Apache-2.0 | Hugging Face |
+| HIP-turkish-superbpe-64k | 64.000 | 1,5494 | no disponible | Apache-2.0 | Hugging Face |
+| BERTurk 128k | ~128.000 | 1,5058 | 5,511 | no disponible en la informacion | Hugging Face |
+| Bilge-9B 144k | ~144.000 | 1,6347 | 5,077 | no disponible en la informacion | Hugging Face |
+| o200k (GPT-4o) | no disponible | 2,3610 | 3,515 | propietaria | uso cerrado |
 
-HIP-turkish-128k lidera la tabla en fertilidad y bytes/token entre los comparados; empatado con BERTurk en tokens de la palabra famosa y con el grupo mayoritario en round-trip del 100%.
+HIP-turkish-128k se situa entre las variantes SuperBPE propias (mejor fertilidad pero vocabulario distinto) y BERTurk 128k (1,5058), con mejor rendimiento que NC-128k y que los tokenizadores integrados en modelos como Bilge-9B y TURNA 32k. Frente a o200k, la ventaja es de 0,92 tokens por palabra, lo que en un documento de 112.180 palabras supone del orden de 100.000 tokens menos.
 
 ## Limitaciones y advertencias
 
-- Es un tokenizador aislado, no un modelo entrenado: no genera texto ni tiene capacidades de razonamiento, visión o tool calling.
-- Sin normalización Unicode, la entrada en NFD es ~49% menos eficiente que en NFC; conviene normalizar a NFC antes del encode si se trabaja con texto no normalizado.
-- Solo está orientado a turco: su fertilidad en otros idiomas no se reporta y puede ser peor que la de tokenizadores multilingües.
-- El repositorio es reciente (creado el 2026-12-28), con 0 descargas y 0 likes; no existe validación externa ni adopción demostrada.
-- Los datos de fertilidad provienen de un benchmark propio incluido en el repositorio; no se han contrastado con evaluaciones independientes.
-- El origen de los datos de entrenamiento se declara procedente de fuentes abiertamente licenciadas (Wikipedia CC-BY-SA, Wikisource, OpenSLR, mc4), pero no se detalla el conjunto exacto; su distribución debe verificarse para usos en producción.
-- La licencia Apache-2.0 permite uso comercial, pero la compatibilidad con datasets derivados y pesos finales de modelos entrenados con este tokenizador debe revisarse por separado.
+- Solo cubre turco: no hay evaluacion de fertilidad ni garantias de comportamiento optimo en otros idiomas, incluidos textos code-switched.
+- No es un modelo: no genera texto, no razona y no puede sustituir a un LM; utilizarlo como si fuera un modelo en produccion seria un error de categoria.
+- El compromiso en NFD es real: si el corpus de entrada ya llega descompuesto en Unicode (por ejemplo, desde determinadas tuberias de normalizacion), la eficiencia cae un 49,2 %, aunque la codificacion sigue siendo reversible.
+- El beneficio de fertilidad no se convierte automaticamente en calidad: un vocabulario mas adecuado reduce tokens por documento, pero la calidad final depende del modelo que lo use y de su entrenamiento.
+- Al ser un extension del vocabulario de v1, los tokens nuevos (68) no tienen embeddings preentrenados en modelos existentes; usarlo dentro de un modelo requiere inicializar o ajustar esas filas.
+- La licencia Apache-2.0 exige conservar el fichero `NOTICE` y la atribucion al redistribuir.
+- El repositorio indica que los datos de entrenamiento derivan de fuentes abiertas (`allenai/c4` turco y Wikipedia turca de 20231101); no se han publicado analisis de sesgo ni de calidad linguistica de los textos.
+- Popularidad y adopcion practica muy bajas en la fecha de publicacion (0 descargas y 1 like), sin bateria de pruebas independiente mas alla de las reportadas por el autor.
+- Al margen del aviso de NFD, no se han publicado resultados de benchmarks en la informacion disponible para verificar su comportamiento en modelos entrenados reales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/PiotrSty/HIP-turkish-128k
-- Scripts de entrenamiento y benchmark citados en el repositorio: `train_mix.py` y `benchmark_tr2.py` (en la pestaña "Files" del repositorio en Hugging Face)
-- Documentación de la librería `tokenizers`: https://huggingface.co/docs/tokenizers/index
-- Documentación de `PreTrainedTokenizerFast`: https://huggingface.co/docs/transformers/main_classes/tokenizer
-- Dataset de evaluación citado (`allenai/c4`, configuración `tr`): https://huggingface.co/datasets/allenai/c4
+- Hugging Face: https://huggingface.co/PiotrSty/HIP-turkish-128k
+- Variante SuperBPE 128k: https://huggingface.co/PiotrSty/HIP-turkish-superbpe-128k
+- Variante SuperBPE 64k: https://huggingface.co/PiotrSty/HIP-turkish-superbpe-64k
+- DOI: https://doi.org/10.57967/hf/12896
+- Fabryka AI (proyecto Slayer y benchmarks de tokenizadores): https://fabryka.ai/
+- Corpus de evaluacion y entrenamiento: `allenai/c4` (turco) y Wikipedia turca 20231101

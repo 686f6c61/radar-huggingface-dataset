@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Relic-Y2K-20B-Chat-i1-GGUF es la version cuantizada en formato GGUF del modelo Relic-Y2K-20B-Chat, desarrollado por GeneralReasoning y cuantizado por ggufvault. Se trata de un modelo de lenguaje de 20.356 millones de parametros orientado a generacion de texto conversacional, con un enfoque especifico en conocimiento "point-in-time" de la era Y2K (ano 2000) y tareas de forecasting historico. La arquitectura es Y2kSwaForCausalLM, una variante basada en Qwen3 con atencion de ventana deslizante, y soporta una ventana de contexto de 131.072 tokens.
+Relic-Y2K-20B-Chat-i1-GGUF es la version cuantizada con quantizacion ponderada por matriz de importancia (imatrix) del modelo GeneralReasoning/Relic-Y2K-20B-Chat, publicada por ggufvault. Se trata de un modelo de lenguaje de 20.356 millones de parametros orientado a generacion de texto conversacional, con especializacion declarada en dominios historicos "point-in-time" y pronostico (forecasting) sobre el contexto del ano 2000 (Y2K). El problema que resuelve es el despliegue local de un modelo de 20B en hardware de consumo: los ficheros GGUF permiten ejecutarlo con llama.cpp, Ollama, LM Studio, Jan y Open WebUI sin necesidad de GPU de datacenter.
 
-Este repositorio concreto ofrece cuantizaciones de tipo importance matrix (imatrix) en los formatos IQ4_NL, IQ4_XS e IQ3_M, generadas con llama.cpp y calibradas sobre un corpus hibrido de chat, tool calling, codigo y chain-of-thought (bartowski_v6). Su relevancia radica en que permite desplegar un modelo de 20B en hardware de consumo y en entornos locales como Ollama, LM Studio, Jan o Open WebUI, manteniendo las capacidades conversacionales, de razonamiento y de function calling del modelo original bajo licencia Apache 2.0.
+La arquitectura es Y2kSwaForCausalLM, una variante de la familia Qwen3, con una ventana de contexto maxima de 131.072 tokens (128K). El modelo usa una plantilla de chat ChatML "thinking-ready", es decir, admite razonamiento explicito con etiquetas think, y soporta llamadas a herramientas (tool calling) mediante una plantilla Jinja2 con seccion XML de herramientas al estilo de Qwen3-Coder.
 
-El modelo esta pensado para desarrolladores e investigadores que necesitan un asistente conversacional con contexto muy largo y sesgo historico hacia el ano 2000, ya sea para simulaciones, analisis retrospectivo o generacion de codigo y texto con un tono y conocimiento acotados a esa epoca.
+Es relevante ahora porque la cuantizacion i1-GGUF emplea calibracion estratificada en dominios (chat multi-turno, tool calling, matematicas con cadena de pensamiento y codigo) en lugar de una calibracion generica, lo que reduce la degradacion de calidad en cuantizaciones agresivas IQ4_NL, IQ4_XS e IQ3_M. El repositorio tiene 3.989 descargas y se publico el 21 de diciembre de 2026, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Y2kSwaForCausalLM (familia Qwen3, transformer causal con atencion de ventana deslizante) |
-| Parametros totales | 20.356.438.400 (~20,36 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Y2kSwaForCausalLM (familia Qwen3) |
+| Parametros totales | 20.356.438.400 (20,36B) |
+| Parametros activos | no disponible (no se indica si es MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (imatrix); Q8_0, Q6_K, Q5_K_M, Q4_K_M disponibles en repo separado |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (imatrix i1-GGUF); Q8_0, Q6_K, Q5_K_M, Q4_K_M en repositorio separado |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo calibracion `imatrix.dat` incluido |
-| Modelo base | GeneralReasoning/Relic-Y2K-20B-Chat |
-| Tamano del repositorio | 36,3 GB |
-| Plantilla de chat | ChatML estilo Qwen, "thinking-ready", con soporte `--jinja` |
-| Metodo de cuantizacion | Importance Matrix (imatrix.dat, corpus bartowski_v6) |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors segun el Hub |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Y2kSwaForCausalLM, etiquetada como perteneciente a la familia Qwen3 y con un diseno de atencion de ventana deslizante (SWA, por sus siglas en ingles sliding window attention). Esta combinacion permite manejar contextos largos de hasta 131.072 tokens con un coste de atencion reducido frente a la atencion cuadratica completa, algo clave para un modelo de 20B pensado para desplegarse en local. El modelo base fue entrenado por GeneralReasoning con una mezcla de midtraining y RL orientada al formato conversacional "chaty2k" (Lightcone-2000), segun se desprende de la plantilla Jinja incluida.
+La arquitectura declarada es Y2kSwaForCausalLM, etiquetada en las tags del Hub como qwen3. Corresponde a un transformer causal con ventana de contexto extendida hasta 131.072 tokens; el sufijo "Swa" sugiere atencion por ventana deslizante (sliding window attention), aunque la model card no detalla el patron de capas ni la configuracion exacta. El modelo tiene 20,36B parametros y una plantilla de chat ChatML de 9.666 caracteres, compatible con `--jinja` en llama.cpp, con tokens de parada `<|im_end|>` y `<|im_start|>`.
 
-La cuantizacion de este repositorio se realizo con el metodo importance matrix de llama.cpp, usando un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid), que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Este corpus estratifica chat multi-turno, tool calling, matematicas con chain-of-thought y fragmentos de codigo, de modo que las cuantizaciones de baja precision (IQ3_M, IQ4_XS, IQ4_NL) preservan mejor el comportamiento en esas areas. El fichero `imatrix.dat` se distribuye dentro del propio repositorio para reproducibilidad.
+El proceso de cuantizacion es el diferenciador tecnico de este repositorio: ggufvault aplica cuantizacion ponderada por matriz de importancia (imatrix) con corpus de calibracion bartowski_v6, descrito como un mix hibrido de chat, herramientas, codigo y cadena de pensamiento. La composicion exacta incluye Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. El fichero `imatrix.dat` se incluye en el repositorio y la ponderacion es "tensor-locked kaggle_27b_q8". La model card no detalla el corpus de preentrenamiento del modelo base, el numero de tokens de entrenamiento ni si hubo RLHF o DPO, por lo que esos datos se consideran no disponibles.
+
+La plantilla de chat es especialmente relevante desde el punto de vista tecnico: implementa el formato "chaty2k" (Lightcone-2000) usado en el midtraining y el refuerzo del modelo, con seccion XML de herramientas en el system prompt al estilo de Qwen3-Coder, tool calls en XML (`<tool_call>`, `<function=...>`, `<parameter=...>`) y bloques `<tool_response>` para los resultados. El modelo abre su propio bloque de razonamiento con etiquetas think y la plantilla recomienda servirlo con un parser de razonamiento que no fuerce el pensamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla ChatML y soporte de system prompt.
-- Modo "thinking" o razonamiento explicito: el modelo abre y cierra sus propios bloques de razonamiento mediante las etiquetas think, por lo que conviene servirlo con un parser de razonamiento tipo qwen3 que no fuerce el razonamiento.
-- Soporte de function calling y tool calling en formato XML: las herramientas se definen en un bloque `<tools>` dentro del system prompt y las invocaciones salen como `<tool_call>` con `<function=NAME>` y `<parameter=K>`.
-- Integracion de resultados de herramientas mediante bloques `<tool_response>` agrupados como turno de usuario.
-- Razonamiento multi-paso y cadenas de pensamiento (CoT), reforzado por la mezcla de midtraining y RL del modelo base.
-- Generacion de codigo: soporta instrucciones de programacion (el corpus de calibracion incluye code instructions de Python).
-- Matematicas: la calibracion incluye GSM8K, lo que indica cobertura de problemas aritmeticos basicos.
-- Capacidades "point-in-time" y de forecasting historico orientadas al contexto del ano 2000 (era Y2K), segun las etiquetas del repositorio.
-- Multilingue: solo ingles declarado (`language: en`).
+- Generacion de texto conversacional multi-turno con plantilla ChatML y plantilla de razonamiento de las etiquetas think.
+- Tool calling y function calling mediante formato XML en la plantilla Jinja2 embebida en el GGUF.
+- Uso en agentes: la model card define formato de tool calls y de tool responses, lo que habilita flujos de varios pasos respaldados por herramientas.
+- Razonamiento explicito: el modelo puede abrir su bloque de razonamiento en la generacion cuando la plantilla y el parser lo permiten.
+- Codigo y matematicas: el corpus de calibracion incluye gsm8k y python_code_instructions, lo que indica exposicion a ambos dominios, aunque no hay datos de evaluacion.
+- Dominio especializado declarado en tags: "relic", "point-in-time", "historical", "y2k" y "forecasting".
+- Multilingue: no; el Hub y la model card indican solo ingles (en).
+- Capacidades de vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno largas gracias a su ventana de 131.072 tokens, manteniendo el hilo de la conversacion y el contexto de la sesion sin truncar.
-- Asistentes locales con function calling: al soportar tool calling en XML y `--jinja` en llama.cpp, puede integrarse en un flujo donde decida llamar a APIs externas (busqueda, calculo, acceso a bases de datos) desde Ollama o LM Studio en una maquina local.
-- Generacion de codigo asistida en local: la cuantizacion fue calibrada con instrucciones de Python, por lo que es adecuada para autocompletado y generacion de scripts en entornos de desarrollo sin conexion a la nube.
-- Simulacion de personajes o agentes con conocimiento acotado al ano 2000: ligado a su enfoque "relic" y "point-in-time", sirve para prototipos de ficcion historica, juegos o experiencias conversacionales ambientadas en la era Y2K.
-- Agentes de razonamiento multi-paso con tool calling: la combinacion de modo thinking, CoT y function calling permite construir agentes que planifican, ejecutan herramientas y verifican resultados en pipelines locales.
-- Analisis retrospectivo y forecasting historico: util para tareas donde se necesita una perspectiva de principios de los 2000, como generacion de informes o lineas argumentales ancladas a esa epoca.
-- Despliegue en entornos con restricciones de privacidad: al ser GGUF y Apache 2.0, se puede ejecutar en infraestructura propia (Ollama, llama.cpp, Jan, Open WebUI) sin enviar datos a terceros.
+- Asistente conversacional local de 20B en un portatil o estacion de trabajo: con IQ4_NL o IQ4_XS el modelo se puede ejecutar en Ollama o LM Studio; la ventana de 128K permite mantener historicos de conversacion muy largos sin truncar.
+- Analisis retrospectivo con corte temporal ("point-in-time"): la especializacion Y2K y de forecasting permite usarlo para generar hipotesis o sintesis sobre datos con fecha de corte, evitando la mezcla de informacion posterior.
+- Agentes con herramientas: el formato XML de tool calling serve para integrarlo en flujos de recuperacion y automatizacion con llama.cpp o servidores compatibles con OpenAI, encadenando llamadas y devolviendo `<tool_response>`.
+- Generacion asistida de codigo en local: la calibracion incluye python_code_instructions_18k_alpaca; util como asistente de escritura de codigo sin enviar codigo a un servicio en la nube.
+- Razonamiento matematico con cadena de pensamiento: la calibracion basada en gsm8k y el bloque de razonamiento permiten resolver problemas paso a paso, con control del parser que separa el pensamiento de la respuesta.
+- Prototipado de pipelines con vLLM o TGI: el modelo base permite servir en GPU y este GGUF en CPU, lo que facilita validar el comportamiento antes de pasar a produccion.
+- Evaluacion como modelo "descalibrado" sobre hipotesis sin contaminacion futura: relevante en tareas de forecasting y simulacion retrospectiva donde el conocimiento posterior al ano 2000 debe quedar fuera.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el corpus de calibracion (bartowski_v6) y no proporciona puntuaciones en MMLU, HumanEval, GSM8K ni comparativas numericas frente a otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta el corpus de calibracion de la cuantizacion; no incluye MMLU, HumanEval, GSM8K ni comparativas numericas con el modelo base sin cuantizar ni con otras cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: las cuantizaciones de 4 bits (IQ4_NL, IQ4_XS) de un modelo de ~20,36B rondan los 11-13 GB de pesos, con overhead adicional de KV cache y contexto; las de 3 bits (IQ3_M) se aproximan a 9-10 GB.
-- GPU recomendadas: para cuantizaciones IQ4 en local, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten cargar el modelo y operar con contexto amplio; para despliegues de servidor de mayor concurrencia, A100 40/80 GB o H100.
-- En GPU de consumo: cabe en RTX 4090, RTX 3090, y con cuantizaciones IQ3_M tambien en GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) si se limita el contexto, dado que la KV cache de 131K tokens anade consumo.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI son los motores soportados explicitamente; la plantilla ChatML con soporte `--jinja` facilita el uso en servidores compatibles.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: alrededor de 11-12 GB en IQ4_NL/IQ4_XS y 8-9 GB en IQ3_M para los pesos; sumar 1-3 GB de KV cache segun la longitud de contexto. Con 128K tokens de contexto el KV cache puede crecer de forma sustancial y exige hardware con mayor memoria.
+- GPU recomendadas: RTX 4090 (24 GB) para IQ4_NL o IQ4_XS con contexto largo; RTX 4080/3090 (16-24 GB) en cuantizaciones IQ4_XS; A100 40/80 GB o H100 para servir el modelo base en precision completa con vLLM o TGI.
+- Cabe en GPU de consumo: si, en GPUs de 12 GB o mas con cuantizaciones IQ4_XS o IQ3_M; en CPUs de gama alta y Apple Silicon tambien es viable via llama.cpp con IQ4_NL o IQ3_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (los cinco mencionados en la model card) y servidores de la familia vLLM para el modelo base.
+- Latencia y throughput: no disponible; no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Idiomas |
 |---|---|---|---|---|---|
-| Relic-Y2K-20B-Chat-i1-GGUF (este) | 20,36 B | 131.072 | Apache 2.0 | GGUF, Ollama, llama.cpp, LM Studio | Cuantizacion imatrix, enfoque Y2K/point-in-time, solo ingles |
-| Relic-Y2K-20B-Chat (base, FP16/BF16) | 20,36 B | 131.072 | Apache 2.0 | Hugging Face (safetensors) | Requiere hardware de servidor o VRAM alta; maxima fidelidad |
-| Relic-Y2K-20B-Chat-GGUF (K-quants estandar) | 20,36 B | 131.072 | Apache 2.0 | Q8_0, Q6_K, Q5_K_M, Q4_K_M | Mismo modelo, cuantizacion estatica sin imatrix |
+| Relic-Y2K-20B-Chat-i1-GGUF | 20,36B | 131.072 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | en |
+| GeneralReasoning/Relic-Y2K-20B-Chat | 20,36B | 131.072 | Apache 2.0 | safetensors | en |
+| ggufvault/Relic-Y2K-20B-Chat-GGUF | 20,36B | 131.072 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | en |
+| Otros modelos de 20B de la familia Qwen3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han proporcionado datos de benchmarks que permitan comparar el rendimiento con modelos de otros autores.
+No se han facilitado datos numericos de comparativa entre estas variantes. La diferencia principal entre esta edicion y el repositorio de k-quants estandar es el esquema i1-GGUF con imatrix y el conjunto de cuantizaciones agresivas IQ4_NL, IQ4_XS e IQ3_M.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles declarado; no se garantiza un buen comportamiento en castellano u otros idiomas.
-- Sesgo temporal: el modelo esta especializado en conocimiento "point-in-time" del ano 2000, por lo que puede fallar o responder con informacion desactualizada fuera de ese contexto.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede inventar hechos, especialmente cuando se le pregunta por eventos posteriores a su marco temporal o por detalles especificos.
-- Modo thinking: el modelo abre y cierra sus propios bloques de razonamiento; conviene servirlo con un parser de razonamiento tipo qwen3 para no forzar razonamiento innecesario.
-- Cuantizacion: las variantes IQ3_M e IQ4_XS introducen perdidas de precision frente al modelo original; la perdida puede ser mas notable en tareas de codigo o matematicas complejas. Se recomienda evaluar en la tarea objetivo antes de produccion.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar y cumplir las atribuciones y condiciones del modelo base y del trabajo de cuantizacion.
-- Ventana de contexto: aunque la ventana nominal es de 131.072 tokens, el comportamiento en longitudes cercanas al limite puede degradarse y el consumo de KV cache crece, por lo que se recomienda planificar la VRAM disponible.
-- La estructura de la plantilla de chat con tool calling en XML es especifica y requiere que el servidor la respete; usar un motor que ignore el Jinja embebido puede romper el formato de herramientas.
+- Solo ingle: el modelo no esta etiquetado para otros idiomas; su uso en castellano no esta soportado oficialmente.
+- Especializacion "Y2K"/point-in-time: el modelo esta disenado para un corte temporal concreto; puede tener un conocimiento general desactualizado o sesgado hacia datos de ese periodo, por lo que no es adecuado como asistente general de conocimiento actual.
+- Riesgo de alucinacion no cuantificado: no hay evaluacion publica de fidelidad, y los modelos de 20B cuantizados agresivamente (IQ3_M) suelen degradar tareas de razonamiento y codigo.
+- La cuantizacion IQ3_M es agresiva: se recomienda validar la calidad frente al modelo base antes de usarla en produccion.
+- Razonamiento con etiquetas think: si se sirve el modelo con un parser generico, el contenido de razonamiento puede filtrarse en la respuesta; usar un parser compatible (p. ej. qwen3) que no fuerce el bloque de razonamiento.
+- Contraza de tool calling: el formato de herramientas es XML y no JSON estandar; los clientes que esperan JSON de OpenAI no funcionaran directamente.
+- Contexto de 128K: el coste de memoria del KV cache crece de forma lineal; en GPUs de 12 GB hay que limitar la ventana real.
+- Licencia Apache 2.0: permite uso comercial sin restricciones de marca, pero conviene revisar las obligaciones de atribucion y de cambio de ficheros.
+- Repositorio con 0 likes y escasa validacion comunitaria: no hay evidencia de uso en produccion ni revision independiente de calidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Relic-Y2K-20B-Chat-i1-GGUF
 - Modelo base: https://huggingface.co/GeneralReasoning/Relic-Y2K-20B-Chat
-- Repositorio con K-quants estandar: https://huggingface.co/ggufvault/Relic-Y2K-20B-Chat-GGUF
+- Repositorio de K-quants estandar: https://huggingface.co/ggufvault/Relic-Y2K-20B-Chat-GGUF
+- Calibracion imatrix: https://huggingface.co/ggufvault/Relic-Y2K-20B-Chat-i1-GGUF/resolve/main/imatrix.dat
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Fichero de calibracion imatrix: https://huggingface.co/ggufvault/Relic-Y2K-20B-Chat-i1-GGUF/resolve/main/imatrix.dat
 - llama.cpp: https://github.com/ggml-org/llama.cpp

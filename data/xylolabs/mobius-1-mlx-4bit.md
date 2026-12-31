@@ -1,94 +1,100 @@
 # Xylolabs/mobius-1-MLX-4bit
 
 ## Resumen
-mobius-1-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo multimodal MOBIUS-1, publicada por Xylolabs a partir del checkpoint vllm-sr/mobius-1. No es un modelo generativo al uso: esta disenado para responder preguntas de opcion multiple, si/no y de puntuacion sobre texto, imagenes, PDFs y video, es decir, tareas de clasificacion zero-shot y evaluacion de respuestas.
 
-El repositorio pesa 25,7 GB y combina pesos cuantizados a 4 bits para el nucleo del modelo con la torre de vision en BF16 y el readout junto con las seis extensiones en sus pesos FP32 originales. La cuantizacion emplea GPTQ y se distribuye en safetensors, con soporte propio de ejecucion mediante el paquete `mobius_mlx`, ya que ni mlx-lm ni mlx-vlm reconocen esta arquitectura (`muse_glimmer`).
+mobius-1-MLX-4bit es una compilación cuantizada a 4 bits en formato MLX del modelo multimodal vllm-sr/mobius-1, publicada por Xylolabs. No es un modelo generativo de texto al uso: está especializado en responder preguntas de opción múltiple, de sí/no y de puntuación (score) sobre texto, imágenes, PDF y vídeo, tarea que se refleja en su etiqueta de pipeline `zero-shot-classification`. El repositorio ocupa 25,7 GB e incluye un runner propio (`mobius_mlx`), necesario porque ni mlx-lm ni mlx-vlm reconocen la arquitectura del modelo.
 
-Su relevancia es practica: demuestra que la cuantizacion a 4 bits mantiene una fidelidad muy alta respecto al modelo BF16 (99,59 % de acuerdo en 5.602 preguntas), lo que permite ejecutar un modelo multimodal de evaluacion en GPUs de 24 GB o menos con latencia media inferior a 2 segundos para peticiones de 4.080 tokens.
+La relevancia de esta compilación radica en el compromiso entre tamaño y fidelidad numérica: frente a los pesos BF16 de referencia, mantiene un 99,59 % de acuerdo en las respuestas y un KL medio de 0,00078 sobre 5.602 preguntas de 1.897 peticiones, con un 94,84 % de acierto en las 1.104 preguntas con respuesta conocida. La visión se conserva en BF16 y la readout más seis extensiones permanecen en FP32 original, por lo que la cuantización se aplica de forma selectiva.
+
+Los datos de arquitectura interna, número de parámetros, ventana de contexto e idiomas no están disponibles en la información proporcionada; el recuento de parámetros de la ficha de Hugging Face aparece marcado como no verificado y no debe inferirse a partir de él ningún tamaño de pesos o de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag de HF indica `muse_glimmer`; transformer multimodal con extensiones, no confirmado) |
-| Parametros totales | no disponible (HF advierte de que el recuento no esta verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (etiquetas del repo: `muse_glimmer`, `mobius`, multimodal, `custom_code`) |
+| Parametros totales | no disponible (recuento en Hugging Face sin verificar) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits con GPTQ via MLX; vision en BF16; readout y seis extensiones en FP32 |
+| Tipos de cuantizacion | 4 bits (MLX) en el grueso de los pesos; vision en BF16; readout y seis extensiones en FP32 original |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), repo de 25,7 GB |
+| Formato de pesos | safetensors (formato MLX), libreria `mlx` |
 
 ## Arquitectura y entrenamiento
-La informacion disponible no detalla la arquitectura interna, el numero de parametros, la composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es la estructura del proceso de cuantizacion: el modelo original se redondea a 4 bits mediante GPTQ y se distribuye para el framework MLX. La torre de vision permanece en BF16, y el modulo de readout y las seis extensiones conservan sus pesos FP32 originales, una decision que protege las partes mas sensibles a la precision numerica.
 
-El modelo base es vllm-sr/mobius-1 y esta build corresponde al mismo redondeo que la variante Xylolabs/mobius-1-INT4 para Transformers. La cuantizacion no requiere librerias genericas de MLX: el repositorio incluye su propio runner (`mobius_mlx`) con soporte de PDFs (pypdfium2) y video (opencv-python-headless).
+La información disponible no detalla la arquitectura del transformer ni el proceso de entrenamiento de vllm-sr/mobius-1: no se indican número de tokens, composición del dataset, ni si hubo RLHF, DPO o entrenamiento por refuerzo. Las etiquetas del repositorio apuntan a una arquitectura multimodal con etiqueta de modelo `muse_glimmer` y código personalizado (`custom_code`), gestionada por un runner propio llamado `mobius_mlx`.
+
+El proceso de cuantización sí está descrito con precisión. Se parte del checkpoint `vllm-sr/mobius-1` (revisión `2085611f76`) y se generan pesos redondeados a 4 bits idénticos a los de la build Xylolabs/mobius-1-INT4, pero en formato MLX. La visión se mantiene en BF16 y la readout junto con seis extensiones conservan sus pesos FP32 originales, con el objetivo de preservar la calibración de las puntuaciones en tareas de clasificación y elección. Las etiquetas `gptq` y `quantized` sugieren cuantización consciente del formato GPTQ como origen del esquema de redondeo.
 
 ## Capacidades
-- Clasificacion zero-shot y preguntas de opcion multiple sobre entradas multimodales.
-- Preguntas de si/no y de puntuacion (score) sobre texto, imagenes, PDFs y video.
-- Entrada multimodal: imagenes, documentos PDF y archivos de video.
-- Readout con probabilidades de respuesta comparables frente al modelo BF16 (KL media documentada).
-- Evaluacion y comparacion de respuestas, util para tareas de assessment automatizado.
-- Ejecucion local en Mac (MLX) y via MLX CUDA en NVIDIA.
-- Soporte de tool calling, agentes, razonamiento multi-paso y modo thinking: no disponible / no documentado.
+
+- Respuesta a preguntas de elección múltiple (choice), de sí/no (yes/no) y de puntuación (score) sobre contenido multimodal.
+- Entrada de texto, imágenes, documentos PDF y vídeo.
+- Clasificación zero-shot, según la etiqueta de pipeline del repositorio.
+- Esquema de petición declarativo (`request.json`) procesado por el runner `mobius_mlx`.
+- Soporte de PDF mediante `pypdfium2==5.16.0` y de vídeo mediante `opencv-python-headless`.
+- No consta soporte de tool calling, function calling, modo de razonamiento explícito, audio ni agentes multi-paso.
 
 ## Casos de uso
-- Evaluacion automatica de respuestas de examenes o formularios: el modelo responde preguntas de opcion multiple o de puntuacion sobre un PDF o imagen, y su readout probabilistico permite calibrar la confianza de cada respuesta.
-- Revision de documentos escaneados: dado un PDF, se formula una pregunta de si/no o de eleccion sobre una clausula concreta y el modelo devuelve la respuesta junto con una puntuacion, util para triaje documental.
-- Moderacion y clasificacion de imagenes: etiquetado zero-shot de imagenes en categorias personalizadas sin necesitar fine-tuning, gracias a que la torre de vision se conserva en BF16.
-- Analisis de video para QA: responder preguntas de si/no o multiple choice sobre clips de video, adecuado para verificacion de contenido o control de calidad en medios.
-- Verificacion de consistencia en pipelines RAG: comprobar si una respuesta generada es coherente con las fuentes recuperadas, usando el modelo como juez binario por pregunta.
-- Ejecucion local en estaciones de trabajo Mac: con 25,7 GB de pesos y el runner MLX, se pueden correr tareas de evaluacion sobre entradas multimodales sin salir del equipo.
-- Prototipado rapido como juez en benchmarks: reemplazar un modelo grande de judg que quema VRAM por esta build cuantizada manteniendo 99,59 % de acuerdo con BF16.
+
+- Verificación de copias de seguridad y estado de infraestructura: el ejemplo de la model card muestra una pregunta tipo "¿qué le pasó a un backup?" respondida de forma yes/no o de elección, integrándose en pipelines de monitorización donde se necesita una decisión puntuada en lugar de texto libre.
+- Triaje documental con PDF: revisión de contratos, partes de incidencia o informes en PDF combinando la extracción de texto con preguntas binarias y de opción múltiple para enrutar expedientes.
+- Control de calidad visual en línea de producción: preguntas sí/no sobre imágenes de cámara para aceptar o rechazar piezas, aprovechando la rama de visión conservada en BF16.
+- Moderación y revisión de contenido en vídeo: análisis de clips con `opencv-python-headless` para clasificar escenas y emitir puntuaciones de confianza antes de una revisión humana.
+- Evaluación de respuestas de un asistente: el modo `score` permite puntuar de forma reproducible la adecuación de respuestas frente a una referencia, útil en la construcción de conjuntos de evaluación.
+- Enrutado de peticiones hacia agentes especializados: clasificación zero-shot de la intención del usuario entre un conjunto de etiquetas, antes de derivar la conversación a otro modelo o flujo.
 
 ## Benchmarks y rendimiento
-Datos publicados por el autor sobre 5.602 preguntas de 1.897 peticiones. "Acuerdo" es la proporcion de preguntas con la misma respuesta que BF16; "KL" compara las probabilidades de respuesta con BF16; "correctas" se mide sobre las 1.104 preguntas con respuesta conocida.
 
-| Build | Peso | Acuerdo con BF16 | KL media | Correctas |
+La model card publica mediciones de fidelidad frente a la build BF16 sobre 5.602 preguntas procedentes de 1.897 peticiones. El acuerdo es el porcentaje de preguntas con la misma respuesta que BF16; KL compara las distribuciones de probabilidad de respuesta; los aciertos se calculan sobre las 1.104 preguntas con respuesta conocida.
+
+| Build | Pesos | Acuerdo con BF16 | KL medio | Respuestas correctas |
 |---|---:|---:|---:|---:|
 | Xylolabs MLX 4-bit | 25,7 GB | 99,59 % | 0,00078 | 94,84 % |
 | Xylolabs INT4 (Transformers) | 24,1 GB | 99,61 % | 0,00083 | 94,66 % |
 
-Latencia y consumo medidos por el autor en NVIDIA H200 con MLX CUDA 0.33.0: una peticion de 4.080 tokens tarda 1,79 s en la mediana de cinco ejecuciones en caliente, con un pico de 24,5 GB de MLX. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks academicos en la informacion disponible.
+Latencia medida en la model card: sobre una NVIDIA H200 con MLX CUDA 0.33.0, una petición de 4.080 tokens tarda 1,79 s en la mediana de cinco ejecuciones en caliente, con un pico de uso de memoria de 24,5 GB por parte de MLX. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks académicos en la información disponible.
 
 ## Requisitos de hardware
-- VRAM pico documentada: 24,5 GB en NVIDIA H200 con MLX CUDA 0.33.0 para una peticion de 4.080 tokens. El tamaño de pesos es de 25,7 GB, pero parte queda en memoria unificada/host; la cifra real dependera del backend.
-- GPU recomendadas: por el pico medido, encaja justo en RTX 4090 (24 GB) como caso limite, y con holgura en A100 40 GB, H100 y H200. En Apple Silicon requiere al menos 32 GB de memoria unificada, preferiblemente 48-64 GB para evitar swap.
-- Consumer GPU: posible en RTX 4090 24 GB solo si el pico de 24,5 GB se mantiene y no se cargan mas tokens de los medidos; en GPUs de 16 GB o menos no cabe.
-- Opciones de despliegue: `mobius_mlx` (runner propio, requisito obligatorio porque mlx-lm y mlx-vlm no soportan el modelo). Requiere Python >= 3.13, mlx >= 0.33, safetensors >= 0.8, tokenizers, numpy, Pillow, Jinja2 >= 3.1 y huggingface_hub. Para PDFs, pypdfium2 == 5.16.0; para video, opencv-python-headless. vLLM, llama.cpp, Ollama o TGI no soportan directamente estos pesos MLX; para esos backends existe la build INT4 publicada.
-- Latencia y throughput: 1,79 s por peticion de 4.080 tokens (mediana, H200). No se documentan throughput agregado ni latencias en otros equipos.
+
+- Pico de memoria de MLX de 24,5 GB para una petición de 4.080 tokens; el repositorio pesa 25,7 GB, por lo que conviene prever margen sobre ese tamaño en memoria unificada o VRAM.
+- Entorno de referencia validado: NVIDIA H200 con MLX CUDA 0.33.0.
+- Requisitos de software: Python 3.13 o superior, `mlx>=0.33`, `safetensors>=0.8`, `tokenizers<1`, `numpy`, `Pillow`, `Jinja2>=3.1`, `huggingface_hub`; `pypdfium2==5.16.0` para PDF y `opencv-python-headless` para vídeo.
+- Compatibilidad con GPU de consumo: no está documentada. Dado el pico de 24,5 GB en una petición de 4.080 tokens, las tarjetas de 16 GB o menos no son candidatas claras; en tarjetas de 24 GB el encaje depende de la longitud de la petición y no puede confirmarse con los datos disponibles.
+- Opciones de despliegue: el runner propio `mobius_mlx` (`python -m mobius_mlx --model . request.json`); no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI para esta build MLX.
+- Throughput no disponible; solo se publica la latencia de la petición de 4.080 tokens indicada arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano de pesos | Libreria | Acuerdo con BF16 | Licencia |
-|---|---|---:|---|---:|---|
-| Xylolabs/mobius-1-MLX-4bit | MLX 4-bit | 25,7 GB | mlx (runner propio) | 99,59 % | Apache-2.0 |
-| Xylolabs/mobius-1-INT4 | GPTQ INT4 | 24,1 GB | Transformers | 99,61 % | Apache-2.0 |
-| vllm-sr/mobius-1 | BF16 | no disponible | no disponible | referencia | Apache-2.0 |
+| Modelo | Parametros | Contexto | Rendimiento / fidelidad | Licencia | Formato y runtime |
+|---|---|---|---|---|---|
+| mobius-1-MLX-4bit | no disponible | no disponible | 99,59 % de acuerdo con BF16; 94,84 % de aciertos | Apache-2.0 | MLX safetensors, runner `mobius_mlx` |
+| Xylolabs/mobius-1-INT4 | no disponible | no disponible | 99,61 % de acuerdo con BF16; 94,66 % de aciertos | Apache-2.0 | Transformers, 24,1 GB |
+| vllm-sr/mobius-1 (BF16) | no disponible | no disponible | Referencia de fidelidad | Apache-2.0 | Pesos BF16 originales |
 
-No se han identificado en la informacion disponible otros modelos comparables de clasificacion zero-shot multimodal con cuantizacion MLX publicada.
+No se dispone de datos de otros modelos de la misma categoría (clasificación zero-shot multimodal) en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El recuento de parametros no esta verificado en Hugging Face; no se debe inferir el tamano del modelo a partir de los metadatos ni de la etiqueta de parametros.
-- La arquitectura, el contexto maximo y el entrenamiento (datos, RLHF/DPO) no estan documentados, lo que impide evaluar riesgos de sesgo o alucinacion con datos concretos.
-- El modelo esta orientado a preguntas cerradas (opcion multiple, si/no, puntuacion); no se documenta como generador de texto abierto y probablemente no sea adecuado para tareas generativas largas.
-- No se documentan idiomas soportados; el soporte multilingue no puede asumirse.
-- Requiere un runner propio (`mobius_mlx`), lo que limita su integracion en stacks estandar y anade mantenimiento a cargo del usuario.
-- El pico de memoria de 24,5 GB esta cerca del limite de una GPU consumer de 24 GB; sin margen para contextos mas largos que el medido.
-- La licencia Apache-2.0 permite uso comercial, pero se debe conservar NOTICE y los avisos de licencia del modelo original; el readout y las extensiones en FP32 pueden implicar pesos heredados del modelo base con sus propios terminos.
-- El repositorio no tiene descargas ni likes registrados; el soporte de la libreria MLX para esta arquitectura es reciente y puede tener incompatibilidades futuras.
-- La cuantizacion a 4 bits no debe asumirse como exacta: el acuerdo con BF16 es del 99,59 %, lo que implica un 0,41 % de respuestas distintas, relevante en aplicaciones criticas.
+
+- No hay información sobre idiomas soportados: no puede asumirse un buen rendimiento multilingüe ni siquiera en castellano.
+- Se desconoce la longitud máxima de contexto; las peticiones largas pueden fallar o degradar la precisión sin que exista una cifra publicada.
+- Los datos de arquitectura y parámetros no están disponibles, lo que dificulta dimensionar despliegues y planificar el escalado.
+- No es un modelo generativo: solo responde preguntas de elección, sí/no y puntuación. No cabe esperar respuestas abiertas, código, matemáticas ni razonamiento libre.
+- No hay benchmarks académicos publicados (MMLU, HumanEval, GSM8K, etc.); la única evidencia de calidad es la comparación de fidelidad frente a BF16 y el porcentaje de acierto sobre 1.104 preguntas.
+- Riesgo de alucinación inherente a la clasificación: una respuesta de sí/no o de elección siempre se emite, por lo que conviene fijar umbrales sobre la puntuación y validar contra una referencia.
+- La cuantización a 4 bits implica una pérdida mínima pero medible (0,41 puntos de acuerdo con BF16); para tareas sensibles al detalle conviene usar la build INT4 o los pesos originales.
+- Requiere un runner propietario (`mobius_mlx`): no hay compatibilidad documentada con mlx-lm ni mlx-vlm, lo que complica la integración con pilas estándar.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar `NOTICE` y la model card de vllm-sr/mobius-1 por si el modelo base añade condiciones o restricciones adicionales.
+- La ficha de Hugging Face marca el recuento de parámetros como no verificado; no debe usarse para estimar memoria o coste de despliegue.
+- El repositorio se creó el 28 de diciembre de 2026 y solo tiene 55 descargas: es una build muy reciente con poca validación comunitaria.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit
-- Modelo base vllm-sr/mobius-1: https://huggingface.co/vllm-sr/mobius-1
-- Variante INT4 para Transformers: https://huggingface.co/Xylolabs/mobius-1-INT4
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Detalles de benchmarks: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/BENCHMARKS.md
-- Precision por tamano (CSV): https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/accuracy-by-size.csv
-- Grafica de KL por tamano: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/accuracy-mean-kl-dark.png
-- Grafica de acuerdo con BF16: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/accuracy-top1-dark.png
-- Licencia: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/LICENSE
-- Avisos: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/NOTICE
+
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit
+- Modelo base: https://huggingface.co/vllm-sr/mobius-1
+- Build INT4 para Transformers: https://huggingface.co/Xylolabs/mobius-1-INT4
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/mobius-1-mlx-4bit/
+- Repositorio de herramientas Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Detalles de test y builds: https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/BENCHMARKS.md
+- Precisión por tamaño (CSV): https://huggingface.co/Xylolabs/mobius-1-MLX-4bit/blob/main/accuracy-by-size.csv

@@ -5,7 +5,7 @@
   "author": "firzahdzm",
   "url": "https://huggingface.co/firzahdzm/susnet56-ff-e675be6d-12da-49ca-bcee-a157dfdd7d6b",
   "created_at": "2026-12-28T19:55:19.000Z",
-  "updated_at": "2026-12-29T13:37:48.000Z",
+  "updated_at": "2026-12-30T17:38:52.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -14,7 +14,7 @@
   "tags": [
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

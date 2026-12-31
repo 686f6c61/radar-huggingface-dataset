@@ -2,89 +2,80 @@
 
 ## Resumen
 
-Solstice Chloe Price LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes de pixel art sobre un modelo base de difusion de 62 millones de parametros, ThalisAI/solstice-62m-pixel-art. Lo desarrolla ThalisAI y se publica en Hugging Face con licencia Apache 2.0 para los pesos del adaptador. Su funcion es introducir un personaje concreto (Chloe Price, de *Life is Strange*) en el espacio de generacion de sprites 32×32, permitiendo prompts de texto que produzcan sprites y retratos consistentes del personaje con distintos atuendos y proporciones.
+Solstice Chloe Price LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes de texto a imagen, desarrollado por ThalisAI sobre su modelo base Solstice 62M de pixel art. Su función concreta es reproducir al personaje Chloe Price en formato de sprites y retratos de 32×32 píxeles, con varias combinaciones de vestuario, proporciones y vistas (frontal, trasera y retrato). El adaptador se publica en formato safetensors y es compatible tanto con el modelo Regular como con la variante Turbo del modelo base.
 
-El adaptador se entrena a rango y alpha 16 sobre capas de atencion y MLP, incluidas los dos bloques de pixel de 32×32, y se reduce a rango 8 para su publicacion. El modelo base tiene 62M de parametros y pipeline text-to-image. La relevancia actual es que demuestra un flujo de personalizacion Ligero (LoRA de rango 8) sobre modelos de difusion pequenos especializados en pixel art, con preservacion previa del 50% para evitar el olvido de conceptos del modelo base.
+La relevancia del adaptador está en que expone un caso de personalización de personaje con un modelo pequeño (62M de parámetros en la base), orientado a la generación de arte pixelado controlada mediante prompts estructurados. El autor documenta compatibilidad con tres codificadores de texto (Prism 60M, Prism 140M y T5Gemma 2B) y con ajustes de intensidad (recomienda partir de 1.0). El repositorio ocupa 0.0 GB y cuenta con 5 likes y 0 descargas en el momento de la consulta.
 
-No se dispone de datos de parametros del adaptador ni de contexto, idiomas o cuantizacion especificos del LoRA en la informacion proporcionada.
+El modelo base es Solstice 62M, un modelo de difusión de texto a imagen de arquitectura no detallada en la información disponible. La licencia del adaptador es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (bajo rango) sobre modelo base de difusion ThalisAI/solstice-62m-pixel-art |
-| Parametros totales | No disponible (modelo base: 62M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo base de difusión de texto a imagen (Solstice 62M) |
+| Parametros totales | No disponible para el adaptador; el modelo base declara 62M |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en fp32 y bf16) |
+| Tipos de cuantizacion | fp32 y bf16 (según los archivos publicados: `chloe-price.safetensors` y `chloe-price.bf16.safetensors`) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (pesos del adaptador) |
-| Formato de pesos | safetensors (`chloe-price.safetensors` fp32, `chloe-price.bf16.safetensors` bf16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 (entrenado inicialmente a rango y alpha 16 y reducido a rango 8 mediante el comando `reduce` del trainer de publicacion) aplicado sobre las capas de atencion y MLP del modelo base, incluyendo los dos bloques de pixel de 32×32 (`all+pix`). El entrenamiento usó sprites sinteticos generados con Krea 2 (cuerpo completo y retratos) con aproximadamente una decima parte reservada para validacion, 50% de preservacion previa (sprites ordinarios dibujados por el modelo base 1.0 sin el nombre del personaje), AdamW con tasa 2e-4 (100 pasos de warmup y luego constante), batch 16 y mirroring activado. Se completaron 5.000 de 5.000 pasos; la perdida de validacion paso de 0.1288 a 0.0715 (minimo 0.0711 en 4.250 pasos). En 156 sprites ordinarios no etiquetados la perdida cambio un +0.4% respecto al modelo base, lo que mide deriva y no fidelidad de semejanza.
+El adaptador es una LoRA de rango y alpha 16 aplicada sobre las capas de atención y MLP del modelo base, incluyendo los dos bloques de píxeles de 32×32 (configuración que el autor denomina `all+pix`). Se entrenó con preservación de conocimiento previo del 50 % (sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje), optimizador AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y después constante), tamaño de lote 16 y aumento de datos por espejo. El adaptador se publica con su rango completo de entrenamiento.
 
-Existe una version beta (d62-1211) entrenada hasta el paso 3.750 de 10.000, con su propia configuracion en el repositorio. No se especifican datos sobre la arquitectura interna del modelo base (tipo de transformer, mecanismo de difusion), el numero de tokens de entrenamiento ni el uso de RLHF/DPO.
+Los datos de entrenamiento son sprites sintéticos de Krea 2, de cuerpo completo y retratos, con aproximadamente un 10 % reservado para validación. Cada pie de imagen de entrenamiento se codificó con uno de tres codificadores de texto elegidos aleatoriamente: T5Gemma 2B para la mitad de las filas, Prism 60M para un cuarto y Prism 140M para el otro cuarto. El entrenamiento alcanzó el paso 5.000 de 5.000, con una pérdida de validación que descendió de 0.1288 a 0.0717 (mínimo en el paso 5.000) sobre 156 muestras retenidas. Esta es toda la información técnica de entrenamiento disponible; no se documenta el procedimiento de alineamiento (RLHF/DPO) ni la composición detallada del conjunto de datos.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32×32 y retratos del personaje Chloe Price a partir de prompts de texto.
-- Control de proporciones mediante indicaciones como `game proportions` (cabeza mas grande y cuerpo mas corto) o `film proportions` (figura mas alta), y sin ninguna de ellas para retratos.
-- Varios atuendos soportados: chaqueta negra sobre camiseta blanca con calavera y vaqueros azules; camiseta de tirantes blanca con calavera y vaqueros rotos; camisa de cuadros rojos y pantalones negros; chaqueta de campo oliva y pantalones cargo; vestido punk morado y botas negras; mono de natacion negro.
-- Control de vistas y poses: cuerpo completo, retrato, de pie, caminando, vista frontal, vista lateral.
-- El adaptador funciona tanto con el modo Regular (normal) como con Turbo del modelo base.
-- No se especifica soporte de tool calling, agentes, capacidades multilingues, vision, audio ni modo de razonamiento.
+- Generación de texto a imagen orientada a sprites y retratos en pixel art de 32×32 píxeles.
+- Personalización de personaje mediante la activación del nombre `Chloe Price` al inicio del prompt.
+- Control de proporciones mediante las etiquetas `game proportions` (cabeza más grande y cuerpo más corto), `film proportions` (figura más alta) o ninguna de ellas para retratos.
+- Seis combinaciones de vestuario documentadas: chaqueta negra sobre camiseta blanca de calavera y vaqueros azules; camiseta sin mangas blanca de calavera y vaqueros rotos; camisa de cuadros roja y pantalón negro; chaqueta de campo oliva y pantalón cargo; vestido punk morado y botas negras; bañador negro entero.
+- Generación de vistas controladas: cuerpo completo frontal, cuerpo completo trasero, frontal cinematográfica, trasera cinematográfica y retrato.
+- Compatibilidad con los modelos base Solstice Regular (normal) y Turbo, y con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- No se documenta soporte de tool calling, razonamiento agéntico, capacidades multilingües ni modos de audio o visión.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos 2D: el adaptador permite producir sprites 32×32 coherentes del personaje en distintas vistas y poses, adecuado para prototipado rapido de assets en proyectos indie.
-- Creacion de retratos y bustos para dialogos: los prompts de retrato frontal generan bustos del personaje con expresiones controlables (por ejemplo, sonriente o serio) para pantallas de conversacion.
-- Variacion de atuendos para narrativa: los seis atuendos documentados permiten generar variaciones del personaje para escenas o capitulos distintos sin reentrenar.
-- Integracion en pipelines de ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador con el modelo base para flujos de generacion por lotes.
-- Exploracion de prompt embeddings: el adaptador se puede inspeccionar en el Solstice Embedding Atlas para analizar como se representan las indicaciones del personaje.
-- Generacion programatica desde linea de comandos: el script `generate.py` del modelo base acepta `--lora` y `--seed`, lo que facilita la generacion reproducible por lotes con semillas fijas.
-- Comparacion de deriva del modelo base: la preservacion previa del 50% permite evaluar como afecta el adaptador a prompts no relacionados mediante las hojas de control sin el nombre del personaje.
+- Creación de sprites de personaje para videojuegos indie: el adaptador permite generar hojas de personaje en 32×32 con varias vistas (frontal, trasera y retrato) y distintos vestuarios, manteniendo rasgos consistentes como el pelo azul y la gorra.
+- Generación de retratos para fichas de personaje: con la etiqueta de retrato y una descripción de vestuario se obtienen bustos coherentes que pueden usarse como avatares o ilustraciones de menú.
+- Prototipado rápido de arte para juegos de rol o narrativos: la combinación de proporciones `game` y `film` permite comparar estilos de figura antes de comprometer recursos de arte final.
+- Pruebas comparativas de estilos de vestuario: las seis combinaciones documentadas facilitan generar variantes de un mismo personaje para evaluar qué diseño encaja con la estética del proyecto.
+- Integración en flujos de ComfyUI: el adaptador cuenta con un nodo LoRA específico (Pixel Art Nodes), lo que permite incorporarlo a pipelines de generación por lotes con semillas fijas.
+- Evaluación de adaptadores LoRA en modelos pequeños: el caso sirve como referencia para estudiar cómo un adaptador de rango 16 sobre un modelo de 62M mantiene la coherencia del personaje con preservación del conocimiento previo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base tiene 62M de parametros y el adaptador se ofrece en fp32 y bf16 (bf16 ocupa la mitad), por lo que el consumo deberia ser muy reducido, aunque no se da una cifra concreta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; por el tamano del modelo base (62M) y del LoRA (rango 8) es previsible que quepa en GPU de consumo, pero no se confirma en la informacion.
-- Opciones de despliegue: ComfyUI mediante Pixel Art Nodes; linea de comandos con `generate.py` del modelo base; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
-- Latencia y throughput estimados: no disponible.
+- El adaptador se publica en fp32 y bf16; el archivo bf16 ocupa la mitad que el fp32. El repositorio completo ocupa 0.0 GB.
+- Al ser un adaptador sobre un modelo base de 62M, los requisitos de VRAM vienen determinados principalmente por el modelo base y el codificador de texto. No se dispone de medidas concretas de VRAM en la información proporcionada.
+- El codificador T5Gemma 2B es una descarga con acceso restringido (gated), según el autor; el codificador Prism 60M es la opción por defecto.
+- Opciones de despliegue documentadas: script `generate.py` del repositorio del modelo base y nodo LoRA en Pixel Art Nodes para ComfyUI.
+- No se documentan latencia ni throughput estimados. El autor indica que la configuración Regular con T5Gemma 2B es más lenta que la Turbo de 20 pasos con Prism 60M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Chloe Price LoRA | LoRA sobre difusion 62M | No disponible (base 62M) | No disponible | Apache 2.0 (adaptador) | Hugging Face |
-| ThalisAI/solstice-62m-pixel-art | Modelo base de difusion | 62M | No disponible | No disponible en la informacion | Hugging Face |
-| ThalisAI/Krea-2-Pixel-Art-LoRAs | LoRA de pixel art para Krea 2 | No disponible | No disponible | No disponible en la informacion | Hugging Face |
-
-No se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa. Las alternativas listadas son las referenciadas en la model card; no se identifican otros modelos comparables en la informacion proporcionada.
+No disponible. No se han documentado en la información proporcionada modelos comparables de la misma categoría (adaptadores LoRA de personaje para modelos de pixel art) con especificaciones o resultados comparables.
 
 ## Limitaciones y advertencias
 
-- El personaje Chloe Price pertenece a *Life is Strange*; el repositorio no esta afiliado ni respaldado por Square Enix ni Dontnod Entertainment, y la licencia Apache 2.0 sobre los pesos del adaptador no concede derechos sobre el personaje, su nombre ni su semejanza.
-- Uso comercial: deben revisarse las normas aplicables, y las licencias de Krea 2 y del pixel-art LoRA aplican por separado a esas herramientas.
-- La guitarra puede cambiar de forma y un retrato sonriente puede exagerar los dientes; se recomienda un busto serio para expresiones mas contenidas.
-- El adaptador se entreno con sprites sinteticos generados por Krea 2; no es una reproduccion fidelisima del personaje original y no se incluyen fotogramas del juego ni imagenes fuente.
-- La metrica de perdida (+0.4% sobre sprites no etiquetados) mide deriva respecto al modelo base, no semejanza con el personaje.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto.
-- El repositorio tiene un tamano de 0.0 GB segun los metadatos, lo que puede indicar que los archivos de pesos no estan subidos o que el calculo no los refleja; conviene verificarlo antes de usar el adaptador.
-- No se especifica el numero de parametros del adaptador ni los requisitos de hardware, por lo que las estimaciones de despliegue no estan confirmadas.
+- Riesgo de alucinación y artefactos: el autor advierte de que la guitarra puede cambiar de forma y de que un retrato sonriente puede exagerar los dientes; recomienda un busto serio para expresiones más contenidas.
+- Contaminación en prompts no activados: sin el nombre `Chloe Price` en el prompt, el adaptador puede introducir algunos mechones azules en personajes femeninos no relacionados y una forma similar a una gorra en personajes con camisa de cuadros.
+- Limitaciones de estilo y resolución: el adaptador está entrenado específicamente para sprites de 32×32, con proporciones y vistas acotadas; no se documenta su comportamiento fuera de ese dominio.
+- Idiomas: no se documentan idiomas soportados para los prompts.
+- Licencia: Apache 2.0, sin restricciones comerciales conocidas, pero debe verificarse la licencia y las condiciones del modelo base Solstice 62M y de los codificadores de texto (T5Gemma 2B es un recurso con acceso restringido).
+- Caveat de producción: el contador del repositorio indica 0 descargas, lo que sugiere un uso muy limitado y sin validación externa; no se han publicado benchmarks que respalden el rendimiento del adaptador en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-chloe-price-lora
+- Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-chloe-price-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=chloe-price
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Licencia: https://huggingface.co/ThalisAI/solstice-chloe-price-lora/blob/main/LICENSE
+- Repositorio de nodos para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes

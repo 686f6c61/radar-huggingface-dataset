@@ -2,94 +2,111 @@
 
 ## Resumen
 
-Next-Laya (checkpoint "arm 2") es un modelo de investigacion de 143,72 millones de parametros orientado a toma de decisiones, desarrollado por el usuario keinan21 como un proyecto independiente que explora una variante mas ligera del estilo de Laya. Combina un encoder `RikkaBotan/NexteraBERTv2-base` (128,75 M de parametros, hidden 768, 20 capas, vocabulario de 50.368 tokens) con una cabeza de decision Laya de 2 capas (14,97 M de parametros), y se entrena sobre el corpus en ingles de `jgeuter/DecisionBank`.
+Next-Laya es un modelo experimental de toma de decisiones publicado por el usuario de Hugging Face `keinan21`. Combina un codificador `RikkaBotan/NexteraBERTv2-base` de 128,75 M de parámetros con la cabeza de decisión de dos capas de Laya, lo que da un total de 143.719.641 parámetros (143,72 M), aproximadamente el 45 % del tamaña de Laya (321,9 M). Se ha ajustado completamente sobre DecisionBank en inglés, con 213.777 filas de entrenamiento.
 
-El modelo resuelve tareas de seleccion entre opciones mediante clasificacion con objetivos suaves (soft cross-entropy) sobre representaciones de secuencia en formato Laya. Su relevancia radica en que reduce el coste computacional frente al donante Laya (~321,9 M) manteniendo la misma arquitectura de cabeza de decision, con un entrenamiento completo sobre 213.777 filas del pool de entrenamiento en ingles de DecisionBank (2 epocas, longitud maxima 512).
+La motivación del proyecto es comprobar hasta qué punto un modelo más pequeño puede competir con Laya en tareas de decisión en inglés. En el conjunto de test de DecisionBank (21.399 preguntas) obtiene un 76,46 % de precisión, frente al 80,26 % de Laya ajustada completamente, aunque supera a Laya en varios subconjuntos concretos. El checkpoint se publica por transparencia investigadora y su licencia es de solo investigación, pendiente de aclaración.
 
-Se publica como checkpoint de investigacion para transparencia, sin declaracion de estado del arte y con la licencia en estado no resuelto (corpus DecisionBank de licencias mixtas, con fuentes no comerciales y de licencia desconocida). En el momento de la ficha tiene 0 descargas y 0 likes.
+El modelo es relevante ahora por su enfoque de eficiencia paramétrica en una tarea muy específica (decisión y enrutamiento) y por la documentación inusualmente detallada de sus resultados, incluidas las métricas en el índice externo JEV Decision Index y las advertencias sobre defectos del conjunto congelado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder NexteraBERTv2-base (hidden 768, 20 capas) + cabeza de decision Laya de 2 capas; layout secuencial de opciones |
-| Parametros totales | 143.719.641 (143,72 M): 128.750.294 encoder + 14.969.347 cabeza |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | MAX_LEN=512 para la secuencia; HEAD_MAX_LEN=256 para la cabeza de decision |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (entrenado exclusivamente con el filtro en ingles de DecisionBank); no disponible lista formal por idioma |
-| Licencia | decisionbank-mixed-research-only (license: other; enlace: https://huggingface.co/datasets/jgeuter/DecisionBank) |
-| Formato de pesos | Safetensors (`model.safetensors`, 287.471.824 bytes) con codigo remoto y tokenizer propia (vocabulario 50.368) |
+| Arquitectura | Codificador transformer NexteraBERTv2-base (128,75 M) con cabeza de decisión de dos capas (estilo Laya); código personalizado |
+| Parámetros totales | 143.719.641 (143,72 M) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (entrenado y evaluado en inglés) |
+| Licencia | `decisionbank-mixed-research-only` (solo investigación, pendiente de aclaración) |
+| Formato de pesos | Safetensors (con código personalizado; requiere `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un encoder `RikkaBotan/NexteraBERTv2-base` fijado en el commit `4c7e93dfc8480cfd9e1d91e8070866242ea0da9c`, al que se acopla una cabeza de decision Laya de 2 capas con slot para estado y opciones en disposicion secuencial. Se trata de un fine-tune completo (encoder y cabeza) con objetivo de soft cross-entropy frente a los targets de DecisionBank. Los hiperparametros registrados son: 213.777 filas de entrenamiento, 2 epocas, semilla `20261224`, AdamW con weight decay 0.01, schedule cosenoidal con LR minimo 1e-6, gradient clipping 1.0, autocast fp16, batch efectivo 64 (micro 8 por GPU, 2 GPUs, acumulacion 4), learning rate 2,5e-5 para el encoder y 1e-4 para la cabeza, ejecutado en 2x T4 con DDP.
+Next-Laya sigue un esquema de codificador más cabeza de decisión: utiliza el codificador `RikkaBotan/NexteraBERTv2-base` como extractor de representaciones y le añade la cabeza de decisión de dos capas procedente de Laya, que produce la respuesta de decisión. El modelo se ajusta completamente en DecisionBank en inglés, con 213.777 filas de entrenamiento, frente a una variante intermedia entrenada con 24.000 filas que alcanzaba el 66,62 % de precisión.
 
-Los datos provienen de `jgeuter/DecisionBank` en el commit `fbeee67758966fe78bfb008b28fc771924c0bc71`, subconjunto `DecisionBank-260k`. El filtro en ingles (`language == "en"` o `language is None` con `family != "j11_multilingual"`) deja 250.797 filas, divididas a nivel de familia en train 213.777 / dev 15.621 / test 21.399 (83 familias no vistas en train). La unica diferencia frente a la arm 1 fue ampliar el set de entrenamiento de 24.000 a 213.777 filas; modelo, optimizador, LR, semilla, longitudes, batch y evaluacion se mantuvieron identicos. El paquete `rl_agent_config.json` incluye valores de temperatura ajustados sobre el split de dev (`temperature` por tipo de pregunta y `temperature_by_options`) como salidas calibradas secundarias, no validadas para dominios nuevos.
+El ajuste completo con el conjunto íntegro elevó la precisión hasta el 76,46 % en el test de DecisionBank (+9,84 puntos porcentuales respecto a la variante de 24.000 filas). No se documentan en la información disponible técnicas de RLHF ni DPO, ni detalles sobre el número de tokens de entrenamiento o la composición exacta del corpus más allá del número de filas. El modelo integra código personalizado en la librería `transformers` y se distribuye bajo etiqueta `research-only`.
 
 ## Capacidades
 
-- Seleccion entre opciones y toma de decisiones estructurada mediante probabilidades sobre las opciones renderizadas en el formato de secuencia de Laya.
-- Clasificacion con objetivos suaves (distribuciones de probabilidad sobre opciones) procedente de DecisionBank.
-- Representaciones contextuales de encoder para secuencias de hasta 512 tokens (BERT bidireccional).
-- Codificacion de contexto de estado restrictivo (HEAD_MAX_LEN=256) con la cabeza de decision.
-- Salida calibrable mediante temperature scaling ajustado en dev (por tipo de pregunta y por numero de opciones).
-- No dispone de generacion de texto autoregresiva, tool calling, razonamiento multi-paso ni capacidades de vision o audio segun la informacion disponible.
+- Toma de decisiones y clasificación de opciones en inglés: respuesta a preguntas de tipo elección, sí/no (`noul`) y puntuación (`score`).
+- Enrutamiento de peticiones a modelos (router): destacado en el conjunto J11 LLM router.
+- Moderación de contenido: mejor rendimiento que Laya en LiveQA moderation (62,7 %).
+- Detección de rechazo (refusal) y enrutamiento en dominios específicos: Tamarillo refusal (67,5 %) y Tamarillo routing (50,7 %).
+- Evaluación de seguridad prosocial: mejor que Laya en el subconjunto Prosocial safety.
+- Decisiones booleanas sobre reglas (Rules boolean): 99,3 %, prácticamente empatado con Laya (99,6 %).
+- Sin soporte documentado de tool calling, agentes multi-paso, visión ni audio en la información disponible.
+- Idiomas: no se documentan capacidades multilingües; las evaluaciones son exclusivamente en inglés.
 
 ## Casos de uso
 
-- Evaluacion academicia de arquitecturas de decision: permite comparar un encoder mas pequeno (128,75 M) con la misma cabeza Laya frente al donante de ~321,9 M en el benchmark DecisionBank, usando el protocolo de familia no vista.
-- Investigacion sobre calibracion: el checkpoint expone temperaturas por tipo de pregunta y por numero de opciones, lo que facilita estudiar ECE y Brier en un split de dev etiquetado de 15.621 filas.
-- Politica de seleccion en entornos controlados: dadas multiples opciones etiquetadas y un estado, el modelo devuelve distribucion de probabilidad util para un sistema de puntuacion o ranking.
-- Baseline para experimentos de transferencia a dominios de decision: sirve como punto de partida reproducible (semilla y configuracion documentadas) para comparar fine-tunes con datos propios.
-- Analisis de escalado de datos: la comparacion arm 1 (24.000 filas) frente a arm 2 (213.777 filas) con todo lo demas identico permite aislar el efecto del volumen de datos en entrenamiento.
-- Docencia y replicacion: el repo adjunto contiene codigo de carga (`load_laya_checkpoint`), configuracion completa y documentacion de protocolo de evaluacion, lo que permite reproducir el pipeline en GPU modesta (T4).
-- Agente de decision controlado por reglas: integrado en un pipeline que renderiza candidatos a formato Laya y aplica un umbral sobre la probabilidad calibrada para desencadenar acciones en entornos de simulacion, solo en investigacion.
+- Enrutamiento de consultas a modelos especializados: el modelo obtiene un 50,7 % en Tamarillo routing y supera a Bekko en el conjunto de enrutamiento, por lo que puede utilizarse para seleccionar qué modelo o servicio atiende cada petición dentro de un sistema de orquestación.
+- Moderación de contenido en plataformas: con un 62,7 % en LiveQA moderation, puede desplegarse como filtro previo en pipelines de revisión de mensajes de usuario, complementando reglas heurísticas.
+- Sistemas de rechazo seguro (refusal): útil para decidir cuándo un asistente debe abstenerse de responder en dominios sensibles, aunque conviene revisar su rendimiento en el estrés test de disclaimers (74,2 % frente al 98,8 % de Laya).
+- Clasificación de preferencias y evaluación de respuestas: con resultados en HelpSteer3 preference y BoolQ, puede integrarse en procesos de anotación asistida o control de calidad de respuestas generadas.
+- Detección de decisiones booleanas sobre reglas: su 99,3 % en Rules boolean lo hace adecuado para validar reglas de negocio codificadas en lenguaje natural en pipelines de verificación.
+- Investigación en eficiencia paramétrica: como baseline experimental para estudiar cuánto rendimiento en toma de decisiones se obtiene con menos del 50 % de parámetros, sirve a investigadores que comparan arquitecturas de decisión.
+- Puntuación y selección de opciones (score): su ventaja sobre Laya en preguntas de tipo `score` (62,1 % frente a 59,0 %) lo hace apto para tareas de ranking o selección entre alternativas en inglés.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados parciales del split de dev en DecisionBank (familia no vista). Los valores completos de arm 2 estan truncados en la informacion disponible, por lo que solo se reproducen los datos completos publicados.
+| Benchmark | Next-Laya | Modelo comparado | Diferencia |
+|---|---|---|---|
+| DecisionBank test (21.399 preguntas) | 76,46 % (213.777 filas) | 80,26 % (Laya full fine-tune) | −3,79 pp |
+| DecisionBank test (24.000 filas) | 66,62 % | Laya zero-shot: 49,1 % | — |
+| DecisionBank / score | 62,1 % | Laya: 59,0 % | +3,1 pp |
+| DecisionBank / Rules boolean | 99,3 % | Laya: 99,6 % | No significativo |
+| DecisionGator (arena nueva) | 68,8 % (mejor de 6 en 4) | Bekko mejor en 2 de 6 | — |
+| LiveQA moderation | 62,7 % | — | — |
+| Tamarillo refusal | 67,5 % | — | — |
+| Tamarillo routing | 50,7 % | — | — |
+| Chris0035 Enterprise | 65,0 % (Bekko) | — | — |
+| Delvix Cyber | 39,1 % (Bekko); 33–39 % todos | — | El más difícil para todos |
+| Fine-tune igualado: DecisionGator test/sí-no | 74,4 % | — | Mejor de los cuatro |
+| Fine-tune igualado: DecisionGator test/choices | 72,5 % | — | Mejor de los cuatro |
+| Fine-tune igualado: routing phi4 OOD | 98,2 % | — | Mejor de los cuatro |
+| Fine-tune igualado: refusal phi4 disclaimer | 74,2 % | Laya: 98,8 % | −24,6 pp |
+| JEV Decision Index 0.3 (público, zero-shot) | Índice público 1,61; índice bruto 18,31; cobertura 0,5078 | — | 87.640 respondidas, 52.538 no soportadas |
 
-| Split | Etapa | n | Loss | Accuracy | ECE | Brier |
-|---|---|---:|---:|---:|---:|---:|
-| dev | before (cabeza aleatoria, diagnostico) | 15.621 | 1,1040 | 0,3625 | 0,0261 | 0,5145 |
-| dev | arm 2 raw | 15.621 | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) | no disponible (truncado) |
-
-No se han publicado en la informacion disponible resultados completos de arm 2 en dev ni test, ni comparaciones cuantitativas frente al donante Laya. El autor declara explicitamente que no se sostiene ninguna afirmacion de estado del arte o superioridad universal frente a Laya.
+Notas: el JEV Decision Index público es el 20 % del índice Full y no constituye un resultado SOTA. La suite congelada contiene un defecto conocido en `SGD-service-given-intent` (issue #274) que se documenta en la model card; los datos se reportan tal como se puntuaron en la suite congelada. Las cifras por dataset en el arenas nuevas son descriptivas y no se agregan entre conjuntos.
 
 ## Requisitos de hardware
 
-- El checkpoint de entrenamiento se ejecuto en 2x NVIDIA T4 con DDP, micro batch 8 y autocast fp16, lo que indica que la inferencia cabe con holgura en GPU consumer.
-- VRAM estimada para inferencia en fp32: en torno a 600 MB de pesos (143,72 M x 4 bytes) mas activaciones para secuencias de 512 tokens; en fp16 aproximadamente 290 MB de pesos. No hay medidas publicadas de pico de memoria.
-- GPU recomendadas: T4 (referencia del proyecto), RTX 3090, RTX 4090 o superiores; tambien CPU para lotes pequenos, ya que el tamano es reducido.
-- Opciones de despliegue: no compatible con `AutoModelForSequenceClassification`; requiere el paquete `laya` (version 0.7.0 en los runs registrados) y `trust_remote_code=True` para el encoder NexteraBERTv2. En T4, el loader de referencia desactiva la ruta FlexAttention/Triton (`HAS_FLEX_ATTENTION=False`, fallback SDPA) y usa `attn_implementation="eager"`.
-- No se han publicado medidas de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 143,72 M de parámetros, en FP16 ocuparía aproximadamente 0,29 GB solo en pesos, pero no se han publicado mediciones.
+- Tamaño del repositorio: 0,3 GB, lo que sugiere pesos en una precisión de 16 bits o inferior.
+- GPU recomendadas: no disponible. Por tamaño, es esperable que quepa en cualquier GPU de consumo moderna, pero no se documenta.
+- Opciones de despliegue: la librería indicada es `transformers` con código personalizado. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card menciona una sección de "inference speed and the Pareto frontier" referida a una pasada completa de evaluación sobre el conjunto nuevo, pero los números no están en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Objetivo | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Next-Laya arm 2 | 143,72 M | 512 (seq) / 256 (cabeza) | Toma de decisiones en estilo Laya, entrenado en DecisionBank EN | decisionbank-mixed-research-only | Hugging Face (`keinan21/next-laya`) |
-| Laya (donante) | ~321,9 M | no disponible | Toma de decisiones estilo Laya | no disponible | no disponible |
-| NexteraBERTv2-base (encoder base) | 128,75 M | no disponible | Encoder de proposito general | no disponible | Hugging Face (`RikkaBotan/NexteraBERTv2-base`) |
+| Modelo | Parámetros | Contexto | Precisión DecisionBank | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Next-Laya | 143,72 M | No disponible | 76,46 % (fine-tune completo) | Solo investigación, pendiente de aclarar | Hugging Face (`keinan21/next-laya`) |
+| Laya | 321,9 M | No disponible | 80,26 % (full fine-tune); 49,1 % zero-shot | No disponible en la información | Referencia comparativa en la model card |
+| Julia 1 | No disponible | No disponible | Zero-shot en arenas nuevas; no detallado | No disponible | Evaluado en la model card |
+| Bekko | No disponible | No disponible | Mejor en Chris0035 Enterprise (65,0 %) y Delvix Cyber (39,1 %) | No disponible | Evaluado en la model card |
 
-No se dispone de datos cuantitativos comparados entre Next-Laya y el donante Laya en la informacion proporcionada.
+No se dispone de datos de parámetros, contexto ni licencia de los modelos comparados en la información proporcionada. La comparación de precisión es en gran parte no equitativa en la sección de arenas nuevas (Next-Laya ya había recibido fine-tuning en DecisionBank, mientras los demás eran zero-shot), tal como advierte la model card.
 
 ## Limitaciones y advertencias
 
-- Licencia sin resolver: el corpus DecisionBank mezcla fuentes no comerciales y de licencia desconocida; el autor etiqueta el checkpoint como research-only y no recomienda uso comercial.
-- No se ha validado en dominios distintos de DecisionBank; las temperaturas calibradas en dev no deben tratarse como validas fuera de ese dominio.
-- Requiere codigo remoto (`trust_remote_code=True`) y el paquete externo `laya`; no es un checkpoint estandar de `transformers`, lo que aumenta la superficie de riesgo en produccion.
-- El encoder en T4 necesita desactivar FlexAttention/Triton y usar atencion eager, con posible impacto en rendimiento no medido.
-- Solo ingles: el entrenamiento filtro por idioma en ingles; el comportamiento en otros idiomas no esta documentado.
-- No hay resultados publicados completos de arm 2 en dev ni test, ni evaluacion comparativa frente a Laya; el autor rechaza explicitamente cualquier afirmacion de estado del arte.
-- El checkpoint procede de un proyecto independiente con 0 descargas y 0 likes, sin pipeline declarado en el Hub; la reproducibilidad depende del repo del proyecto y de las versiones de `laya` y del codigo remoto.
-- Sesgos conocidos: no se han documentado, aunque el modelo hereda los sesgos del encoder NexteraBERTv2-base y del corpus DecisionBank en ingles.
-- Riesgo de alucinacion: al ser un modelo discriminativo de seleccion sobre opciones explicitas, el riesgo principal es de calibracion (sobreconfianza en opciones plausibles) mas que de generacion libre.
+- Licencia de solo investigación: la licencia `decisionbank-mixed-research-only` se debe a un corpus DecisionBank con fuentes mixtas, algunas no comerciales y de licencia desconocida. No existe autorización de uso comercial.
+- Estado pendiente de aclaración de licencia: la model card indica explícitamente que la publicación no implica permiso de licencia.
+- Brecha de rendimiento frente a Laya: queda 3,79 puntos porcentuales por detrás de Laya completamente ajustada en DecisionBank, con un modelo de menos de la mitad de tamaño.
+- Regresión en el estrés test de disclaimers: al ajustar en igualdad de condiciones, baja al 74,2 % frente al 98,8 % de Laya, una caída de 24,6 puntos que la propia model card describe como debilidad real.
+- Baja cobertura en el JEV Decision Index público: 52.538 de 140.178 peticiones quedaron sin soporte y se contaron como incorrectas; cobertura 0,5078 y 9 benchmarks sin ninguna respuesta.
+- Suite de evaluación congelada con defecto conocido: el conjunto SGD-service-given-intent tiene un fallo del constructor con fugas de información posterior al turno objetivo; los resultados sobre la suite congelada no son comparables con ejecuciones limpias.
+- Riesgo de alucinación y sesgos: no se documentan análisis de sesgo en la información disponible; como modelo de decisión, el riesgo de respuestas incorrectas o mal calibradas es relevante en producción.
+- Idiomas: no hay evidencia de soporte multilingüe; todo el entrenamiento y las evaluaciones son en inglés.
+- Código personalizado: requiere `trust_remote_code`, lo que implica revisar el código de confianza antes de ejecutarlo en producción.
+- Métricas por subconjunto no agregables: las cifras por dataset de las secciones de arenas nuevas son descriptivas y no admiten afirmaciones agregadas.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/keinan21/next-laya
-- Dataset DecisionBank (enlace de licencia indicado por el autor): https://huggingface.co/datasets/jgeuter/DecisionBank
-- Encoder base NexteraBERTv2-base: https://huggingface.co/RikkaBotan/NexteraBERTv2-base (commit `4c7e93dfc8480cfd9e1d91e8070866242ea0da9c`)
-- Paquete `laya` (instalacion via `pip install laya`, version de referencia 0.7.0): no disponible URL en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/keinan21/next-laya
+- Conjunto de datos DecisionBank (enlace de licencia de la model card): https://huggingface.co/datasets/jgeuter/DecisionBank
+- Referencia al protocolo de endurecimiento SOTA: `docs/06-sota-hardening-protocol.md` §13 (ruta relativa en el repositorio del modelo)
+- Referencia al issue #274 (defecto del constructor SGD) y commit de corrección `2d7791c`: no disponibles como enlaces en la información proporcionada
+- Referencia al commit pre-fix `9eb2dbe…` del kit de evaluación: no disponible como enlace
+- Referencia al JEV Decision Index 0.3: no disponible como enlace en la información proporcionada

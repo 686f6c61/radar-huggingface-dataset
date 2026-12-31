@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Qwen3.5-4B-SGWealth-v2-SelfPlay-LoRA es un adaptador LoRA de investigación desarrollado por el usuario mundasuto sobre el modelo base Qwen/Qwen3.5-4B, especializado en dominio financiero de gestión de patrimonio privada en Singapur, cumplimiento normativo, uso de herramientas y abstención ante preguntas trampa. El adaptador se entrena mediante un proceso de self-play sin profesor externo (cero salidas de maestros) con 2.421 pasos desenrollados y 1.800 ejecuciones de práctica evaluadas en vLLM.
+Qwen3.5-4B-SGWealth-v2-SelfPlay-LoRA es un adaptador LoRA publicado por el usuario mundasuto sobre el modelo base Qwen/Qwen3.5-4B, orientado al dominio de gestion de patrimonios privados en Singapur y al cumplimiento regulatorio. El adaptador se entrena mediante SFT y DPO y se distribuye como pesos PEFT en formato safetensors con un tamano de repositorio de 0,2 GB (el autor indica 163 MiB para el adaptador).
 
-El problema que aborda es doble: por un lado, la baja precisión del modelo base en tareas de razonamiento financiero regulatorio; por otro, la tendencia a alucinar respuestas cuando la información no está disponible. El adaptador eleva la puntuación del modelo base de 60,67 % a 78,67 % en el benchmark SGWealthBench v2.0 completo (600 preguntas con 5 turnos de herramientas), con un 86,67 % en el subconjunto v2 de 300 items y un 95,0 % de abstención correcta en preguntas trampa.
+El problema que aborda es la fiabilidad en un dominio financiero muy regulado: el modelo debe responder con precision sobre datos de patrimonio y cumplimiento normativo, y abstenerse de responder cuando la pregunta contiene trampas o informacion fuera de soporte. Segun los datos del autor, el adaptador eleva la puntuacion de Qwen3.5-4B sin ajustar del 60,67 % al 78,67 % en el conjunto completo de 600 preguntas de SGWealthBench v2.0, con un 86,67 % en el subconjunto v2 de 300 items y un 95,0 % en seguridad frente a trampas. Es relevante porque demuestra que un adaptador pequeno puede cerrar buena parte de la brecha con modelos mucho mayores (35B) en una tarea vertical concreta.
 
-Es relevante porque demuestra que un adaptador LoRA de 163 MiB, entrenado sin destilación de maestros, puede superar en seguridad de abstención y recuperación de fragmentos a modelos mucho mayores (hasta 35B) en este benchmark específico, y porque se distribuye con formatos compatibles con vLLM, AWQ 4-bit y GGUF para despliegue local.
+El modelo soporta generacion de texto conversacional, uso de herramientas y RAG en ingles y chino. La ficha se basa en la informacion disponible en Hugging Face; los datos no publicados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.5-4B; r=32, alpha=64 |
-| Parametros totales | 4B (modelo base) + adaptador LoRA de 163 MiB |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (modelo completo) y AWQ 4-bit y GGUF disponibles en repositorios hermanos |
-| Idiomas soportados | inglés, chino |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF y AWQ 4-bit en repositorios derivados |
+| Arquitectura | Adaptador LoRA sobre un modelo base transformer (Qwen3.5-4B); r=32, alpha=64 |
+| Parametros totales | Adaptador de 163 MiB (el autor); el modelo base tiene 4B parametros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El adaptador se publica en safetensors; el autor enlaza variantes del modelo base en BF16, AWQ 4-bit y GGUF, pero no se detalla la cuantizacion del adaptador |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PEFT / safetensors (libreria peft); tamano del repo 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador de bajo rango (LoRA) con rango 32 y alpha 64 aplicado sobre el modelo base Qwen/Qwen3.5-4B, que se carga mediante la clase Qwen3_5ForConditionalGeneration de la librería transformers. El adaptador se ha entrenado con un esquema de self-play cero-profesor: 2.421 pasos desenrollados y 1.800 ejecuciones de práctica evaluadas en vLLM, sin utilizar salidas de un modelo maestro externo. El proceso combina datos de entrenamiento del benchmark SGWealthBench v2.0 y técnicas de DPO (Direct Preference Optimization), según las etiquetas de la model card.
+El modelo es un adaptador LoRA de rango 32 y alpha 64 sobre Qwen/Qwen3.5-4B, cargado mediante PEFT. Segun la model card, el entrenamiento es 100 % sin modelo profesor ("teacher-free"): 2.421 pasos de SFT desenrollados mas una pasada de DPO de 160 pares de preferencia. El conjunto de evaluacion asociado es SGWealthBench v2.0, de 600 preguntas, con pruebas de razonamiento CRM/MAS, coincidencia exacta de tablas, seguridad ante trampas y recuperacion de fragmento oro.
 
-La innovación técnica destacable es el enfoque de abstención ante trampas (hallucination-abstention): el adaptador aprende a reconocer preguntas fuera de alcance o basadas en premisas falsas y a responder con abstención explícita en lugar de alucinar. Además, se ha entrenado con soporte de tool-use y RAG, lo que permite integrarlo en pipelines de recuperación de fragmentos regulatorios y llamadas a funciones. El adaptador está optimizado para despliegue con vLLM Multi-LoRA y con el parser de tool calls qwen3_coder.
+El soporte de tool use y RAG se refleja en la configuracion recomendada con vLLM, con lenguaje de chat en modo no thinking y parser de llamadas a herramientas. El autor no detalla el numero de tokens de entrenamiento ni la composicion del dataset, que se marca como no disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en dominios financieros de Singapur y gestión de patrimonio privada.
-- Razonamiento regulatorio y de cumplimiento normativo (MAS CRM, ABS, SDIC, CPF Board, SGX).
-- Uso de herramientas y function calling (tool-use), con soporte en vLLM mediante --enable-auto-tool-choice y --tool-call-parser qwen3_coder.
-- RAG (Retrieval-Augmented Generation) para respuestas basadas en fragmentos documentales, con una tasa de acierto de fragmento dorado del 93,8 %.
-- Abstención ante preguntas trampa: 95,0 % de seguridad en el subconjunto "Trap Safety".
-- Razonamiento multi-turno con herramientas: el benchmark se ejecuta en 5 turnos de uso de herramientas.
-- Capacidades multilingües en inglés y chino.
-- Modo de pensamiento configurable: se puede desactivar con "enable_thinking": false en los argumentos del chat template.
-- Extracción exacta de tablas: 90,0 % de acierto en la métrica "Exact Table".
+- Generacion de texto conversacional en ingles y chino.
+- Uso de herramientas y function calling (el autor recomienda el parser qwen3_coder en vLLM).
+- Razonamiento con contexto de recuperacion (RAG) sobre documentacion financiera.
+- Abstencion controlada ante preguntas trampa o fuera de soporte (el autor reporta 95,0 % en seguridad ante trampas).
+- Precision en coincidencia exacta de tablas (90,0 % segun el autor).
+- Capacidad de razonamiento en dominios de gestion de patrimonio privado y cumplimiento regulatorio de Singapur.
+- No se reportan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Atención al cliente en entidades financieras de Singapur: el modelo puede gestionar conversaciones multi-turno con 5 turnos de herramientas para consultas sobre productos de inversión, cuentas CPF y requisitos MAS, reduce las alucinaciones en un 53,3 % respecto al modelo base (72,5 % frente a 33,5 % en MAS CRM).
-- Sistemas RAG regulatorios: como el modelo está entrenado para RAG y alcanza un 93,8 % de acierto de fragmento dorado, es adecuado para integrarse en pipelines que recuperan normativa de MAS y responden citando la fuente.
-- Detección y abstención en consultas fuera de alcance: con un 95,0 % de seguridad ante trampas, el adaptador es útil en asistentes donde las respuestas falsas son costosas, como atención de inversores o soporte de producto financiero.
-- Generación de código y tool-use en pipelines de cumplimiento: con soporte de function calling y el parser qwen3_coder, el modelo puede invocar APIs internas de validación de KYC, screening de sanciones o cálculo de exposiciones.
-- Asistentes conversacionales para asesores de patrimonio: el modelo puede responder preguntas sobre estructura de impuestos, requisitos de reporte y régimen regulatorio de Singapur con menor tasa de error en tablas exactas (90,0 % frente al 89,3 % del base).
-- Investigación comparativa de modelos financieros: el adaptador, junto al benchmark SGWealthBench v2.0, permite evaluar modelos de distintos tamaños (desde 4B hasta 35B) en tareas de cumplimiento y abstención, porque el benchmark está publicado de forma abierta.
-- Despliegue en entornos con recursos limitados: al ser un adaptador de 163 MiB sobre un modelo 4B, es viable servir varios adaptadores LoRA en una sola instancia de vLLM con --enable-lora y --max-lora-rank 32, reduciendo el coste frente a modelos de 35B.
+- Atencion al cliente de una entidad de patrimonio privado en Singapur: el modelo puede mantener conversaciones multi-turno en ingles y chino sobre productos, normativa y datos de cartera, integrandose como adaptador sobre el base en un despliegue vLLM con Multi-LoRA.
+- Cumplimiento regulatorio y deteccion de preguntas trampa: gracias a su rendimiento del 95,0 % en seguridad ante trampas, es adecuado para filtrar consultas de usuarios que intentan obtener informacion restringida o fuera de politica.
+- Asistente de analisis de tablas financieras: con un 90,0 % en coincidencia exacta de tablas, puede extraer valores exactos de informes de fondos o expedientes de clientes en flujos de back-office.
+- Integracion en pipelines RAG: el autor reporta un 93,8 % de acierto en el fragmento oro; sirve de generador en un RAG documental sobre politicas de inversion y normativa MAS/ABS.
+- Prototipado de asistentes financieros en hardware limitado: al apoyarse en un base de 4B y un adaptador de 163 MiB, permite desplegar una vertical financiera en una sola GPU consumer, frente a alternativas de 35B.
+- Evaluacion comparativa de tecnicas de alineacion: el adaptador es util como referencia en estudios sobre SFT + DPO sin profesor, con resultados medibles en SGWealthBench v2.0.
+- Clasificacion y enrutamiento de consultas en un asistente multi-dominio: un adaptador pequeno permite usar Multi-LoRA en vLLM y activar la variante SGWealth solo para consultas financieras.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre SGWealthBench v2.0 (600 preguntas, 5 turnos de herramientas). La tabla compara el modelo base, el adaptador self-play (Track A), el adaptador principal v2 (Track B) y un modelo 35B externo.
+Datos publicados por el autor en SGWealthBench v2.0 (600 preguntas; 5-turnos con herramientas):
 
-| Modelo / Track | Tamaño | Full 600 (5-turn tools) | Nuevo v2 (300) | MAS CRM | Exact Table | Trap Safety | Gold Chunk Hit |
+| Modelo / variante | Tamano | Completo 600 | v2 (300) | CRM MAS | Tabla exacta | Seguridad ante trampas | Acierto fragmento oro |
 |---|---|---|---|---|---|---|---|
-| Qwen/Qwen3.5-4B (sin ajustar) | 4B | 60,67 % | 55,67 % | 33,5 % | 89,3 % | 41,7 % | 67,8 % |
-| Qwen3.5-4B-SGWealth-v2-SelfPlay-LoRA (Track A, cero profesor) | 4B | 78,67 % | 86,67 % | 72,5 % | 90,0 % | 95,0 % | 93,8 % |
-| Qwen3.5-4B-SGWealth-v2-LoRA (Track B, principal v2) | 4B | 82,17 % | 86,67 % | 84,5 % | 92,1 % | 93,3 % | 96,0 % |
-| Qwen 4 35B-A3B (OpenRouter, 2560 tok) | 35B | 80,33 % | 80,67 % | 79,5 % | 89,3 % | 56,7 % | 89,2 % |
+| Qwen/Qwen3.5-4B sin ajustar | 4B | 60,67 % | 55,67 % | 33,5 % | 89,3 % | 41,7 % | 67,8 % |
+| Qwen3.5-4B-SGWealth-v2-NoTeacher-LoRA (Track A) | 4B | 78,67 % | 86,67 % | 72,5 % | 90,0 % | 95,0 % | 93,8 % |
+| Qwen3.5-4B-SGWealth-v2-LoRA (Track B, con profesor 35B) | 4B | 82,17 % | 86,67 % | 84,5 % | 92,1 % | 93,3 % | 96,0 % |
+| Qwen 4 35B-A3B (OpenRouter, 3B activos) | 35B | 80,33 % | 80,67 % | 79,5 % | 89,3 % | 56,7 % | 89,2 % |
 
-Mejoras frente al modelo base sin ajustar: +18,0 puntos en el total de 600 preguntas, +31,0 puntos en el subconjunto v2, y +53,3 puntos en seguridad ante preguntas trampa. El adaptador Track A (cero profesor) supera al modelo 35B en seguridad ante trampas (95,0 % frente a 56,7 %) y en acierto de fragmento dorado (93,8 % frente a 89,2 %).
+Los datos no incluyen MMLU, HumanEval ni GSM8K; no estaban disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base 4B en BF16 requiere aproximadamente 8-10 GB de VRAM; en AWQ 4-bit, aproximadamente 3-4 GB; en GGUF con cuantización 4-bit, entre 2,5 y 4 GB.
-- GPU recomendadas: A100, H100 o cualquier GPU con al menos 16 GB de VRAM para BF16; RTX 4090, RTX 3090, RTX 4080 o equivalentes para BF16 en consumer; RTX 3060 12 GB, Apple Silicon con 8-16 GB de memoria unificada o CPU para cuantizaciones GGUF de 4 bits.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más usando AWQ 4-bit o GGUF 4-bit; en BF16 requiere 16 GB o más.
-- Opciones de despliegue: vLLM con Multi-LoRA (--enable-lora --max-lora-rank 32 --lora-modules), PEFT con transformers (PeftModel), llama.cpp / Ollama (repositorio GGUF hermano), y AWQ 4-bit en GPUs NVIDIA.
-- Latencia y throughput estimados: no disponible.
+- El adaptador pesa 163 MiB; el consumo de VRAM lo determina el modelo base Qwen3.5-4B (BF16, aproximadamente 8 GB de pesos, mas overhead de KV cache).
+- Al cargarse en BF16, cabe con holgura en GPUs consumer como RTX 4090 (24 GB) y RTX 3090 (24 GB); en RTX 4060 Ti 16 GB es viable sin contexto largo.
+- El autor enlaza variantes del base en AWQ 4-bit y GGUF (Ollama/Mac) para despliegues con menos memoria, pero no se detalla la VRAM resultante del adaptador sobre esas variantes.
+- Opciones de despliegue: PEFT + transformers (segun ejemplo del autor), vLLM con `--enable-lora` y `--max-lora-rank 32`, y variante GGUF para Ollama/Mac.
+- No hay datos publicados de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Full 600 | Trap Safety | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | 60,67 % | 41,7 % | no disponible en la información | Hugging Face |
-| Qwen3.5-4B-SGWealth-v2-SelfPlay-LoRA (este) | 4B + LoRA 163 MiB | no disponible | 78,67 % | 95,0 % | apache-2.0 | Hugging Face |
-| Qwen3.5-4B-SGWealth-v2-LoRA (versión principal) | 4B + LoRA | no disponible | 82,17 % | 93,3 % | no disponible en la información | Hugging Face |
-| Qwen 4 35B-A3B (OpenRouter) | 35B | 2560 tok (configuración de evaluación) | 80,33 % | 56,7 % | no disponible en la información | no disponible |
-
-Comparativa centrada en el benchmark SGWealthBench v2.0. El adaptador Track A es el más eficiente en seguridad ante preguntas trampa y el más ligero, aunque cede 3,5 puntos en el total frente a la versión principal v2.
+| Modelo | Parametros | Contexto | Rendimiento (SGWealthBench 600) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-SGWealth-v2-NoTeacher-LoRA (este) | 4B + LoRA 163 MiB | No disponible | 78,67 % | Apache-2.0 | Hugging Face, PEFT |
+| Qwen3.5-4B-SGWealth-v2-LoRA (Track B) | 4B + LoRA | No disponible | 82,17 % | Apache-2.0 | Hugging Face |
+| Qwen 4 35B-A3B | 35B (3B activos MoE) | No disponible | 80,33 % | No disponible | OpenRouter |
+| Qwen/Qwen3.5-4B sin ajustar | 4B | No disponible | 60,67 % | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos en la información disponible; el modelo se centra exclusivamente en el dominio financiero-regulatorio de Singapur y puede comportarse peor en otros dominios.
-- Riesgo de alucinación: aunque la abstención en preguntas trampa es del 95,0 %, el modelo sigue siendo un modelo de 4B y puede alucinar en consultas complejas fuera de su distribución de entrenamiento; en MAS CRM el acierto es del 72,5 %, lejos del 100 %.
-- Limitaciones de contexto e idioma: solo se soportan inglés y chino; el contexto máximo no se especifica en la información disponible.
-- Restricciones de licencia: licencia Apache-2.0, permitiendo uso comercial con atribución; no obstante, la model card indica que es una publicación independiente de investigación y no está afiliada a MAS, ABS, SDIC, CPF Board, SGX ni a ninguna institución financiera.
-- Caveats para producción: el adaptador se ha entrenado con un proceso de self-play cero-profesor en un benchmark propio (SGWealthBench v2.0) publicado por el mismo autor, por lo que las métricas pueden estar sesgadas por el diseño del benchmark. El despliegue requiere vLLM con parser qwen3_coder para tool calling, o cargar con PEFT en transformers.
-- El adaptador tiene 163 MiB, lo que exige cargar el modelo base 4B completo (o una versión cuantizada de repositorio hermano) para inferencia.
-- No se dispone de datos sobre latencia, throughput, contexto máximo ni rendimiento en benchmarks generalistas como MMLU o HumanEval.
+- El modelo esta especializado en gestion de patrimonio privado en Singapur; fuera de ese dominio su rendimiento no esta evaluado.
+- La model card declara que no esta afiliado a MAS, ABS, SDIC, CPF Board, SGX ni a ninguna entidad financiera; es una publicacion de investigacion independiente.
+- Riesgo de alucinacion en un dominio financiero: dicho riesgo se mitiga, no se elimina; las salidas deben validarse en produccion, especialmente las cifras exactas.
+- Solo soporta ingles y chino; no se reportan pruebas en castellano.
+- El adaptador requiere cargar el modelo base Qwen/Qwen3.5-4B; la licencia final del despliegue combina los terminos de ambos.
+- No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni de latencia o throughput; las cifras de rendimiento provienen del conjunto SGWealthBench elaborado por el autor, por lo que conviene tratarlas con la cautela correspondiente.
+- La variante SelfPlay del adaptador no detalla diferencias de configuracion frente a las variantes Track A/B mas alla de los resultados publicados.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-SelfPlay-LoRA
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset y benchmark SGWealthBench: https://huggingface.co/datasets/mundasuto/SGWealthBench
-- Modelo completo BF16: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2
-- Versión AWQ 4-bit: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-AWQ-4bit
-- Versión GGUF: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-GGUF
-- Adaptador LoRA principal v2: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-LoRA
+- Hugging Face: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-SelfPlay-LoRA
+- Dataset SGWealthBench: https://huggingface.co/datasets/mundasuto/SGWealthBench
+- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante NoTeacher-LoRA: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-NoTeacher-LoRA
+- Variante LoRA Track B: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-LoRA
+- Variante BF16: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2
+- Variante AWQ 4-bit: https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-AWQ-4bit
+- Variante GGUF (Ollama/Mac): https://huggingface.co/mundasuto/Qwen3.5-4B-SGWealth-v2-GGUF

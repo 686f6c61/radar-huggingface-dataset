@@ -21,7 +21,7 @@
     "base_model:finetune:allenai/DataDecide-dolma1_7-300M",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 371491840,

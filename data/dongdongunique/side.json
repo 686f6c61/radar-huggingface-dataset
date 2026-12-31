@@ -5,7 +5,7 @@
   "author": "dongdongunique",
   "url": "https://huggingface.co/dongdongunique/SIDE",
   "created_at": "2026-12-30T11:18:43.000Z",
-  "updated_at": "2026-12-30T11:24:44.000Z",
+  "updated_at": "2026-12-30T13:06:54.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "arxiv:2410.02467",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

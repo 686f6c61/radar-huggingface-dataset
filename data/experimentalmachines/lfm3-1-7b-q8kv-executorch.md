@@ -2,89 +2,100 @@
 
 ## Resumen
 
-LFM3-1.7B-q8kv-ExecuTorch es una distribución cuantizada del modelo LiquidAI/LFM3-1.7B preparada por experimentalmachines para ejecutarse en dispositivo (on-device) sobre Android mediante el runtime ExecuTorch con backend XNNPACK. Reproduce la variante de pesos 4 bits (8da4w GPTQ) de la release previa con caché KV de 32 bits, pero almacena la caché KV en 8 bits en lugar de 32, lo que reduce la huella de memoria y acelera la escritura de respuestas con ventanas de contexto casi llenas.
+LFM3-1.7B-q8kv-ExecuTorch es una cuantización especifica de LiquidAI/LFM3-1.7B (revision `ac2586a34f1a`) distribuida en formato ExecuTorch para ejecución en CPU mediante el backend XNNPACK, pensada para dispositivos Android. El autor es el usuario independiente experimentalmachines y su aportación principal es mantener la caché KV en 8 bits en lugar de 32, lo que reduce memoria y acelera la escritura de respuestas en ventanas de contexto grandes.
 
-El modelo está pensado para inferencia de texto en CPU de dispositivos móviles: cada archivo .pte fija el ancho de ventana de contexto (desde 2.048 hasta 32.768 tokens) y ronda los 1,24-1,27 GB. El repositorio ocupa 6,3 GB en total al incluir las cinco variantes de ventana.
+El modelo base tiene 1.700 millones de parámetros, y en esta release los pesos se almacenan en 4 bits (esquema 8da4w con GPTQ) mientras la caché KV usa 8 bits. El repositorio ofrece cinco ficheros `.pte` con ventanas de 2.048, 4.096, 8.192, 16.384 y 32.768 tokens; el ancho de caché queda fijado dentro de cada fichero, de modo que no se puede cambiar en tiempo de ejecución.
 
-La relevancia de esta release es práctica: permite ejecutar un modelo de 1.700 millones de parámetros en teléfonos sin GPU dedicada, con un compromiso controlado de calidad frente al modelo original y una mejora medida de 1,2x a 3,4x en velocidad de generación con caché de 8 bits frente a la de 32 bits en el estudio del autor sobre otros cuatro modelos.
+Su relevancia es práctica: permite desplegar un modelo de 1,7B en telefonos o equipos sin GPU con una huella de 1,24-1,27 GB por fichero. Segun los datos del autor, con la ventana casi llena la caché de 8 bits escribe respuestas entre 1,2 y 3,4 veces más rápido que la versión de caché de 32 bits, con ganancias mayores en ventanas largas. No obstante, es un proyecto experimental, con escasas descargas (59) y sin mediciones en telefono.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la model card de esta derivada (heredada de LiquidAI/LFM3-1.7B; no se detalla) |
-| Parametros totales | 1.700 millones (según el nombre del modelo base) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 2.048, 4.096, 8.192, 16.384 y 32.768 tokens según el archivo .pte elegido |
-| Tipos de cuantizacion | Pesos 4 bits con GPTQ (esquema 8da4w); caché KV en 8 bits; kernels cuantizados XNNPACK |
-| Idiomas soportados | No disponible |
-| Licencia | lfm1.0 (licencia "other" en el hub, con archivo LICENSE incluido sin cambios) |
-| Formato de pesos | ExecuTorch `.pte` (cinco archivos: 2k, 4k, 8k, 16k y 32k) |
+| Arquitectura | Transformer derivada de LiquidAI/LFM3-1.7B (no se detalla en la informacion disponible si es pura o hibrida) |
+| Parametros totales | 1.700 millones (modelo base LFM3-1.7B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2.048, 4.096, 8.192, 16.384 y 32.768 tokens segun el fichero `.pte` |
+| Tipos de cuantizacion | Pesos 4 bits (8da4w-GPTQ) y cache KV de 8 bits |
+| Idiomas soportados | no disponibles |
+| Licencia | lfm1.0 (etiquetada como "other"; los ficheros de licencia upstream se incluyen sin cambios) |
+| Formato de pesos | ExecuTorch `.pte` (XNNPACK), cinco variantes por ventana |
+
+Datos adicionales del repositorio: biblioteca `executorch`, pipeline `text-generation`, tamano del repo 6,3 GB, etiquetas android, executorch, int8-kv-cache, on-device, openweights, xnnpack, creado el 2026-12-28 y actualizado el 2026-12-28.
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna ni el proceso de entrenamiento de esta derivada; solo indica que es una cuantización de LiquidAI/LFM3-1.7B en la revisión `ac2586a34f1a`. El pipeline de conversión parte de los pesos 4 bits GPTQ (8da4w) ya empleados en la release con caché de 32 bits, y sustituye el almacenamiento de la caché KV por enteros de 8 bits con ancho fijo dentro de cada archivo `.pte`. Cada variante fija simultáneamente el tamaño de ventana de contexto.
+La ficha no aporta detalles propios sobre la arquitectura interna del modelo base ni sobre su entrenamiento: no se especifican números de tokens, composición del dataset, ni si hubo RLHF o DPO. Lo que sí se documenta es la transformación aplicada para esta release: pesos cuantizados a 4 bits con el esquema `8da4w-gptq`, idénticos a los de la release previa de caché de 32 bits (experimentalmachines/LFM3-1.7B-ExecuTorch), y caché KV almacenada en 8 bits en lugar de 32. La caché de 8 bits es una innovación de eficiencia en memoria e inferencia, no un cambio en la arquitectura del modelo.
 
-El runtime requerido es ExecuTorch 1.5.1 con los custom ops de LLM (`llama::custom_quantized_sdpa`) y los kernels cuantizados. El autor reporta que, en un estudio con otros cuatro modelos, la caché de 8 bits escribió respuestas entre 1,2 y 3,4 veces más rápido que la de 32 bits con la ventana casi llena, con mayores ganancias a mayor longitud de ventana, además de menor uso de memoria y un tiempo de lectura del prompt similar o ligeramente inferior.
+Los ficheros se compilan para CPU con XNNPACK y requieren ExecuTorch 1.5.1 o superior, con los operadores personalizados de LLM (`llama::custom_quantized_sdpa`) y los kernels cuantizados. El autor indica que cinco ficheros de caché de 8 bits, procedentes de cinco familias de modelos, también funcionaron en 1.6.0 y 1.7.0 sobre x86.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en CPU de dispositivo (backend XNNPACK), con cinco anchos de ventana seleccionables según la memoria y la longitud de contexto necesarias.
-- Soporte de tool calling: la verificación de calidad del autor comparó cada archivo con el modelo original en varios prompts de tool calling, manteniendo el primer token original en 12 de 12 casos.
-- Ejecución en Android mediante las aplicaciones openweights y ExecuServe, que incluyen los kernels cuantizados requeridos; en ExecuServe el nombre corto del modelo termina en `-q8kv`.
-- Ahorro de memoria y mayor velocidad de decodificación gracias a la caché KV de 8 bits, especialmente con ventanas largas.
-- Capacidades de razonamiento, código, matemáticas o multilingüismo: no disponibles en la información proporcionada.
-- Modo de pensamiento, visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto autoregresiva en ingles/otros idiomas segun el modelo base, idiomas no confirmados en la informacion disponible.
+- Ejecucion en dispositivo (on-device) sobre CPU Android/x86 mediante XNNPACK, sin GPU.
+- Contexto configurable por fichero: hasta 32.768 tokens con la variante de 32k.
+- Compatible con las apps openweights y ExecuServe (en esta ultima el nombre corto del modelo termina en `-q8kv`).
+- No se documentan tool calling, function calling, agentes, modo pensamiento, vision, audio ni capacidades multiturno específicas más allá de la ventana de contexto.
+- La model card menciona etiquetas think, pero no describe el comportamiento de razonamiento del modelo base.
 
 ## Casos de uso
 
-- Asistentes de texto integrados en aplicaciones Android: el archivo de 2k (1,24 GB) permite ejecutar generación de texto en CPU de teléfono con una ventana de 2.048 tokens, suficiente para conversaciones cortas con prompts de sistema fijos.
-- Chat multi-turno con contexto medio: la variante de 8k (1,25 GB) cubre conversaciones de varias interacciones manteniendo el historial en la caché KV de 8 bits, con menor presión de memoria que la caché de 32 bits.
-- Resumen y extracción de información sobre documentos largos: la variante de 16k o 32k (1,25-1,27 GB) permite introducir artículos, informes o transcripciones extensas y operar sin conexión.
-- Agentes locales de tool calling: el modelo conserva el comportamiento de tool calling verificado frente al original (12 de 12 primeros tokens iguales), lo que permite construir asistentes que invocan funciones del dispositivo sin enviar datos a la nube.
-- Autocompletado y reescritura de texto en editores móviles: la generación con caché de 8 bits es más rápida con la ventana casi llena, un escenario habitual en editores que mantienen contexto acumulado.
-- Procesamiento de datos sensibles en local: al ejecutarse en el dispositivo, evita el envío de texto a servidores externos, útil para notas médicas, jurídicas o personales.
-- Prototipado de aplicaciones on-device con ExecuTorch: sirve como referencia de integración de un modelo de 1,7B cuantizado en 4 bits con caché KV de 8 bits dentro del ecosistema ExecuTorch 1.5.1.
+- Asistentes offline en Android: empaquetar el fichero `2k` (1,24 GB) en una app para respuestas de texto sin conexión ni GPU, aprovechando que la caché de 8 bits reduce memoria frente a la de 32 bits.
+- Resumen y continuación de notas largas en el propio telefono: usar la variante `16k` o `32k` (1,25-1,27 GB) para procesar documentos de varias páginas con la ventana ampliada, donde la ganancia de velocidad de escritura de la caché de 8 bits es mayor.
+- Corrección y reescritura de textos en editores móviles: el modelo de 1,7B cuantizado cabe en 1,24 GB y puede servir para sugerencias de reescritura o autocompletado de párrafos.
+- Automatización de formularios y correos en aplicaciones nativas: generar borradores y variaciones de mensajes sin enviar datos a la nube, útil en escenarios con requisitos de privacidad.
+- Clasificación y etiquetado de texto en pipelines locales: usar prompts con etiquetas predefinidas para categorizar entradas, con la ventaja de que el coste de inferencia es cero por token en servidores.
+- Pruebas de integración de motores ExecuTorch: este repositorio sirve como artefacto de referencia para validar el stack ExecuTorch 1.5.1+ con `llama::custom_quantized_sdpa` y kernels cuantizados en x86 y Android.
+- Chat de bajo consumo en single-board computers x86 o ARM con XNNPACK: alternativa sin GPU para demos y prototipos con ventana de 2k-4k.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la verificación de tool calling (12 de 12 primeros tokens iguales al original en cada archivo) y las ganancias de velocidad de 1,2x a 3,4x en la escritura de respuestas con caché de 8 bits frente a 32 bits observadas en el estudio del autor sobre otros cuatro modelos; no hay mediciones de tiempo específicas para estos archivos en un teléfono.
+El autor publica mediciones de calidad de cuantización (no de tareas) sobre el fichero 2k frente al modelo original en fp32, en x86 con ExecuTorch 1.5.1, con 141 prompts reservados y 2038 tokens generados a lo largo de las respuestas originales:
+
+| Metrica (fichero 2k frente a fp32) | Cache 8 bits | Cache 32 bits |
+|---|---|---|
+| Prompt reservado: primer token original conservado | 67,4 % | 63,1 % |
+| Prompt reservado: KL media | 0,305 | 0,369 |
+| A lo largo de respuestas: token original conservado | 86,7 % | 86,7 % |
+| A lo largo de respuestas: KL media | 0,105 | 0,108 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor advierte de que las cifras anteriores son medidas de primera elección y de distribución, no de precisión en tareas. Sobre velocidad: los ficheros no se han cronometrado en telefono; en un estudio del autor con otros cuatro modelos, la caché de 8 bits escribió respuestas entre 1,2 y 3,4 veces más rápido que la de 32 bits con la ventana casi llena, y la lectura del prompt duró lo mismo o algo menos.
 
 ## Requisitos de hardware
 
-- Huella de los archivos: 1,24 GB (2k y 4k), 1,25 GB (8k y 16k) y 1,27 GB (32k); sumar la memoria de la caché KV en runtime y la del proceso.
-- Ejecución en CPU de Android con XNNPACK; no se requiere GPU dedicada.
-- Runtime necesario: ExecuTorch 1.5.1 con los custom ops `llama::custom_quantized_sdpa` y kernels cuantizados, disponibles en las apps openweights y ExecuServe.
-- GPUs recomendadas: no aplica (objetivo CPU móvil). No se dispone de datos para A100, H100 o RTX 4090.
-- Opciones de despliegue: apps Android openweights y ExecuServe; no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el formato es `.pte` específico de ExecuTorch.
-- Latencia y throughput: no medidos en teléfono por el autor para estos archivos; solo las ganancias relativas de 1,2x a 3,4x frente a la caché de 32 bits en el estudio con otros modelos.
+- VRAM: no aplica (ejecución en CPU vía XNNPACK); el fichero ocupa entre 1,24 GB (2k/4k) y 1,27 GB (32k).
+- GPU recomendadas: ninguna; el formato está orientado a CPU (XNNPACK) y los kernels cuantizados requieren ExecuTorch 1.5.1+.
+- Cabe en hardware de consumo: si, en equipos x86 y Android con CPU suficiente; no hay GPU involucrada. No se indica en la información disponible la necesidad de RAM exacta ni los modelos de telefono soportados.
+- Opciones de despliegue: ExecuTorch 1.5.1 o superior; apps openweights y ExecuServe (nombre corto con sufijo `-q8kv`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en telefono; solo se conocen las estimaciones relativas del autor, 1,2 a 3,4 veces más rápido en escritura de respuestas que la caché de 32 bits con ventana casi llena.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cache KV | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-q8kv-ExecuTorch | 1,7B (4 bits, GPTQ 8da4w) | 2k-32k según archivo | `.pte` / ExecuTorch + XNNPACK | lfm1.0 | Caché KV de 8 bits; 12/12 en tool calling frente al original |
-| experimentalmachines/LFM3-1.7B-ExecuTorch | 1,7B (mismos pesos 4 bits) | Mismo set de ventanas | `.pte` / ExecuTorch + XNNPACK | lfm1.0 | Caché KV de 32 bits; 1,2x-3,4x más lento al escribir con ventana casi llena según el autor |
-| LiquidAI/LFM3-1.7B | 1,7B | No disponible | Pesos originales | lfm1.0 | Modelo base; la derivada cuantizada mantiene su licencia |
+| experimentalmachines/LFM3-1.7B-q8kv-ExecuTorch (esta release) | 1,7B | 2k-32k segun fichero | 8 bits | lfm1.0 | Hugging Face, 59 descargas, 1 like |
+| experimentalmachines/LFM3-1.7B-ExecuTorch | 1,7B | no detallado en la informacion disponible | 32 bits | lfm1.0 | Hugging Face (referenciado por el autor) |
+| LiquidAI/LFM3-1.7B (modelo base) | 1,7B | no detallado en la informacion disponible | fp32 | lfm1.0 | Hugging Face |
 
-No se han encontrado en la información proporcionada otros modelos comparables de terceros.
+La comparativa se limita a las tres variantes del mismo modelo base; no se dispone de datos para comparar frente a modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- La caché KV de 8 bits introduce una pérdida de precisión frente a la de 32 bits; solo se ha comprobado en unos pocos prompts de tool calling y no se ha ejecutado una comparación amplia con la versión de 32 bits.
-- La ventana de contexto está fijada en cada archivo `.pte`: para cambiar la longitud máxima hay que distribuir el archivo correspondiente, sin posibilidad de ajuste dinámico.
-- Dependencia estricta de ExecuTorch 1.5.1 con custom ops específicos (`llama::custom_quantized_sdpa`) y kernels cuantizados; versiones distintas del runtime pueden no cargar los archivos.
-- No hay tiempos medidos en teléfono para estos archivos concretos; las cifras de velocidad son extrapoladas de un estudio con otros cuatro modelos.
-- Idiomas soportados no documentados en la model card.
-- Sesgos y riesgo de alucinación no documentados en la información disponible; al ser un modelo de 1,7B en 4 bits, cabe esperar la calidad limitada propia de ese tamaño.
-- Licencia lfm1.0 (categoría "other" en el hub): las condiciones de uso comercial deben consultarse en el archivo LICENSE incluido, que se distribuye sin cambios respecto al modelo base.
-- Repositorio recién creado (28 de diciembre de 2026) con 0 descargas y 0 likes: no hay validación de la comunidad ni garantías de mantenimiento.
+- Release experimental: 59 descargas, 1 like, creada y actualizada el mismo día; no hay validación externa conocida.
+- Calidad: con la caché de 8 bits el primer token original solo se conserva en el 67,4 % de los prompts reservados; no es una medición de precisión en tareas.
+- El ancho de caché está fijado dentro de cada fichero `.pte`; no se puede cambiar en tiempo de ejecución y hay que elegir la variante por ventana antes del despliegue.
+- Dependencia estricta de ExecuTorch 1.5.1 o superior con `llama::custom_quantized_sdpa` y kernels cuantizados; versiones anteriores no son compatibles.
+- No se han cronometrado en telefono; las cifras de velocidad son relativas y proceden de un estudio del autor con otros cuatro modelos.
+- Idiomas soportados no disponibles; no hay confirmación de rendimiento multilingüe.
+- Licencia lfm1.0 ("other"): se distribuye como derivado cuantizado bajo los mismos términos que LiquidAI/LFM3-1.7B; conviene revisar el archivo LICENSE incluido antes de uso comercial.
+- Riesgo de alucinación y sesgos del modelo base no cuantificados en la información disponible.
+- No se documentan capacidades de tool calling, agentes ni razonamiento explícito; el uso en producción como asistente conversacional avanzado no está respaldado por datos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/experimentalmachines/LFM3-1.7B-q8kv-ExecuTorch
+- Hugging Face: https://huggingface.co/experimentalmachines/LFM3-1.7B-q8kv-ExecuTorch
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Release previa con caché de 32 bits: https://huggingface.co/experimentalmachines/LFM3-1.7B-ExecuTorch
-- Estudio del autor sobre caché KV de 8 bits: https://experimentalmachines.org/experiments/kv-cache-apps/
+- Estudio del autor sobre caché KV: https://experimentalmachines.org/experiments/kv-cache-apps/
 - App openweights: https://github.com/alpharomercoma/openweights
-- Archivo de licencia en el repositorio: LICENSE (incluido en el propio repo de Hugging Face)
+- Ficheros de licencia upstream: dentro del repositorio, archivo `LICENSE`

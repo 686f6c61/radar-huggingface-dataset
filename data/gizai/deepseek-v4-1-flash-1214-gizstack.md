@@ -2,126 +2,100 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-GizStack es un paquete de pesos cuantizados en formato Vok (anteriormente denominado GizStack) del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario `gizai` en Hugging Face. Se trata de una conversión de precisión mixta pensada para servir el modelo en una sola GPU con memoria de sistema de gran capacidad, manteniendo los 384 expertos enrutados por capa de la arquitectura MoE original. El paquete es solo de texto: el codificador de visión del modelo base se ha omitido.
+DeepSeek-V4.1-Flash-1214-GizStack es una cuantizacion comunitaria (publicada por el usuario de Hugging Face `gizai`) del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un modelo conversacional de tipo Mixture-of-Experts (MoE) orientado a generacion de texto. El repositorio pesa 356,9 GB y se distribuye en formato safetensors con layout propio del motor Vok, con cuantizacion mixta: expertos en 2 bits, tensores seleccionados en FP4 y cabeza de salida en FP8, segun los tags y la model card.
 
-La relevancia de esta ficha radica en que el formato de pesos no es estándar: no se puede cargar directamente con `transformers`, `vLLM`, `SGLang` ni `llama.cpp`, sino únicamente con el runtime `vok` (versión mínima 0.4.6). El repositorio ocupa 356,9 GB e incluye dos ficheros safetensors principales (150,1 GB y 202,8 GB), 4,0 GB de pesos de borrador opcionales para decodificación especulativa, y los ficheros de tokenizador y configuración. La licencia de los pesos es MIT y el runtime es Apache-2.0.
+La propuesta es reducir el peso del modelo lo suficiente para ejecutarlo en una unica GPU de 32 GB apoyandose en RAM del sistema (perfil tiered, con 249 GiB de RAM medidos por el autor del runtime). Es relevante ahora porque habilita inferencia local de un MoE de gran tamano en hardware consumer de gama alta (RTX 5090) con una API compatible con OpenAI, Anthropic y MCP.
+
+No debe confundirse el repo `gizai/DeepSeek-V4.1-Flash-1214-GizStack` con el repo de referencia `vok-sh/DeepSeek-V4.1-Flash-1214-Vok` citado en la model card: comparten modelo base y enfoque de cuantizacion, pero son publicaciones distintas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con 384 expertos enrutados por capa; backbone con tensores FP4 seleccionados |
-| Parametros totales | no disponible (el autor indica que el recuento de parametros no esta verificado) |
+| Arquitectura | Mixture-of-Experts (MoE), segun tags (`moe`); arquitectura interna detallada no disponible |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 16384 tokens (configuracion verificada en los benchmarks del autor) |
-| Tipos de cuantizacion | Mixta: expertos enrutados en 2 bits, tensores seleccionados del backbone en FP4, cabeza de salida en FP8 |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | MIT (pesos); Apache-2.0 (runtime `vok` y `@vok/llm`) |
-| Formato de pesos | Safetensors con layout Vok (`quant_method: vok` o `gizstack` en `config.json`) |
+| Longitud de contexto | no disponible en la ficha; ejemplos de la model card usan `--context 16384` |
+| Tipos de cuantizacion | Mixta: expertos enrutados en 2 bits (384 expertos por capa), tensores de backbone en FP4, cabeza de salida en FP8; tag `8-bit` |
+| Idiomas soportados | Ingles (`en`), chino (`zh`) y multilingue (segun tags y model card); lista completa no disponible |
+| Licencia | MIT |
+| Formato de pesos | safetensors (layout Vok), repo de 356,9 GB (~332,4 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1214`, una arquitectura MoE con 384 expertos enrutados por capa. Esta conversión conserva todos los expertos enrutados y aplica una cuantización de precisión mixta: 2 bits para los expertos enrutados, FP4 para tensores seleccionados del backbone y FP8 para la cabeza de salida. El paquete incluye además 4,0 GB de pesos de borrador opcionales para decodificación especulativa, aunque el autor recomienda desactivarlos (`--drafts 0`) en modo de servicio por niveles, ya que activar hasta 4 tokens de borrador reduce la velocidad de decodificación de chat de 46,5 a 32,5 tok/s.
+El modelo base es un MoE conversacional con 384 expertos enrutados por capa segun la model card asociada a la variante Vok. Esta publicacion conserva todos los expertos, cuantizados mayoritariamente en 2 bits, y aplica FP4 a determinados tensores del backbone y FP8 a la cabeza de salida. Los pesos se empaquetan en dos safetensors principales (150,1 GB + 202,8 GB) mas 4,0 GB opcionales de pesos de drafter para decodificacion especulativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. El paquete es solo de texto: el codificador de visión del modelo base ha sido omitido. El runtime `vok` soporta endpoints compatibles con OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/completions`), Anthropic nativo (`/v1/messages`), MCP (`/mcp`) y un endpoint local `/monitor`, además de liberación de VRAM mediante `POST /v1/sleep` y `/v1/wake`.
+No hay informacion en la documentacion disponible sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de atencion. Si se indica que la variante de referencia omite el codificador de vision, por lo que el modelo es solo texto, y que el drafter es opcional y debe desactivarse (`--drafts 0`) en modo tiered porque degrada el rendimiento al forzar mas lecturas de expertos desde RAM.
 
 ## Capacidades
 
-- Generación de texto conversacional y de prosa en inglés, chino y multilingüe.
-- Generación de código, con benchmarks propios que cubren cargas de trabajo de código y JSON.
-- Razonamiento de múltiples pasos y modo de pensamiento (thinking), aunque los benchmarks del autor se ejecutaron con el thinking desactivado.
-- Soporte de tool calling y function calling a través de la API compatible con OpenAI y Anthropic.
-- Soporte de agentes y protocolo MCP mediante el endpoint `/mcp`.
-- Compatibilidad con Claude Code mediante `vok connect claude`.
-- Servicio concurrente con hasta 32 slots simultáneos.
-- Sin capacidades de visión (codificador omitido en este paquete).
+- Generacion de texto conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: el autor del runtime publica velocidades especificas para prosa y codigo.
+- Inferencia local con desalojo de VRAM (`/v1/sleep` y `/v1/wake` en Linux CUDA) y servicio concurrente (hasta 32 solapamientos en el ejemplo de la documentacion).
+- Compatibilidad con las APIs OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/completions`) y Anthropic (`/v1/messages`, con `vok connect claude`).
+- Soporte de MCP (`/mcp`) para integrar herramientas y agentes.
+- Multilingue limitado a ingles, chino y otros idiomas no listados.
+- No procesa imagenes: el codificador de vision se omite en esta variante.
+- No se documenta modo de razonamiento explicito ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de código en producción: el modelo puede integrarse en pipelines de CI/CD y editores mediante la API compatible con Anthropic (`/v1/messages`) o OpenAI, con hasta 32 flujos de codificación concurrentes verificados a 84,0 tok/s agregados.
-- Atención al cliente automatizada: gestiona conversaciones multi-turno con una ventana de contexto de 16384 tokens y una latencia de primer token de 753 ms en carga de chat con 53 tokens de entrada.
-- Generación estructurada de JSON: el benchmark de JSON alcanza 60,8 tok/s de decodificación con un TTFT de 948 ms, adecuado para pipelines que requieren salida estructurada.
-- Agentes autónomos con MCP: el endpoint `/mcp` permite conectar el modelo a herramientas externas y orquestar flujos multi-paso.
-- Servicio local en estación de trabajo: con una RTX 5090 de 32 GB y 249 GiB de RAM se puede servir el modelo en modo por niveles, útil para entornos de desarrollo sin acceso a la nube.
-- Procesamiento por lotes de documentos largos: la ventana de 16384 tokens y el soporte multilingüe (en, zh) permiten tareas de resumen y extracción sobre documentos extensos.
-- Integración con Claude Code: mediante `vok connect claude` el modelo puede actuar como backend local para flujos de programación asistida.
+- Asistente de chat local en estacion de trabajo: con una RTX 5090 y 249 GiB de RAM se sirve una sesion interactiva a ~51 tokens/s en prosa segun VokBench, lo que permite uso personal sin coste por token.
+- Servicio batch concurrente: con `--slots 32` y contexto de 16.384 tokens el runtime admite hasta 32 peticiones simultaneas, adecuado para procesar lotes de resumenes o clasificaciones en un equipo de desarrollo.
+- Integracion en agentes con herramientas: el endpoint MCP y la compatibilidad con OpenAI y Anthropic permiten conectarlo a flujos tipo Claude Code o clientes compatibles que invocan funciones externas.
+- Sustitucion local de API en pipelines de generacion de codigo: el rendimiento en codigo (53,5 tokens/s en RTX 5090) lo hace viable para autocompletado asistido y explicacion de fragmentos en un IDE.
+- Procesamiento de documentos en ingles y chino: ventana configurable de 16.384 tokens y capacidad multilingue para extraccion y resumen de documentacion tecnica bilingue.
+- Entorno de investigacion con presupuesto de API cero: util para experimentos de prompting y evaluacion de agentes donde no se requiere entrenamiento ni ajuste fino, solo inferencia.
+- Despliegue en estacion con ahorro de memoria: las rutas de liberacion de VRAM (`/v1/sleep`, `/v1/wake`) permiten alternar el modelo con otras cargas graficas en la misma maquina.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de VokBench en un servidor en caliente (sin contar el arranque, cero errores de petición), con `temperature=0`, thinking desactivado, `--context 16384 --kv 8 --no-vision --drafts 0`, sobre 1× RTX 5090 (32 GB, límite 400 W, PCIe 5.0 ×16), AMD Ryzen 9 9950X, 249 GiB de RAM, Ubuntu 22.04, Linux 6.8, driver NVIDIA 615.71.09.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son de velocidad de inferencia publicados por el autor del runtime:
 
-### Petición única (`--slots 1 --rows 1024`)
+| GPU | Una conversacion, prosa | Una conversacion, codigo | Medido |
+|---|---:|---:|---|
+| RTX 5090 | 51,1 tokens/s | 53,5 tokens/s | 2026-12-14 |
 
-| Carga | Tokens entrada | Tokens salida | TTFT | Decodificación (tok/s) | Tiempo total |
-|---|---:|---:|---:|---:|---:|
-| Chat | 53 | 392 | 753 ms | 46,5 | 9,16 s |
-| Prosa | 47 | 512 | 596 ms | 51,1 | 10,60 s |
-| Código | 42 | 512 | 686 ms | 53,5 | 10,23 s |
-| JSON | 57 | 512 | 948 ms | 60,8 | 9,36 s |
-
-Con un prompt nuevo de 2407 tokens (0 tokens en caché), el TTFT fue de 4,05 s (594 tok/s de entrada incluyendo overhead).
-
-### Codificación concurrente (`--slots 32 --rows 2048`)
-
-| Peticiones | Tokens salida | Tiempo total | TTFT mediana | tok/s agregados | tok/s medio por petición |
-|---:|---:|---:|---:|---:|---:|
-| 2 | 512 | 11,60 s | 938 ms | 44,1 | 22,1 |
-| 4 | 1024 | 17,41 s | 989 ms | 58,8 | 14,7 |
-| 8 | 2048 | 31,45 s | 1314 ms | 65,1 | 8,1 |
-| 32 | 8064 | 96,00 s | 2146 ms | 84,0 | 2,6 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota: corresponden al repo de referencia `vok-sh/DeepSeek-V4.1-Flash-1214-Vok`, no directamente a esta publicacion `gizai`.
 
 ## Requisitos de hardware
 
-- VRAM: verificado en 1× RTX 5090 de 32 GB, con 249 GiB de RAM de sistema en modo por niveles (GPU + RAM de host). El mínimo de RAM no está medido.
-- Almacenamiento: se recomienda SSD NVMe rápido; el repositorio ocupa 356,9 GB (332,4 GiB).
-- GPU recomendadas: RTX 5090 de 32 GB (configuración verificada). No hay datos de otras GPU.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB, pero requiere RAM de sistema abundante (249 GiB en la configuración verificada).
-- Opciones de despliegue: exclusivamente el runtime `vok` (versión mínima 0.4.6, compatible mínima 0.3.6). No es cargable por `transformers`, `vLLM`, `SGLang` ni `llama.cpp`.
-- Latencia y throughput: TTFT de 596 a 948 ms en petición única; decodificación de 46,5 a 60,8 tok/s; throughput agregado de hasta 84,0 tok/s con 32 peticiones concurrentes.
-- Decodificación especulativa: los pesos de borrador de 4,0 GB están incluidos pero se recomienda desactivarlos (`--drafts 0`) en modo por niveles.
+- VRAM: configuracion verificada por el autor con 1 GPU de 32 GB (RTX 5090) apoyada en RAM del sistema; no se ha medido el suelo minimo de RAM (se probo con 249 GiB).
+- Repo de 356,9 GB: requiere almacenamiento NVMe rapido recomendado por la documentacion.
+- GPU soportadas por el runtime: RTX 5090, RTX 4090, RTX PRO 6000, H100 y Strix Halo medidas; RTX 3090, 4070 Ti SUPER y 4080 en uso diario; A100, H200, B200 y MI300X sin probar.
+- No cabe en una GPU consumer de gama media-baja (8-16 GB) sin depender casi por completo de RAM del sistema; el perfil tiered asume al menos una GPU de 32 GB.
+- Despliegue: motor `vok >= 0.4.6` (minimo compatible 0.3.6), con `vok serve`; no es cargable directamente en `transformers`, `vLLM`, `SGLang` ni `llama.cpp`.
+- Latencia y throughput: ~51 tokens/s en RTX 5090 con una conversacion; la decodificacion especulativa debe desactivarse en modo tiered.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. El modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` sería la referencia natural, pero no se han facilitado sus especificaciones ni resultados de benchmarks.
+No se dispone de datos comparativos de modelos de la misma categoria en la informacion proporcionada. Como referencia interna, se comparan ambas publicaciones del mismo modelo base:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Runtime |
+| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-GizStack | no disponible | 16384 | MIT | Safetensors Vok | `vok` |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| gizai/DeepSeek-V4.1-Flash-1214-GizStack | no disponible | no disponible (ejemplos a 16.384) | Mixta, 2 bits y FP4 | MIT | HF, layout Vok, 356,9 GB |
+| vok-sh/DeepSeek-V4.1-Flash-1214-Vok | no disponible | no disponible (ejemplos a 16.384) | 2 bits en expertos, FP4, FP8 | MIT | HF, layout Vok, 356,9 GB |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | Original (sin cuantizar) | no disponible | HF, safetensors estandar |
 
 ## Limitaciones y advertencias
 
-- El formato de pesos Vok no es estándar y no se puede cargar con `transformers`, `vLLM`, `SGLang` ni `llama.cpp`; solo funciona con el runtime `vok` (mínimo 0.4.6).
-- El paquete es solo de texto: el codificador de visión del modelo base se ha omitido, por lo que no hay capacidades multimodales.
-- La cuantización mixta (expertos enrutados en 2 bits, backbone en FP4, cabeza en FP8) puede degradar la calidad frente al modelo base en tareas sensibles a la precisión numérica.
-- El recuento de parámetros no está verificado y el tamaño de los pesos no permite inferir el número de parámetros.
-- El mínimo de RAM de sistema no está medido; la configuración verificada requiere 249 GiB de RAM además de la GPU.
-- La decodificación especulativa está desactivada por defecto en la configuración recomendada; activarla reduce el rendimiento en modo por niveles.
-- Los benchmarks son autoinformados por el autor (VokBench) y no incluyen métricas estándar de calidad como MMLU o HumanEval.
-- Riesgo de alucinación y sesgos: no hay información disponible sobre evaluación de sesgos o tasas de alucinación.
-- La licencia MIT de los pesos permite uso comercial, pero el runtime `vok` está bajo Apache-2.0 y su disponibilidad debe verificarse por separado.
+- Solo texto: la variante omite el codificador de vision; cualquier tarea de imagen o video no es aplicable.
+- Incompatibilidad con herramientas habituales: no se carga en `transformers`, `vLLM`, `SGLang` ni `llama.cpp`; depende de `vok`.
+- Cuantizacion agresiva en todos los expertos (2 bits): es esperable perdida de calidad frente al modelo base; pueden aparecer errores en matematicas y codigo, aunque no se publican datos de degradacion.
+- Riesgo de alucinacion inherente a modelos de lenguaje de gran tamano; no hay informacion sobre tasas de alucinacion medidas.
+- Cobertura de idiomas no documentada: solo se declaran ingles, chino y multilingue; el soporte de castellano no esta verificado.
+- Requisitos de memoria poco habituales (249 GiB de RAM medidos) y almacenamiento de 357 GB, lo que excluye la mayoria de estaciones de trabajo.
+- Licencia MIT en los pesos y Apache-2.0 en el runtime Vok; sin restricciones de uso comercial conocidas, pero conviene verificar los terminos del modelo base.
+- El recuento de parametros del repo no esta verificado por Hugging Face, por lo que no se deben inferir tamanos ni requisitos de VRAM a partir de el.
+- El rendimiento medido corresponde al repo `vok-sh`; no hay mediciones publicas propias de la version `gizai`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gizai/DeepSeek-V4.1-Flash-1214-GizStack
+- Modelo en Hugging Face: https://huggingface.co/gizai/DeepSeek-V4.1-Flash-1214-GizStack
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Rama FP4: https://huggingface.co/vok-sh/DeepSeek-V4.1-Flash-1214-Vok/tree/fp4
-- Documentación del formato Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
-- Instalación de `vok`: https://vok.sh/install
-- Releases de `vok`: https://github.com/vok-sh/vok/releases/latest
-- Paquetes de `vok`: https://vok.sh/packages
-- VokBench del modelo: https://bench.vok.sh/models/deepseek-v4.1-flash-1214
-- Run de chat: https://bench.vok.sh/runs/run-01a275195e36d61c80fd
-- Run de prosa: https://bench.vok.sh/runs/run-01a275195e38d84024cc
-- Run de código: https://bench.vok.sh/runs/run-01a275195e39cc66738a
-- Run de JSON: https://bench.vok.sh/runs/run-01a275195e3a4ffee220
-- Run de prompt de 2407 tokens: https://bench.vok.sh/runs/run-01a275195e3be0e7758d
-- Run de decodificación especulativa: https://bench.vok.sh/runs/run-01a275149e1faba9788d
-- Run concurrente 2 peticiones: https://bench.vok.sh/runs/run-01a27526086f8489816d
-- Run concurrente 4 peticiones: https://bench.vok.sh/runs/run-01a2752608700fa0459f
-- Run concurrente 8 peticiones: https://bench.vok.sh/runs/run-01a275260872a0ca98d9
-- Run concurrente 32 peticiones: https://bench.vok.sh/runs/run-01a2751f351339d91317
-- GizAI (sitio del autor): https://www.giz.ai/ai-video-generator/
-- GizAI (contacto): https://www.gizai.com/
+- Repo de referencia Vok: https://huggingface.co/vok-sh/DeepSeek-V4.1-Flash-1214-Vok
+- Motor Vok: https://github.com/vok-sh/vok
+- Documentacion de formatos: https://vok.sh/docs/platform/llm-formats
+- VokBench: https://bench.vok.sh/models/deepseek-v4.1-flash-1214
+- Paquetes y sumas SHA-256: https://vok.sh/packages
+- Releases: https://github.com/vok-sh/vok/releases/latest

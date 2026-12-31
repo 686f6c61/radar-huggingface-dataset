@@ -64,10 +64,10 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 66,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
+  "parameters": 908112896,
+  "parameters_human": "908.1M",
   "storage_bytes": 2703865550,
   "storage_human": "2.7 GB",
   "context_length": null,

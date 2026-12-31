@@ -2,103 +2,116 @@
 
 ## Resumen
 
-Phosphor Prism es un snapshot de pesos publicado por el usuario cudabenchmarktest (8 de diciembre de 2026, última actualización el 17 de diciembre de 2026) que ensambla un sistema multimodal de audio, voz, visión y vídeo sobre un backplane MoE nativo de Qwen4. Según la model card, el paquete combina el backplane nativo Qwen4 MoE, el donante acústico Qwen3-Omni, un conector de audio Phosphor entrenado, dos adaptadores de atención y el Talker en streaming original de Sophon con su voz incluida. El repositorio ocupa 125,6 GB y se distribuye como snapshot de pesos para un runtime nativo propietario (Prism native runtime), no como modelo autónomo.
+Phosphor-Prism es un paquete de pesos multimodal publicado por la cuenta `cudabenchmarktest` el 8 de diciembre de 2026 y actualizado el 29 de diciembre de 2026. Se construye sobre tres modelos base: `OBLITERATUS/Qwen4-35B-A3B-OBLITERATED` (un MoE de 35B parametros totales), `Qwen/Qwen3-Omni-30B-A3B-Instruct` y `adventists-ai/Sophon-Realtime-32B-E2E`. El repositorio ocupa 125,6 GB e incluye pesos en safetensors y ONNX, junto con conectores de audio, adaptadores de atencion y pesos de sintesis de voz.
 
-El modelo base declarado es OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, con Qwen/Qwen3-Omni-30B-A3B-Instruct y adventists-ai/Sophon-Realtime-32B-E2E como componentes donantes. El perfil por defecto (`profile.json`) carga un adaptador DPO con normalización de longitud sobre pares de preferencia de alcance de herramientas; el perfil padre (`profile-expression.json`) usa un adaptador de expresión de 1,6 MB que actualiza las proyecciones de salida de atención de las capas 36 a 39. La relevancia de esta ficha es limitada: se trata de un experimento local con métricas parciales, sin benchmarks públicos, sin descargas ni valoraciones, y con una licencia "component-specific" que obliga a revisar los avisos de terceros antes de cualquier uso.
+El objetivo declarado es un sistema de voz duplex en tiempo real: un "graft" experimental que anade al MoE congelado un conector de audio de 1.280 a 2.048 dimensiones y cuatro adaptadores de salida de atencion, de modo que el propio modelo decide el turno de conversacion y genera la respuesta, mientras un Talker separado (Sophon) sintetiza el habla. La relevancia practica esta en la medicion publicada sobre un replay con A100: la latencia mediana desde el ultimo frame de voz hasta el monitor bajo de 52,445 s a 3,716 s, con 8 de 18 registros alcanzando reproduccion en menos de tres segundos.
+
+El release es explicitamente incompleto: el autor senala que las puertas de reproduccion fisica, interrupcion y capacidades siguen abiertas, y que el paquete del Hub es una instantanea de pesos para un runtime nativo propio, no un modelo autonomo cargable en Transformers sin infraestructura adicional. No consta pipeline asignado ni idiomas declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backplane MoE nativo Qwen4 con conector de audio Phosphor, dos adaptadores de atención y Talker en streaming Sophon; componentes multimodales de audio, voz, visión y vídeo |
-| Parametros totales | 35B en el backplane base (Qwen4-35B-A3B); total del ensamblaje no disponible |
-| Parametros activos | 3B (denominación A3B del backplane) |
-| Longitud de contexto | No disponible (presupuesto de razonamiento nativo de 512 tokens, con cierre a los 192 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | component-specific (otra); avisos en THIRD_PARTY_NOTICES.md |
-| Formato de pesos | safetensors y ONNX; snapshot para runtime nativo con `profile.json`, `manifest.json` y `SHA256SUMS` |
+| Arquitectura | MoE (transformer) base Qwen4 35B-A3B con conector de audio y adaptadores de atencion acoplados |
+| Parametros totales | 35B (modelo base OBLITERATUS/Qwen4-35B-A3B-OBLITERATED); 30B en Qwen3-Omni-30B-A3B-Instruct y 32B en Sophon-Realtime-32B-E2E |
+| Parametros activos | ~3B (sufijo A3B del modelo base; no se detalla por capas) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (group-128) para los bancos de expertos residentes 29 a 39; BF16 para el resto |
+| Idiomas soportados | no disponible |
+| Licencia | other / component-specific (ver THIRD_PARTY_NOTICES.md) |
+| Formato de pesos | safetensors y ONNX |
+| Parametros del conector | 2.623.488 (conector de audio, checkpoint step 120) |
+| Parametros de adaptadores | 393.216 (cuatro adaptadores de atencion) |
+| Tamano del repositorio | 125,6 GB |
+| Fecha de publicacion | 2026-12-08 (actualizado 2026-12-29) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se articula en varias piezas. El backplane es un transformer MoE nativo de Qwen4 con 35B parámetros totales y 3B activos, al que se añade un conector de audio Phosphor entrenado y dos adaptadores de atención sobre las capas 36 a 39 (actualización de 1,6 MB en las proyecciones de salida de atención). La parte acústica y de voz procede de Qwen3-Omni como donante y del Talker en streaming de Sophon-Realtime-32B-E2E, con una voz clonada incluida y pesos opcionales de "punctuation advance" que controlan la salida de puntuación final en el Talker.
+El componente principal es un transformer MoE con 35B parametros totales y aproximadamente 3B activos, tomado de `OBLITERATUS/Qwen4-35B-A3B-OBLITERATED`. Sobre ese backbone congelado se entrena conjuntamente un conector de audio (dimension 1.280 a 2.048) y cuatro adaptadores de salida de atencion. El checkpoint seleccionado es el step 120, con 2.623.488 parametros de conector y 393.216 de adaptadores. El perfil por defecto enlaza el par nuevo y habilita habla directa e incremental; el modelo destino asume la decision de turno y la respuesta, y la sintesis se delega en el Sophon Talker y pesos E2 fijados.
 
-El entrenamiento documentado es local y de alcance reducido. El adaptador de expresión se ajustó durante 144 actualizaciones, incluidas 23 actualizaciones de preferencia revisadas por un operador, y redujo la pérdida de validación mixta de 0,887 a 0,532. El adaptador DPO por defecto continuó ese ajuste con 32 actualizaciones DPO con normalización de longitud sobre pares de preferencia de alcance de herramientas (peticiones que requieren herramienta frente a peticiones que solo la mencionan). La decodificación en vivo usa temperatura 0,6, top-p 0,95, top-k 20 y penalización de repetición 1,05, y cierra el razonamiento nativo a los 192 tokens de un presupuesto de 512; la decodificación voraz provocó repeticiones en conversación en vivo y un bloque de razonamiento sin cerrar. El checkpoint de voz del 16 de diciembre añade 18 controles de afecto aprendidos de dos intensidades y una proyección decodificadora E2 con protección de unión HiFT.
+El protocolo de turnos (Sophon turn protocol) pide a la etapa cero un token y puntua cuatro estados posibles de turno; la implementacion de floor de Phosphor aplica los umbrales del checkpoint a esa distribucion. El habla privada puede comenzar durante la captura, la entrada reanudada invalida el borrador y las salidas publicas (texto y efectos de herramientas) esperan al turno aceptado. El cliente nativo usa Silero para deteccion de actividad sobre un reloj de 20 ms. En el replay emparejado sobre A100 se usaron bancos de expertos residentes 29 a 39 en INT8 group-128 y el resto en BF16, con un ambito de 75.000 MiB. No se detallan el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Los adaptadores antiguos de DPO y expresion requieren el conector padre y no funcionan con el par nuevo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento nativo con presupuesto de tokens configurable (cierre a 192 de 512 tokens en los perfiles publicados).
-- Llamada a herramientas (tool calling) con rondas nativas ilimitadas a través de Phosphor Harness 0.4.20 o posterior.
-- Discriminación de alcance de herramientas: distinguir peticiones que necesitan una herramienta de las que solo la mencionan, mediante el adaptador DPO.
-- Audio y voz: entrada acústica nativa a través del conector Phosphor y salida de voz en streaming mediante el Talker de Sophon con voz clonada incluida.
-- Visión a 256 píxeles con la visión nativa de Qwen4.
-- Vídeo y multimodalidad declarados en las etiquetas del repositorio, sin detalle de implementación en la model card.
-- Control de expresión y afecto en la voz mediante pesos opcionales (checkpoint del 16 de diciembre con 18 controles de dos intensidades).
-- Ajuste de puntuación final del habla mediante pesos opcionales de punctuation advance.
+- Generacion de texto en el backbone MoE de 35B (herencia de Qwen4 35B A3B; datos de calidad no disponibles).
+- Entrada multimodal: audio, voz, vision y video (segun los tags del repositorio).
+- Salida de voz directa e incremental mediante el conector de audio acoplado.
+- Decision nativa de turno de conversacion (cuatro estados puntuados) sin turn-taking externo.
+- Deteccion de actividad vocal en cliente con Silero a 20 ms.
+- Tool calling y rondas de herramientas sin limite en el cliente de referencia (Phosphor Harness 0.4.20 o superior, tras 0.4.150 para la ruta de delegacion local a 9B).
+- Ejecucion de herramientas en lado servidor, con el catalogo y el mensaje de sistema gestionados por el servidor acustico.
+- Capacidad de delegacion local a un modelo de 9B ("9B family handoff") en el cliente Phosphor local.
+- Control opcional de puntuacion final mediante pesos `punctuation-advance.json` para el Talker.
+- Reconexion automatica del cliente si deja de consumir audio.
 
 ## Casos de uso
 
-- Asistente de voz en tiempo real: el Talker en streaming de Sophon y el conector de audio Phosphor permiten conversación hablada de baja latencia con voz clonada; el operador evaluó 32 respuestas en vivo a prompts emocionales y difíciles de pronunciar y las consideró excelentes, aunque sin puntuación formal.
-- Enrutado de peticiones a herramientas: el adaptador DPO por defecto está entrenado para separar peticiones que requieren una herramienta de las que solo la mencionan, lo que sirve para decidir si un turno debe invocar una función o responder en texto.
-- Agentes multiturno con herramientas: Phosphor Harness deja las rondas nativas de herramientas sin límite, adecuado para flujos de agente de varios pasos con contexto conversacional.
-- Atención al cliente con voz y visión: la combinación de audio, voz y visión a 256 píxeles permite atender consultas habladas con soporte de imagen en un mismo pipeline.
-- Evaluación de expresión emocional en TTS: los controles de afecto del checkpoint del 16 de diciembre (18 controles de dos intensidades) permiten modular la prosodia en síntesis de voz.
-- Control de prosodia y puntuación en síntesis hablada: los pesos de punctuation advance acortaron cuatro tomas entre 2,12 y 3,08 segundos sin aumentar ediciones de palabras según el reconocedor.
-- Investigación en adaptadores de atención de bajo rango: el adaptador de expresión (1,6 MB sobre capas 36-39) es un caso reproducible de ajuste eficiente en parámetros de un MoE grande.
+- Asistente de voz duplex en tiempo real: el modelo decide el turno y responde con sintesis directa; con latencia mediana de 3,716 s en el replay A100 es viable para conversacion interactiva con monitor virtual.
+- Atencion al cliente telefonica con herramientas: el servidor acustico gestiona catalogo y ejecucion de herramientas, y el modelo puede cerrar rondas de tool calling sin limite mientras espera al turno aceptado.
+- Transcripcion y diarizacion asistida con respuesta: al combinar deteccion de actividad (Silero, 20 ms) con el conector de audio se pueden segmentar intervenciones y responder solo al turno aceptado.
+- Analisis de video y audio en un mismo pipeline: los tags declaran vision y video, por lo que sirve para resumir clips con voz asociada empleando el MoE de 35B como razonador.
+- Agente local con delegacion a un modelo pequeno: Phosphor Harness deriva tareas ligeras a la familia de 9B y reserva el 35B para turnos complejos, reduciendo coste en estaciones de trabajo.
+- Evaluacion de tecnicas de grafting de voz sobre MoE congelados: el paquete expone hashes, pines de evaluacion y guias de reproduccion para investigar acoplamiento de conectores de audio.
+- Generacion de voz con control de puntuacion final: los pesos de punctuation advance permiten ajustar como el Talker cierra la puntuacion final en la voz clonada por defecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar en la información disponible. Las únicas métricas son locales y experimentales, declaradas como tales por el autor:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni equivalentes). Los unicos datos cuantitativos publicados son de latencia y comportamiento en el replay descrito:
 
-| Prueba | Resultado | Referencia |
-|---|---|---|
-| Pérdida de validación mixta (adaptador de expresión) | 0,532 | 0,887 antes del ajuste |
-| Casos de tool calling tipados retenidos (24) | 22 aprobados | 19 del padre congelado (4 ganancias, 1 pérdida) |
-| Objetivos de expresión con audio nativo y palabras fijas (27) | 8 con palabras y colocación de cue correctas | 7 del padre |
-| Pares de preferencia tipados retenidos (24) | 14/24 | 14/24 del padre |
-| Comparación de decodificador con excitación fija | Modulación de pulso mediana -1,261 dB a intensidad completa; -0,652 dB a media intensidad; pico cerca de uniones HiFT -0,082 dB; 1 edición CTC añadida | Línea base sin checkpoint |
-| Comparación de afecto retenida | 23 de 34 pasos de intensidad requeridos ordenados | Umbral de 26 (no superado) |
-| Punctuation advance (68 condiciones de habla) | Fuerza cero reproduce las 68 tomas originales; fuerza completa reproduce las 27 tomas con cue de cierre; 4 tomas acortadas 2,12-3,08 s | Tomas originales del Talker |
+| Metrica (replay A100, monitor virtual) | Valor |
+|---|---|
+| Latencia mediana ultimo frame de voz a monitor | 3,716 s (antes 52,445 s) |
+| Registros con reproduccion en menos de 3 s | 8 de 18 |
+| Casos validos con primer token del decoder antes del commit | 17 |
+| Eventos de texto publico antes del commit | 2 |
+| Condiciones de habla evaluadas (punctuation advance) | 68 |
+| Tomas de cierre intencional reproducidas a fuerza completa | 27 de 27 |
+| Tomas acortadas | 4, entre 2,12 y 3,08 s |
+| Ediciones de palabra adicionales por el reconocedor | 0 en todas las tomas modificadas |
+| Ambito de memoria del replay | 75.000 MiB en una A100 |
 
 ## Requisitos de hardware
 
-- El autor indica que la estación de trabajo usó dispositivos A100 80 GB PCIe separados para el backplane nativo y para el Talker, lo que implica al menos dos GPU de 80 GB para el despliegue de referencia.
-- El repositorio ocupa 125,6 GB, por lo que el almacenamiento local debe cubrir ese tamaño más el runtime.
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del snapshot y la configuración de dos A100 80 GB, no cabe en GPU de consumo.
-- GPU recomendadas: A100 80 GB PCIe (configuración declarada por el autor); H100 no mencionada.
-- Cabe en GPU de consumo: no disponible; el despliegue documentado no lo contempla.
-- Opciones de despliegue: Prism native runtime con `profile.json`, servidor acústico nativo, Portal y Talker locales (direcciones configurables, token de Portal en un perfil privado), variable `SOPHON_MODEL_DIR` apuntando al directorio `speech/`, y cliente Phosphor Harness 0.4.20 o posterior. Requiere una implementación compatible de Transformers y la Fine-Tuning Suite en el commit `15c765f` o posterior para los ajustes de muestreo y presupuesto de razonamiento.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no se publica una cifra por cuantizacion; el replay validado uso 75.000 MiB en una A100 (decoder y Talker en la misma GPU).
+- GPU recomendadas: A100 80 GB (configuracion medida). No hay mediciones en H100, L40S ni RTX 4090.
+- GPU de consumo: el repositorio no confirma ejecucion en consumer GPU; con 35B totales y el TTS adicional, es previsible que no quepa en GPUs de 24 GB sin cuantizacion adicional no documentada.
+- Plan residente: bancos de expertos 29 a 39 en INT8 group-128 y el resto en BF16, con colocacion en host para presupuestos de estacion de trabajo menores.
+- Despliegue: runtime nativo Prism (cliente + servidor acustico autenticado por loopback o SSH forwarding), Phosphor Harness >= 0.4.20 (0.4.150 para la ruta de delegacion a 9B), Sophon Talker con `SOPHON_MODEL_DIR` apuntando a `speech/`, y una implementacion de Transformers compatible. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia mediana de 3,716 s en la ruta completa sobre grabaciones guiadas; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phosphor Prism | 35B totales / 3B activos (backplane) | No disponible | Solo métricas locales experimentales | component-specific | Snapshot en HF, 0 descargas, 0 likes |
-| Qwen/Qwen3-Omni-30B-A3B-Instruct | 30B totales / 3B activos | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Modelo público de Qwen, donante acústico de este ensamblaje |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B totales / 3B activos | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Modelo base declarado de este ensamblaje |
-| adventists-ai/Sophon-Realtime-32B-E2E | 32B (según nombre) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Donante del Talker en streaming |
+| Phosphor-Prism | 35B MoE (~3B activos) + conector 2,6M + adaptadores 393K | no disponible | audio, voz, vision, video | other / component-specific | Hub, runtime nativo propio |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B MoE | no disponible | texto | no disponible | Hub |
+| Qwen/Qwen3-Omni-30B-A3B-Instruct | 30B MoE | no disponible | omni (texto, vision, audio) | no disponible | Hub |
+| adventists-ai/Sophon-Realtime-32B-E2E | 32B | no disponible | voz en tiempo real | no disponible | Hub |
+
+No hay datos de benchmark disponibles para comparar rendimiento entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Las métricas publicadas son mediciones locales experimentales del autor, no benchmarks completos; la comparación hablada de cuatro brazos del adaptador DPO seguía en ejecución y sin puntuar cuando se publicó.
-- La evaluación de voz se basa en la impresión auditiva del operador sobre 32 prompts, no en una prueba puntuada.
-- La comparación de afecto del checkpoint del 16 de diciembre no alcanzó su umbral (23 de 34 pasos frente a un umbral de 26).
-- La decodificación voraz produjo repeticiones de respuestas cortas y acciones de herramienta en conversación en vivo, y en una ocasión agotó el presupuesto dentro de un bloque de razonamiento sin cerrar; los ajustes de muestreo son necesarios.
-- El paquete es un snapshot de pesos para un runtime nativo concreto; requiere Transformers compatible, procesos Portal y Talker locales y la Fine-Tuning Suite en el commit `15c765f` o posterior.
-- La licencia es component-specific y remite a THIRD_PARTY_NOTICES.md y manifest.json; no se detallan aquí las restricciones de uso comercial de cada componente upstream.
-- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del ensamblaje.
-- El repositorio no tiene descargas ni valoraciones, y la model card contiene enlaces a dominios de terceros (incluido un túnel trycloudflare.com) que conviene verificar antes de seguirlos.
-- El adaptador de expresión se ajustó con solo 144 actualizaciones y 23 actualizaciones de preferencia revisadas por un operador, lo que limita la generalización esperada.
+- Release experimental: el autor afirma que las puertas de reproduccion fisica, interrupcion y capacidades siguen abiertas; las cifras de latencia corresponden a grabaciones guiadas con monitor de altavoz virtual, no a captura real de microfono.
+- Ningun PCM aceptado fue confirmado listo por el ultimo frame con voz, lo que condiciona el uso en produccion con audio real.
+- La evidencia de timing se declara valida solo para la configuracion de replay nombrada; la ruta de 35B debe verificarse con independencia del timing de la familia de 9B.
+- No es un modelo autonomo: requiere runtime nativo, servidor acustico, Talker separado y Portal con token privado; el paquete del Hub es solo una instantanea de pesos.
+- Los adaptadores DPO y de expresion anteriores requieren el conector padre, por lo que no operan con el par por defecto.
+- La licencia es "other / component-specific": hay que revisar THIRD_PARTY_NOTICES.md y manifest.json para saber que componentes permiten uso comercial; no se confirma redistribucion ni uso comercial general.
+- Sesgos, idiomas soportados y riesgo de alucinacion no documentados; al derivar de modelos base distintos, la atribucion de comportamiento es incierta.
+- Cero descargas y cero likes en el momento del archivo; no existe validacion comunitaria ni issues publicos que respalden el funcionamiento.
+- La cuantizacion INT8 se aplica solo a un subconjunto de bancos de expertos; la memoria efectiva depende de la colocacion host/GPU elegida.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cudabenchmarktest/Phosphor-Prism
+- Modelo en Hugging Face: https://huggingface.co/cudabenchmarktest/Phosphor-Prism
 - Avisos de terceros: https://huggingface.co/cudabenchmarktest/Phosphor-Prism/blob/main/THIRD_PARTY_NOTICES.md
-- Prism native runtime (Fine-Tuning Suite, rama phosphor-prism): https://github.com/robit-man/fine_tuning_suite/tree/phosphor-prism/experiments/phosphor-prism
-- Phosphor Harness: https://github.com/robit-man/phosphor-harness
-- Ejemplos y resultados de punctuation advance: https://students-criteria-directory-territory.trycloudflare.com/reports/native-punctuation-advance/index.html
-- Código y reproducción de Sophon voice: https://github.com/robit-man/fine_tuning_suite/tree/afee72d/experiments/sophon-voice
-- Modelo base: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Donante acústico: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
-- Donante del Talker: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-E2E
+- Revision anterior (conector padre): https://huggingface.co/cudabenchmarktest/Phosphor-Prism/tree/cb9f26d60cfe78211d2ca7c6b467f52a2d50c781
+- Cliente Phosphor Harness: https://github.com/robit-man/phosphor-harness y https://www.npmjs.com/package/phosphor-harness/v/0.4.150
+- Runtime Prism y suite de entrenamiento: https://github.com/robit-man/fine_tuning_suite/tree/19c8baf6986f2e928487c011d0a9d9d8a4eda650/experiments/phosphor-prism
+- Protocolo de turnos Sophon: https://github.com/adventists-ai/sophon-realtime/blob/2eddefbdee84fe32e4b27b8c1b67b5e3af0e68b6/e2e/plugin/sophon_realtime/duplex.py
+- Implementacion de floor: https://github.com/robit-man/fine_tuning_suite/blob/25e7d5bffccad192c66ae7bec39034b3623ccdba/training_suite/sophon_model_floor.py
+- Ejemplos de punctuation advance: https://students-criteria-directory-territory.trycloudflare.com/reports/native-punctuation-advance/index.html
+- Modelo base 1: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Modelo base 2: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Modelo base 3: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-E2E

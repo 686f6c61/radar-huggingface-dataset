@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Hy-Embodied-Apexio-1.0-s-hy05-Tenstorrent-Tensix es una exportación cuantizada en formatos propietarios de Tenstorrent (bfloat8_b y bfloat4_b, empaquetados por tiles) del modelo tencent/Hy-Embodied-Apexio-1.0-s-hy05, publicada por Xylolabs. No es un modelo nuevo: reproduce los pesos del checkpoint original adaptados al formato tensix que consumen los aceleradores Tenstorrent, y se distribuye con el mismo pipeline (`robotics`) y la misma licencia Apache-2.0.
+Hy-Embodied-Apexio-1.0-s-hy05-Tenstorrent-Tensix es una exportación cuantizada en formato tile-packed para aceleradores Tenstorrent Tensix del checkpoint `tencent/Hy-Embodied-Apexio-1.0-s-hy05`, un modelo de visión-lenguaje-acción (VLA) orientado a robótica y embodied AI. La publicación la realiza Xylolabs como proyecto comunitario independiente, no afiliado a Tenstorrent Inc., a partir de la revisión `a28ec850090d` del modelo original de Tencent Robotics X, Futian Laboratory y Tencent Hy Team.
 
-El modelo base es un sistema de robótica embodied de la familia Hy-Embodied-Apexio-1.0 de Tencent, formado por un núcleo PerAction (Mixture-of-Transformers con 1.46B parámetros, ancho 1024, profundidad 28 y 16 cabezas) y un módulo de cognición HY-Embodied-0.5 (VLM MoT de 4B totales y 2.2B activos) que actúa como Cognition-Sys1. Se entrenó desde cero sobre un espacio estado-acción posicional de 100 dimensiones (`pose100`) compartido entre varios cuerpos, y está pensado como punto de partida para post-entrenar en un robot concreto.
+El modelo original combina un núcleo PerAction de tipo Mixture-of-Transformers (1.46B parámetros, anchura 1024, profundidad 28, 16 cabezas) con un backbone de cognición HY-Embodied-0.5 (MoT VLM de 4B totales y 2.2B activos) que se lee como 32 tokens registro en secuencia. Está entrenado desde cero sobre el espacio de estado-acción `pose100` de 100 dimensiones para cuerpo completo, y se distribuye como punto de partida para post-entrenamiento en un robot concreto.
 
-La relevancia de esta ficha está en que permite ejecutar o convertir los pesos a bfloat8/bfloat4 para hardware Tenstorrent, con métricas de paridad de pesos publicadas frente al checkpoint BF16 (PCC mínima de 0.999960 en BFP8 y 0.991532 en BFP4). El repositorio no incluye datos de benchmarks de tareas ni de capacidades lingüísticas.
+La relevancia de esta variante concreta es la cuantización a `bfloat8_b` (BFP8) y `bfloat4_b` (BFP4) con empaquetado en tiles compatible con el formato nativo de Tenstorrent, lo que reduce el peso a 5.91 GB y 3.77 GB respectivamente frente al checkpoint BF16, manteniendo una correlación de pesos mínima de 0.999960 (BFP8) y 0.991532 (BFP4) sobre las 845 matrices lineales empaquetadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (PerAction, 1024 x 28, 16 cabezas) + VLM MoT HY-Embodied-0.5 (Cognition-Sys1) |
-| Parametros totales | 1.46B en PerAction + 4B (2.2B activos) en Cognition-Sys1 |
-| Parametros activos | 2.2B activos en Cognition-Sys1 (MoT); no disponible para el núcleo PerAction |
+| Arquitectura | Mixture-of-Transformers (PerAction core) + HY-Embodied-0.5 MoT VLM como Cognition-Sys1 |
+| Parametros totales | 1.46B (PerAction core) + 4B (Cognition-Sys1, 2.2B activos) |
+| Parametros activos | 2.2B en Cognition-Sys1 (MoE); PerAction core no es MoE |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat8_b (bfp8-packed, 5.91 GB) y bfloat4_b (bfp4-packed, 3.77 GB); 845 matrices lineales empaquetadas por tiles |
+| Tipos de cuantizacion | BFP8 (`bfloat8_b`, `bfp8-packed/`), BFP4 (`bfloat4_b`, `bfp4-packed/`); embeddings, AdaLN/time MLPs, MLPs de visión de 4304 de ancho, proyecciones de E/S de acción, normas y sesgos permanecen en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors empaquetados por tiles tensix; reconstruibles a BF16 con `tensix-bfp-gptq` |
+| Licencia | Apache-2.0 (con `LICENSE_Tencent_HY` adicional) |
+| Formato de pesos | safetensors tile-packed (BFP8 y BFP4); el checkpoint base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina dos subsistemas. El primero, PerAction, es un Mixture-of-Transformers de ancho 1024 y profundidad 28 con 16 cabezas que incluye expertos de Percepción, Acción y Predicción con multiplicadores FFN de 4, 6 y 2 respectivamente, sumando 1.46B parámetros. Opera en un espacio estado-acción de 100 dimensiones (`pose100`) y se entrenó desde cero sobre demostraciones de diversos cuerpos; la latencia de acción declarada para la tier `s` es de 17.5 ms. El segundo subsistema, Cognition-Sys1, es el VLM HY-Embodied-0.5 (4B totales, 2.2B activos), cuyas salidas se leen como 32 tokens de registro dentro de la secuencia; su embedding de vocabulario quedó congelado y se entrenó a 0.1x de tasa de aprendizaje, y los tokens de objetivo se cachean fuera del bucle de control.
+El núcleo PerAction es un Mixture-of-Transformers de anchura 1024 y profundidad 28 con 16 cabezas de atención, que separa expertos de Percepción, Acción y Predicción con multiplicadores de FFN de 4, 6 y 2 respectivamente, sumando 1.46B parámetros. La latencia de acción reportada para esta variante `s` es de 17.5 ms. El componente de cognición es HY-Embodied-0.5, un VLM MoT de 4B totales y 2.2B activos que se lee como 32 tokens registro en secuencia; sus tokens de objetivo se cachean fuera del bucle de control, de modo que no penalizan la latencia del lazo de acción. Durante el entrenamiento de este componente se congeló el embedding de vocabulario y se usó una tasa de aprendizaje de 0.1x.
 
-La cuantización publicada por Xylolabs no entrena nada: empaqueta las 845 matrices lineales del backbone y del PerAction-S MoT en bfloat8_b o bfloat4_b, dejando en BF16 los embeddings, los MLP AdaLN/time, los MLP de visión de ancho 4304, las proyecciones de E/S de acción, las normas y los sesgos. La paridad de pesos se midió en CPU con PyTorch 2.15.0: BFP8 alcanza una PCC mínima de 0.999960 y una relativa L2 media de 0.00750, mientras que BFP4 baja a PCC mínima 0.991532 y relativa L2 media 0.11010. El repo ocupa 9.7 GB en total.
+El modelo se entrena desde cero sobre el espacio `pose100` de 100 dimensiones compartido por todos los embodiments de pre-entrenamiento, y se plantea como punto de partida para post-entrenamiento: se recorta al cuerpo del robot destino con `apexio-peraction checkpoint init` y se ajusta con demostraciones LeRobot v3. La exportación de Xylolabs cubre el backbone Cognition-Sys1 (HY-Embodied-0.5) y el PerAction-S MoT, con 845 matrices lineales empaquetadas en tiles; el resto de componentes se mantienen en BF16. La cuantización BFP8 usa el redondeo exacto de `bfloat8_b` de TT-NN y la BFP4 emplea búsqueda de exponente compartido por bloque con `EXP_OFFSETS=(0, -1)`.
 
 ## Capacidades
 
-- Percepción y predicción en el núcleo PerAction (expertos dedicados a percepción, acción y predicción dentro de un MoT).
-- Generación de acciones de cuerpo completo en el espacio `pose100` de 100 dimensiones.
-- Comprensión visual a través del VLM Cognition-Sys1 (HY-Embodied-0.5), expuesto como 32 tokens de registro.
-- Uso como punto de partida para post-entrenamiento: recorte del modelo al cuerpo de un robot con `apexio-peraction checkpoint init` y ajuste sobre demostraciones LeRobot v3.
-- Despliegue en aceleradores Tenstorrent mediante tiles bfloat8_b / bfloat4_b, con conversión a BF16 para ejecución en otros stacks.
-- Capacidad de tool calling, agentes, razonamiento textual, matemáticas o audio: no disponible en la información proporcionada.
+- Generación de acciones motoras en el espacio `pose100` de 100 dimensiones para cuerpo completo, con latencia de 17.5 ms por paso.
+- Percepción visual y comprensión de escena mediante el backbone VLM HY-Embodied-0.5 (4B totales, 2.2B activos).
+- Razonamiento de objetivos a través de los 32 tokens registro de Cognition-Sys1, con caché fuera del bucle de control.
+- Control continuo y "always-on" de operaciones interactivas (perceptual embodied X-agent).
+- Soporte de post-entrenamiento por embodiment: recorte al cuerpo del robot y ajuste con demostraciones LeRobot v3.
+- No se documentan capacidades de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Post-entrenamiento en un robot de fábrica: el modelo se recorta al cuerpo objetivo y se ajusta con demostraciones LeRobot v3, aprovechando que el punto de partida ya está entrenado sobre `pose100` y evita empezar desde cero.
-- Control de manipulación con bucle a 17.5 ms por acción: el caché fuera del bucle de los tokens de objetivo de Cognition-Sys1 permite mantener el coste de cognición fuera de la ruta crítica.
-- Plataforma experimental en hardware Tenstorrent: los paquetes bfp8-packed y bfp4-packed permiten validar el modelo en Blackhole/Wormhole sin conversión manual, usando el repositorio tensix-bfp-gptq para verificar o desempaquetar a BF16.
-- Investigación en transferencia entre cuerpos: al compartir un espacio estado-acción de 100 dimensiones, sirve para comparar políticas entre morfologías distintas con el mismo interfaz.
-- Integración en pipelines de datos robóticos: el formato LeRobot v3 de entrada y la separación explícita entre percepción, acción y predicción facilitan el etiquetado de subtareas.
-- Prototipado de agentes embodied con memoria de objetivo: los 32 tokens de registro del VLM actúan como resumen de estado persistente entre pasos de control.
-- Evaluación de cupage: comparar bfp8-packed (PCC mínima 0.999960) y bfp4-packed (0.991532) frente a BF16 para decidir el compromiso memoria/precisión en producción.
+- Post-entrenamiento de un robot manipulador concreto: el checkpoint se recorta al cuerpo del robot con `apexio-peraction checkpoint init` y se ajusta con demostraciones LeRobot v3, aprovechando que el pre-entrenamiento sobre `pose100` ya cubre múltiples embodiments.
+- Control de brazos robóticos en tareas de pick-and-place: el núcleo PerAction de 1.46B con 17.5 ms de latencia permite cerrar el lazo de control a frecuencia de decenas de hercios sin depender de un servidor externo.
+- Robots móviles con percepción visual continua: el backbone HY-Embodied-0.5 aporta comprensión de escena y los tokens de objetivo cacheados evitan recalcular el razonamiento en cada paso de control.
+- Despliegue en hardware Tenstorrent (Wormhole, Blackhole): los pesos tile-packed en BFP8 (5.91 GB) o BFP4 (3.77 GB) están formateados para el formato nativo `bfloat8_b`/`bfloat4_b` de TT-NN, reduciendo el uso de memoria frente al BF16.
+- Investigación en embodied AI: el modelo sirve como base reproducible para estudiar el efecto del pre-entrenamiento multi-embodiment en el espacio `pose100` antes de especializar.
+- Evaluación de cuantización en robótica: las métricas de paridad de pesos (PCC mínimo 0.999960 en BFP8, 0.991532 en BFP4) permiten comparar el impacto de la cuantización sobre el control real.
+- Integración en pipelines de simulación a realidad: el checkpoint pre-entrenado se puede post-entrenar con datos de simulación y luego ajustar con demostraciones reales del robot destino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas en la información disponible. La única métrica publicada es la paridad de pesos frente al checkpoint BF16:
+La model card publica métricas de paridad de pesos en espacio de pesos medidas en CPU (PyTorch 2.15.0) frente al checkpoint BF16, sobre las 845 matrices lineales empaquetadas:
 
-| Carpeta | Tamano | Matrices empaquetadas | Min weight PCC | Mean weight PCC | Mean rel-L2 |
+| Carpeta | Tamano | Matrices empaquetadas | PCC minimo de pesos | PCC medio de pesos | Rel-L2 medio |
 |---|---:|---:|---:|---:|---:|
 | Xylolabs BFP8 (`bfp8-packed/`) | 5.91 GB | 845 | 0.999960 | 0.999972 | 0.00750 |
 | Xylolabs BFP4 (`bfp4-packed/`) | 3.77 GB | 845 | 0.991532 | 0.993915 | 0.11010 |
 
+No se han publicado resultados de benchmarks de tarea (éxito en manipulación, MMLU, HumanEval, GSM8K u otros) en la información disponible. El desglose por subsistema y las comparaciones con RTN están en `BENCHMARKS.md` y `quant_report.json` del repositorio.
+
 ## Requisitos de hardware
 
-- Repositorio completo: 9.7 GB; `bfp8-packed/` ocupa 5.91 GB y `bfp4-packed/` 3.77 GB.
-- VRAM estimada: no disponible de forma explícita; el modelo base combina 1.46B parámetros de PerAction con 4B (2.2B activos) del VLM, por lo que el checkpoint BF16 reconstruido supera lo que suele cabe en una GPU de consumo individual.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabida en GPU de consumo: no confirmada; requiere estimación propia a partir del tamaño reconstruido en BF16.
-- Opciones de despliegue: formato tensix para aceleradores Tenstorrent (Blackhole, Wormhole); conversión a BF16 con `tensix-bfp-gptq` para stacks estándar. No se documentan instrucciones para vLLM, llama.cpp o Ollama.
-- Latencia declarada: 17.5 ms por acción para la tier `s` (frente a 7.8 ms de la tier `nano` y 28.1 ms de la tier `m`).
+- VRAM estimada para inferencia: 5.91 GB en BFP8 y 3.77 GB en BFP4 para los pesos empaquetados; hay que añadir los componentes que permanecen en BF16 (embeddings, AdaLN/time MLPs, MLPs de visión de 4304 de ancho, proyecciones de E/S de acción, normas y sesgos), cuyo tamaño no se detalla.
+- GPU recomendadas: no disponible; el formato está pensado para aceleradores Tenstorrent Tensix (Wormhole, Blackhole) mediante TT-NN, no para GPU convencionales.
+- Compatibilidad con GPU de consumo: no disponible. El formato tile-packed BFP8/BFP4 no es directamente ejecutable en CUDA; sería necesario desempaquetar a BF16 con `tensix_bfp.packed unpack`.
+- Opciones de despliegue: `tensix-bfp-gptq` para verificar y desempaquetar a BF16; ejecución nativa en Tenstorrent mediante TT-NN; el checkpoint base es compatible con la librería `transformers`.
+- Latencia y throughput: latencia de acción de 17.5 ms reportada para el núcleo PerAction-S; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | PerAction | Cognition-Sys1 | Latencia de acción | Licencia |
-|---|---|---:|---:|---|
-| Hy-Embodied-Apexio-1.0-nano-hy05 | 0.47B | HY-Embodied-0.5 (entrenado) | 7.8 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-s-hy05 (base de esta ficha) | 1.46B | HY-Embodied-0.5 (entrenado) | 17.5 ms | Apache-2.0 |
-| Hy-Embodied-Apexio-1.0-m-hy05 | 3.26B | HY-Embodied-0.5 (entrenado) | 28.1 ms | Apache-2.0 |
+| Modelo | Tier | Cognition-Sys1 | Parametros PerAction | Latencia de accion | Licencia |
+|---|---|---|---:|---:|---|
+| Hy-Embodied-Apexio-1.0-nano-hy05 | nano | HY-Embodied-0.5 (entrenado) | 0.47B | 7.8 ms | Apache-2.0 |
+| Hy-Embodied-Apexio-1.0-s-hy05 (base de esta ficha) | s | HY-Embodied-0.5 (entrenado) | 1.46B | 17.5 ms | Apache-2.0 |
+| Hy-Embodied-Apexio-1.0-m-hy05 | m | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs Hy-Embodied-Apexio-1.0-s-hy05-Tenstorrent-Tensix (esta variante) | s | HY-Embodied-0.5 (entrenado) | 1.46B | 17.5 ms | Apache-2.0 |
 
-La ficha publicada aquí es una variante cuantizada del modelo `s`, por lo que comparte licencia y arquitectura con los tres checkpoints anteriores; no se dispone de comparativos con modelos de otras familias.
+La variante `nano` ofrece menor latencia (7.8 ms) con 0.47B parámetros de PerAction; la variante `s` multiplica por tres los parámetros de acción y la latencia. La variante `m` aparece en la familia del modelo base, pero sus datos no están en la información disponible. Frente al checkpoint base, esta exportación no cambia la arquitectura, solo el formato de pesos (BFP8/BFP4 tile-packed para Tensix frente a BF16).
 
 ## Limitaciones y advertencias
 
-- El checkpoint es un modelo pre-entrenado, no post-entrenado: sin ajuste sobre las demostraciones del robot objetivo no debe esperarse control directo de un cuerpo concreto.
-- Los formatos bfp8-packed y bfp4-packed son específicos de Tenstorrent; fuera de ese hardware hay que desempaquetar a BF16 con `tensix-bfp-gptq`, con la pérdida de compresión que implica.
-- BFP4 y las métricas de paridad de pesos no dicen nada sobre la calidad de la política resultante: la relativa L2 media de 0.11010 en BFP4 indica una desviación apreciable frente a BF16.
-- La exportación solo cubre 845 matrices lineales; embeddings, AdaLN/time MLP, visión de 4304 de ancho, proyecciones de E/S, normas y sesgos siguen en BF16, lo que afecta al uso real.
-- No hay datos de idiomas ni de comportamiento multilingüe; el modelo es de robótica y no se documentan capacidades conversacionales.
-- No se documentan sesgos ni tasas de alucinación realizadas: no disponible.
-- El proyecto es independiente y no está afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
-- El repositorio no tiene descargas ni likes; no hay evidencia de uso en producción.
+- Es un checkpoint pre-entrenado, no un modelo listo para producción: requiere recorte al cuerpo del robot y post-entrenamiento con demostraciones del embodiment destino.
+- Los pesos BFP8/BFP4 están empaquetados en tiles para Tenstorrent Tensix; no son directamente cargables en GPU CUDA sin desempaquetar a BF16.
+- La cuantización BFP4 introduce un error rel-L2 medio de 0.11010 y un PCC mínimo de 0.991532, notablemente mayor que en BFP8 (0.00750 y 0.999960); conviene validar el impacto en el control real antes de usar BFP4 en producción.
+- No hay benchmarks de tarea publicados en la información disponible, por lo que el rendimiento en manipulación real no está verificado.
+- La longitud de contexto y los idiomas soportados no están documentados.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- La licencia Apache-2.0 incluye un archivo adicional `LICENSE_Tencent_HY` que debe revisarse antes de uso comercial.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplican los riesgos habituales de un VLM de 4B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Hy-Embodied-Apexio-1.0-s-hy05-Tenstorrent-Tensix
-- Modelo base: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-hy05/tree/a28ec850090daae34ac50d8aa1320b5029530bd9
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/hy-embodied-apexio-1.0-s-hy05-tenstorrent-tensix/
+- Hugging Face (esta variante): https://huggingface.co/Xylolabs/Hy-Embodied-Apexio-1.0-s-hy05-Tenstorrent-Tensix
+- Modelo base: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-hy05
+- Revisión base: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-s-hy05/tree/a28ec850090daae34ac50d8aa1320b5029530bd9
+- Colección de modelos: https://huggingface.co/collections/tencent/hy-embodied-apexio-10
+- Variante nano: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-nano-hy05
+- Variante m: https://huggingface.co/tencent/Hy-Embodied-Apexio-1.0-m-hy05
 - Paper: https://arxiv.org/abs/2612.13810
-- Código del modelo base: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0
-- Colección de modelos en Hugging Face: https://huggingface.co/collections/tencent/hy-embodied-apexio-10
+- Código: https://github.com/Tencent-Hunyuan/Hy-Embodied-Apexio-1.0
 - Página del proyecto: https://tairos.tencent.com/openSourceModels/hy-embodied-apexio-1.0
-- Ficheros de referencia en el repo: BENCHMARKS.md, quant_report.json, MANIFEST, NOTICE, LICENSE, LICENSE_Tencent_HY
+- Herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/hy-embodied-apexio-1.0-s-hy05-tenstorrent-tensix/

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "yeye172/Shaw-15M",
+  "slug": "yeye172-shaw-15m",
+  "author": "yeye172",
+  "url": "https://huggingface.co/yeye172/Shaw-15M",
+  "created_at": "2026-12-31T11:15:41.000Z",
+  "updated_at": "2026-12-31T11:20:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ngpt",
+    "gqa",
+    "canon-layers",
+    "text-generation",
+    "en",
+    "dataset:codelion/fineweb-edu-1B",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 58609816,
+  "storage_human": "59 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

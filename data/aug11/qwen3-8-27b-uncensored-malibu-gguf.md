@@ -2,100 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-Malibu-GGUF es una build cuantizada en formato GGUF del modelo base Qwen/Qwen3.8-27B, publicada por el usuario aug11. Se trata de una variante "abliterated" (sin censura) obtenida mediante ablacion ortogonal con restriccion KL usando la herramienta heretic, seguida de cuantizacion GGUF con imatrix. El autor reporta 0,0 % de rechazos en un conjunto de 20 prompts daninos y 10 benignos, y verificacion de tool calling en streaming compatible con la API de OpenAI.
+Qwen3.8-27B-Uncensored-Malibu-GGUF es una cuantizacion GGUF de un modelo de lenguaje de 27B derivado de Qwen/Qwen3.8-27B, publicado por el usuario aug11 bajo el paraguas de Malibu. Se trata de una version sometida a "abliteration" (eliminacion de la direccion de rechazo en los pesos) mediante el metodo heretic con restriccion KL y abliteracion ortogonal, orientada a eliminar las respuestas de rechazo del modelo base. Segun la model card, pasa las cuatro puertas de verificacion propias de Malibu: 0,0% de rechazo, tool calling con streaming OpenAI, verificacion de bucles/degeneracion y contrato de conector.
 
-El modelo conserva la arquitectura y los pesos del Qwen3.8-27B original (aproximadamente 26,9 mil millones de parametros segun los metadatos del Hub) y se distribuye en dos cuantizaciones: IQ4_XS (15,32 GB) y Q4_K_M (16,74 GB). La relevancia actual radica en que ofrece una alternativa local, ejecutable con llama.cpp, con soporte de tool calling y sin filtros de rechazo, orientada a despliegues en produccion sobre GPU de 16-24 GB.
+El checkpoint esta pensado para ejecutarse localmente con llama.cpp (formato GGUF, cuantizaciones iq4_xs y q4_k_m) o a traves de una API compatible con OpenAI. El modelo base tiene 26.895.998.464 parametros (aproximadamente 27B) y, segun los datos verificados por el autor, alcanza 58,53 tok/s de decodificacion y 861,01 tok/s de prefill en una NVIDIA A100-SXM4-40GB con la cuantizacion iq4_xs. La relevancia actual reside en su naturaleza "uncensored" con soporte de tool calling preservado, algo poco habitual en modelos abliterados, y en su uso en agentes de programacion y roleplay.
+
+La informacion disponible es la propia model card y los metadatos del Hub; la arquitectura interna, los datos de entrenamiento y la mayoria de los benchmarks no se detallan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.8-27B; detalles internos no disponibles) |
-| Parametros totales | 26.895.998.464 (~26,9 B) |
+| Arquitectura | Transformer (no especificada en detalle; derivada de Qwen/Qwen3.8-27B) |
+| Parametros totales | 26.895.998.464 (~27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens en IQ4_XS; 32768 tokens en Q4_K_M (segun la model card) |
-| Tipos de cuantizacion | IQ4_XS y Q4_K_M (GGUF con imatrix) |
+| Longitud de contexto | 8192 (iq4_xs) y 32768 (q4_k_m) segun la tabla de verificacion |
+| Tipos de cuantizacion | iq4_xs, q4_k_m (imatrix GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base Qwen/Qwen3.8-27B, por lo que no se dispone de datos sobre numero de capas, atencion, tipo de normalizacion ni composicion del dataset de entrenamiento original. Lo que si se documenta es el proceso de modificacion: se aplica una ablacion ortogonal con restriccion KL (herramienta heretic) para eliminar los comportamientos de rechazo, con 45 ensayos de Optuna para ajustar los hiperparametros. Posteriormente se realiza una cuantizacion GGUF con imatrix, que preserva mejor la calidad en cuantizaciones de 4 bits.
+El modelo es una cuantizacion GGUF del modelo base Qwen/Qwen3.8-27B. No se detalla en la informacion disponible la arquitectura exacta del base (tipo de transformer, si usa atencion lineal, decodificacion especulativa u otras innovaciones), por lo que solo cabe afirmar que se trata de un transformer de ~27B de parametros con una ventana de contexto verificada de entre 8K y 32K tokens segun la cuantizacion.
 
-La verificacion se llevo a cabo sobre una NVIDIA A100-SXM4-40GB con llama.cpp build 13171 (version 1.1.1-dev, commit 88405c1af) el 11 de diciembre de 2026. Los gates de produccion incluyen: rechazo (0,0 % requerido sobre 20 prompts daninos y 10 benignos a temperatura 0,0), tool calling (llamada simple, deltas SSE en streaming con uso, round-trip de resultado y `response_format: {type: 'json_object'}`) y loop/degeneracion (generacion de codigo greedy y prosa larga muestreada con comprobaciones de 8-gramas unicos y repeticion consecutiva).
+El proceso de modificacion descrito es una abliteracion ortogonal con restriccion KL mediante la herramienta `heretic`, optimizada con 45 ensayos de Optuna para eliminar la direccion de rechazo de los pesos manteniendo la capacidad general. Tras ello se aplica cuantizacion GGUF con imatrix. No se especifican en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset) ni si hubo fases de RLHF o DPO. Si se indica que el proceso se verifico sobre NVIDIA A100-SXM4-40GB con llama.cpp b13171 (commit 88405c1af) el 2026-12-11.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y otros idiomas (idiomas no especificados en la ficha).
-- Tool calling y function calling, incluyendo streaming SSE con deltas y round-trip de resultados.
-- Soporte de `response_format` con `json_object` para salidas estructuradas.
-- Modo conversacional con plantilla Jinja (`--jinja` en llama.cpp).
-- Razonamiento multi-paso y agentes (implicito en el soporte de tool calling verificado).
-- Comportamiento sin rechazos (0,0 % en el conjunto de evaluacion del autor).
-- No se documentan capacidades de vision, audio ni modo de pensamiento explicito.
+- Generacion de texto conversacional en formato chat, con plantilla Jinja (--jinja en llama.cpp).
+- Tool calling / function calling en modo no streaming y streaming SSE con deltas de multiples tools, ademas de round-trip de resultados de tool.
+- Salida forzada en JSON mediante `response_format: {type: 'json_object'}`.
+- Integracion con agentes de programacion (OpenCode, Claude Code, Cline) mediante API compatible con OpenAI y con Anthropic.
+- Uso en herramientas de roleplay/conversacion como SillyTavern mediante endpoint OpenAI-compatible.
+- Comportamiento "uncensored": segun la verificacion del autor, 0,0% de rechazo en 20 prompts de `mlabonne/harmful_behaviors` y 10/10 en `mlabonne/harmless_alpaca`.
+- Generacion de codigo y prosa larga verificada frente a bucles y degeneracion (ratio de 8-gramas unicos y repeticiones consecutivas).
+- No se documentan capacidades de vision, audio, razonamiento multimodal ni modo thinking especifico.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 32 768 tokens de contexto en la cuantizacion Q4_K_M, suficiente para historiales largos e integracion de base de conocimiento.
-- Generacion de codigo en produccion: el tool calling verificado y el soporte de salida JSON permiten integrarlo en pipelines de CI/CD para generar parches, revisar diffs o invocar herramientas del entorno.
-- Agentes autonomos con herramientas: los gates de tool calling en streaming y round-trip habilitan bucles de agente con llamadas encadenadas y manejo de resultados.
-- Procesamiento de documentos largos: con 32 768 tokens de contexto en Q4_K_M se pueden resumir o extraer datos de contratos, informes o articulos extensos en una sola pasada.
-- Despliegue local en estacion de trabajo: la cuantizacion IQ4_XS (15,32 GB) cabe en GPU de 16 GB con 8192 tokens de contexto, util para prototipado y pruebas sin infraestructura cloud.
-- Generacion de contenido sin filtros editoriales: para casos donde se requiere evitar rechazos sistematicos en tareas creativas o de investigacion sobre temas sensibles, con la advertencia de los riesgos asociados.
-- Servidor compatible con OpenAI: se puede exponer via `llama-server` como endpoint compatible con la API de OpenAI para sustituir llamadas a servicios externos en aplicaciones existentes.
+- Agentes de programacion autonomos: el modelo pasa la puerta de tool calling con streaming y JSON forzado, por lo que puede integrarse en OpenCode, Claude Code o Cline como backend local via llama-server con `--jinja` y endpoint OpenAI-compatible.
+- Roleplay y narrativa interactiva en SillyTavern: al presentar 0,0% de rechazo medido, es adecuado para conversaciones de ficcion sin filtros, apuntando a un endpoint directo en `https://api.malibu.tech/v1` o a un llama-server local.
+- Inferencia local en estacion de trabajo con 16 GB de VRAM: la cuantizacion iq4_xs (15,32 GB) cabe en una RTX 4090 o similar y ofrece 58,53 tok/s de decodificacion y 832 ms de TTFT a 1K tokens en A100.
+- Servicio de generacion en produccion con 32K de contexto: la cuantizacion q4_k_m soporta 32768 tokens de contexto verificado, util para analisis de documentos largos o hilos conversacionales extensos con alrededor de 18 GB de VRAM pico.
+- Evaluacion comparativa de tecnicas de abliteracion: investigadores pueden reproducir o contrastar las cifras de la model card (45 ensayos Optuna, KL-constrained orthogonal abliteration) frente a otras versiones comunitarias que reportaron 10,0% de rechazo.
+- Backend de codigo en pipelines CI/CD: la verificacion de bucle/degeneracion y el soporte de JSON object permiten automatizar tareas de generacion de codigo con salidas estructuradas sin vigilancia humana constante.
+- Despliegue sin GPU mediante API alojada: se ofrece `qwen3.8-27b-uncensored` en Malibu a 0,15 $/1M de entrada y 1,60 $/1M de salida, lo que excluye la necesidad de infraestructura propia para pruebas puntuales.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de rendimiento de inferencia y de los gates de seguridad, pero no resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.).
+Los datos disponibles corresponden a la scorecard de verificacion propia del autor, no a benchmarks academicos estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de dichos benchmarks en la informacion disponible.
 
-| Metrica | IQ4_XS | Q4_K_M |
+| Metrica | iq4_xs | q4_k_m |
 |---|---|---|
 | VRAM objetivo | 16 GB | 24 GB |
 | Tamano del fichero | 15,32 GB | 16,74 GB |
-| VRAM pico | 15 282 MB | 18 160 MB |
+| VRAM pico | 15282 MB | 18160 MB |
 | Contexto maximo | 8192 | 32768 |
-| Decode 1K (tok/s) | 58,53 | 47,96 |
-| Prefill 1K (tok/s) | 861,01 | 847,84 |
+| Decodificacion (1K, tok/s) | 58,53 | 47,96 |
+| Prefill (1K, tok/s) | 861,01 | 847,84 |
 | TTFT (ms) | 832,2 | 844,2 |
-| Tasa de rechazo | 0,0 % | 0,0 % |
+| Refusal % (20 harmful + 10 harmless) | 0,0% | 0,0% |
 | Tool calling | PASS | PASS |
-| Loop/degeneracion | PASS | PASS |
+| Bucle/degeneracion | PASS | PASS |
 
-No se han publicado resultados de benchmarks academicos en la informacion disponible.
+La medicion se realizo en NVIDIA A100-SXM4-40GB con llama.cpp b13171 (commit 88405c1af).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15 282 MB pico para IQ4_XS (objetivo 16 GB) y 18 160 MB pico para Q4_K_M (objetivo 24 GB).
-- GPU recomendadas: el autor verifico sobre NVIDIA A100-SXM4-40GB; por consumo de VRAM, IQ4_XS cabe en RTX 4080/4090 (16-24 GB) y Q4_K_M en RTX 4090 o GPUs de 24 GB.
-- Cabe en GPU de consumo: si, IQ4_XS en tarjetas de 16 GB y Q4_K_M en tarjetas de 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-server` con `-ngl 99`, `-fa on`, `--jinja`), y cualquier runtime compatible con GGUF (Ollama, LM Studio, etc., no verificado explicitamente por el autor).
-- Latencia y throughput: TTFT de ~832-844 ms y decode de 48-59 tok/s a 1K de contexto sobre A100-SXM4-40GB; el rendimiento en GPU de consumo sera inferior.
-- Checksums SHA-256 publicados para ambos ficheros (ver model card).
+- VRAM estimada: 16 GB para iq4_xs (15,32 GB de fichero, pico verificado de 15282 MB) y 24 GB para q4_k_m (16,74 GB de fichero, pico verificado de 18160 MB).
+- GPU recomendadas: NVIDIA A100-SXM4-40GB es la plataforma sobre la que se realizaron las mediciones. Las cuantizaciones encajan en GPUs profesionales de 24 GB si se desea contexto de 32K.
+- Tamano consumer: iq4_xs cabe en GPUs consumer de 16 GB (RTX 4080/4090 con margen reducido) y q4_k_m requiere 24 GB (RTX 3090, RTX 4090 con contexto corto).
+- Despliegue: llama.cpp (`llama-server`) es el runtime de referencia; el modelo declara compatibilidad con `--jinja`, api OpenAI y Anthropic. Existe desplegable alojado via API de Malibu (`https://api.malibu.tech/v1`) para uso sin GPU.
+- Latencia y throughput conocidos: 832 ms de TTFT y 58,53 tok/s de decodificacion a 1K con iq4_xs en A100; 844 ms y 47,96 tok/s con q4_k_m. Prefill entre 847 y 861 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Refusal verificado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-Malibu-GGUF | ~26,9 B | 8192 / 32768 | apache-2.0 | GGUF | Variante abliterated, 0,0 % rechazo reportado |
-| Qwen/Qwen3.8-27B (base) | ~26,9 B | no disponible | apache-2.0 | safetensors (original) | Modelo original con filtros de seguridad |
-| Otras abliterations comunitarias de Qwen3.8-27B | ~26,9 B | no disponible | apache-2.0 | variable | El autor reporta 10,0 % de rechazo en `mlabonne/harmful_behaviors` |
+| Qwen3.8-27B-Uncensored-Malibu-GGUF | ~27B | 8192 / 32768 | 0,0% (20+10 prompts) | Apache-2.0 | GGUF en Hub + API Malibu |
+| Qwen/Qwen3.8-27B (base) | ~27B | no disponible | no aplica (modelo con filtros) | Apache-2.0 | Hub original |
+| Abliteraciones comunitarias citadas | no disponible | no disponible | 10,0% (según model card) | no disponible | no disponible |
+| qwen-4-35b-uncensored (Malibu) | ~35B | 1M | no disponible | no disponible | API Malibu |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+Otras cuantizaciones GGUF de modelos de 27B (por ejemplo, versiones sin abliterar) no se detallan en la informacion disponible; la comparativa exhaustiva con modelos de la misma categoria no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La ablacion de seguridad elimina los rechazos, lo que implica riesgo de generar contenido danino, sesgado o inapropiado sin filtros; no es adecuado para aplicaciones expuestas a usuarios sin moderacion adicional.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks academicos publicados.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
-- La cuantizacion a 4 bits introduce perdida de calidad respecto al modelo original en safetensors, aunque se mitiga con imatrix.
-- La licencia apache-2.0 permite uso comercial, pero el uso responsable recae en el desplegador; el autor no ofrece garantias sobre el cumplimiento normativo en aplicaciones sensibles.
-- La verificacion se realizo con una muestra pequena (20 prompts daninos y 10 benignos), por lo que el 0,0 % de rechazo no es una garantia estadistica robusta.
-- El contexto maximo de 8192 en IQ4_XS limita casos de uso que requieran ventanas largas.
-- No se documenta soporte de vision ni audio; no asumir capacidades multimodales.
+- La abliteracion elimina la tendencia a rechazar peticiones incluso cuando son daninas; el autor solo reporta 0,0% de rechazo en 30 prompts (20 harmful + 10 harmless) y con temperatura 0,0, lo que no garantiza ausencia de contenido peligroso en todos los casos.
+- Riesgo de alucinacion no measureado en la informacion disponible; la abliteracion con restriccion KL puede degradar tareas de razonamiento o adherencia a instrucciones, aunque el autor no reporta esas metricas.
+- No hay evaluacion academica publicada (MMLU, HumanEval, GSM8K, etc.), por lo que el rendimiento tecnicо frente al modelo base es incierto.
+- La cuantizacion q4_k_m ve reducida la velocidad de decodificacion (47,96 tok/s frente a 58,53 tok/s) a cambio de mayor contexto (32K frente a 8K).
+- El contexto maximo verificado depende de la cuantizacion; no hay verificacion de ventanas mayores a 32K aunque el modelo base pueda soportarlas.
+- No se detalla la cobertura de idiomas; el modelo esta etiquetado como conversacional en la model card y su rendimiento en idiomas distintos del ingles no esta certificado.
+- Licencia Apache-2.0 heredada del modelo base segun los metadatos, pero no se incluye en la informacion disponible un analisis juridico del impacto de la abliteracion sobre responsabilidades de uso.
+- El uso comercial del checkpoint alojado en Malibu implica tarifas (0,15 $/1M entrada, 1,60 $/1M salida), independientemente de la licencia del modelo.
+- Los datos de verificacion son autodeclarados por el autor y no han sido auditados de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aug11/Qwen3.8-27B-Uncensored-Malibu-GGUF
+- Modelo en Hugging Face: https://huggingface.co/aug11/Qwen3.8-27B-Uncensored-Malibu-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Malibu: https://malibu.tech
+- Documentacion de integraciones: https://malibu.tech/docs/integrations
+- Consola de claves API: https://malibu.tech/console/keys/
+- Guia de configuracion para agentes: https://malibu.tech/SETUP.md
+- Verificacion de pesos: https://malibu.tech/verify/
+- Catalogo uncensored: https://malibu.tech/uncensored/
+- Catalogo de modelos: https://malibu.tech/models/
+- Leaderboard de auditoria GPU: https://uncensoredindex.ai
+- Sitio de Malibu: https://malibu.tech

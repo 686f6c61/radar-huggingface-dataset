@@ -2,99 +2,110 @@
 
 ## Resumen
 
-MLX-Reason-CT es un paquete de pesos de NV-Reason-CT (desarrollado originalmente por Andriy Myronenko y coautores en NVIDIA) adaptado por MedMLX para ejecutarse en Apple Silicon mediante MLX. Se trata de un modelo de vision-lenguaje tridimensional especializado en imagen médica: recibe volúmenes CT (tomografía computarizada) en formato NIfTI de tórax o abdomen y genera informes radiológicos o respuestas a preguntas clínicas sobre el estudio. El pipeline declarado es `image-text-to-text`.
+MLX-Reason-CT es una conversión a MLX del modelo NV-Reason-CT de NVIDIA, un modelo de lenguaje y visión (VLM) de 3D orientado al análisis de tomografías computarizadas (CT) de tórax y abdomen. Lo publica MedMLX, un proyecto centrado en llevar IA médica de imagen a Apple Silicon de forma nativa, y su propósito es permitir la generación de informes radiológicos y la respuesta a preguntas sobre volúmenes CT en formato NIfTI directamente en hardware de Apple con Metal.
 
-La relevancia de este repositorio no está en un nuevo entrenamiento, sino en el reempaquetado de los pesos de `nvidia/NV-Reason-CT` en formato nativo MLX con precisión fp32, orientado a inferencia local en ordenadores Mac con chip de Apple (Metal, Python 3.13). El bundle ocupa 17,4 GB en disco y el pico de memoria MLX durante la generación de un informe de tórax o abdomen se sitúa en torno a 12,5 GB, lo que lo hace viable en equipos Apple Silicon con suficiente memoria unificada y sin GPU dedicada.
+El modelo original fue desarrollado por Andriy Myronenko y coautores en NVIDIA y se describe en el paper arXiv:2609.27511 ("NV-Reason-CT: 3D Visual Language Model for CT Analysis"). MedMLX no entrena el modelo: repaqueta los pesos liberados por NVIDIA para que funcionen con la librería MLX. El repositorio ocupa 17,4 GB en precisión FP32; la versión 0.11.0 en adelante del paquete `mlx-reason-ct` usa en su lugar la variante en BF16 `MedMLX/mlx-reason-ct-bf16` (8,7 GB).
 
-El modelo se distribuye bajo licencia OpenMDW-1.1 con la advertencia explícita de uso para investigación y educación, no validado para uso clínico. Solo declara soporte de inglés. El modelo base es `nvidia/NV-Reason-CT` y la ficha remite al paper arXiv:2609.27511 para la metodología y los resultados.
+Es relevante ahora porque demuestra que un VLM 3D médico de tamaño considerable puede ejecutarse en un Mac con memoria unificada, sin GPU de centro de datos, con un pico de memoria de unos 12,5 GB para generar un informe de tórax o abdomen. La licencia es OpenMDW-1.1 y el uso declarado es exclusivamente de investigación y educación, sin validación clínica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje 3D (3D-VLM) para volúmenes CT; arquitectura interna no detallada en la información disponible |
+| Arquitectura | VLM 3D (vision-language model) para volúmenes CT; detalles internos de la arquitectura no disponibles en la información proporcionada |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (nativo MLX); no se documentan otras |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | FP32 (este repositorio, 17,4 GB) y BF16 (repositorio `MedMLX/mlx-reason-ct-bf16`, 8,7 GB); no se documentan cuantizaciones de menor precisión |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | MLX nativo (bundle de 17,4 GB); soporta `custom_code`; no se ofrecen safetensors ni GGUF en este repositorio |
+| Formato de pesos | Pesos nativos de MLX (librería `mlx`, `custom_code`); no se ofrece GGUF ni safetensors estándar en este repositorio |
+| Modalidad de entrada | 3D chest o abdominal CT en NIfTI (`.nii.gz`) |
+| Modalidad de salida | Texto: informes y respuestas a preguntas |
+| Modelo base | `nvidia/NV-Reason-CT` (finetune de ese modelo) |
+| Tamano del repositorio | 17,4 GB |
+| Pipeline | `image-text-to-text` |
+| Hardware objetivo | Apple Silicon con Metal, Python 3.13 |
 
 ## Arquitectura y entrenamiento
 
-MLX-Reason-CT es una adaptación de inferencia de NV-Reason-CT, un modelo de vision-lenguaje 3D diseñado para analizar tomografías computarizadas. El repositorio no reentrena el modelo: reempaqueta los pesos liberados por NVIDIA (`nvidia/NV-Reason-CT`, revisión `386b93e034983f6c1fc841a43833a1b6a0cd9c13`) para su ejecución nativa en MLX sobre Apple Silicon. La model card no detalla el número de capas, la dimensión oculta ni la composición del dataset de entrenamiento; esos datos corresponden al paper original, arXiv:2609.27511.
+MLX-Reason-CT es una conversión de pesos, no un modelo entrenado por MedMLX. La arquitectura subyacente corresponde a NV-Reason-CT, descrito en su paper como un "3D Visual Language Model for CT Analysis": un modelo de visión-lenguaje capaz de ingerir volúmenes CT tridimensionales completos y producir texto en forma de informe radiológico o respuesta a preguntas. La model card de MedMLX no detalla la arquitectura interna (número de capas, encoder visual, mecanismo de atención) ni los datos de entrenamiento de NVIDIA.
 
-El flujo de inferencia documentado es específico de este ecosistema: se instala el CLI `medmlx` o el paquete `mlx-reason-ct` (versión >= 0.10.1), se descargan los pesos de forma fija anclados a una revisión, y se ejecuta con `image_path`, `output_dir`, `anatomy_region` (opcional, por ejemplo `abdomen`) y `prompt` opcional para preguntas. Los pesos se cargan en fp32 en Metal. La model card advierte que los ejemplos genéricos de `mlx-vlm` y `mlx-lm` del Hub no pueden cargar este modelo, lo que implica que se requiere el paquete específico `mlx-reason-ct`.
+Tampoco se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La única información de entrenamiento disponible es la referencia al paper original arXiv:2609.27511, al que remite la model card. La innovación práctica de este repositorio es el port a MLX con soporte nativo de Metal y un paquete Python (`mlx-reason-ct`) más un CLI y servidor MCP, que incluye preprocesado de NIfTI y gestión de memoria específica para Apple Silicon.
 
 ## Capacidades
 
-- Generación de informes radiológicos estructurados a partir de CT 3D de tórax o abdomen en formato NIfTI.
-- Respuesta a preguntas clínicas concretas sobre el volumen CT cuando se pasa el parámetro `prompt`.
-- Comprensión vision-lenguaje de volúmenes 3D, no solo de imágenes 2D.
-- Selección de región anatómica mediante `anatomy_region` (por ejemplo tórax por defecto, `abdomen` para abdominal).
-- Salida en texto plano escrito a un archivo (`report/report.txt` en el flujo CLI).
-- Ejecución conversacional mediante pipeline `image-text-to-text`.
-- Integración con el servidor MCP de MedMLX y API Python (`mlx_reason_ct.run`) para automatización.
-- Capacidad en inglés únicamente.
-- Tool calling, agentes multi-paso, matemáticas, código: no documentados en la información disponible.
+- Generación de informes radiológicos a partir de CT de tórax o abdomen en formato NIfTI (3D).
+- Respuesta a preguntas sobre el volumen CT mediante un parámetro `prompt`.
+- Selección de región anatómica (`anatomy_region="abdomen"` para abdomen; por defecto tórax).
+- Razonamiento multimodal 3D: combina imagen volumétrica y texto (etiqueta `3d-vlm`, `nv-reason-ct`).
+- Procesamiento local en Apple Silicon con Metal, sin envío de datos a la nube.
+- Interfaz programática: paquete Python (`from mlx_reason_ct import run`) y CLI (`medmlx run mlx-reason-ct ...`), más servidor MCP.
+- Salida en fichero de texto (`report/report.txt`).
+- No se documentan capacidades de tool calling, agentes, visión 2D genérica, audio ni razonamiento multi-paso con etiquetas think.
 
 ## Casos de uso
 
-- **Generación automática de borradores de informe radiológico**: a partir de un CT de tórax en NIfTI, el modelo produce un informe de texto que un radiólogo puede revisar y editar, reduciendo el tiempo de redacción inicial en estudios de rutina.
-- **Triage y priorización en investigación clínica**: procesar lotes de CT para detectar y describir hallazgos preliminares y ordenar la revisión humana por sospecha, usando `mlx_reason_ct.run` desde un script Python.
-- **Control de calidad retrospectivo en datasets hospitalarios**: generar descripciones breves de cientos de estudios archivados para validar metadatos, citar informes o construir un corpus anotado.
-- **Formación y educación radiológica**: casos de CT con preguntas dirigidas (`prompt`) para que residentes contrasten su razonamiento con la salida del modelo en un entorno local sin enviar datos a un servicio externo.
-- **Investigación en percepción 3D sobre Apple Silicon**: usar el repositorio como referencia de ejecución fp32 en MLX para experimentos de ablation o comparación de modelos 3D-VLM en estaciones de trabajo Mac.
-- **Procesamiento local con privacidad de datos**: inferencia on-device en macOS evita mover volúmenes médicos sensibles a la nube; adecuado para prototipos de I+D con datos bajo NDA o comités éticos.
-- **Desarrollo de herramientas MCP clínicas**: exponer el modelo mediante el servidor MCP de MedMLX para integrarlo en asistentes de investigación o pipelines internos de imagen médica.
+- Generación automática de borradores de informes de CT de tórax en investigación: el modelo toma un `.nii.gz` y produce `report.txt` con la descripción radiológica, útiles como primer borrador para revisión humana en estudios de investigación o docencia.
+- Preguntas y respuestas sobre estudios concretos: pasando `prompt` en el CLI o la API, un investigador puede interrogar al modelo sobre hallazgos específicos del volumen cargado.
+- Análisis de CT abdominal: con `anatomy_region="abdomen"` el modelo cambia de dominio anatómico, cubriendo dos de las regiones más frecuentes en radiología.
+- Prototipado de herramientas de radiología en Mac: desarrolladores pueden construir visores o pipelines de anonimización + informe ejecutables en un MacBook o Mac Studio con memoria unificada, sin infraestructura de GPU.
+- Docencia y formación en radiología: generar descripciones textuales de casos de CT para material didáctico revisado por un instructor, dado el uso declarado de educación.
+- Integración en agentes MCP: el servidor MCP instalado con `medmlx[mcp]` permite exponer la herramienta de informe CT a asistentes locales que la llamen como una función.
+- Evaluación comparativa de modelos VLM médicos: sirve como referencia de inferencia local en estudios de reproducibilidad o comparación de calidad de informes frente a ejecuciones en GPU CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La ficha no reporta métricas sobre MMLU, HumanEval, GSM8K ni sobre benchmarks específicos de imagen médica como CheXpert, RadGraph o MIMIC-CXR; los resultados metodológicos del modelo original deben consultarse en arXiv:2609.27511.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card de MedMLX no incluye métricas (BLEU, ROUGE, MMLU, ni puntuaciones radiológicas como RadGraph). Para resultados de evaluación es necesario consultar el paper original, arXiv:2609.27511, que no forma parte de la información proporcionada.
 
 ## Requisitos de hardware
 
-- **Memoria**: bundle de pesos de 17,4 GB en disco; pico de memoria MLX en torno a 12,5 GB para un informe de tórax o abdomen. La model card recomienda reservar memoria adicional para preprocesado, macOS y otras aplicaciones (orientativamente, equipos con 32 GB o más de memoria unificada resultan cómodos).
-- **GPU**: solo Apple Silicon con Metal; el modelo está empaquetado en fp32 con cuantización no documentada. No se soporta CUDA en este repositorio.
-- **GPU de consumidor**: pensado para Macs con chip de Apple (serie M). No cabe en GPUs NVIDIA estándar con este paquete; para hardware NVIDIA se debe usar el repositorio original `nvidia/NV-Reason-CT`.
-- **Opciones de despliegue**: CLI de MedMLX (`uv tool install --python 3.13 "medmlx[generate,mcp]"`), paquete Python `mlx-reason-ct>=0.10.1`, servidor MCP de MedMLX. No es compatible con los cargadores genéricos `mlx-vlm` ni `mlx-lm`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en esta información.
-- **Latencia y throughput**: no disponibles.
+- Memoria: pico de MLX de unos 12,5 GB para generar un informe de tórax o abdomen con la copia FP32; se recomienda margen adicional para preprocesado, macOS y otras aplicaciones (memoria unificada total de 24 GB o más es lo razonable en la práctica).
+- Versiones nuevas (`>=0.11.0`) usan BF16 (8,7 GB en disco) y reducen el requisito de memoria frente a esta copia FP32 de 17,4 GB.
+- Hardware: Apple Silicon con Metal (M-series); no está soportado en GPU NVIDIA/AMD por CUDA/ROCm en este repositorio. No se especifican modelos concretos de chip (M1/M2/M3/M4).
+- Entorno: Python 3.13, `uv`, librería `mlx`.
+- Despliegue: CLI `medmlx`, paquete Python `mlx-reason-ct`, servidor MCP `medmlx[mcp]`. No compatible con vLLM, llama.cpp, Ollama ni TGI; la model card indica que los ejemplos de `mlx-vlm` y `mlx-lm` del Hub no pueden cargar el modelo.
+- Descarga: el BF16 se descarga automáticamente en el primer uso; la copia FP32 se obtiene con `hf download MedMLX/MLX-Reason-CT --revision e76cd726e3b355e6d0fc6981810d35d89327d26e --local-dir models`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Desarrollador | Modalidad | Contexto | Licencia | Disponibilidad |
+| Modelo | Modalidad | Parametros | Contexto | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| MLX-Reason-CT | MedMLX (reempaquetado de NVIDIA) | 3D-VLM para CT, fp32 MLX | no disponible | OpenMDW-1.1 | Hugging Face, 199 descargas, 0 likes |
-| NV-Reason-CT | NVIDIA | 3D-VLM para CT | no disponible | no disponible en esta información | Hugging Face, repositorio original |
-| Alternativas 3D-VLM de imagen médica | no disponible | 3D-VLM | no disponible | no disponible | no disponible |
+| MLX-Reason-CT (este) | CT 3D + texto | no disponible | no disponible | OpenMDW-1.1 | MLX en Apple Silicon |
+| nvidia/NV-Reason-CT | CT 3D + texto | no disponible | no disponible | no disponible en esta ficha | Repositorio original de NVIDIA |
+| MedMLX/mlx-reason-ct-bf16 | CT 3D + texto | no disponible | no disponible | OpenMDW-1.1 | MLX en Apple Silicon, 8,7 GB |
 
-Únicamente se dispone de datos comparativos frente a su propio modelo base, `nvidia/NV-Reason-CT`, del que este repositorio hereda los pesos y la metodología; la diferencia es el backend de ejecución (MLX en Apple Silicon en lugar de CUDA) y el formato de empaquetado. No se dispone de información sobre otros modelos comparables.
+Los tres comparten los mismos pesos subyacentes; la única diferencia documentada es la precisión (FP32 frente a BF16) y el repositorio. No se dispone de datos de benchmarks ni de otros modelos VLM 3D médicos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No validado para uso clínico**: la model card indica explícitamente "For research and education. Not validated for clinical use". No debe emplearse en decisiones diagnósticas o terapéuticas sin validación regulatoria y revisión profesional.
-- **Riesgo de alucinación**: como modelo generativo de lenguaje, puede producir hallazgos, mediciones o descripciones plausibles pero inexistentes; los informes deben revisarse por personal cualificado antes de cualquier uso.
-- **Idioma**: solo inglés; cualquier uso en castellano o en sistemas multilingües requiere validación adicional.
-- **Licencia**: OpenMDW-1.1; deben revisarse los términos del archivo `LICENSE` y las `NOTICE` del repositorio para uso comercial o redistribución.
-- **Compatibilidad**: no funciona con los ejemplos de `mlx-vlm` o `mlx-lm` del Hub; requiere el paquete `mlx-reason-ct` y su flujo específico.
-- **Hardware**: paquete orientado exclusivamente a Apple Silicon y Metal; en otras plataformas es necesario recurrir al modelo base de NVIDIA.
-- **Memoria**: 17,4 GB de pesos y ~12,5 GB de pico MLX; en equipos con menos de 32 GB de memoria unificada la ejecución puede fallar por presión de memoria.
-- **Sesgos**: no hay información específica sobre sesgos de la distribución de datos de entrenamiento; aplicar las advertencias generales de modelos radiológicos de imagen médica.
-- **Estado del repositorio**: 0 likes y 199 descargas a fecha de la ficha; comunidad mínima, mantenimiento dependiente de MedMLX y del modelo base de NVIDIA.
-- **Disponibilidad de pesos**: los pesos se descargan automáticamente desde una revisión fijada; un cambio o retirada del repositorio puede romper el flujo de instalación.
+- Uso declarado: solo investigación y educación; el modelo no está validado para uso clínico. No debe emplearse en decisiones médicas.
+- Licencia OpenMDW-1.1: conviene revisar los términos y el fichero NOTICE antes de cualquier uso comercial o redistribución.
+- Solo inglés: no hay soporte documentado de castellano ni otros idiomas.
+- Modalidad restringida a CT en NIfTI; no se documenta soporte de RMN, rayos X, ecografía ni DICOM directo (requiere conversión/preprocesado externo).
+- Riesgo de alucinación en informes: al ser un VLM generativo, pueden aparecer hallazgos inexistentes; toda salida requiere revisión experta.
+- Sesgos: no disponibles; no se documentan análisis de sesgo demográfico ni de dominios de adquisición.
+- Memoria: con la copia FP32 el pico de MLX es ~12,5 GB más overhead del sistema; en Mac con 16 GB puede ser insuficiente.
+- Ecosistema: incompatible con los ejemplos estándar `mlx-vlm`/`mlx-lm`, vLLM, llama.cpp u Ollama; depende del paquete `mlx-reason-ct` y de Python 3.13.
+- Versiones: la copia FP32 solo se usa por defecto en `mlx-reason-ct` 0.10.1 y anteriores; desde 0.11.0 se recomienda la BF16.
+- Datos del repositorio: 199 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy temprana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MedMLX/MLX-Reason-CT
-- Archivos del repositorio: https://huggingface.co/MedMLX/MLX-Reason-CT/tree/main
-- Modelo base original (NVIDIA): https://huggingface.co/nvidia/NV-Reason-CT
-- Pesos originales de NVIDIA: https://huggingface.co/nvidia/NV-Reason-CT/tree/386b93e034983f6c1fc841a43833a1b6a0cd9c13
-- Paper original: https://arxiv.org/abs/2609.27511
-- Documentación MLX-Reason-CT (v0.10.0): https://github.com/MedMLX/mlx-reason-ct/blob/v0.10.0/README.md
-- Repositorio GitHub: https://github.com/MedMLX/mlx-reason-ct
-- Página del modelo en MedMLX: https://medmlx.org/models/mlx-reason-ct/
-- Guía de inicio de MedMLX: https://medmlx.org/get-started/
+- Repositorio HF: https://huggingface.co/MedMLX/MLX-Reason-CT
+- Versión BF16: https://huggingface.co/MedMLX/mlx-reason-ct-bf16
+- Modelo original: https://huggingface.co/nvidia/NV-Reason-CT
+- Pesos originales (revisión): https://huggingface.co/nvidia/NV-Reason-CT/tree/386b93e034983f6c1fc841a43833a1b6a0cd9c13
+- Paper original (arXiv): https://arxiv.org/abs/2609.27511
+- Paper MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1 · DOI: https://doi.org/10.64898/2026.10.28.26366762
+- Página del modelo: https://medmlx.org/models/mlx-reason-ct/
+- Guía de inicio: https://medmlx.org/get-started/
+- GitHub mlx-reason-ct: https://github.com/MedMLX/mlx-reason-ct
+- README de la versión: https://github.com/MedMLX/mlx-reason-ct/blob/v0.11.0/README.md
+- CLI y servidor MCP: https://github.com/MedMLX/medmlx
+- Ficheros del repo: https://huggingface.co/MedMLX/MLX-Reason-CT/tree/main
 - Licencia: https://huggingface.co/MedMLX/MLX-Reason-CT/blob/main/LICENSE
-- Avisos legales: https://huggingface.co/MedMLX/MLX-Reason-CT/blob/main/NOTICE
-- Paper MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
+- Avisos: https://huggingface.co/MedMLX/MLX-Reason-CT/blob/main/NOTICE

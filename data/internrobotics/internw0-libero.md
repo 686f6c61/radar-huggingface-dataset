@@ -2,98 +2,98 @@
 
 ## Resumen
 
-InternW0-Libero es un checkpoint de robótica especializado en manipulación, desarrollado por InternRobotics como ajuste posterior (post-training) de InternW0-Base sobre el benchmark LIBERO. Se trata de un modelo de video-acción nativo (`w0`) que combina un planificador lento de vídeo futuro basado en Wan2.2-TI2V-5B (VideoDiT) con un ejecutor rápido ActionDiT, de modo que el sistema puede predecir trayectorias visuales a largo plazo y, a partir de ellas, generar bloques de acciones de control a 20 Hz.
+InternW0-Libero es un checkpoint de postentrenamiento de tarea del modelo InternW0, desarrollado por InternRobotics y especializado en el benchmark LIBERO de manipulación robótica. Deriva del checkpoint de preentrenamiento heterogéneo InternW0-Base y se ha postentrenado de forma conjunta en las cuatro suites de LIBERO (Spatial, Object, Goal y Long) durante 50 épocas en una única etapa. El objetivo es resolver tareas de manipulación de franka con acciones EEF10 nativas a 20 Hz.
 
-El checkpoint tiene 7.352.528.643 elementos de parámetros en bfloat16 (unos 14,7 GB en disco) y se ha entrenado sobre las suites `libero_goal` y `libero_10` siguiendo la receta R13, con acciones EEF10 nativas, horizonte de acción de 64 pasos dividido en cuatro bloques de 16 y un horizonte de plan de vídeo de 96 ticks. Su relevancia radica en que alcanza un 98,6 % de éxito medio en las cuatro suites oficiales de LIBERO (1.972 de 2.000 rollouts), con 97,0 % en la tarea más difícil, `libero_10`.
+La arquitectura es un modelo vídeo-acción que acopla un planificador lento Wan2.2-TI2V-5B VideoDiT con un ejecutor rápido ActionDiT. Incorpora enrutamiento K/V de chunks condicionado por observación, lo que permite reutilizar predicciones de vídeo de largo horizonte adaptándolas a estados recién observados y generar chunks de acción con baja latencia.
 
-No es un modelo de Transformers autónomo: se distribuye como checkpoint nativo `w0` destinado a evaluación en LIBERO o a post-entrenamiento continuado con el código público del proyecto. La licencia MIT facilita su uso tanto en investigación como en desarrollos comerciales de robótica.
+Es relevante porque ofrece un checkpoint nativo de 7.350 millones de parámetros con licencia MIT, configuraciones de entrenamiento y evaluación reproducibles, y resultados publicados cercanos al 99 % de éxito en LIBERO, lo que lo convierte en una referencia práctica para investigación y desarrollo de políticas robóticas entrenadas por flow matching.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vídeo-acción híbrida: planificador VideoDiT basado en Wan2.2-TI2V-5B y ejecutor ActionDiT con routing K/V condicionado por observación |
-| Parámetros totales | 7.352.528.643 elementos (1.977 tensores) |
-| Parámetros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (horizonte de plan de vídeo de 96 ticks; horizonte de acción de 64 pasos en cuatro bloques de 16) |
-| Tipos de cuantización | No disponible (serialización nativa en bfloat16) |
-| Idiomas soportados | Inglés (etiqueta del repositorio); el modelo opera sobre observaciones visuales y acciones, no sobre texto libre |
+| Arquitectura | Modelo video-accion con planificador VideoDiT (Wan2.2-TI2V-5B) lento y ejecutor ActionDiT rapido; enrutamiento K/V de chunks condicionado por observacion |
+| Parametros totales | 7.352.528.643 (1.977 tensores) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en ventana de tokens; horizonte de planificacion de video de 96 ticks de accion, horizonte de accion de 64 con chunks de 16, offset maximo 15, 0 frames de historial |
+| Tipos de cuantizacion | No disponible; serializacion en bfloat16 |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint nativo PyTorch (`InternW0-Libero.pt`, alias `pytorch_model.bin`), bfloat16 |
+| Formato de pesos | Checkpoint nativo PyTorch (`InternW0-Libero.pt`, alias LFS `pytorch_model.bin`), 14.705.436.947 bytes, bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-InternW0 acopla dos componentes de difusión: un planificador lento de vídeo futuro (Wan2.2-TI2V-5B VideoDiT) que genera planes visuales a largo plazo, y un ejecutor rápido ActionDiT que produce bloques de acciones. El mecanismo clave es el routing K/V de chunks condicionado por observación, que adapta el contexto de vídeo futuro almacenado en caché a los estados recién observados; así se reutilizan predicciones de horizonte largo sin sacrificar la reactividad de los bloques de acción.
+InternW0-Libero no es un modelo de Transformers independiente, sino un checkpoint nativo `w0`. La arquitectura combina un planificador de vídeo lento Wan2.2-TI2V-5B VideoDiT con un ejecutor ActionDiT rápido. El mecanismo de enrutamiento K/V de chunks condicionado por observación adapta la caché de contexto de vídeo futuro a los estados nuevos, permitiendo reutilizar predicciones de largo horizonte mientras se generan chunks de acción de respuesta rápida. Las especificaciones del checkpoint indican un horizonte de plan de vídeo de 96 ticks de acción, stride vídeo/acción de 8, horizonte de acción de 64 dividido en cuatro chunks de 16 acciones, dimensión canónica de acción/propriocepción de 37, 37 slots EEF10 nativos de 10, K=8 soft prompts objetivo y acciones delta EEF10 alineadas por filas.
 
-El post-entrenamiento R13 parte de InternW0-Base (paso de preentrenamiento heterogéneo 30.000) e inicializa desde un checkpoint LIBERO previo en el paso 2.640. Se usan las suites `libero_goal` y `libero_10` con muestreo aleatorio de fotogramas (100.000 muestras por época), 10 épocas, batch size de 48 por proceso, learning rate de 5e-5 con decaimiento coseno y semilla 42. Las acciones y propriocepción son EEF10 nativas a 20 Hz, con offset de acción muestreado en [0, 15], horizonte de 64 y K=8 soft prompts objetivo. Se seleccionó el paso 600 frente al paso final 660 según la evaluación completa de las cuatro suites. El checkpoint embebe configuración de comportamiento, receta de entrenamiento, estadísticas y procedencia (esquema v4), y el cargador público valida el contrato semántico antes de cargar los pesos.
+El entrenamiento parte de los pesos de InternW0 en el paso 30.000 del preentrenamiento y se ejecuta en una sola etapa con una interfaz `libero/franka` de acción y propiocepción inicializada desde cero. Se entrenan conjuntamente `libero_spatial`, `libero_object`, `libero_goal` y `libero_10` durante 50 épocas, con muestreo aleatorio de frames y 100.000 muestras por época, batch de 48 por proceso, learning rate de 5e-5 con decaimiento coseno y semilla 42. Las acciones y propiacepción nativas son EEF10 a 20 Hz, con offset de acción muestreado en `[0, 15]`, horizonte de 64 en cuatro chunks de 16 y K=8 soft prompts objetivo. Los pesos publicados se guardaron en el paso 9.000; la configuración resuelta está en `training_config.yaml` y las estadísticas de normalización en `normalization.json`.
 
 ## Capacidades
 
-- Generación de bloques de acción de manipulación robótica (16 acciones por bloque, hasta 64 pasos de horizonte) a partir de observaciones visuales.
-- Planificación de vídeo futuro a largo plazo (96 ticks) con un VideoDiT de 5B como planificador.
-- Control reactivo de horizonte largo mediante routing K/V condicionado por observación.
-- Manipulación de precisión en el dominio LIBERO/Franka con acciones delta EEF10 (10 ranuras nativas, dimensión canónica acción/propriocepción de 37).
-- Ejecución de tareas de las suites LIBERO Spatial, Object, Goal y Long (`libero_10`).
-- No dispone de generación de texto libre, tool calling, capacidades de agentes conversacionales ni procesamiento de audio.
+- Generacion de acciones roboticas para manipulacion: produce acciones EEF10 nativas a 20 Hz compatibles con el entorno LIBERO y el robot franka.
+- Planificacion por modelo de mundo de video-accion: genera un plan de video de hasta 96 ticks y lo convierte en chunks de accion.
+- Postentrenamiento y evaluacion en LIBERO: cubre las suites Spatial, Object, Goal y Long (`libero_10`).
+- Ejecucion en chunks: 4 chunks de 16 acciones por horizonte de accion, con regeneracion del plan de video en cada chunk.
+- Inferencia con flow matching: el checkpoint emplea flow matching para la generacion de acciones, segun las etiquetas del autor.
+- Condicionamiento por observacion y propiacepcion: usa estado observado y propiacepcion con estadisticas de normalizacion propias del dominio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso de proposito general: no disponible.
+- Capacidades multilingues: solo etiquetado en ingles; no aplica a generacion de lenguaje general.
+- Capacidades especiales: prompts suaves K=8, binarizacion de pinza en tiempo de ejecucion, transporte PNG sin perdida.
 
 ## Casos de uso
 
-- Evaluación estandarizada en LIBERO: el checkpoint está pensado para reproducir los resultados de las cuatro suites oficiales con el cargador y las configuraciones públicas, lo que permite comparar recetas de post-entrenamiento con una referencia de 98,6 % de éxito medio.
-- Investigación en modelos de vídeo-acción: sirve como punto de partida para estudiar el efecto del routing K/V de chunks sobre el rendimiento en tareas de manipulación de horizonte largo.
-- Post-entrenamiento continuado en nuevos dominios: al ser un checkpoint `w0` nativo con contrato semántico y estadísticas de normalización incluidas, se puede reentrenar sobre otros entornos robóticos partiendo de una base ya ajustada a LIBERO.
-- Manipulación de objetos en robótica de laboratorio: las acciones EEF10 a 20 Hz y el control por bloques de 16 permiten ejecutar tareas de agarre y colocación con un Franka en configuraciones de evaluación reproducibles.
-- Tareas de horizonte largo (`libero_10`): el planificador de vídeo de 96 ticks y el ejecutor con routing K/V están diseñados para encadenar subtareas, lo que resulta adecuado para secuencias de manipulación de varios pasos.
-- Benchmarking de sistemas de control basados en mundo: el modelo puede integrarse en pipelines de evaluación que midan éxito por tarea y detecten degradación entre checkpoints, gracias a los ficheros `evaluation_summary.json` y `evaluation_meta.json` incluidos.
-- Estudio de eficiencia planificador/ejecutor: la separación entre un VideoDiT lento y un ActionDiT rápido permite analizar compromisos entre frecuencia de replanificación y latencia de control.
+- Evaluacion de referencia en LIBERO: el checkpoint esta disenado para ejecutar el protocolo del paper, con 50 ensayos por tarea y semilla 42, lo que permite reproducir y comparar la tasa de exito de 98,6 % de media.
+- Investigacion en politicas de manipulacion: sirve como punto de partida para experimentos de flow matching y planificacion video-accion sobre las cuatro suites LIBERO.
+- Postentrenamiento continuado en dominios de manipulacion: al partir de InternW0-Base y conservar configuracion y estadisticas normalizadas, puede adaptarse a nuevas tareas o entornos `libero/franka` con una interfaz de accion propia.
+- Investigacion en modelos de mundo para robotica: el planificador VideoDiT y el enrutamiento K/V permiten estudiar la reutilizacion de predicciones de video de largo horizonte en entornos fisicos.
+- Desarrollo de pipelines roboticos con MuJoCo: el protocolo publicado usa MuJoCo 3.3.2 con limites de 400 pasos para Spatial, Object y Goal y 700 pasos para `libero_10`, lo que facilita integrar el checkpoint en simulacion.
+- Planificacion de trayectorias con horizonte largo: los chuncks de accion de 16 pasos y el plan de video de 96 ticks son utiles para tareas de manipulacion encadenada en `libero_10`.
+- Transferencia a robot franka real: el checkpoint define acciones delta EEF10 alineadas por filas y normalizacion especifica de LIBERO, lo que permite usarlo como base para experimentos de despliegue en franka con la media de supervision correspondiente.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluación oficial del paso 600 sobre las cuatro suites de LIBERO (40 tareas, 50 ensayos por tarea, 2.000 rollouts, semilla de entorno e inicialización 42, 30 pasos de asentamiento, ejecución de las 16 acciones por bloque):
+Resultados publicados en la tabla 2 del paper para esta configuracion de entrenamiento:
 
-| Suite | Éxito |
-|---|---:|
-| Spatial | 99,4 % |
-| Object | 99,4 % |
-| Goal | 98,6 % |
-| Long (`libero_10`) | 97,0 % |
-| Media | 98,6 % |
-| Éxitos totales | 1.972 / 2.000 |
+| Spatial | Object | Goal | Long (`libero_10`) | Media |
+|---:|---:|---:|---:|---:|
+| 99,4 % | 99,4 % | 98,6 % | 97,0 % | 98,6 % |
 
-No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K y similares) ni comparaciones numéricas con otros modelos en la model card.
+El protocolo de evaluacion ejecuta 50 ensayos en cada una de las 40 tareas, con semilla de entorno e inicializacion 42, semilla de difusion de politica sin definir, 30 pasos de asentamiento, ejecucion de las 16 acciones por chunk, 10 pasos de inferencia, binarizacion de pinza en tiempo de ejecucion, transporte PNG sin perdida, limite de 400 pasos para Spatial/Object/Goal y 700 pasos para `libero_10`, con MuJoCo 3.3.2. El plan de video se regenera para cada chunk de accion. No se ha incluido aun el registro de evaluacion por tarea de este checkpoint. No hay comparacion publicada en la informacion disponible con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint en bfloat16 ocupa 14,7 GB en disco, por lo que se necesita al menos esa cifra de memoria más el espacio de activaciones y del búfer de vídeo del planificador.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, encajan GPU de centro de datos como A100 o H100 de 40/80 GB.
-- Cabe en GPU de consumo: no disponible; con 14,7 GB de pesos en bfloat16 no cabría en tarjetas de 16 GB sin cuantización, y no se documentan formatos cuantizados.
-- Opciones de despliegue: cargador público del repositorio `InternW0` (GitHub) con las configuraciones `evaluation_config.yaml` y `posttrain_config.yaml`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la ejecución usa 30 pasos de asentamiento y bloques de 16 acciones con 10 inferencias por chunk según la configuración citada.
+- VRAM estimada para inferencia: no disponible de forma oficial; el checkpoint ocupa 14,7 GB en bfloat16, por lo que cabe en GPUs de al menos 16 GB en bfloat16 sin margen para estados intermedios de VideoDiT y ActionDiT.
+- GPU recomendadas: no disponibles; por tamano de checkpoint, son razonables GPUs de centro de datos como A100 (40/80 GB) o H100, asi que la recomendacion concreta no esta confirmada por el autor.
+- Cabe en GPU de consumo: no confirmado; en bfloat16 el peso de 14,7 GB deja poco margen en RTX 4090 (24 GB) para las activaciones de los dos componentes DiT.
+- Opciones de despliegue: checkpoint nativo PyTorch cargado con la libreria publica de InternW0 y comprobacion de contrato semantico; compatible con evaluation_config.yaml y posttrain_config.yaml. vLLM, llama.cpp, Ollama y TGI no estan indicados en la informacion disponible.
+- Latencia y throughput: no disponibles; la model card indica 10 pasos de inferencia, 4 chunks de 16 acciones por horizonte de accion y regeneracion del plan de video por chunk.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / horizonte | Rendimiento LIBERO | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| InternW0-Libero | 7,35 B (bfloat16) | Plan de vídeo de 96 ticks; acción de 64 en 4×16 | 98,6 % medio (2.000 rollouts) | MIT | Hugging Face, checkpoint nativo PyTorch |
-| InternW0-Base | No disponible | No disponible | No disponible (es el preentrenamiento heterogéneo del que deriva) | No disponible en la información | Hugging Face (`InternRobotics/InternW0-Base`) |
-| Otros modelos de manipulación LIBERO | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han proporcionado datos comparativos con modelos de la misma categoria en la informacion disponible. Dentro del propio proyecto, el punto de partida es InternW0-Base, preentrenado de forma heterogenea y usado en el paso 30.000 como base para este postentrenamiento, pero no se ofrecen metricas comparativas de ambos checkpoints.
 
-No se dispone en la información proporcionada de datos numéricos de modelos de terceros para una comparación rigurosa; la única referencia directa es el checkpoint base del propio proyecto.
+| Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| InternW0-Libero | 7.352.528.643 | Horizonte de accion 64, plan de video 96 ticks | 98,6 % de media en LIBERO | MIT | Hugging Face |
+| InternW0-Base | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; el modelo está entrenado exclusivamente con datos de simulación LIBERO/Franka, lo que limita la transferencia a entornos reales sin ajuste adicional.
-- Riesgo de alucinación: no aplica en el sentido textual, pero existe el riesgo habitual de planes de vídeo irreales que producen acciones no ejecutables físicamente.
-- Limitaciones de dominio: el checkpoint está post-entrenado para el dominio `libero/franka`; su uso fuera de LIBERO requiere reentrenamiento.
-- Idiomas: la etiqueta es `en`, pero el modelo no procesa instrucciones de texto libre; opera sobre observaciones visuales y acciones.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo deriva de Wan2.2-TI2V-5B y no se detallan en la información disponible las condiciones de ese componente base; conviene verificarlas antes de producción.
-- Formato no estándar: no es un modelo de Transformers y no carga con `AutoModel`; requiere el cargador del proyecto con validación de contrato semántico.
-- Reproducibilidad: la evaluación se realizó con semilla de política sin fijar y 10 inferencias por chunk, por lo que la reproducción exacta puede variar.
-- Rendimiento en hardware: no se publican requisitos de memoria ni latencias, lo que dificulta planificar despliegues en tiempo real.
+- El checkpoint no es autocontenido: requiere obtener por separado y cumplir licencias de recursos externos, segun la model card que aparece truncada.
+- No es un modelo de Transformers independiente; esta pensado para evaluacion LIBERO o postentrenamiento continuado compatible.
+- Solo se ha entrenado para `libero/franka` con acciones EEF10 nativas a 20 Hz; fuera de LIBERO o franka no se garantiza su comportamiento.
+- Las estadisticas de normalizacion son especificas de LIBERO; usarlas fuera de ese dominio introduce un riesgo de desalineacion de acciones y propiacepcion.
+- El registro de evaluacion por tarea no se incluye aun; la tasa de exito publicada agregada no permite auditar tareas individuales.
+- La evaluacion depende de MuJoCo 3.3.2, 30 pasos de asentamiento, binarizacion de pinza y limites de 400/700 pasos; cambiar el protocolo invalida la comparabilidad.
+- Solo se declara ingles como idioma; no hay capacidades de lenguaje general, tool calling ni razonamiento simbólico.
+- No se dispone de datos de sesgos, tasas de alucinacion fisica ni degradacion fuera de distribucion. No hay advertencias explicitas de uso comercial en la licencia MIT, pero el uso en robotica real debe validarse por su cuenta.
+- La versión de la model card disponible esta truncada en la seccion de recursos externos, por lo que puede haber requisitos adicionales no visibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/InternRobotics/InternW0-Libero
+- Modelo en Hugging Face: https://huggingface.co/InternRobotics/InternW0-Libero
 - Modelo base: https://huggingface.co/InternRobotics/InternW0-Base
 - Paper: https://arxiv.org/abs/2609.27656
-- Proyecto: https://internrobotics.github.io/internw0
-- Código: https://github.com/InternRobotics/InternW0
+- Proyecto InternW0: https://sage-physicalai.github.io/internw0/
+- Codigo en GitHub: https://github.com/Sage-PhysicalAI/InternW0

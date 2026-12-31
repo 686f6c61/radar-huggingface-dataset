@@ -27,8 +27,8 @@
     "base_model:finetune:RockTheBoat/poziomka-instruct-SimOPD-150",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 33,
+  "likes": 1,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 4119797632,
   "parameters_human": "4.12B",

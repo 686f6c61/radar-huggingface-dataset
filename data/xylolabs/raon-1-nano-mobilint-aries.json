@@ -5,9 +5,9 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Raon-1-nano-Mobilint-ARIES",
   "created_at": "2026-12-21T10:53:13.000Z",
-  "updated_at": "2026-12-28T08:12:48.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-30T08:39:31.000Z",
+  "license": "xylolabs-proprietary-1.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
   "library": "mobilint",
   "languages": [
@@ -30,7 +30,7 @@
     "arxiv:2605.28207",
     "base_model:KRAFTON/Raon-1-nano",
     "base_model:quantized:KRAFTON/Raon-1-nano",
-    "license:apache-2.0",
+    "license:other",
     "region:us"
   ],
   "likes": 1,

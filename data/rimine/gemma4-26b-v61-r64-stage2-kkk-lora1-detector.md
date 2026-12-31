@@ -2,92 +2,100 @@
 
 ## Resumen
 
-`rimine/gemma4-26b-v61-r64-stage2-kkk-lora1-detector` es un adaptador LoRA en formato safetensors publicado por el usuario rimine sobre el modelo base `google/gemma-4-26B-A4B-it`. Segun la model card, se trata de un adaptador de segunda etapa (stage-2) del pipeline "Direct r=64 SFT" con rango r=64, derivado a su vez de un adaptador padre de stage-1 denominado `gemma4-26b-v61-r64-lora1-detector`, con un tamano de repositorio de 0,3 GB (284 MiB segun la model card). No es un modelo completo, sino un modulo de ajuste que debe combinarse con el modelo base para su uso.
+`rimine/gemma4-26b-v61-r64-stage2-kkk-lora1-detector` es un adaptador LoRA (r=64) publicado por el usuario rimine sobre el modelo base `google/gemma-4-26B-A4B-it`, orientado a deteccion de anomalias industriales como detector. No se trata de un modelo independiente: es un fine-tuning mediante PEFT que modifica las siete proyecciones densas del transformer base y se distribuye en formato safetensors de 1,2 GB.
 
-El modelo base sobre el que se aplica pertenece a la familia Gemma 4 en su variante 26B-A4B-it, lo que indica una arquitectura Mixture of Experts (MoE) con 26 mil millones de parametros totales y 4 mil millones de parametros activos, segun la nomenclatura estandar de la familia. El adaptador esta orientado a una tarea de "detector" y la model card menciona metricas de seleccion y validacion sobre conjuntos de evaluacion internos (`Test62-v5`, `V3-T1`, `Old22`) con precision de think desactivado (Think-OFF) y una metrica de especificidad de 1,000 sin falsos positivos. La relevancia actual es limitada fuera del contexto del autor: registro con 0 descargas y 0 likes en el momento de la consulta, sin licencia ni idiomas declarados.
+El adaptador se entrena en dos etapas (Stage-1 `v6.1 r=64` seguida de Stage-2 `v7.2`) con una receta que combina entropia cruzada, una perdida de regresion de cajas basada en GIoU/SmoothL1 ponderada sobre digitos suaves y una distancia EMD 1D, junto con LoRA+ y regularizacion L2-SP. El autor reporta metricas internas sobre un conjunto propio (`Test62-v5`, 62 imagenes y 56 cajas ground truth) con un Composite de 0,8770 y un Mean IoU de 0,6291 en vLLM 0.26.0 en FP8 sobre una RTX 6000 Ada.
 
-Toda la informacion disponible proviene de los metadatos de Hugging Face y de la model card del autor. Los apartados que dependen de datos no publicados se marcan explicitamente como "no disponible".
+Su relevancia es acotada pero concreta: demuestra un flujo de adaptacion de un modelo multimodal grande a una tarea de vision industrial de deteccion/inspeccion, con un consumo de VRAM moderado si se sirve el modelo base cuantizado. La ficha se basa unicamente en la informacion disponible en Hugging Face y en la model card; muchos metadatos (licencia, idiomas, pipeline) no estan declarados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango r=64) sobre modelo base MoE `google/gemma-4-26B-A4B-it` |
-| Parametros totales | No disponible para el adaptador (284 MiB en safetensors); modelo base: 26B por nomenclatura (`A4B`) |
-| Parametros activos | 4B en el modelo base, por nomenclatura `A4B` (adaptador: no disponible) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal denso con mezcla de expertos (Gemma 4 26B-A4B); r=64 en las 7 proyecciones densas |
+| Parametros totales | No disponible del adaptador; el modelo base es de 26B totales con 4B activos (segun nomenclatura A4B) |
+| Parametros activos | 4B (modelo base, MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponibles (pesos en safetensors) |
+| Tipos de cuantizacion | No declarados por el autor; evaluado en FP8 en vLLM 0.26.0 |
 | Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (284 MiB / ~0,3 GB en repo) |
+| Formato de pesos | safetensors (PEFT LoRA); tamano del repo 1,2 GB; 410 tensores finitos no nulos, 283,65 MiB reportados por el autor |
+| Modelo base | google/gemma-4-26B-A4B-it |
+| Libreria | peft |
+| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 64 aplicado sobre `google/gemma-4-26B-A4B-it`, un modelo de la familia Gemma 4 en configuracion MoE con 26B de parametros totales y 4B activos segun su denominacion. Segun la model card, el adaptador se obtuvo mediante un pipeline SFT "Direct r=64" en dos etapas: un adaptador padre de stage-1 (`gemma4-26b-v61-r64-lora1-detector`) y este adaptador de stage-2, que actua como "detector". Se selecciono automaticamente la variante de entrenamiento `st00_zs` en modo Think-OFF (sin modo de razonamiento extendido).
+El adaptador se aplica sobre `google/gemma-4-26B-A4B-it`, un modelo base de tipo transformer multimodal con arquitectura MoE (26B parametros totales, 4B activos segun la nomenclatura A4B). El autor indica que el LoRA utiliza rango r=64 en las siete proyecciones densas y que los 410 tensores del adaptador son finitos y no nulos, con un peso de 283,65 MiB.
 
-Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles. La model card reporta verificacion de integridad: 410 de 410 tensores finitos y distintos de cero. Tambien reporta metricas internas de seleccion: `Test62-v5 L50 = 0.6786 (38/56)`, `Spec = 1.000` con 0 falsos positivos, `V3-T1 L50 = 0.7097` y `Old22 L50 = 0.7619`. La definicion exacta de estas metricas y conjuntos no se documenta.
+La receta de Stage-2 (`v7.2`) parte de forma directa de Stage-1 `v6.1 r=64` y aplica una alineacion exacta con las etiquetas think en modo "Think-OFF" (el autor referencia la cadena `<|channel>thought\n<channel|>`). La funcion de perdida combina entropia cruzada (CE) con un termino de 0,35 de GIoU/SmoothL1 sobre digitos suaves y un termino de 0,15 de distancia EMD 1D para la regresion de cajas. El optimizador usa LoRA+ con tasas diferenciadas (`lr_A=1e-6`, `lr_B=3e-6`), weight decay 0,0 y regularizacion L2-SP con lambda 0,02. El muestreo de datos es estratificado sin reemplazo, con aumento de datos en cuatro rotaciones de 90 grados (30 %), recortes y zooms seguros para cajas (30 %) y variaciones fotometricas realistas. El entrenamiento se realizo en 16 pasos con tamano de batch efectivo 8, segun la model card.
 
 ## Capacidades
 
-- Tarea especifica de deteccion (clasificacion binaria o de alertas) segun la nomenclatura "detector" y las metricas de especificidad/positivos de la model card.
-- Hereda las capacidades del modelo base `google/gemma-4-26B-A4B-it`: generacion de texto y conversacion en modo instruct/chat.
-- Modo Think desactivado (Think-OFF) en la variante seleccionada (`st00_zs`).
-- Capacidades de tool calling, agentes, vision, audio o codigo: no disponibles en la informacion proporcionada.
-- Soporte multilingue: no disponible.
+- Deteccion y localizacion de anomalias industriales: produce cajas delimitadoras y puntuaciones asociadas sobre imagenes, evaluadas con IoU, F1 de alarma y precision especifica.
+- Razonamiento multimodal heredado del modelo base Gemma 4 26B-A4B-it (vision + texto), aunque el adaptador esta especializado en la tarea de deteccion.
+- Alineacion con etiquetas think del modelo base en modo "Think-OFF", segun reporta el autor.
+- Generacion de texto, codigo y matematicas: capacidades del modelo base, no verificadas de forma independiente sobre el adaptador.
+- Tool calling y funcionamiento como agente: capacidad del modelo base, no documentada especificamente para el adaptador.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Filtrado de contenidos en pipelines de moderacion: el adaptador actua como detector especializado sobre el modelo base para clasificar entradas y marcar alertas, aprovechando la metrica de especificidad 1,000 sin falsos positivos reportada en los conjuntos internos del autor.
-- Investigacion academica sobre adaptadores LoRA en MoE: permite reproducir el pipeline SFT de dos etapas (stage-1 y stage-2) sobre un MoE de 26B-A4B y comparar el efecto del ajuste con y sin modo Think.
-- Evaluacion de tecnicas de deteccion con LLM: el adaptador sirve como punto de partida para experimentar con clasificacion via prompting o salida estructurada, sustituyendo modelos dedicados de clasificacion.
-- Integracion en flujos de analisis de registros: el modelo base, combinado con el adaptador, puede procesar lotes de texto y devolver etiquetas de deteccion en entornos de analisis interno.
-- Validacion de pipelines de adaptadores: el repositorio sirve para comprobar la carga de adaptadores safetensors de rango 64 en frameworks como PEFT, vLLM con LoRA o TGI con adaptadores.
-- Base para ajuste adicional: al ser un adaptador LoRA, puede fusionarse con el modelo base y continuar el entrenamiento sobre conjuntos propios especificos del dominio de deteccion.
+- Inspeccion visual en linea de produccion: el adaptador recibe imagenes de producto y devuelve cajas con defectos anomales; su evaluacion sobre `Test62-v5` (62 imagenes, 56 cajas) con Mean IoU 0,6291 y L50 0,8037 indica que es usable en un bucle de control de calidad con umbral de alarma ajustable.
+- Triaje en cinta transportadora: uso de la salida F1 de alarma (0,9792 reportado) para derivar automaticamente las piezas a revision humana o retirar lotes con defectos; la latencia de 0,78 s/imagen en RTX 6000 Ada en FP8 es compatible con lineas de 1 a 2 imagenes por segundo.
+- Monitorizacion de procesos con camaras fijas: deteccion de objetos fuera de posicion o deformaciones mediante cajas; el modelo puede servir en un servicio vLLM 0.26.0 con batching continuo.
+- Auditoria batch de archivos historicos: reanotacion de un archivo de imagenes industriales para generar etiquetas iniciales de cajas, con revision posterior de los casos de baja confianza (L10 0,9346 sobre 50 de 56 cajas sugiere un recall razonable a umbral IoU 0,10).
+- Integracion en pipelines de vision: el adaptador PEFT puede cargarse sobre el modelo base en un servidor de inferencia y exponerse mediante una API HTTP; util para equipos que ya tienen infraestructura vLLM y quieren anadir una tarea de deteccion sin entrenar un detector dedicado.
+- Prototipado de nuevas clases de defecto: dado que el adaptador es pequeno (283,65 MiB) y el modelo base es reutilizable, se puede continuar el fine-tuning con LoRA de bajo rango para nuevas lineas de produccion, aplicando la receta documentada (LoRA+, L2-SP, GIoU/EMD).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Unicamente se reportan metricas internas del autor en la model card:
+Datos reportados por el autor sobre su conjunto interno `Test62-v5` (62 imagenes, 56 cajas ground truth), evaluados en vLLM 0.26.0 en FP8 con entrada de 560 pixeles:
 
-| Conjunto | Metrica | Valor |
-|---|---|---|
-| Test62-v5 L50 (Think-OFF) | Precision | 0.6786 (38/56) |
-| Spec | Especificidad | 1.000 (0 okFP) |
-| V3-T1 L50 | Precision | 0.7097 |
-| Old22 L50 | Precision | 0.7619 |
+| Metrica | Valor (v7.2) | Delta vs v7.1 | Delta vs v7.0 |
+|---|---|---|---|
+| Composite | 0,8770 | +0,85 pp | +3,01 pp |
+| L50 | 0,8037 (43/56) | no disponible | +5,14 pp |
+| L10 | 0,9346 (50/56) | +1,87 pp | +3,55 pp |
+| Mean IoU | 0,6291 | +1,42 pp | +3,88 pp |
+| Alarm F1 | 0,9792 | +1,08 pp | +1,08 pp |
+| OK Spec | 1,000 (0 falsos positivos OK) | no disponible | no disponible |
+| Spurious IoU=0 | 0 | no disponible | no disponible |
+| Latencia caliente | 0,78 s/imagen (RTX 6000 Ada, 560 FP8) | no disponible | no disponible |
 
-La definicion exacta de "L50", "Spec" y "okFP" no esta disponible en la informacion proporcionada.
+No se han publicado resultados de benchmarks publicos estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las metricas anteriores son internas del autor y no se han verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 284 MiB (0,3 GB) en safetensors y puede cargarse en cualquier GPU con memoria suficiente para el modelo base.
-- El modelo base `google/gemma-4-26B-A4B-it` es un MoE de 26B totales y 4B activos: la VRAM necesaria depende de la cuantizacion elegida, que no esta detallada en la informacion disponible.
-- GPU recomendadas para el modelo base: no disponibles en la informacion; por el tamano, se requeririan GPU de datacenter o de gama alta con suficiente VRAM segun cuantizacion.
-- Opciones de despliegue: PEFT con PyTorch/Transformers, vLLM con soporte LoRA, TGI con adaptadores; llama.cpp y Ollama no estan confirmados para el modelo base en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- Modelo base: 26B parametros totales, 4B activos. En BF16 requiere aproximadamente 52 GB de VRAM para pesos; en FP8, unos 26 GB; en cuantizacion de 4 bits, unos 13 GB. El adaptador LoRA anade 283,65 MiB.
+- GPU recomendadas para el modelo base: A100 80 GB, H100 80 GB, RTX 6000 Ada 48 GB (configuracion usada por el autor en FP8 con 560 px), L40S 48 GB. En consumer, una RTX 4090 de 24 GB puede alojar el base en FP8 o 4 bits, con margen limitado para KV cache e imagenes.
+- Adaptador unicamente: 1,2 GB de repo, cabe en cualquier GPU consumer, pero necesita el modelo base para ejecutarse.
+- Opciones de despliegue: vLLM (version 0.26.0 usada por el autor, con cuantizacion FP8), asi como otros servidores compatibles con PEFT/Gemma 4 (TGI, llama.cpp/Ollama solo si el modelo base tiene soporte GGUF, no confirmado).
+- Latencia y throughput: 0,78 s/imagen en caliente en una RTX 6000 Ada con FP8 y entrada 560 px, segun el autor. No hay datos de throughput por lote.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (adaptadores de deteccion LoRA sobre Gemma 4) ni datos de benchmarks estandar del modelo base.
+No hay datos publicados que permitan comparar este adaptador con alternativas de la misma categoria de forma homogenea. La comparativa siguiente es informativa:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `rimine/gemma4-26b-v61-r64-stage2-kkk-lora1-detector` | Adaptador r=64 sobre base 26B-A4B | No disponible | No disponible | Hugging Face (0 descargas) |
-| Modelos comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rimine/gemma4-26b-v61-r64-stage2-kkk-lora1-detector (este) | LoRA r=64 sobre base 26B-A4B | no disponible | Composite 0,8770, Mean IoU 0,6291 (conjunto privado del autor) | no disponible | Hugging Face, 22 descargas |
+| google/gemma-4-26B-A4B-it (base) | 26B totales, 4B activos | no disponible | no disponible | Gemma (terminos de Google; no confirmado por el autor) | Hugging Face |
+| Detectores especializados de anomalias industriales (p. ej. PatchCore, EfficientAD) | 0,01-0,1B | no aplica | dependiente del dataset (MVTec AD, VisA), no comparable | varian | ampliamente disponibles |
 
 ## Limitaciones y advertencias
 
-- Artefacto sin uso documentado fuera del contexto del autor: 0 descargas y 0 likes en la fecha de la ficha, sin pipeline declarado.
-- Licencia no disponible: no se puede confirmar el uso comercial del adaptador ni las condiciones derivadas del modelo base.
-- Idiomas no declarados: no se puede asumir soporte multilingue mas alla del modelo base.
-- El adaptador no es un modelo autonomo: requiere cargar `google/gemma-4-26B-A4B-it` y, presumiblemente, el adaptador padre de stage-1.
-- Las metricas internas reportadas (`L50`, `Spec`) provienen de conjuntos no publicados; no son comparables con benchmarks publicos y no se ha verificado su generalizacion.
-- El modo Think-OFF seleccionado implica que el adaptador esta calibrado sin razonamiento extendido; el comportamiento con modo Think activado no esta documentado.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada.
-- Sin cuantizaciones publicadas ni instrucciones de despliegue; el rendimiento en produccion no esta caracterizado.
+- Las metricas (Composite 0,8770, L50 0,8037, Mean IoU 0,6291, Alarm F1 0,9792) provienen de un conjunto interno de solo 62 imagenes y 56 cajas; no hay validacion en datasets publicos como MVTec AD o VisA, por lo que la generalizacion a otras lineas de produccion no esta demostrada.
+- La licencia no esta declarada en la model card ni en la metadata de Hugging Face; el uso comercial del adaptador queda sujeto, como minimo, a los terminos del modelo base `google/gemma-4-26B-A4B-it`, que el autor no explicita.
+- El adaptador depende obligatoriamente del modelo base; no es un modelo autonomo.
+- No se informan idiomas soportados, contexto ni pipeline; estos metadatos faltan y deben asumirse como no verificados.
+- Riesgo de alucinacion: el modelo base es un LLM multimodal; en la tarea de deteccion, el riesgo se traslada a falsos positivos y cajas espurias, mitigado parcialmente por los valores reportados de OK Spec 1,000 y Spurious IoU=0, no verificados de forma independiente.
+- La receta de entrenamiento es muy especifica (etiquetas think en modo Think-OFF, mezcla GIoU/SmoothL1/EMD, LoRA+, L2-SP); un uso fuera de esa configuracion de inferencia puede degradar las metricas.
+- Solo 22 descargas y 1 like en el momento de la consulta: adopcion muy baja.
+- La cuantizacion FP8 en vLLM puede introducir diferencias frente a BF16; no hay estudios de robustez reportados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rimine/gemma4-26b-v61-r64-stage2-kkk-lora1-detector
-- Modelo base citado en la model card: `google/gemma-4-26B-A4B-it` (sin URL proporcionada)
-- Adaptador padre citado en la model card: `gemma4-26b-v61-r64-lora1-detector` (sin URL proporcionada)
-- Papers, blogs, repositorios y demos: no disponibles en la informacion proporcionada
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- No se encontraron papers, blogs, repositorios ni demos adicionales en la informacion disponible.

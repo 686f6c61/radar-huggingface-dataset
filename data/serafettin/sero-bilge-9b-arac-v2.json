@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Serafettin/Sero-Bilge-9B-Arac-V2",
+  "slug": "serafettin-sero-bilge-9b-arac-v2",
+  "author": "Serafettin",
+  "url": "https://huggingface.co/Serafettin/Sero-Bilge-9B-Arac-V2",
+  "created_at": "2026-12-31T11:37:00.000Z",
+  "updated_at": "2026-12-31T11:38:04.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "tool-calling",
+    "tr",
+    "base_model:Serafettin/Sero-Bilge-9B-Sohbet",
+    "base_model:quantized:Serafettin/Sero-Bilge-9B-Sohbet",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 21578422176,
+  "storage_human": "21.6 GB",
+  "context_length": 40960,
+  "base_model": "Serafettin/Sero-Bilge-9B-Sohbet",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

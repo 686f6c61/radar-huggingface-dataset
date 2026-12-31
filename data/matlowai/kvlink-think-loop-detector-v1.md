@@ -1,100 +1,115 @@
 # MATLOWAI/kvlink-think-loop-detector-v1
 
 ## Resumen
-KVDeck Think-Loop Micro-Detector v1 es un micomodelo de 1.345 parámetros desarrollado por MATLOWAI que detecta espirales de razonamiento ("think-loops") en modelos de razonamiento durante la decodificación. No es un generador de texto: es un sensor externo que observa los IDs de token y los top-20 logprobs de la corriente de pensamiento y decide cuándo cerrar la etiqueta think para evitar cadenas improductivas que agotan la ventana de contexto.
 
-El problema que resuelve es específico: los modelos de razonamiento modernos rara vez repiten literalmente, sino que caen en "espirales de duda" de alta diversidad léxica que consumen más de 65.000 tokens y terminan en respuestas vacías o timeouts. El detector consume 5,25 KiB en disco, requiere 0 FLOPs de GPU y opera a 4,15 microsegundos por token, integrándose con cualquier motor de inferencia compatible con la API de OpenAI.
+KVDeck Think-Loop Micro-Detector v1 es un micro-modelo de 1.345 parámetros (5,25 KiB) desarrollado por MATLOWAI que actúa como sensor externo de bucles de razonamiento en modelos con modo de pensamiento extendido. Analiza en streaming únicamente identificadores enteros de token y los top-20 logprobs que emite cualquier motor de inferencia, y solo fuerza el cierre de la etiqueta think cuando confirma una espiral improductiva, evitando cortar cadenas de razonamiento largas pero productivas.
 
-Su relevancia actual está vinculada al ecosistema KVDeck (antes denominado KVLink), un conjunto de optimizaciones de decodificación para Qwen4-35B-A3B sin fine-tuning de los pesos base. Esta versión v1 es una investigación en fase alpha publicada bajo Apache-2.0, con una variante opcional `v1.1-preview` especializada en Python.
+El problema que resuelve es el de los "bucles de duda" de alta diversidad léxica que los modelos de razonamiento modernos producen: no repiten literalmente, pero consumen decenas de miles de tokens y terminan en tiempo agotado con respuesta vacía. La detección se hace mediante un MLP de tres capas (24→32→16→1) sobre 24 características agnósticas al tokenizador, con una ventana de confirmación de 12 pasos consecutivos, y funciona sin tocar pesos ni cachés KV del modelo base.
+
+Es relevante ahora porque operacionaliza un mecanismo de seguridad de decodificación sin FLOPs de GPU (4,15 µs/token, ejecución en CPU con Python estándar o Rust sin dependencias) sobre modelos MoE de razonamiento como Qwen4-35B-A3B, en un contexto de ventanas de contexto de 256k donde un timeout vacío es costoso. Se publica como alpha de investigación, con licencia Apache-2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MLP de 3 capas (24 → 32 → 16 → 1) con guard determinista de verbatim como fallback |
+| Arquitectura | Micro-MLP (24→32→16→1) sobre características de token y logprobs; guard determinista de respaldo |
 | Parámetros totales | 1.345 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica al detector; observa ventanas de 24 tokens y bloques de 256 tokens |
-| Tipos de cuantización | No disponible (el peso es de 5,25 KiB en punto flotante empaquetado en safetensors) |
-| Idiomas soportados | No disponible (opera sobre IDs enteros y logprobs, es agnóstico al idioma) |
-| Licencia | Apache-2.0 (el proyecto KVDeck declara Apache-2.0 / MIT) |
-| Formato de pesos | safetensors (6.628 B) y JSON EMN; implementación de referencia en Python stdlib y Rust sin crates externos |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; ventana de detección por racha de 12 pasos; umbral de 24.576 tokens para el guard de reserva; presupuesto por defecto de 262.144 tokens con suelo duro de 65.536 |
+| Tipos de cuantización | no disponible (pesos en safetensors de 6.628 B y JSON de respaldo) |
+| Idiomas soportados | no disponible (agnóstico al idioma; depende del modelo observado) |
+| Licencia | Apache-2.0 (núcleo KVDeck citado como Apache-2.0 / MIT) |
+| Formato de pesos | safetensors, JSON, implementación Rust |
+| Librería | custom |
+| Tamaño del repositorio | 5,25 KiB de modelo; repositorio de 0,0 GB |
 
 ## Arquitectura y entrenamiento
-El detector combina dos mecanismos. Por un lado, un guard determinista de verbatim que actúa como fallback cuando no hay logprobs disponibles o el token actual es igual o posterior a 24.576, detectando repeticiones exactas. Por otro, una red MLP de tres capas (24 → 32 → 16 → 1) que consume 24 características de rolling hash sobre los IDs de token y los top-20 logprobs, y decide mediante una regla de 12 activaciones consecutivas (streak de 12) si se confirma la espiral.
 
-La innovación técnica clave es la señal de inversión que el autor reporta tras analizar más de 140 trayectorias de Qwen4-35B-A3B: en los espirales reales la diversidad léxica superficial aumenta, pero la entropía de logits colapsa (H_top20 baja hacia 0,03 y la probabilidad top-1 se ancla cerca de 0,99, con Jaccard por bloques de 256 tokens en aumento). El MLP explota esa combinación de 24 características para separar espirales reales de cadenas productivas. El autor no detalla el dataset de entrenamiento, la composición ni si se empleó RLHF o DPO.
+El detector no es un modelo de lenguaje, sino un clasificador binario de estado de decodificación. Recibe un flujo continuo de identificadores de token y top-20 logprobs del servidor de inferencia (vLLM, SGLang, llama-server, Flare/Helios o cualquier API compatible con OpenAI) y calcula 24 características de ventana deslizante: hashes de enteros, entropía de los top-20 logprobs, probabilidad top-1 y similitud Jaccard de bloques de 256 tokens. El MLP (24→32→16→1) produce una probabilidad de bucle por paso, y un contador de racha de 12 activaciones dispara la acción una sola vez: emitir la etiqueta de cierre de think para que el modelo concluya.
+
+El diseño responde a una observación empírica del autor sobre más de 140 trayectorias limpias de Qwen4-35B-A3B: la repetición literal de 24-gramas ocurrió el 0 % de las veces. Las espirales reales muestran una inversión de signo: mayor diversidad léxica superficial junto con entropía de logits colapsada (H_top20 hacia 0,03, probabilidad top-1 cerca de 0,99) y Jaccard de bloques de 256 tokens al alza. Cuando no hay logprobs disponibles, entra un guard verbatim determinista a partir de t ≥ 24.576. Los datos de entrenamiento, número de tokens y composición del dataset no están disponibles en la información publicada.
 
 ## Capacidades
-- Detección de espirales de razonamiento no verbatim en corrientes de tokens de modelos con etiquetas think.
-- Observación pasiva de IDs de token y top-20 logprobs; no modifica pesos ni KV cache (el autor reporta Base-KV KL = 0,000000).
-- Cierre controlado de la etiqueta think mediante el modo `nudge_close_think` cuando se confirma la espiral.
-- Fallback determinista por verbatim cuando no hay logprobs o tras superar 24.576 tokens.
-- Integración mediante proxy Python contra servidores compatibles con OpenAI (vLLM, SGLang, llama-server, Flare).
-- Implementación en Python stdlib (0 dependencias) y Rust sin crates externos.
-- Variante opcional `v1.1-preview` con una cabeza Python más específica.
+
+- Detección de espirales de razonamiento no verbatim mediante probabilidad por token y racha confirmada de 12 pasos.
+- Cierre controlado de la fase de pensamiento (modo `nudge_close_think`) una sola vez por trayectoria.
+- Funcionamiento sin logprobs mediante guard determinista verbatim de reserva a partir de 24.576 tokens.
+- Integración como proxy en streaming contra servidores compatibles con OpenAI (vLLM, SGLang, llama-server, Flare).
+- Ejecución en CPU con Python de biblioteca estándar (0 paquetes pip) y en Rust sin crates externos.
+- Telemetría por trayectoria: indicador de disparo, fuente del disparo, token de disparo y probabilidad máxima.
+- No modifica pesos del modelo observado ni la caché KV (KL de Base-KV reportado como 0,000000).
+- No ofrece generación de texto, visión, audio ni capacidades multilingües propias: las hereda del modelo vigilado.
 
 ## Casos de uso
-- Guardia de decodificación en despliegues de Qwen4-35B-A3B: el proxy se coloca delante de vLLM o SGLang y observa el stream; cuando confirma espiral cierra la etiqueta think y evita el timeout con respuesta vacía, algo especialmente relevante en configuraciones con presupuestos altos de 64k o 256k tokens.
-- Atención al cliente con razonamiento largo: agentes que razonan durante miles de tokens antes de responder pueden quedar atrapados; el detector corta solo si detecta la espiral, manteniendo intactas las cadenas productivas (el autor reporta 145/145 y 171/171 aciertos en trayectorias correctas).
-- Pipeline de CI/CD para evaluación de modelos: el detector actúa como instrumento de telemetría (registra triggered, trigger_source, trigger_token y peak_prob) para medir la tasa de espirales por versión de modelo o por prompt, sin coste de GPU adicional.
-- Inferencia en entornos sin GPU: la ruta "zero-dep" del detector puede ejecutarse en CPU contra cualquier endpoint compatible con OpenAI, útil en gateways o routers.
-- Ahorro de coste en proveedores de API: al residir como proxy delante del endpoint, permite abortar cadenas improductivas antes de facturar el resto de tokens (el autor reporta reducciones de entre 27,6k y 40,0k tokens desperdiciados en los casos rescatados).
-- Investigación sobre comportamiento de razonamiento: al exponer features y probabilidad por token permite analizar la dinámica de logits de un modelo de razonamiento de forma externa y sin tocar sus pesos.
-- Integración nativa en Flare/Helios: el repositorio incluye una referencia en Rust que puede embeberse en motores propios con un coste declarado de 4,15 microsegundos por token.
+
+- Servidor de razonamiento en producción con vLLM: insertar el proxy de guard entre el cliente y el endpoint para que una espiral de duda no siga consumiendo hasta el tope de 262.144 tokens; el disparo en un solo punto evita cortar cadenas productivas de hasta 58,4k tokens observadas en pruebas.
+- APIs compatibles con OpenAI sin control de motor: funciona como capa externa, por lo que se puede aplicar a usuarios que solo tienen acceso a un endpoint tipo chat completions y no pueden parchear la plantilla de chat.
+- Despliegues en consumer GPU con llama.cpp: sobre un 4090 o 3090 sirviendo Qwen4-35B-A3B en GGUF de 4 bits, el detector corre en CPU por 4,15 µs/token y no compite por VRAM.
+- Pipelines de agentes con múltiples pasos: en tareas donde el agente razona y luego llama a herramientas, un timeout vacío en el bucle de planificación tira todo el trabajo previo; el guard cierra la fase de pensamiento y permite emitir la llamada.
+- Control de costes en facturación por token: cada bucle rescatado ahorra entre 27,6k y 40,0k tokens según los datos del autor, medible con la telemetría de disparo.
+- Investigación sobre comportamiento de modelos de razonamiento: registrar `p_loop` y la entropía de los top-20 por paso para caracterizar trayectorias que fallan, incluida la detección de espirales no verbatim que los guards de n-gramas no capturan.
+- Evaluación comparativa de checkpoints: ejecutar el mismo conjunto de prompts contra distintos cuantizaciones (FP8, BF16, GGUF 4 bits) y comparar tasas de disparo como métrica de estabilidad de razonamiento.
+- Banchmarking offline sin GPU: el paquete se autoverifica con `verify_package.py` y con la referencia Rust, por lo que se puede validar el comportamiento del detector en una máquina sin acelerador.
 
 ## Benchmarks y rendimiento
-Los datos reportados por el autor en la model card son los siguientes (no hay comparativas frente a otros detectores):
+
+No se han publicado resultados de benchmarks en la información disponible en el sentido habitual (MMLU, HumanEval, GSM8K). Las cifras que ofrece la model card son métricas de comportamiento del detector sobre trayectorias del modelo vigilado:
 
 | Métrica | Resultado reportado |
 |---|---|
-| Falsos positivos en trayectorias correctas (Flare) | 0 sobre 145/145 |
-| Falsos positivos en Flare + llama.cpp zero-shot | 0 sobre 171/171 (incluye trazas correctas de 58,4k tokens) |
-| Tasa de timeouts vacíos en 64k OOD (antes → después) | 4/28 → 0/28 |
-| Ahorro en espirales rescatadas | 2,50×–2,57× más rápido, con −27,6k a −40,0k tokens |
-| Coste por token del detector | 4,15 µs/token |
-| Colapso verbatim de 24-gramas en 140+ trayectorias | 0 % |
-| Deriva de KV cache (`Base-KV KL`) | 0,000000 |
+| Latencia por token | 4,15 µs/token (CPU, sin FLOPs de GPU) |
+| Falsos positivos sobre razonamiento productivo (Flare) | 0 sobre 145 ejecuciones correctas |
+| Falsos positivos sobre Flare + llama.cpp zero-shot | 0 sobre 171 ejecuciones correctas (incluye trazas de 58,4k tokens) |
+| Cutoffs por timeout de 64k, fuera de distribución | 4/28 → 0/28 |
+| Ahorro en espirales no verbatim atascadas | 2,50×–2,57× más rápido; −27,6k a −40,0k tokens desperdiciados |
+| Impacto en caché KV del modelo base | Base-KV KL = 0,000000 |
+| Tamaño de pesos | 6.628 B (safetensors); head Python v1.1-preview de 6.236 B |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; este modelo no es evaluable con esas métricas porque no genera texto.
+No hay comparación cuantitativa publicada frente a guards basados en n-gramas aparte de la observación del 0 % de colapso de 24-gramas en las trayectorias analizadas.
 
 ## Requisitos de hardware
-- VRAM para inferencia: 0 bytes de GPU (el detector tiene 1.345 parámetros y 5,25 KiB en disco; se ejecuta en CPU).
-- GPU recomendadas para el modelo vigilado: RTX PRO 6000 96 GiB o RTX 5090 32 GiB en SM120 Blackwell (ruta verificada por el autor con `jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202` o `nvidia/Qwen4-35B-A3B-NVFP4`); H100 80 GiB o H200 141 GiB con `Qwen/Qwen4-35B-A3B-FP8`; GGUF de 4 bits en 4090, 3090, L40S o T4 mediante llama.cpp.
-- Cabe en cualquier GPU consumer para el propio detector, ya que no ejecuta cómputo en GPU.
-- Opciones de despliegue: proxy Python contra endpoints OpenAI-compatible (vLLM, SGLang, llama-server, Flare), biblioteca embebida en Rust sin crates externos, ejecución standalone vía `verify_package.py`, y un espacio ZeroGPU (Olmicro Playground).
-- Latencia y throughput: 4,15 microsegundos por token añadidos por el detector; el rendimiento del modelo vigilado no se modifica (el autor reporta KL = 0,000000 sobre KV cache).
+
+- VRAM para el detector: 0 bytes en GPU; 5,25 KiB de memoria en CPU.
+- GPU recomendadas para el modelo vigilado: SM120 Blackwell (RTX PRO 6000 96 GiB y RTX 5090 32 GiB) como ruta verificada por el autor; H100 80 GiB / H200 141 GiB con el checkpoint FP8; GPUs consumer como RTX 4090 24 GiB o 3090 24 GiB con GGUF de 4 bits vía llama.cpp; CPU pura para el detector con cualquier endpoint compatible.
+- Cabe en GPU consumer: el detector sí, en cualquier máquina; el modelo observado Qwen4-35B-A3B requiere cuantización de 4 bits para caber en 24 GiB.
+- Opciones de despliegue: proxy Python contra vLLM, SGLang, llama-server, Flare/Helios o APIs compatibles con OpenAI; biblioteca Rust sin dependencias externas; Python estándar sin pip.
+- Latencia y throughput: 4,15 µs/token en CPU; el impacto en throughput del servidor no está medido en la información disponible.
+- Advertencia del autor: no recomienda FP8 en RTX 4090 (24 GiB) ni en L40S (48 GiB); solo SM120 está verificado personalmente por el autor, el resto de GPUs es testable por la comunidad.
 
 ## Comparativa con modelos similares
 
-| Aspecto | KVDeck Think-Loop v1 | Guards basados en n-gramas | Detección por heurísticas de logprobs |
+| Aspecto | KVDeck Think-Loop Micro-Detector v1 | Guard de n-gramas / repetición literal | Regex o heurística sobre la salida |
 |---|---|---|---|
-| Parámetros | 1.345 | No aplica | No aplica |
-| Coste por token | 4,15 µs/token, 0 FLOPs GPU | Muy bajo | Bajo |
-| Detección de espirales no verbatim | Sí (según autor, 0 % verbatim en 140+ trazas) | No (el colapso verbatim fue 0 %) | Parcial |
-| Falsos positivos declarados | 0/145 y 0/171 en trayectorias correctas | No disponible | No disponible |
-| Formato y licencia | safetensors, Apache-2.0 | Variable | Variable |
+| Tipo | Micro-MLP de 1.345 parámetros sobre token IDs y logprobs | Comparación de secuencias de tokens | Patrones de texto |
+| Detecta bucles no verbatim | Sí, según los datos del autor | No: 0 % de colapso de 24-gramas en 140+ trayectorias | No |
+| Entrada requerida | Token IDs + top-20 logprobs (o guard verbatim de reserva) | Token IDs | Texto plano |
+| Coste por token | 4,15 µs/token en CPU | Muy bajo | Bajo |
+| Impacto en la caché KV | Ninguno (KL = 0,000000) | Ninguno | Ninguno |
+| Licencia | Apache-2.0 | Variable | Variable |
+| Estado | Alpha / research preview | Maduro | Maduro |
 
-No se ha identificado un detector comparable publicado en la información disponible más allá de las heurísticas descritas por el propio autor.
+No se han encontrado en la información proporcionada otros modelos comparables de detección de bucles de razonamiento con parámetros propios; los comparables son técnicas heurísticas, no modelos entrenados, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
-- Estado "alpha / research preview": el propio autor lo etiqueta como borrador de investigación, no como componente listo para producción.
-- Verificación de hardware limitada: el autor confirma pruebas únicamente en SM120 Blackwell (RTX PRO 6000 96 GiB y RTX 5090 32 GiB); el resto de GPUs (Hopper, Ada, Ampere, T4) se marca como "community-testable / unverified".
-- Uso de FP8 desaconsejado en GPUs de 24 GB (4090) y 48 GB (L40S) por el tamaño del modelo vigilado, según la propia model card.
-- El detector depende de top-20 logprobs del motor de inferencia; si estos no están disponibles, cae al fallback determinista de verbatim, que puede ser menos sensible a espirales no verbatim.
-- Las métricas declaradas (0 falsos positivos, 0/28 timeouts, ahorros de 27,6k–40,0k tokens) proceden exclusivamente del autor y no se han contrastado con evaluaciones independientes.
-- Especialización por familia de checkpoints: probado sobre Qwen4-35B-A3B y variantes; su comportamiento en otros modelos de razonamiento no está documentado.
-- Sin datos sobre sesgos, idiomas ni dataset de entrenamiento; el detector es agnóstico al texto pero su calibración se ha hecho sobre trazas de una familia concreta.
-- El nombre original KVLink se renombró a KVDeck para evitar colisión con Yang et al. (NeurIPS 2025, arXiv:2502.16002); verifica la versión vigente antes de integrar.
-- Licencia Apache-2.0 en el repo y Apache-2.0 / MIT en el proyecto KVDeck: confirma la compatibilidad antes de redistribuir en productos comerciales.
+
+- Estado alpha / research preview: el propio autor pide tratarlo como red de seguridad opcional en decodificación, no como componente crítico sin validación.
+- Verificación de hardware limitada: solo SM120 Blackwell (RTX PRO 6000 y RTX 5090) fue probado personalmente por el autor; el resto de rutas (Hopper FP8, GGUF en consumer, multi-GPU BF16) es testable por la comunidad y no está verificado.
+- Dependencia de logprobs: sin top-20 logprobs disponibles el detector cae al guard verbatim, que no captura espirales de alta diversidad; el umbral de respaldo es de 24.576 tokens, por lo que los bucles no verbatim no se detectarían antes de ese punto.
+- Riesgo de falsos negativos en dominios o modelos distintos de Qwen4-35B-A3B: las características se diseñaron a partir de trayectorias de ese modelo; el comportamiento fuera de esa familia no está documentado.
+- Riesgo de falsos positivos no cuantificado fuera de las pruebas del autor (0 sobre 145 y 171 ejecuciones), sin evaluación en conjuntos públicos independientes.
+- Sin datos publicados de sesgos, idiomas soportados ni calidad de respuesta: el detector no genera texto, pero su disparo puede truncar razonamientos legítimos si el modelo vigilado cambia de distribución (por ejemplo, tras fine-tuning).
+- Restricción de licencia: Apache-2.0 permite uso comercial con atribución y aviso de cambios; el núcleo KVDeck se cita como Apache-2.0 / MIT, por lo que conviene revisar la licencia del repositorio GitHub antes de integrarlo en producto.
+- Se publica con 0 descargas y 0 likes, sin pipeline declarado y con tamaño de repositorio de 0,0 GB, lo que sugiere un paquete en fase inicial con poca superficie de validación externa.
+- No es un modelo de propósito general: no debe evaluarse con benchmarks de conocimiento, código o razonamiento, sino con métricas de detección y de impacto en la trayectoria.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/MATLOWAI/kvlink-think-loop-detector-v1
 - Repositorio KVDeck: https://github.com/matlowai/KVDeck
-- Paper referenciado en los tags: https://arxiv.org/abs/2502.16002
-- Checkpoint FLARE base citado: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202
-- Checkpoint NVFP4 citado: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
-- Checkpoint FP8 citado: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- GGUF citado: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Demo: https://huggingface.co/spaces/matlod/kvdeck-playground-zerogpu
-- Vídeo demo: https://huggingface.co/MATLOWAI/kvlink-glue-dpo-qwen4-35b-a3b/resolve/main/assets/kvlink_archmage_launch_1080p.mp4
+- Playground Olmicro (ZeroGPU): https://huggingface.co/spaces/matlod/kvdeck-playground-zerogpu
+- Modelo relacionado (glue DPO Qwen4): https://huggingface.co/MATLOWAI/kvlink-glue-dpo-qwen4-35b-a3b
+- Checkpoint FLARE de referencia: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202
+- Checkpoint base NVFP4: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
+- Checkpoint FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- GGUF 4 bits: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Paper referenciado (Yang et al., NeurIPS 2025): https://arxiv.org/abs/2502.16002

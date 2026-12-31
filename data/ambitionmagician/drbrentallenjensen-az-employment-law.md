@@ -2,98 +2,90 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-az-employment-law` es un modelo especializado en derecho laboral del estado de Arizona, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador de usuario `ambitionmagician` en Hugging Face. Se trata de un ajuste fino (adapter fusionado) del modelo base `HuggingFaceTB/SmolLM2-1.7B` de 1.711.376.384 parámetros, cuantizado posteriormente en formato GGUF con el esquema Q4_K_M.
+drbrentallenjensen-az-employment-law es un modelo especializado de generacion de texto en ingles centrado en derecho laboral del estado de Arizona, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado bajo el identificador ambitionmagician en Hugging Face. Se construye a partir de SmolLM2-1.7B de HuggingFaceTB, al que se le fusiona un adaptador especializado entrenado para la materia, y se distribuye unicamente como GGUF cuantizado en Q4_K_M (aproximadamente 1,1 GB).
 
-El modelo cubre tres areas concretas: excepciones al empleo a voluntad (at-will employment) vigente en Arizona, trazabilidad de reclamaciones salariales desde la demanda hasta la via administrativa, y comparacion de marcos de represalia (retaliation) estatales frente a federales. Su proposito es servir como ayuda de investigacion ejecutable en local, sin conexion a la nube ni cuentas externas, sobre hardware convencional.
+El modelo aborda tareas concretas de consulta y razonamiento sobre normativa laboral de Arizona: excepciones al empleo a voluntad (at-will), plazos de pago de salarios, marcos de discriminacion y represalia, y el procedimiento ante la Arizona Civil Rights Division. Su relevancia practica reside en que puede ejecutarse completamente offline en hardware convencional mediante Ollama o cualquier runner compatible con llama.cpp, sin dependencia de la nube ni de cuentas externas.
 
-Es relevante por su enfoque de "un tema por modelo" y por publicar un recibo de evaluacion sellado antes del entrenamiento: el autor reporta un F1 medio por conjuntos de tokens (mean token-set F1) que pasa de 0,1878 en el modelo base a 0,8719 tras el ajuste, un delta de +0,6841 sobre un examen retenido de derecho laboral de Arizona. El propio autor advierte que el delta mide aprendizaje sobre una distribucion sintetica y no dominio del tema en el mundo real.
+Es un especialista compacto orientado a investigacion y asistencia documental, no a asesoramiento legal. El propio autor advierte de que el entrenamiento se basa en datos sinteticos con plantillas y que la mejora medida (F1 de 0,1878 a 0,8719 en un examen sellado) demuestra aprendizaje sobre esa distribucion sintetica, no dominio del derecho en el mundo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B, con adapter especializado fusionado); detalles internos de capas y cabezas no disponibles |
-| Parametros totales | 1.711.376.384 (1,7B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Transformer decoder-only (derivado de SmolLM2-1.7B) con adaptador especializado fusionado |
+| Parametros totales | 1.711.376.384 (1,7 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Formato de pesos | GGUF (llama.cpp); ~1,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM2-1.7B`, un transformer decoder-only de 1,7 mil millones de parametros, y le incorpora un adapter especializado en derecho laboral de Arizona que se fusiona en los pesos antes de cuantizar a GGUF Q4_K_M (tamano del repositorio: 1,1 GB). No se dispone de informacion sobre el numero exacto de capas, dimensiones de atencion, tipo de posicional encoding ni longitud de contexto nativa del modelo base en la informacion proporcionada.
+El modelo parte de HuggingFaceTB/SmolLM2-1.7B, un transformer decoder-only de 1.711.376.384 parametros, sobre el que se ha fusionado un adaptador especializado en derecho laboral de Arizona. El artefacto distribuido es el resultado de esa fusion, cuantizado a GGUF en formato Q4_K_M, con un tamano de repositorio de aproximadamente 1,1 GB.
 
-El entrenamiento del adapter se realizo sobre datos sinteticos con formato de plantilla (templated synthetic training), segun reconoce el autor. No se documentan tecnicas de RLHF ni DPO. La evaluacion se realizo contra un examen sellado y congelado antes del entrenamiento: la metrica mean token-set F1 sube de 0,1878 (base) a 0,8719 (modelo ajustado), con un umbral de aceptacion de delta >= +0,05. La cuantizacion se aplica como ultimo paso, de modo que la evaluacion reportada corresponde al checkpoint antes de cuantizar.
+El autor documenta un "sealed exam receipt" con una mejora de F1 en conjunto de tokens de 0,1878 en el modelo base a 0,8719 tras el ajuste, es decir, un delta de +0,6841 sobre un examen de derecho laboral de Arizona mantenido fuera del entrenamiento y congelado antes del entrenamiento (umbral exigido: delta >= +0,05). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El propio autor indica que el entrenamiento es sintetico y con plantillas, por lo que la mejora acredita aprendizaje sobre esa distribucion sintetica y no dominio real de la materia.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada al dominio del derecho laboral de Arizona.
-- Identificacion de excepciones al empleo a voluntad (at-will employment) vigentes en el estado.
-- Trazabilidad del proceso de reclamacion salarial: desde la demanda inicial hasta la via administrativa.
+- Generacion de texto en ingles orientada a consultas de derecho laboral de Arizona.
+- Identificacion de excepciones al empleo a voluntad (at-will employment).
+- Trazado del recorrido de una reclamacion salarial desde la reclamacion formal hasta la agencia.
 - Comparacion de marcos de represalia (retaliation) estatales y federales.
-- Respuesta a preguntas factuales del dominio (ejemplos del autor: plazos de pago de salarios finales en Arizona, que constituye actividad protegida, tramitacion de una charge ante la Arizona Civil Rights Division).
-- Ejecucion completamente offline en hardware convencional, sin dependencia de la nube.
-- Soporte de tool calling, function calling y agentes multi-paso: no documentado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun el metadato `language: en`.
-- Vision, audio o modo de razonamiento explicito (etiquetas think): no documentado.
+- Explicacion del procedimiento de la Arizona Civil Rights Division ante una acusacion (charge).
+- Ejecucion completamente offline en hardware convencional, sin nube ni cuenta.
+- Compatible con Ollama y con runners de llama.cpp.
+- Interfaz de generacion de texto estandar (text-generation), compatible con endpoints.
+- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni razonamiento multi-paso explicito.
 
 ## Casos de uso
 
-- Consulta de investigacion previa a reclamaciones salariales: el modelo puede responder preguntas como cuando deben pagarse los salarios finales en Arizona y estructurar el recorrido desde la demanda hasta la agencia competente, util para abogados e investigadores que necesitan una primera orientacion documental antes de verificar fuentes primarias.
-- Acercamiento academico de derecho laboral comparado: permite contrastar marcos de represalia estatales y federales mediante preguntas encadenadas, con la ventaja de ejecutarse en local sin exponer material de investigacion a servicios en la nube.
-- Generacion de borradores de material didactico: el modelo sirve para producir esbozos de guion o preguntas de estudio sobre excepciones al at-will employment que luego se revisan contra fuentes oficiales.
-- Soporte documental en despachos con restricciones de confidencialidad: al ejecutarse en Ollama o llama.cpp sobre hardware propio, no requiere que la consulta salga de la organizacion, lo que encaja con flujos internos sensibles.
-- Prototipado rapido de asistentes especializados: al ser un GGUF de 1,1 GB, sirve como base para probar integraciones de recuperacion aumentada (RAG) en local sobre normativa y jurisprudencia de Arizona antes de invertir en modelos mayores.
-- Filtro y clasificacion inicial de consultas: puede etiquetar si una pregunta pertenece al ambito de derecho laboral de Arizona (at-will, salarios, discriminacion, represalias) para enrutarla a la herramienta o al especialista humano correspondiente.
-- Docencia y autoaprendizaje guiado: el modelo responde preguntas de ejemplo propuestas por el autor (actividad protegida, proceso de charge en la Arizona Civil Rights Division) como herramienta de repaso en entornos educativos sin conexion.
+- Consulta rapida de plazos salariales: el modelo responde a preguntas como cuando deben pagarse los salarios finales en Arizona, util como primer filtro documental antes de consultar la fuente primaria.
+- Identificacion de excepciones al at-will: permite revisar rapidamente que supuestos pueden constituir una excepcion en un caso hipotetico, como apoyo a la formacion de estudiantes de derecho o paralegales.
+- Preparacion de reclamaciones salariales: ayuda a estructurar el recorrido desde la reclamacion hasta la agencia competente, sirviendo de guia de pasos previa a la revision por un abogado.
+- Comparativa de marcos de represalia: el modelo contrasta los marcos estatales y federales aplicables, util en investigacion academica sobre diferencias de proteccion.
+- Apoyo en material formativo: genera explicaciones sobre el proceso de la Arizona Civil Rights Division, integrable en guias internas o material de onboarding para equipos de RRHH.
+- Despliegue en entornos aislados: al ejecutarse offline con Ollama en un equipo convencional, es adecuado para entornos con restricciones de conectividad o de confidencialidad donde no se permite enviar consultas a servicios en la nube.
+- Prototipado de asistentes especializados: sirve como ejemplo replicable de fusion de adaptador mas cuantizacion GGUF para construir especialistas de un solo tema con presupuesto de hardware minimo.
 
 ## Benchmarks y rendimiento
 
-Unica metrica publicada en la informacion disponible: recibo de evaluacion sellado del propio autor sobre un examen retenido de derecho laboral de Arizona, con metrica mean token-set F1.
+Unico dato disponible: el autor reporta F1 sobre conjunto de tokens en un examen sellado de derecho laboral de Arizona, de 0,1878 (modelo base) a 0,8719 (modelo ajustado), con un delta de +0,6841. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Evaluacion | Modelo base | Modelo ajustado | Delta |
+| Metrica | Modelo base | Modelo ajustado | Delta |
 |---|---|---|---|
-| Examen sellado de derecho laboral de Arizona (mean token-set F1) | 0,1878 | 0,8719 | +0,6841 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| F1 sobre conjunto de tokens (examen sellado de derecho laboral de Arizona) | 0,1878 | 0,8719 | +0,6841 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al rededor de 1,1-1,5 GB en formato GGUF Q4_K_M (el fichero pesa aproximadamente 1,1 GB y el repositorio 1,1 GB en total), mas overhead de contexto KV; cifra exacta de contexto no disponible.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre es suficiente; A100, H100 o RTX 4090 estan sobradamente capacitadas. Para CPU pura, un equipo con 4-8 GB de RAM puede ejecutarlo.
-- Cabe en GPU de consumo: si, en practicamente toda la gama actual y modelos de varios anios (por ejemplo, GTX 1650, RTX 3050 o superiores).
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-az-employment-law`), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI en plataformas compatibles.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja, al tratarse de un Q4_K_M de aproximadamente 1,1 GB; con overhead de contexto y KV-cache del order de 1-2 GB.
+- GPU recomendadas: no se especifican; cualquier GPU consumer con 2-4 GB de VRAM deberia ser suficiente, asi como CPU por si sola.
+- Cabe en GPUs consumer: si, practicamente cualquier GPU moderna (incluidas integradas con memoria compartida), y tambien en ejecucion solo-CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-az-employment-law`), llama.cpp y cualquier runner compatible con GGUF; el modelo declara compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Enfoque |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-az-employment-law | 1,7B | no disponible | Derecho laboral de Arizona (ingles) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM2-1.7B (modelo base) | 1,7B | no disponible | Generico (ingles) | Apache-2.0 | Hugging Face |
-| Otros especialistas GGUF del mismo autor | no disponible | no disponible | Otros dominios legales por tema | Apache-2.0 (segun el catalogo del autor) | Hugging Face y Ollama |
-
-No hay en la informacion proporcionada terceros modelos comparables de la misma categoria (especialistas legales de 1-2B en GGUF) con datos de rendimiento verificables; la unica referencia cuantitativa es el propio modelo base, frente al que se reporta el delta de F1 indicado en la seccion de benchmarks.
+| drbrentallenjensen-az-employment-law | 1,7 B | no disponible | Apache-2.0 | GGUF en Hugging Face y Ollama | Derecho laboral de Arizona (ingles) |
+| HuggingFaceTB/SmolLM2-1.7B (base) | 1,7 B | no disponible | Apache-2.0 | pesos completos y GGUF | F1 0,1878 en el examen sellado de la ficha |
+| Alternativas especializadas en derecho laboral o legal de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que es "un modelo compacto y especializado que puede ser fluido y estar equivocado"; todo dato que sostenga una decision debe verificarse contra fuentes primarias.
-- El delta de F1 (+0,6841) se obtuvo sobre datos de entrenamiento sinteticos con plantilla; prueba aprendizaje sobre esa distribucion sintetica, no dominio real de la materia.
-- No es asesoramiento legal: el propio autor indica que para un asunto concreto hay que consultar a un abogado admitido en Arizona.
-- Riesgo de alucinacion relevante en un dominio normativo, donde plazos, articulos y procedimientos son datos criticos.
-- Idioma unico: ingles; no hay soporte documentado de castellano ni de otros idiomas.
-- Longitud de contexto no disponible: no conviene usar el modelo para documentos largos sin verificar experimentalmente el limite real.
-- Cero descargas y cero likes en el momento de la consulta; se trata de una publicacion muy reciente (creada el 25 de diciembre de 2026), sin validacion externa por parte de la comunidad.
-- Datos de entrenamiento sinteticos y no documentados en detalle (composicion, volumen de tokens), lo que dificulta auditar sesgos o cobertura.
-- Licencia Apache-2.0: permisiva para uso comercial, pero el contenido generado sobre derecho laboral de Arizona no exime de responsabilidad profesional ni de verificacion legal.
-- El tag `base_model_relation: quantized` y la mencion de un adapter fusionado implican que no se publica el adapter original ni el proceso de ajuste, solo el resultado cuantizado.
+- Entrenamiento con datos sinteticos y plantillas: la mejora documentada (delta +0,6841) acredita aprendizaje sobre esa distribucion sintetica, no dominio real de la materia; no debe extrapolarse a casos reales complejos.
+- Riesgo de alucinacion: el propio autor advierte de que puede ser "fluido y equivocado"; hay que verificar cualquier dato relevante contra fuentes primarias.
+- No es asesoramiento legal: se presenta como ayuda de investigacion; para cualquier asunto concreto hay que consultar a un abogado colegiado en Arizona.
+- Cobertura limitada: el modelo es "un tema por modelo" (Arizona Employment Law), en ingles y sin contexto verificado en la ficha, por lo que no cubre otras jurisdicciones ni idiomas.
+- Licencia Apache-2.0: permisiva para uso comercial, con las obligaciones tipicas de atribucion y aviso de licencia.
+- El campo de contexto no aparece en la informacion disponible, lo que limita estimar el rendimiento en conversaciones multi-turno largas.
+- Sin informacion sobre sesgos especificos, pero la dependencia de datos sinteticos plantea riesgo de sesgo en la distribucion de los ejemplos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-az-employment-law
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-az-employment-law
-- Pro kits del autor: https://drbrentallenjensen.gumroad.com
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B (referenciado como `base_model` en los metadatos)
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
+- Kit del autor (Gumroad): https://drbrentallenjensen.gumroad.com

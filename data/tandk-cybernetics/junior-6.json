@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "TandK-Cybernetics/Junior-6",
+  "slug": "tandk-cybernetics-junior-6",
+  "author": "TandK-Cybernetics",
+  "url": "https://huggingface.co/TandK-Cybernetics/Junior-6",
+  "created_at": "2026-12-31T09:07:20.000Z",
+  "updated_at": "2026-12-31T09:09:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "education",
+    "story-generation",
+    "tiny-model",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5032448,
+  "parameters_human": "5.0M",
+  "storage_bytes": 20200831,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

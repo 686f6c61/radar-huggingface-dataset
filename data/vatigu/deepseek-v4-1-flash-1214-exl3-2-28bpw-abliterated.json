@@ -5,10 +5,10 @@
   "author": "Vatigu",
   "url": "https://huggingface.co/Vatigu/DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated",
   "created_at": "2026-12-21T23:46:41.000Z",
-  "updated_at": "2026-12-22T18:46:42.000Z",
+  "updated_at": "2026-12-31T01:48:05.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": "exllamav3",
   "languages": [
     "en"
@@ -25,9 +25,13 @@
     "abliterated",
     "uncensored",
     "2.28bpw",
+    "conversational",
+    "image-text-to-text",
+    "text-generation",
+    "vision",
     "en",
-    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
-    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated",
+    "base_model:quantized:Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated",
     "license:mit",
     "region:us"
   ],
@@ -39,11 +43,11 @@
   "storage_bytes": 371490489805,
   "storage_human": "371.5 GB",
   "context_length": null,
-  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "base_model": "Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated",
   "formats": [
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

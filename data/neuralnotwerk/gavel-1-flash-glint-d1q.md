@@ -2,114 +2,94 @@
 
 ## Resumen
 
-`gavel-1-flash-Glint-d1q` es una version cuantizada a enteros de 8 bits del modelo de decision `grafanalabs/gavel-1-flash`, publicada por NeuralNotwerk. No es un modelo de lenguaje generativo al uso: es un modelo de clasificacion y decision que responde preguntas tipadas (`noul`, `choice` y `score`) sobre un estado, y solo funciona dentro del Glint Decision Server (`gds`), un servidor escrito en Rust que ejecuta las operaciones en hardware de matrices enteras de Intel, AMD y NVIDIA o en CPU.
+`gavel-1-flash-Glint-d1q` es una conversión cuantizada del modelo `grafanalabs/gavel-1-flash`, publicada por NeuralNotwerk el 28 de diciembre de 2026. No es un modelo nuevo: es un paquete de pesos re-codificados en los formatos `d1q` (enteros y coma flotante de precisión reducida) que consume el Glint Decision Server (`gds`), un servidor ligero que responde preguntas tipadas —`noul`, `choice` y `score`— sobre un estado dado. El modelo se etiqueta como `text-classification` / `decision-model` y solo es ejecutable dentro de Glint.
 
-La relevancia de esta ficha esta en que documenta un caso poco comun de cuantizacion post-entrenamiento con GPTQ sobre un modelo de decision multimodal (texto e imagen), con metricas de fidelidad frente al modelo original en float32 en lugar de benchmarks clasicos de LLM. El repo ocupa 6,8 GB y el fichero de pesos cuantizado `gavel-1-flash-w8a8.d1q.safetensors` pesa 6,1 GB; la torre de vision se distribuye sin cuantizar.
+La relevancia práctica está en el empaquetado: 200 matrices del modelo de lenguaje (almacenadas como 208 lineales enteras) se recodifican en códigos de 8 y 4 bits, mientras que la torre de visión se copia sin cuantizar. El repositorio ofrece variantes desde 4,35 GB (`int4`) hasta 6,24 GB (`mxfp8`), con el build `w8a8` (pesos y activaciones int8) de 6,13 GB como referencia de calidad, capaz de mantener 0 cambios en 185 respuestas de evaluación en SYCL, HIP y Vulkan para Intel, AMD y NVIDIA.
+
+El uso previsto es inferencia en hardware de matrices enteras de Intel, AMD y NVIDIA, o en CPU, con throughputs medidos de hasta 8.861 tokens/s en CUDA (NVIDIA hasta Ada) y 7.205 tokens/s en HIP. Las cifras de la model card no permiten reconstruir la arquitectura base ni el tamaño de parámetros del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas de atencion y gated delta net (segun la model card: proyecciones de atencion, gated-delta-net y feed-forward) mas torre de vision con proyector |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8, formato propietario `d1q` (8-bit weights x 8-bit activations) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`gavel-1-flash-w8a8.d1q.safetensors`, `gavel-1-flash.vision.safetensors`) |
+| Arquitectura | No disponible (modelo base `grafanalabs/gavel-1-flash`; la model card menciona bloques de atención, secciones `gdn_in`/`gdn_out` y feed-forward por capas L0-L31, sin detallar el tipo de arquitectura) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 x int8 (`w8a8`), int4 x int8 (`w4a8`), int4 x int4 mixto (`int4`, con secciones críticas a int8), int4 x int4 completo (`int4-all`), FP8 E4M3 (`fp8`), MXFP8 (`mxfp8`); todos calibrados con GPTQ sobre estadísticas de activación de peticiones reales |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`.d1q.safetensors`); torre de visión en `gavel-1-flash.vision.safetensors` sin cuantizar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `grafanalabs/gavel-1-flash` combina atencion clasica con gated delta nets, una familia de capas recurrentes con estado. En la version cuantizada, 200 matrices del modelo de lenguaje (almacenadas como 208 lineales enteras) se re-codifican como codigos enteros de 8 bits, mientras que se mantienen en coma flotante el embedding, la matriz de codigos de respuesta, las normas, la convolucion, la decaimiento y las puertas de escritura de las gated delta nets, los productos de atencion y toda la parte de vision. La torre de vision y su proyector se copian byte a byte del original sin cuantizar.
+La model card no describe el entrenamiento del modelo base, solo el proceso de conversión. Los pesos originales de `grafanalabs/gavel-1-flash` se re-codifican con GPTQ: cada código de peso se resuelve frente a estadísticas de activación obtenidas de peticiones reales, y las escalas de peso provienen de una búsqueda sobre esas mismas estadísticas, de modo que ningún peso se redondea directamente. En los ficheros enteros, el factor de paso de las entradas se calibra por matriz; en los ficheros de coma flotante, el paso de cada fila se deriva en tiempo de ejecución de su valor máximo y los pesos se resuelven contando con el ruido que eso introduce.
 
-La cuantizacion se hizo con GPTQ contra estadisticas de activacion extraidas de 172 peticiones reales de decision (534 preguntas, 329.414 tokens), sin redondeo directo de pesos. La revision de origen es `grafanalabs/gavel-1-flash@7efaaf8a1971b05f84f2bce9ecc227eba735bfb6`, ejecutada bajo transformers 5.17.0 y torch 2.11.0 (el modelo original fija torch 2.14.0). No se documenta el numero de tokens de preentrenamiento ni si hubo RLHF o DPO.
+La estructura visible en el reparto de precisión del build `int4` revela 32 capas (L0-L31) con proyecciones de atención en capas 3, 7, 11, 15, 19, 23, 27 y 31, secciones `gdn_in`/`gdn_out` en capas pares hasta L30, y proyecciones de feed-forward en todas las capas. En ese build, int4 x int4 cubre el 44 % del trabajo de multiplicación y el 15 % del fichero (salida de feed-forward L9-L31, entrada de feed-forward L10-L31), mientras que int8 x int8 cubre el 56 % restante del trabajo y el 37 % del fichero. La torre de visión y su proyector se copian byte a byte sin cuantizar y solo son necesarios si se procesan imágenes.
 
 ## Capacidades
 
-- Clasificacion y decision tipada: responde preguntas de tipo `noul` (si/no con probabilidad), `choice` (hasta 255 opciones) y `score` (puntuacion).
-- Entrada multimodal: acepta texto e imagenes; la torre de vision es opcional y, si no se carga `--vision`, las peticiones con imagenes se rechazan.
-- Decisiones calibradas: la model card reporta diferencias medias frente al original en float32 de 0,0042 a 0,0104 segun backend y tipo de pregunta.
-- Ejecucion en hardware heterogeneo: backends SYCL, HIP, CUDA, Vulkan y CPU.
-- API HTTP: `POST /v1/systemone` en el Glint Decision Server.
-- No soporta generacion de texto libre, tool calling, agentes ni razonamiento multi-paso; la model card no menciona ninguna de estas capacidades.
-- La funcion `locate` (spans verbatim) y el modo aislado del modelo original no estan servidos por `gds`.
+- Respuesta a preguntas tipadas sobre un estado: `noul`, `choice` y `score`, según define el Glint Decision Server.
+- Clasificación de texto (`pipeline_tag: text-classification`, etiqueta `decision-model`).
+- Procesamiento de imágenes mediante la torre de visión incluida (`gavel-1-flash.vision.safetensors`), necesaria solo para entradas visuales.
+- Ejecución nativa en hardware de matrices enteras: SYCL (Intel), HIP (AMD), CUDA (NVIDIA hasta Ada, y Blackwell para algunos formatos), Vulkan en Intel, AMD y NVIDIA, Metal en Apple y NPU de Rockchip RK3588.
+- Ejecución en CPU (documentada como "runs, not judged", sin métricas de fidelidad).
+- No se documentan: tool calling, uso como agente, modo de razonamiento, soporte multilingüe ni generación de texto libre fuera del servidor Glint.
 
 ## Casos de uso
 
-- Enrutado de peticiones en produccion: el modelo responde `choice` sobre un conjunto cerrado de hasta 255 opciones, adecuado para decidir a que cola, modelo o servicio enviar una peticion entrante.
-- Filtrado binario con umbral: las preguntas `noul` devuelven una probabilidad que se compara con 0,5; util para moderacion, aceptacion de solicitudes o disparo de alertas.
-- Puntuacion de calidad o riesgo: las preguntas `score` permiten asignar un nivel a un texto o imagen, por ejemplo para priorizar tickets de soporte.
-- Clasificacion de imagenes en flujos documentales: con la torre de vision cargada, el modelo puede responder preguntas tipadas sobre capturas, formularios o fotografias.
-- Despliegue en hardware modesto: el backend CPU rinde 81 tokens/s con 12 hilos de un EPYC 7532, lo que permite ejecutar el modelo en servidores sin GPU.
-- Inferencia de baja latencia en GPU de consumo: en una RTX 4090 con CUDA alcanza 8.861 tokens/s, adecuado para servicios con muchos QPS y respuestas cortas.
-- Evaluacion offline de politicas: el modelo puede aplicarse sobre lotes de estados historicos para medir como cambiaria una decision con distintos umbrales.
+- Clasificación de peticiones en un servidor de decisión: el modelo responde preguntas `choice` sobre un estado, por lo que encaja como clasificador de etiquetas cerradas dentro de `gds` sin capa de post-procesado adicional.
+- Puntuación de candidatos: las preguntas `score` permiten ordenar alternativas con un valor numérico, útil para ranking de respuestas o selección de acciones en un flujo automatizado.
+- Verificación booleana de condiciones: las preguntas `noul` sirven para compuertas de decisión binarias (permitir/denegar, válido/inválido) en pipelines internos.
+- Inferencia en CPU sin GPU: el build `w8a8` está documentado como ejecutable en CPU a 81 tokens/s, lo que permite desplegar en máquinas sin acelerador dedicado.
+- Despliegue en hardware Intel con SYCL: el build `w8a8` rinde 5.295 tokens/s de forma nativa con 0 respuestas cambiadas de 185, adecuado para servidores con GPU Intel.
+- Despliegue en AMD con HIP: 7.205 tokens/s nativos y 0 cambios de 185 respuestas en el build `w8a8`, para entornos con GPU AMD.
+- Despliegue en NVIDIA hasta Ada con CUDA: 8.861 tokens/s nativos con 1 cambio de 185 respuestas, la cifra más alta publicada en la tabla.
+- Rutas Vulkan (Intel, AMD, NVIDIA) y Metal: 2.854, 2.799 y 3.162 tokens/s respectivamente con 0 cambios en el build `w8a8`, para entornos sin stack propietario.
+- Evaluación de compromiso precisión/rendimiento: los builds `w4a8` e `int4` reducen el tamaño a 4,35 GB, aunque el autor los marca explícitamente como "outside our limits" por la deriva frente al modelo float32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card publica metricas de fidelidad frente al modelo original en float32 sobre peticiones retenidas:
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni equivalentes). La model card sí publica métricas de fidelidad de la cuantización frente al modelo float32 sobre 185 respuestas, y throughput por backend para el build `w8a8`:
 
-| Run | Respuestas | Diferencia media | Percentil 99 | Mayor | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint, CPU, muestra de peticiones retenidas | 60 | 0,0062 | 0,039 | 0,039 | 1 (1,7 %) |
-| Arc Pro B70, SYCL, todas las retenidas | 185 | 0,0045 | 0,039 | 0,041 | 0 (0,0 %) |
-| Arc Pro B70, Vulkan, todas las retenidas | 185 | 0,0048 | 0,036 | 0,110 | 0 (0,0 %) |
-| Radeon R9700, HIP, todas las retenidas | 185 | 0,0042 | 0,031 | 0,031 | 0 (0,0 %) |
-| Radeon R9700, Vulkan, todas las retenidas | 185 | 0,0045 | 0,034 | 0,066 | 0 (0,0 %) |
-| RTX 4090, CUDA, todas las retenidas | 185 | 0,0049 | 0,044 | 0,045 | 1 (0,5 %) |
-| RTX 4090, Vulkan, todas las retenidas | 185 | 0,0045 | 0,029 | 0,037 | 0 (0,0 %) |
-| Simulacion entera exacta, misma muestra que CPU | 60 | 0,0050 | 0,040 | 0,040 | 1 (1,7 %) |
-| Glint, tarjetas (6 runs), `score`, 40 peticiones inventadas | 120 | 0,0087 a 0,0104 | 0,033 a 0,039 | 0,040 a 0,059 | 0 a 1 |
-| Glint, tarjetas (6 runs), `choice` de 11 a 23 opciones, 30 inventadas | 60 | 0,0067 a 0,0096 | 0,037 a 0,069 | 0,037 a 0,069 | 0 a 0 |
-| Glint, tarjetas (6 runs), 23 peticiones con imagenes | 117 | 0,0037 a 0,0042 | 0,024 a 0,040 | 0,028 a 0,053 | 0 a 1 |
-
-Los limites declarados por el autor son: media 0,012, percentil 99 de 0,07, maximo 0,20 y 2 % de decisiones cambiadas en tarjetas; media 0,01, percentil 99 de 0,06, maximo 0,15 y 1,5 % en CPU. La calibracion se hizo solo con texto; las filas con imagenes son una comprobacion sobre imagenes sinteticas y una fotografia.
-
-Rendimiento en tokens por segundo, una peticion a la vez:
-
-| Backend | Tokens/s |
-|---|---|
-| Arc Pro B70, SYCL | 5.295 |
-| Arc Pro B70, Vulkan | 2.854 |
-| Radeon R9700, HIP | 7.205 |
-| Radeon R9700, Vulkan | 2.799 |
-| RTX 4090, CUDA | 8.861 |
-| RTX 4090, Vulkan | 3.162 |
-| CPU, 12 hilos de EPYC 7532 | 81 |
+| Fichero | Tamano | Deriva (media / p99 / max) | Respuestas cambiadas | Throughput medido |
+|---|---|---|---|---|
+| `gavel-1-flash-w8a8.d1q.safetensors` | 6,13 GB | 0,0062 / 0,044 / 0,110 | 1 de 185 (0,5 %) | CPU 81 tok/s; SYCL 5.295; HIP 7.205; CUDA (hasta Ada) 8.861; Vulkan Intel 2.854; Vulkan AMD 2.799; Vulkan NVIDIA 3.162 |
+| `gavel-1-flash-w4a8.d1q.safetensors` | 4,35 GB | 0,0137 / 0,134 / 0,147 | 1 de 185 (0,5 %), fuera de límites | SYCL: 1 cambio; resto sin probar o ensanchado a int8 |
+| `gavel-1-flash-int4.d1q.safetensors` | 5,34 GB | 0,0211 / 0,137 / 0,181 | 1 de 185 (0,5 %), fuera de límites | SYCL: 1 cambio; resto sin probar |
+| `gavel-1-flash-int4-all.d1q.safetensors` | 4,35 GB | 0,0770 / 0,680 / 0,789 | 11 de 185 (5,9 %), fuera de límites | SYCL: 11 cambios; resto sin probar |
+| `gavel-1-flash-fp8.d1q.safetensors` | 6,13 GB | 0,0067 / 0,053 / 0,087 | 1 de 185 (0,5 %) | SYCL: 1 cambio; resto sin probar |
+| `gavel-1-flash-mxfp8.d1q.safetensors` | 6,24 GB | 0,0074 / 0,045 / 0,060 | 0 de 185 (0,0 %) | SYCL: 0 cambios; resto sin probar |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos cuantizados ocupan 6,1 GB; hay que sumar la torre de vision sin cuantizar (tamano no disponible) y las activaciones.
-- GPU recomendadas: RTX 4090 (CUDA o Vulkan), Radeon R9700 (HIP o Vulkan), Arc Pro B70 (SYCL o Vulkan). No se documenta soporte para A100 ni H100.
-- GPU de consumo: el fichero de 6,1 GB entra en tarjetas con 8 GB o mas de VRAM, aunque la model card no publica requisitos minimos verificados.
-- CPU: funciona sin GPU; el ejemplo de la model card usa 12 hilos de un EPYC 7532.
-- Despliegue: exclusivamente mediante el Glint Decision Server (`gds`), compilado con `cargo build --release` y `make -C kernels/cpu`; los backends de dispositivo se construyen desde `kernels/<nombre>/`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 8.861 tokens/s en RTX 4090 con CUDA y 81 tokens/s en CPU con 12 hilos; no se publica latencia por peticion.
+- VRAM estimada: entre 4,35 GB (`w4a8`, `int4-all`) y 6,24 GB (`mxfp8`) para los pesos; el build recomendado `w8a8` ocupa 6,13 GB. Hay que sumar la torre de visión si se procesan imágenes y el overhead de activaciones y KV, no cuantificado en la model card. El repositorio completo ocupa 54,5 GB.
+- GPUs documentadas: SYCL en Intel, HIP en AMD, CUDA en NVIDIA hasta Ada (y Blackwell solo con soporte nativo de algunos formatos, sin probar), Vulkan en Intel, AMD y NVIDIA, Metal en Apple, NPU RK3588 de Rockchip.
+- Cabe en GPU de consumo: no se indica explícitamente qué modelos concretos; por tamaño de fichero, 6,13 GB entra en GPUs con 8-12 GB de VRAM, aunque el documento no nombra ninguna tarjeta concreta.
+- Despliegue: exclusivamente dentro de Glint Decision Server (`gds`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo throughput, con los valores de la tabla anterior. No se publican latencias por petición.
+- CPU: soportada, a 81 tokens/s con `w8a8`, sin evaluar la fidelidad de las respuestas en ese backend.
+- Formatos nativos por hardware: int8 en SYCL, HIP, CUDA y Vulkan; int4 en SYCL (y nativo en AMD, no probado), sin instrucciones int4 x int4 en CUDA (se emula con dos productos int8) ni drivers que lo soporten en Vulkan; NVFP4 solo nativo en NVIDIA Blackwell y nunca ejecutado allí.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base `grafanalabs/gavel-1-flash` es la referencia natural, pero la model card no publica su tamano en parametros ni sus resultados absolutos, solo la distancia entre ambos.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gavel-1-flash-Glint-d1q | no disponible | no disponible | apache-2.0 | Hugging Face, solo via gds |
-| grafanalabs/gavel-1-flash | no disponible | no disponible | no disponible | Hugging Face |
+No disponible. La model card no referencia modelos comparables de la misma categoría; únicamente la comparativa interna entre los seis builds `d1q` del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Solo se ejecuta en el Glint Decision Server; no es compatible con transformers, vLLM ni llama.cpp.
-- La evaluacion mide fidelidad frente al original, no calidad absoluta: el autor declara que no ha medido si las respuestas del modelo original son buenas.
-- La calibracion GPTQ se hizo solo con peticiones de texto; el comportamiento con imagenes se comprobo sobre datos sinteticos y una fotografia.
-- La muestra de CPU (60 respuestas) y la de `choice` con 11 a 23 opciones (60 respuestas) son demasiado pequenas para juzgar contra los limites declarados, que exigen 100 respuestas.
-- El peor caso observado cambia 1 de 60 respuestas (1,7 %) en el backend CPU.
-- No se sirven la funcion `locate` ni el modo aislado del modelo original; las diferencias estan en `docs/pplx.md`.
-- Sin `--vision`, las peticiones con imagenes se rechazan.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion, dado que el modelo no genera texto libre.
-- La licencia apache-2.0 permite uso comercial, pero la dependencia del servidor `gds` condiciona el despliegue.
-- El modelo se creo en diciembre de 2026 y no tiene descargas ni likes registrados; no hay evidencia de uso en produccion.
+- Solo funciona en Glint: la model card indica explícitamente que "it runs only in Glint", por lo que no es cargable en otros runtimes.
+- Los builds `w4a8`, `int4` e `int4-all` están marcados por el autor como "outside our limits": la deriva media frente al modelo float32 es de 0,0137, 0,0211 y 0,0770 respectivamente, y `int4-all` cambia 11 de 185 respuestas (5,9 %).
+- NVFP4 no ha sido ejecutado nunca en NVIDIA Blackwell, donde sería nativo.
+- Buena parte de las combinaciones formato/hardware están sin probar ("untested"): CPU y el resto de backends solo se han medido con `w8a8`.
+- La torre de visión no está cuantizada y contiene los bytes originales, por lo que arrastra el formato y el tamaño del modelo base.
+- No se declaran idiomas soportados ni longitud de contexto, lo que impide validar el comportamiento multilingüe o conversaciones de contexto largo.
+- No hay datos de sesgos, alucinación ni evaluación de calidad más allá de las 185 respuestas de comparación frente al float32.
+- Licencia Apache 2.0, permisiva para uso comercial; las limitaciones de uso derivan de la dependencia del servidor Glint, no del texto de la licencia.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en producción por parte de terceros.
+- No se documenta el proceso de entrenamiento del modelo base, por lo que no puede auditarse la composición de datos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/gavel-1-flash-Glint-d1q
+- Hugging Face: https://huggingface.co/NeuralNotwerk/gavel-1-flash-Glint-d1q
 - Modelo base: https://huggingface.co/grafanalabs/gavel-1-flash
-- Repositorio del servidor: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Servidor Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server

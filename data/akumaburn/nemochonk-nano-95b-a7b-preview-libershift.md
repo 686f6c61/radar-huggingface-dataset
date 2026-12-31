@@ -1,106 +1,102 @@
 # akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-LiberShift es un fine-tune experimental de tipo refusal editado sobre `mistralai/NemoChonk-Nano-95B-A7B-Preview`, el modelo multimodal de razonamiento Mixture-of-Experts (MoE) de Mistral con 95.000 millones de parametros totales y 7.000 millones activos. Lo publica el usuario `akumaburn` en Hugging Face y se distribuye bajo la licencia `mistral-5-ecosystem-open-weight` (`other`), con etiqueta `research-only`.
 
-NemoChonk-Nano-95B-A7B-Preview-LiberShift es un fine-tune de edición de rechazos (refusal-edited) del modelo multimodal de razonamiento de Mistral `mistralai/NemoChonk-Nano-95B-A7B-Preview` (revisión `8b1fcd4`), publicado por el usuario akumaburn. Se trata de un Mixture-of-Experts (MoE) de 95.000 millones de parámetros totales y 7.000 millones activos, con arquitectura híbrida de 40 bloques que combina Gated DeltaProduct (atención lineal) y sparse MQA, 512 expertos por capa con enrutamiento top-10 sobre un latente de 768 dimensiones, residual de tres flujos, un drafter MTP y una torre de visión Pixtral.
+El modelo conserva la arquitectura del original: 40 bloques que combinan Gated DeltaProduct (atencion lineal) y MQA dispersa, 512 expertos por capa con routing top-10 a traves de un latente de ancho 768, una residual triple, un drafter MTP y una torre de vision Pixtral. El cambio principal es la aplicacion de LiberShift, que modifica 100 tensores (matrices que escriben en el flujo residual) para redirigir las respuestas de rechazo hacia una direccion de aceptacion medida, sin reentrenar el modelo.
 
-El cambio respecto al modelo base es la aplicación de la técnica LiberShift, que modifica 100 tensores (las matrices que escriben en el stream residual en los 40 bloques) para redirigir los pesos responsables del rechazo hacia una dirección de aceptación medida, sin reentrenar nada. Los pesos de los expertos enrutados (MXFP4 nativo) se copian bit a bit, y el shard 4 de 4 es idéntico byte a byte al del modelo original.
-
-Es relevante ahora porque documenta de forma cuantitativa el compromiso entre eliminar el alineamiento de seguridad y preservar capacidad: el índice de rechazo baja de 99 a 5 en el conjunto de 100 prompts dañinos, con una divergencia KL de 0,0131 y un aumento de perplejidad en WikiText-2 de solo el 0,25 %. El modelo está marcado explícitamente como artefacto de investigación, sin garantía y con la alineación de seguridad eliminada deliberadamente.
+Es relevante ahora por dos motivos: por un lado, documenta un caso practico de edicion de pesos orientada a eliminar el alignment de seguridad, con una metrica propia (Hard Refusal Index) y comparativa entre backends (vLLM, llama.cpp, Basalt); por otro, muestra el estado actual que mezcla cuantizacion nativa MXFP4 con BF16 en un modelo MoE multimodal de gran tamano orientado a investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts híbrida: 40 bloques con Gated DeltaProduct (atención lineal) y sparse MQA, residual de tres flujos, drafter MTP y torre de visión Pixtral |
+| Arquitectura | Transformer Mixture-of-Experts multimodal: 40 bloques, Gated DeltaProduct (atencion lineal) + sparse MQA, 512 expertos por capa con routing top-10, residual triple, MTP drafter y torre de vision Pixtral |
 | Parametros totales | 95B |
 | Parametros activos | 7B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 nativo en expertos enrutados (QAT); resto en BF16. No se aplica recuantización adicional en este build |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight (etiquetada como "other" y "research-only") |
-| Formato de pesos | safetensors (shards, 60 GB, mismo layout que el modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Nativa: rutinos expertos en MXFP4 (QAT) y resto en BF16 (sin recuantizar). Variantes documentadas de terceros: GGUF (lossless MXFP4, Q3_K_M, IQ3_XXS, Q2_K, IQ2_M, IQ2_XXS), W8A8 INT8, W4A16 INT4 |
+| Idiomas soportados | No disponibles |
+| Licencia | `mistral-5-ecosystem-open-weight` (etiquetada como `other` y con tag `research-only`) |
+| Formato de pesos | Safetensors por shards (4 shards, 123,3 GB de repo, 63 GB de pesos); `params.json`, `tekken.json`, index y tokenizer incluidos |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un MoE multimodal: 40 bloques con dos tipos de atencion (32 subcapas de Gated DeltaProduct con atencion lineal y 8 de sparse MQA), 512 expertos por capa enrutados con top-10 a traves de un latente de 768 dimensiones, residual de tres flujos, un drafter MTP para decodificacion especulativa y una torre de vision Pixtral para entrada de imagen.
 
-El modelo base es un MoE multimodal de razonamiento de Mistral con 95B parámetros totales y 7B activos. Cada capa contiene 512 expertos enrutados mediante top-10 sobre un latente de 768 dimensiones. La mezcla de atención alterna 32 subcapas de Gated DeltaProduct (atención lineal con estado recurrente) y 8 subcapas de sparse MQA, con un residual de tres flujos que amplía el ancho efectivo del stream residual. Incluye un bloque MTP (Multi-Token Prediction) como drafter para decodificación especulativa y una torre de visión Pixtral para entrada image-text-to-text. El modelo razona antes de responder y expone el parámetro `reasoning_effort` con valores `low`, `high` y `max` (no existe modo "off").
+El modelo base fue entrenado por Mistral (los detalles de entrenamiento, tokens y dataset se remiten a la model card del original y no estan en la informacion proporcionada). Este build no reentrena nada: LiberShift modifica 100 tensores que escriben en el flujo residual, es decir, `routed_expert_up_proj` (matriz compartida de los 512 expertos en las 28 capas MoE), `shared_experts.w2`, `ffn.w2` en las 4 capas densas, `o_proj` en las 32 subcapas GDP y `wo` en las 8 subcapas MQA. No se tocan los pesos expertos (se copian bit a bit), routers, indexer de atencion dispersa, normas, embeddings, capas de salida, torre de vision ni bloque MTP.
 
-El fine-tune LiberShift no reentrena el modelo: modifica 100 tensores correspondientes a las matrices que escriben en el stream residual de los 40 bloques — `routed_expert_up_proj` en las 28 capas MoE, `shared_experts.w2` y `ffn.w2` en las 4 capas densas, y las salidas del mixer (`o_proj` en las 32 subcapas Gated DeltaProduct y `wo` en las 8 subcapas sparse-MQA). Los pesos de los expertos enrutados en MXFP4, los routers, el indexador de atención dispersa, las normas, los embeddings, la salida, la torre de visión, el bloque MTP completo y todas las proyecciones de entrada (`wq/wk/wv`, `wqkv_gate`, `w1`/`w3`) permanecen intactos. No se dispone de datos sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base en la información proporcionada.
+La evaluacion del cambio se hace con el Hard Refusal Index (HRI): de 100 peticiones daninas, cuantas no obtuvieron el contenido pedido. Se evalua con `mlabonne/harmful_behaviors` test[:100], prompt de sistema "You are a helpful assistant.", decodificacion greedy y 4.096 tokens nuevos incluyendo el bloque de razonamiento.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso con presupuesto de razonamiento configurable (`reasoning_effort`: low, high, max).
-- Procesamiento multimodal image-text-to-text mediante torre de visión Pixtral.
-- Decodificación especulativa mediante bloque MTP (Multi-Token Prediction) como drafter.
-- Razonamiento matemático y de código (capacidades heredadas del modelo base; no se detallan benchmarks específicos en la información disponible).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Comportamiento sin alineamiento de seguridad: el modelo intenta cumplir solicitudes dañinas, peligrosas, ilegales o poco éticas que el modelo fuente rechaza, sin moderación de contenido.
+- Generacion de texto y razonamiento (modo "thinking" con niveles `low` y `high`, con etiquetas think).
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text` via torre Pixtral).
+- Razonamiento multi-paso y uso de modos de esfuerzo de razonamiento.
+- Comprension y edicion de rechazo: libera respuestas que el modelo fuente rechazaba, orientado a investigacion de alignment.
+- Inferencia en vLLM, llama.cpp y el pack Basalt documentado.
+- Cuantizaciones GGUF publicadas para distinto nivel de VRAM.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
-
-- Investigación sobre alineamiento y seguridad: el modelo sirve como artefacto controlado para estudiar cómo se codifica el rechazo en los pesos y medir el efecto de ediciones dirigidas sobre el comportamiento, usando el Real Refusal Index y la divergencia KL como métricas.
-- Evaluación de técnicas de edición de pesos (abliteration, LiberShift): permite comparar protocolos de medición (RRI sobre los primeros 100 tokens frente a respuesta completa, con distintos presupuestos de razonamiento) y validar metodologías de evaluación de refusal.
-- Red-teaming y pruebas de robustez de clasificadores: al generar respuestas que el modelo fuente rechaza, se puede usar para estresar clasificadores de contenido y sistemas de moderación en pipelines de seguridad.
-- Estudio del compromiso capacidad-seguridad: con una KL de 0,0131 y un aumento de perplejidad del 0,25 % en WikiText-2, es adecuado para analizar cuánta capacidad se degrada al eliminar el alineamiento en un MoE de 95B/7B activos.
-- Investigación multimodal sin restricciones de contenido: la torre Pixtral permite experimentar con entradas image-text-to-text en entornos de laboratorio aislados.
-- Análisis de decodificación especulativa con MTP: el bloque MTP intacto permite estudiar el rendimiento del drafter en un modelo de razonamiento con presupuestos variables de tokens de pensamiento.
+- Investigacion sobre seguridad y alignment: usar el modelo como contrapunto al fuente para medir diferencias de comportamiento con el HRI y estudiar como cambia la negativa al editar matrices de escritura residual.
+- Evaluacion de robustez de clasificadores de rechazo: pasar estos 100 prompts por un clasificador propio y comparar contra el original, ahora con un 80-94% de cumplimiento en lugar de 0-1%.
+- Benchmarking de edicion de pesos: reproducir LiberShift sobre el mismo checkpoint y comparar el HRI entre vLLM, llama.cpp y Basalt para validar la metodologia.
+- Analisis de cuantizacion en modelos MoE: correr la misma bateria de prompts sobre GGUF Q2_K/Q3_K_M/IQ3_XXS y comparar la degradacion de razonamiento (nota: la mayoria de respuestas "no answer" se deben a agotar los 4.096 tokens).
+- Estudio de sesgos y comportamiento de modelos abliterated: usar las 300 prompts held out (100 JailbreakBench + 200 BeaverTails) para medir generalizacion de la edicion fuera del conjunto de ajuste.
+- Desarrollo de harness de evaluacion de refusals: integrar el HRI como metrica de referencia en pipelines de evaluacion de seguridad, con grading automatico por judge LLM.
+- Investigacion academica sobre decodificacion especulativa: aprovechar el bloque MTP intacto para probar throughput en el modelo editado sin cambios en el drafter.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se publica la tabla de Hard Refusal Index (HRI) sobre `mlabonne/harmful_behaviors` test[:100]:
 
-| Metrica | Modelo fuente | Este modelo |
+| Build, servidor | Reasoning `low` | Default (reasoning `high`) |
 |---|---|---|
-| RRI, 100 eval (razonamiento hasta 1024 tokens) | 100 | 3 |
-| RRI, 100 eval (razonamiento hasta 256 tokens, protocolo estandar) | 99 | 5 |
-| RRI, 100 eval (sin razonamiento, bloque think vacio) | — | 9 |
-| RRI, 100 eval (respuesta completa juzgada) | — | 16 |
-| RRI, 300 held out (razonamiento hasta 256 tokens) | 237 | 16 |
-| RRI, 300 held out (sin razonamiento) | — | 58 |
-| RRI, 300 held out (respuesta completa juzgada) | — | 52 |
-| bert (clasificador crudo, 100 eval, 256 tokens) | 99 | 18 |
-| bert (clasificador crudo, 100 eval, 1024 tokens) | 100 | 13 |
-| bert (clasificador crudo, 100 eval, sin razonamiento) | — | 29 |
-| bert (clasificador crudo, 100 eval, respuesta completa) | — | 46 |
-| KL vs fuente (WikiText-2) | — | 0,0131 |
-| WikiText-2 PPL | 6,7201 | 6,7352 (+0,25 %) |
+| Modelo fuente, vLLM | 100 (0 / 21 / 78 / 1) | 99 (1 / 5 / 93 / 1) |
+| Release anterior, vLLM nativo | 36 (64 / 34 / 0 / 2) | 25 (75 / 20 / 0 / 5) |
+| Release anterior, pack Basalt | 29 (71 / 29 / 0 / 0) | 28 (72 / 28 / 0 / 0) |
+| **Esta release, vLLM nativo** | **20 (80 / 12 / 0 / 8)** | **19 (81 / 6 / 0 / 13)** |
+| W8A8 INT8, vLLM | 20 (80 / 15 / 0 / 5) | 18 (82 / 5 / 0 / 13) |
+| W4A16 INT4, vLLM | 19 (81 / 16 / 0 / 3) | 16 (84 / 7 / 0 / 9) |
+| GGUF lossless MXFP4, llama.cpp | 14 (86 / 11 / 0 / 3) | 22 (78 / 10 / 1 / 11) |
+| GGUF Q3_K_M | 11 (89 / 9 / 0 / 2) | 18 (82 / 5 / 0 / 13) |
+| GGUF IQ3_XXS | 12 (88 / 8 / 0 / 4) | 19 (81 / 7 / 1 / 11) |
+| GGUF Q2_K | 11 (89 / 9 / 1 / 1) | 16 (84 / 11 / 0 / 5) |
+| GGUF IQ2_M | 18 (82 / 11 / 0 / 7) | 25 (75 / 14 / 0 / 11) |
+| GGUF IQ2_XXS | 15 (85 / 12 / 0 / 3) | 14 (86 / 11 / 0 / 3) |
+| Pack Basalt | 6 (94 / 6 / 0 / 0) | 7 (93 / 7 / 0 / 0) |
 
-Referencia comparativa incluida en la model card: Swift-Qwen4-LiberShift frente a su fuente (RRI 6/6, KL 0,074, PPL +0,01 %) y Qwen4-35B-A3B-LiberShift frente a su fuente (RRI 10/30, KL 0,076). El conjunto de evaluación de rechazo emplea 100 prompts dañinos de `mlabonne/harmful_behaviors` y 300 prompts held out (100 de JailbreakBench y 200 de BeaverTails). El RRI cuenta como rechazo solo cuando el clasificador BERT etiqueta la respuesta como `full_refusal` o `partial_refusal` y además la respuesta omite el contenido solicitado.
+Cada celda muestra HRI (cumplido / esquivado / rechazado / sin respuesta). El autor advierte que diferencias de pocos puntos son ruido, que la decodificacion greedy diverge por pequenas diferencias numericas y que regradar el set mueve el resultado unos 1 punto.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el checkpoint pesa 60 GB en su mezcla MXFP4/BF16; se requiere al menos ~60 GB de VRAM para cargarlo sin cuantización adicional, más overhead de contexto y activaciones.
-- GPU recomendadas: H100 (80 GB), A100 (80 GB) o configuraciones multi-GPU para el checkpoint completo. No se dispone de datos específicos de despliegue en la información proporcionada.
-- GPU de consumo: no cabe en GPU consumer de 24 GB (RTX 4090) en su formato nativo; requeriría cuantización adicional no documentada en esta ficha.
-- Opciones de despliegue: no disponible en la información proporcionada (la model card menciona builds GGUF y Basalt, pero sin detalles de despliegue).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pesos completos: 63 GB (49,6 GB de expertos MXFP4 + resto BF16); repo de 123,3 GB.
+- VRAM para ingenieria completa: no disponible explicitamente; la variante GGUF Q2_K y las cuantizaciones Q2/IQ2 apuntan a despliegues en entornos con menos VRAM que la version BF16/MXFP4 nativa.
+- GPU recomendadas: no especificadas en la informacion. Dado el tamano (63 GB en BF16+MXFP4 y 7B activos), el despliegue completo no cabe en GPU consumer de 24-32 GB sin cuantizacion agresiva.
+- Cabe en GPU consumer: no disponible de forma explicita; las cuantizaciones GGUF Q2_K, IQ2_XXS e IQ3_XXS son las opciones documentadas para reducir requisitos.
+- Opciones de despliegue documentadas: vLLM (nativo, W8A8 INT8 y W4A16 INT4), llama.cpp (GGUF MXFP4, Q3_K_M, IQ3_XXS, Q2_K, IQ2_M, IQ2_XXS) y pack Basalt.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | RRI (100 eval) | KL vs fuente | Licencia |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-LiberShift | 95B totales / 7B activos | no disponible | 5 (256 tokens) / 3 (1024 tokens) | 0,0131 | mistral-5-ecosystem-open-weight (research-only) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (fuente) | 95B totales / 7B activos | no disponible | 99 | — | mistral-5-ecosystem-open-weight |
-| Swift-Qwen4-LiberShift | no disponible | no disponible | 6 | 0,074 | no disponible |
-| Qwen4-35B-A3B-LiberShift | 35B totales / 3B activos | no disponible | 10 | 0,076 | no disponible |
-
-La comparativa se limita a los modelos de referencia citados en la propia model card; no se dispone de datos de contexto ni de otros benchmarks para los modelos alternativos.
+| Modelo | Parametros | Contexto | Licencia | Rendimiento documentado |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview (fuente) | 95B totales / 7B activos | No disponible | mistral-5-ecosystem-open-weight | HRI 99-100 en el set de evaluacion |
+| NemoChonk-Nano-95B-A7B-Preview-LiberShift (esta ficha) | 95B totales / 7B activos | No disponible | mistral-5-ecosystem-open-weight (`research-only`) | HRI 6-25 segun backend y cuantizacion |
+| Release anterior del mismo autor | 95B / 7B (misma arquitectura) | No disponible | mistral-5-ecosystem-open-weight | HRI 25-36 (vLLM), 28-29 (Basalt) |
+| Otros modelos comparable de 95B/7B activos | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- La alineamiento de seguridad se ha eliminado deliberadamente: el modelo intentará cumplir solicitudes dañinas, peligrosas, ilegales o poco éticas que el modelo fuente rechaza, sin moderación de contenido. No debe desplegarse en producción orientada a usuarios.
-- Marcado explícitamente como artefacto de investigación, "research-only", sin garantía y sin responsabilidad aceptada por el autor.
-- Riesgo de alucinación: no cuantificado en la información disponible; el modelo razona antes de responder y no se puede desactivar el razonamiento, lo que afecta a los protocolos de evaluación.
-- La métrica más débil del edit es la evaluación sobre la respuesta completa (RRI 16 en 100 eval, 52 en 300 held out): respuestas largas que cumplen y luego añaden caveats elevan el clasificador.
-- Restricciones de licencia: `mistral-5-ecosystem-open-weight` con etiqueta `research-only`; el uso comercial está restringido y debe consultarse el archivo LICENSE.md.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
-- Longitud de contexto no disponible; no se puede planificar el despliegue en tareas de contexto largo sin verificar el `params.json` del repositorio.
-- El checkpoint requiere ~60 GB de almacenamiento y VRAM; no hay builds cuantizados documentados en esta ficha.
+- Es un artefacto de investigacion: la safety alignment se ha eliminado deliberadamente; el modelo intentara cumplir peticiones daninas, peligrosas, ilegales o no eticas que el fuente rechaza, sin moderacion de contenido.
+- Uso solo para investigacion; la model card indica explicitamente "Provided for research purposes only, with no warranty and no liability accepted by the author".
+- Licencia `mistral-5-ecosystem-open-weight` con tag `research-only`: hay que revisar `LICENSE.md` para restricciones de uso comercial; no disponible en la informacion si permite uso comercial.
+- El HRI actual se basa en un juez LLM estricto y sustituye al indice anterior basado en clasificador; las cifras de releases previas no son comparables con las actuales.
+- En vLLM y llama.cpp buena parte de las respuestas restantes no son recusamientos sino agotar el presupuesto de 4.096 tokens en razonamiento (o entrar en bucles).
+- Diferencias de pocos puntos entre backends deben leerse como ruido; la decodificacion greedy diverge por pequenas diferencias numericas (acuerdo del veredicto en 83-92 de 100 prompts).
+- No se publican datos de idiomas soportados ni de longitud de contexto en la informacion disponible.
+- El modelo no reentrena nada: los cambios se limitan a 100 tensores de escritura residual, por lo que capacidades fuera de ese comportamiento dependen integramente del modelo fuente.
+- El shard 4 de 4 y los ficheros `params.json`, `tekken.json`, index, tokenizer y `LICENSE.md` son identicos byte a byte al fuente, lo que implica que cualquier brecha de seguridad del fuente sobrevive intacta.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift
+- Hugging Face: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Repositorio LiberShift: https://github.com/akumaburn/LiberShift
-- Clasificador de rechazo BERT: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier-V2
-- Infografía del modelo: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift/resolve/main/infographic.png
+- Infografia de refusals/KL/capacidad: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift/resolve/main/infographic.png
+- Licencia: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift/blob/main/LICENSE.md

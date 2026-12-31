@@ -2,97 +2,109 @@
 
 ## Resumen
 
-Esta ficha describe una cuantizacion experimental de `google/gemma-4-E4B-it`, un modelo multimodal texto-imagen de la familia Gemma 4 de Google, publicada por el usuario `kingjones777`. El modelo original emplea una arquitectura MatFormer con embeddings por capa (PLE), lo que explica que sus 7.518.069.290 parametros de pesos completos no se comporten como los de un transformer denso convencional. La version aqui documentada es un GGUF cuantizado con tipos de tensor ROCmFP4 y ROCmFPX, disenados especificamente para GPUs AMD con arquitectura gfx1151 (Strix Halo, Ryzen AI MAX+ 395).
+Gemma-4-E4B-it-ROCmFP4-GGUF es una cuantización comunitaria del modelo multimodal `google/gemma-4-E4B-it`, publicada por el usuario kingjones777. Se trata de cuatro variantes GGUF cuantizadas con formatos nativos de AMD (ROCmFP4 y ROCmFPX) que no existen en el llama.cpp principal, pensadas específicamente para hardware AMD Strix Halo (gfx1151, Ryzen AI MAX+ 395 con 128 GB de memoria unificada). El repositorio ocupa 29,5 GB e incluye también el proyector de visión `mmproj-BF16.gguf` (0,99 GB), necesario para entrada de imagen.
 
-La relevancia de esta publicacion es doble. Por un lado, ofrece la primera cuantizacion FP4/FP8 nativa de AMD para este modelo, con cuatro variantes (4, 6 y 8 bits) que incluyen el proyector de vision `mmproj-BF16.gguf` para entrada de imagen. Por otro lado, documenta mediciones reales de decodificacion en hardware Strix Halo (hasta 56,15 t/s en la variante de 4 bits) y advierte de que los ficheros requieren un fork especifico de llama.cpp (ROCmFPX) y no cargan en llama.cpp estandar, Ollama ni LM Studio.
+El modelo base es un Gemma 4 de la variante E4B, con arquitectura MatFormer (per-layer embeddings, PLE) y unos 7.518.069.290 parámetros según los metadatos del Hub (el "E4B" hace referencia a los parámetros efectivos activos, mientras que los pesos completos son mayores). No está entrenado desde cero por el autor: es una cuantización construida a partir del GGUF BF16 del Hub, sin reconversión desde safetensors. Las cuatro variantes ofrecen distintos equilibrios entre tamaño y fidelidad: desde 4-bit mixto (5,17 GB) hasta 8-bit (7,96 GB).
 
-El repositorio tiene 29,5 GB y contiene las cuatro variantes GGUF, el proyector multimodal y metadatos de cuantizacion. La licencia heredada es la licencia Gemma de Google, aplicable al modelo base.
+Su relevancia radica en ser la primera cuantización ROCmFP4/ROCmFPX publicada para este modelo, validada en hardware real tanto en texto como en visión, con tasas de decodificación medidas (hasta 56,15 tokens/s en la variante 4-bit). Es relevante para usuarios de GPUs AMD que quieran ejecutar un modelo multimodal Gemma 4 localmente con un formato FP4 nativo de la plataforma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MatFormer con embeddings por capa (PLE); pesos cuantizados en GGUF con tipos ROCmFP4/ROCmFPX |
+| Arquitectura | MatFormer con per-layer embeddings (PLE); multimodal (texto + imagen) |
 | Parametros totales | 7.518.069.290 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (las pruebas del autor usaron `-c 4096`) |
-| Tipos de cuantizacion | ROCmFP4 (4,5 bits/peso), ROCmFPX 6-bit (6,5 bits), ROCmFPX 8-bit (8,25 bits), Q6_K, Q8_0; cuatro variantes: 102 (5,19 BPW), 114 (7,48 BPW), 111 (7,91 BPW), 115 (7,98 BPW) |
+| Parametros activos | no disponible (E4B indica parámetros efectivos, sin desglose publicado) |
+| Longitud de contexto | no disponible (en las pruebas se usó `-c 4096`) |
+| Tipos de cuantizacion | ROCmFP4 (4,5 bits/peso, dos escalas por cada 32 pesos), ROCmFPX 6-bit (6,5 bits), ROCmFPX 8-bit (8,25 bits), Q6_K (6,56 bits), Q8_0 (8,5 bits); mezclas de 4/6 y 6/8 bits |
 | Idiomas soportados | no disponible |
-| Licencia | gemma |
-| Formato de pesos | GGUF (720 tensores por fichero; proyector `mmproj-BF16.gguf` en BF16/FP32) |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | GGUF (4 archivos) + `mmproj-BF16.gguf` para visión |
+
+Detalle de las cuatro variantes incluidas en el repositorio:
+
+| Archivo | Cuantizacion | BPW medio | Tamaño | Ftype |
+|---|---|---:|---:|---|
+| `gemma-4-E4B-it-Q4_0_ROCMFP4_COHERENT.gguf` | mixta 4/6-bit | 5,5 | 5,17 GB (4,83 GiB) | 102 |
+| `gemma-4-E4B-it-Q6_0_ROCMFPX_AGENT.gguf` | mixta 6/8-bit | 7,93 | 7,46 GB (6,96 GiB) | 114 |
+| `gemma-4-E4B-it-Q8_0_ROCMFPX.gguf` | 8-bit | 8,4 | 7,89 GB (7,36 GiB) | 111 |
+| `gemma-4-E4B-it-Q8_0_ROCMFPX_AGENT.gguf` | 8-bit | 8,47 | 7,96 GB (7,43 GiB) | 115 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-E4B-it` es un modelo de la familia Gemma 4 con arquitectura MatFormer y embeddings por capa (per-layer embeddings, PLE). El autor de la cuantizacion senala que una fraccion importante de los parametros reside en tensores `per_layer_token_embd` y relacionados, que no se reducen a 4 bits en las variantes de baja precision. Ademas, un tensor concreto, `per_layer_model_proj.weight`, permanece en BF16 en las cuatro variantes.
+El modelo base emplea una arquitectura MatFormer con per-layer embeddings (PLE), lo que significa que una parte importante de los parámetros reside en tensores `per_layer_token_embd` y relacionados que no se cuantizan tan agresivamente como las capas de atención y feed-forward. Normas y escalas se mantienen en FP32 en todas las variantes. Cada archivo contiene 720 tensores, y el tensor `per_layer_model_proj.weight` permanece en BF16 en las cuatro builds.
 
-La cuantizacion se construyo a partir del GGUF BF16 del Hub, sin reconversion desde safetensors. Las normas y escalas de cuantizacion permanecen en FP32. La variante de 4 bits combina Q6_K para el embedding de entrada y ROCmFP4 para capas feed-forward y atencion; las variantes de 6 y 8 bits usan ROCmFPX en distintas combinaciones con Q8_0. La variante 102 (4 bits) es unicamente 1,53 veces menor que la de 8 bits, en lugar del ~1,8 esperado en un modelo denso, debido precisamente a la estructura PLE. Los datos de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
+Los formatos ROCmFP4 y ROCmFPX son tipos de tensor nativos de AMD que el llama.cpp principal no soporta; proceden del fork ROCmFPX de llama.cpp. El autor no publica detalles sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO), ya que este repositorio es únicamente una cuantización del modelo de Google.
+
+Como consecuencia de la arquitectura PLE, el 4-bit no alcanza los ~4,5 BPW nominales sino 5,76 BPW efectivos, y solo es 1,53 veces más pequeño que el 8-bit (frente a ~1,8 veces en un modelo denso convencional). Tampoco aplica la comprobación habitual de ancho de banda (tokens/s × GB del archivo frente al pico de memoria) porque no todos los bytes se leen por token. El autor indica que la decodificación especulativa (MTP) no debe usarse aunque el draft head se inicialice correctamente, porque el servidor aborta.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instruccional (etiqueta `image-text-to-text`, `conversational`).
-- Entrada multimodal texto-imagen: requiere cargar `mmproj-BF16.gguf` y desactivar flash attention (`-fa off`) para imagenes.
-- Razonamiento aritmetico basico y conocimiento general: el autor valida con `17x23=391`, capital de Japon y un valor numerico adicional.
-- Reconocimiento visual de patrones: el autor prueba con una imagen de cuatro cuadrantes de colores y el modelo identifica correctamente los cuatro.
-- Soporte de decodificacion especulativa MTP: el head draft se inicializa correctamente (`n_embd=2560, backend_sampling=1`), pero el servidor aborta; el autor desaconseja su uso.
-- Idiomas y tool calling: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en modo instrucciones (`-it`).
+- Entrada de imagen (pipeline `image-text-to-text`): requiere `mmproj-BF16.gguf` y, según el autor, `-fa off` para entrada de imagen.
+- Razonamiento aritmético y de conocimiento básico validado en pruebas: `17×23=391`, preguntas sobre Tokyo y el valor `366`.
+- Capacidad multimodal de reconocimiento de posiciones y colores en imágenes (probado con una imagen de cuatro cuadrantes de colores).
+- Orientado a agentes en las variantes `*_AGENT` (nombre de archivo y tags), aunque no se detallan capacidades específicas de tool calling en la información disponible.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Modo de pensamiento (thinking) y etiquetas think: no mencionado en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en AMD Strix Halo (Ryzen AI MAX+ 395 con 128 GB de memoria unificada): la variante de 4 bits ocupa 4,83 GiB y decodifica a 56,15 t/s, lo que permite un asistente conversacional interactivo en un equipo de sobremesa o portatil de gama alta sin GPU discreta.
-- Analisis de imagenes en local con privacidad: cargando `mmproj-BF16.gguf` y usando `-fa off`, se puede clasificar contenido visual, describir capturas o extraer informacion de imagenes sin enviar datos a la nube.
-- Prototipado de cuantizaciones FP4 en ROCm: sirve como referencia tecnica para evaluar el rendimiento de los tipos ROCmFP4/ROCmFPX frente a Q6_K/Q8_0 en tareas reales de decodificacion.
-- Desarrollo de herramientas sobre GGUF para AMD: el repositorio documenta ftypes (102, 114, 111, 115), BPW y pruebas de vision, lo que permite validar pipelines de conversion y carga en el fork ROCmFPX.
-- Evaluacion rapida de un modelo multimodal pequeno en entornos de investigacion: la variante de 4 bits responde a pruebas de correccion (aritmetica, conocimiento general y vision) de forma identica a las variantes de 8 bits, segun el autor, lo que la hace adecuada para experimentos con presupuesto de memoria ajustado.
-- Benchmarking de ancho de banda y cuantizacion en arquitecturas MatFormer/PLE: el autor documenta que la comprobacion habitual `t/s x GB` no aplica aqui, por lo que este repositorio sirve como caso de estudio para medir correctamente modelos con embeddings por capa o MoE.
+- Inferencia local multimodal en PC con APU AMD Strix Halo: la variante 4-bit (5,17 GB) permite ejecutar Gemma 4 E4B con visión en un Ryzen AI MAX+ 395 con memoria unificada, a 56,15 tokens/s de decodificación medidos, sin necesitar GPU dedicada.
+- Asistentes con entrada de imagen en escritorio: el par GGUF + `mmproj-BF16.gguf` permite desplegar un endpoint `image-text-to-text` local para tareas de análisis de capturas o documentos fotografiados, usando la variante 8-bit (7,96 GB) cuando se prioriza fidelidad.
+- Prototipado de pipelines de agentes en hardware AMD: las variantes `AGENT` (6-bit mixto y 8-bit) están pensadas para cargas orientadas a agentes, con rendimiento medido de 37–39 tokens/s y verificación de correctitud en todas las builds.
+- Investigación sobre cuantización FP4 nativa en ROCm: comparar ROCmFP4 (4,5 bits/peso con dos escalas por 32 pesos) frente a Q8_0 en un modelo PLE real, usando los datos de precisión y las tasa medidas publicadas.
+- Pruebas de benchmarking y reproducibilidad en gfx1151: el autor publica configuración exacta (`-ngl 999 -c 4096 -fa on -fit off`), mediana de 3 ejecuciones y dispersiones (1,001×–1,198×), lo que permite replicar las mediciones.
+- Evaluación de cuantizaciones sobre arquitecturas MatFormer/PLE: útil para estudiar cómo el reparto de bits entre embeddings por capa, atención y feed-forward afecta al tamaño efectivo y al rendimiento, dado que el 4-bit solo reduce 1,53× frente al 8-bit.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor si aporta mediciones propias de decodificacion y pruebas de correccion en Strix Halo (`-ngl 999 -c 4096 -fa on -fit off`, 300 tokens, mediana de 3 ejecuciones):
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni similares). Los únicos datos de rendimiento son pruebas propias del autor en AMD Ryzen AI MAX+ 395 (gfx1151), con `-ngl 999 -c 4096 -fa on -fit off`, decodificación de 300 tokens, calentamiento descartado y mediana de 3 (5 muestras crudas):
 
-| Variante | Ftype | Tamano | BPW | Decode (mediana) | Correccion | Vision |
-|---|---|---|---|---|---|---|
-| Q4_0_ROCMFP4_COHERENT | 102 | 4,83 GiB | 5,19 | 56,15 t/s | 3/3 | Correcta |
-| Q6_0_ROCMFPX_AGENT | 114 | 6,96 GiB | 7,48 | 39,04 t/s | 3/3 | Correcta |
-| Q8_0_ROCMFPX | 111 | 7,36 GiB | 7,91 | 37,62 t/s | 3/3 | Correcta |
-| Q8_0_ROCMFPX_AGENT | 115 | 7,43 GiB | 7,98 | 37,26 t/s | 3/3 | Correcta |
+| Cuantizacion | Correctitud (3/3) | Vision | Decodificacion mediana | Dispersión |
+|---|---|---|---:|---:|
+| 102 (ROCmFP4 4-bit mixto) | `17×23=391` · Tokyo · `366` | Nombra los 4 colores de los cuadrantes | 56,15 t/s | 1,198× (una muestra atípica de 47,21; resto ~56) |
+| 114 (ROCmFPX 6-bit mixto) | `17×23=391` · Tokyo · `366` | Correcta | 39,04 t/s | 1,008× |
+| 111 (ROCmFPX 8-bit) | `17×23=391` · Tokyo · `366` | Correcta | 37,62 t/s | 1,001× |
+| 115 (ROCmFPX 8-bit AGENT) | `17×23=391` · Tokyo · `366` | Correcta | 37,26 t/s | 1,001× |
 
-Pruebas de correccion empleadas: `17x23=391`, capital de Japon y un valor numerico adicional. La prueba de vision usa una imagen de cuadrantes de cuatro colores. El autor advierte de una muestra atipica en la variante 102 (47,21 t/s frente a una linea base de ~56) que atribuye a un transitorio, no a un comportamiento bimodal.
+El autor recomienda la variante 4-bit (102): es la más pequeña y la más rápida, y superó las mismas pruebas de correctitud y visión que las de 8 bits.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: entre 4,83 GiB (variante 102, 4 bits) y 7,43 GiB (variante 115, 8 bits), mas 0,99 GB para `mmproj-BF16.gguf` si se usa vision.
-- GPU recomendadas: AMD Ryzen AI MAX+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada, unico hardware donde el autor ha verificado las cuantizaciones.
-- GPU consumidora: las variantes probablemente caben en GPUs con 8-12 GB de VRAM, pero los tipos ROCmFP4/ROCmFPX solo existen en el fork ROCmFPX y estan disenados para AMD; no hay datos de funcionamiento en NVIDIA u otras marcas.
-- Despliegue: requiere el fork de llama.cpp ROCmFPX (https://github.com/charlie12345/ROCmFPX). No carga en llama.cpp estandar, Ollama ni LM Studio porque `Q4_0_ROCMFP4_*` y `Q*_0_ROCMFPX*` no son tipos de la linea principal.
-- Latencia y throughput: 56,15 t/s (mediana, variante 102), 39,04 t/s (114), 37,62 t/s (111) y 37,26 t/s (115) en Strix Halo con 4096 de contexto.
-- Nota: para entrada de imagen el autor indica `-fa off`. La decodificacion especulativa MTP no funciona (el servidor aborta).
+- VRAM/memoria: entre 5,17 GB (4-bit) y 7,96 GB (8-bit) para los pesos, más 0,99 GB del proyector de visión `mmproj-BF16.gguf` cuando se usa imagen. Las mediciones se hicieron en un Ryzen AI MAX+ 395 con 128 GB de memoria unificada.
+- Requisito de software obligatorio: build de llama.cpp con soporte ROCmFPX (fork de charlie12345). Los archivos **no** cargan en llama.cpp estándar, Ollama ni LM Studio, porque los tipos `Q4_0_ROCMFP4_*` y `Q*_0_ROCMFPX*` no son de la rama principal.
+- GPU objetivo: AMD Strix Halo (gfx1151). No se publican datos para A100, H100 ni RTX 4090; no disponible.
+- Despliegue: llama.cpp con ROCmFPX (y el servidor incluido en ese fork, que el autor usa para las pruebas). Ollama, vLLM y TGI no son compatibles con estos tipos de tensor según la información disponible.
+- Rendimiento medido: 56,15 tokens/s (4-bit), 39,04 tokens/s (6-bit mixto), 37,62 y 37,26 tokens/s (8-bit). Con entrada de imagen se recomienda `-fa off`.
+- Advertencia: no usar decodificación especulativa (MTP); el draft head se inicializa pero el servidor aborta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Formatos |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-it ROCmFP4 (esta ficha) | 7.518.069.290 totales | no disponible | Gemma | Repo GGUF (4 variantes) | Requiere fork ROCmFPX; solo verificado en Strix Halo |
-| google/gemma-4-E4B-it (base) | 7.518.069.290 totales | no disponible | Gemma | Hugging Face | Oracle de referencia en BF16; cuantizacion estandar sin ROCmFP |
-| Modelos multimodales pequenos (p. ej. familia Gemma 3 4B) | no disponible | no disponible | Gemma | Hugging Face | Comparativa no disponible por falta de datos en la informacion proporcionada |
+| Gemma-4-E4B-it-ROCmFP4-GGUF (este) | 7.518.069.290 | no disponible | gemma | Hub (cuantización comunitaria) | GGUF ROCmFP4/ROCmFPX |
+| `google/gemma-4-E4B-it` (base oficial) | 7.518.069.290 | no disponible | gemma | Hub oficial | BF16 (safetensors/GGUF) |
+| Otras cuantizaciones GGUF de Gemma 4 E4B | 7.518.069.290 | no disponible | gemma | Hub (comunitarias) | GGUF Q4_0, Q6_K, Q8_0, etc. |
 
-No hay en la informacion proporcionada datos de benchmarks comparativos frente a otros modelos, por lo que no se pueden presentar cifras de rendimiento relativas.
+El modelo base oficial y las cuantizaciones estándar de GGUF funcionan en llama.cpp, Ollama y LM Studio; este repositorio solo es ejecutable en el fork ROCmFPX sobre AMD. En cambio, aporta los formatos FP4/FP8 nativos de AMD y las mediciones específicas en Strix Halo, que las variantes convencionales no ofrecen. No hay alternativas de otro fabricante incluidas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad muy restringida: los tipos ROCmFP4/ROCmFPX solo son reconocidos por el fork ROCmFPX de llama.cpp; llama.cpp estandar, Ollama y LM Studio rechazan estas cuantizaciones.
-- Hardware objetivo concreto: el autor solo ha verificado el modelo en AMD Strix Halo (gfx1151); no hay datos de comportamiento en otras GPUs AMD ni en NVIDIA.
-- Decodificacion especulativa MTP rota: el head draft se inicializa pero el servidor aborta; el autor recomienda no usarla.
-- Vision con flash attention: para procesar imagenes hay que usar `-fa off` segun el autor.
-- Arquitectura MatFormer/PLE: la comprobacion habitual de ancho de banda (`t/s x GB`) no es valida para estimar rendimiento, porque no todos los bytes del fichero se leen por token.
-- Variante 102 con muestra atipica: el autor reporta un valor de 47,21 t/s frente a la linea base de ~56 en una de las cinco muestras; no se trata de un fallo de carga pero conviene tenerlo en cuenta en mediciones propias.
-- Alucinacion y sesgos: no hay informacion sobre sesgos o tasas de alucinacion del modelo base en la informacion proporcionada; deben asumirse los riesgos tipicos de un modelo de ~4B con cuantizacion agresiva.
-- Licencia: la licencia Gemma impone restricciones de uso revisables; antes de uso comercial es necesario verificar los terminos vigentes de Google.
-- Idiomas: no disponible; no se confirma soporte multilingue.
-- Precision del etiquetado de Hugging Face: la plataforma no reconoce los tipos ROCmFP4/ROCmFPX, por lo que el tamano mostrado en la interfaz puede no coincidir con las cifras reales (5,17 GB, 7,46 GB, 7,89 GB y 7,96 GB segun la model card).
+- Compatibilidad: no carga en llama.cpp estándar, Ollama ni LM Studio. Requiere el fork ROCmFPX; sin él son archivos inservibles.
+- Hardware objetivo restringido: las mediciones y el formato están orientados a AMD Strix Halo (gfx1151); no hay datos de rendimiento en otras GPU.
+- Decodificación especulativa (MTP) rota en la práctica: el servidor aborta pese a inicializar el draft head.
+- Visión: requiere `mmproj-BF16.gguf` y se recomienda `-fa off` para entrada de imagen.
+- El tamaño del 4-bit no cumple la proporción habitual (5,76 BPW en vez de ~4,5; solo 1,53× menor que el 8-bit) por la arquitectura PLE; la comprobación de ancho de banda (tokens/s × GB) no es válida para este modelo.
+- La etiqueta de cuantización del Hub puede mostrar un número distinto del real porque Hugging Face no reconoce los tipos ROCmFP4/ROCmFPX.
+- Una muestra de las mediciones 4-bit es atípica (47,21 frente a ~56 t/s); la mediana publicada lo mitiga, pero el rendimiento no es perfectamente estable.
+- Licencia "gemma": hay que revisar los términos de Google (Gemma Terms of Use) para uso comercial y redistribución; la cuantización no amplía los permisos del modelo base.
+- Idiomas soportados no disponibles: no se puede garantizar el comportamiento multilingüe sin promoción específica.
+- Riesgo de alucinación: inherente al modelo base; no hay evaluaciones publicadas en este repositorio.
+- El repositorio incluye archivos no relacionados con los pesos (29,5 GB totales frente a los 5–8 GB por GGUF), lo que implica descargas grandes si no se seleccionan archivos individuales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kingjones777/Gemma-4-E4B-it-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Fork ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
-- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.

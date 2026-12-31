@@ -2,90 +2,82 @@
 
 ## Resumen
 
-`thox-gem-e4b-agent-facts-lora` es un adaptador PEFT LoRA desarrollado por Thox-ai sobre el modelo base `google/gemma-4-E4B-it`. Se trata de un ajuste fino supervisado (SFT) orientado a inyectar "hechos de agente" (agent facts) en el modelo base, es decir, conocimiento específico sobre productos y datos corporativos de THOX.ai. El adaptador tiene rango r=16 con alpha=32 y ocupa aproximadamente 0,6 GB en el repositorio.
+`thox-gem-e4b-agent-facts-lora` es un adaptador LoRA (PEFT) publicado por Thox-ai sobre el modelo base `google/gemma-4-E4B-it`. No es un modelo independiente, sino un ajuste fino supervisado (SFT) orientado a "hechos de agente" (agent facts) del stack Gem-E4B de THOX, con rango r=16 y alpha=32. El repositorio ocupa 0,6 GB y contiene pesos en safetensors compatibles con la librería `peft`.
 
-El modelo es relevante como ejemplo de adaptación ligera de un LLM mediante LoRA para casos de uso empresariales concretos, pero su estado declarado es "not-for-release" (no apto para publicación) porque no supera las puertas de factuality de la propia compañía. Las evaluaciones internas miden una puntuación media de 1,391 sobre 3,0 en el conjunto de producto y 0,769 sobre 3,0 en el conjunto de compañía, ambas por debajo del umbral y marcadas como FAIL.
+El adaptador esta etiquetado internamente como `not-for-release` y la propia model card indica que falla los controles de factualidad de la empresa (THOX factuality gates): sobre 12 prompts del suite de producto obtiene una puntuacion media de 1,391 frente a un umbral de 3,0, y sobre 13 prompts del suite de empresa obtiene 0,769 frente al mismo umbral. Aunque el repositorio es publico en Hugging Face desde el 23 de diciembre de 2026, el autor mantiene la recomendacion de no publicarlo ni promocionarlo en produccion.
 
-La ficha resulta útil para desarrolladores e investigadores que evalúan adaptadores LoRA sobre modelos Gemma y quieren entender cómo se estructuran las puertas de evaluación de factuality y qué rendimiento real ofrecen este tipo de ajustes antes de llevarlos a producción.
+Su relevancia es limitada y fundamentalmente documental: sirve como ejemplo de adaptador LoRA de bajo rango sobre Gemma 4 y como registro de un fallo de evaluacion de factualidad. No debe considerarse una version lista para uso comercial ni para despliegue en agentes reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Gemma-4-E4B-it |
-| Parametros totales | No disponible (adaptador LoRA r=16, alpha=32; repo ~0,6 GB) |
-| Parametros activos | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only; rango r=16, alpha=32 |
+| Parametros totales | No disponible (adaptador de ~0,6 GB; parametros del base Gemma-4-E4B no detallados en la informacion) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Gemma |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Licencia | gemma |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el base en formato compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica mediante PEFT (LoRA) sobre el modelo base `google/gemma-4-E4B-it`, con rango r=16 y alpha=32. No se trata de un modelo entrenado desde cero, sino de un ajuste fino supervisado (SFT) sobre el modelo base para inyectar hechos de agente específicos de THOX.ai. Los pesos se distribuyen en formato safetensors con el formato estándar de adaptadores LoRA de PEFT, lo que permite cargarlo junto al modelo base sin duplicar los pesos completos.
+El adaptador es un LoRA de rango 16 y alpha 32 sobre `google/gemma-4-E4B-it`, un modelo base de Google con arquitectura transformer decoder-only de la familia Gemma 4. El entrenamiento declarado es SFT (supervised fine-tuning) centrado en "agent facts" del stack THOX Gem-E4B, es decir, en inyectar o reforzar conocimiento factual especifico de agente. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales.
 
-No se proporcionan datos sobre el volumen del conjunto de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La información disponible se limita a la configuración del adaptador (r=16, α=32) y a los resultados de las puertas de factuality.
+La innovacion tecnica declarada se limita al propio esquema de evaluacion: dos controles de factualidad medidos (`thox_factuality_gate.json` y `thox_gate_company.json`) que registran por prompt respuestas, puntuaciones y veredicto. No se mencionan tecnicas como decodificacion especulativa, atencion lineal ni hibridos SSM.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre el modelo base Gemma-4-E4B-it.
-- Ajuste específico para "agent facts" (hechos de agente) de THOX.ai, orientado a conversaciones con conocimiento corporativo.
-- Pipeline declarado: `text-generation` y naturaleza conversacional.
-- Capacidades del modelo base (razonamiento, código, matemáticas, tool calling, etc.) no están documentadas en la información disponible para este adaptador.
-- No se declara soporte multilingüe: solo inglés.
+- Generacion de texto conversacional en ingles, heredada del modelo base `gemma-4-E4B-it`.
+- Ajuste especifico para "agent facts" segun la model card, aunque sin evidencia de exito en los controles de factualidad.
+- Capacidad de cargarse como adaptador PEFT junto al base via `PeftModel.from_pretrained`.
+- No se documentan capacidades de tool calling, function calling, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Evaluación interna de factuality en productos THOX.ai: el adaptador se ha usado para medir la fiabilidad de respuestas sobre hechos de producto mediante las puertas `thox_factuality_gate.json` y `thox_gate_company.json`, con 12 y 13 prompts respectivamente.
-- Experimentación con LoRA sobre Gemma-4-E4B-it: sirve como referencia para investigadores que quieran replicar un flujo de SFT ligero (r=16, α=32) sobre el modelo base y comparar resultados.
-- Investigación sobre puertas de evaluación de factuality: los archivos de gate incluyen respuestas por prompt y puntuaciones, lo que permite estudiar cómo se construyen umbrales de calidad antes de liberar un adaptador.
-- Prototipado de asistentes conversacionales en inglés: al cargarse con PEFT sobre el modelo base, puede usarse en pruebas de conversación multi-turno, aunque su estado "not-for-release" desaconseja su uso en producción.
-- Análisis de fallos de grounding: las puntuaciones bajas (1,391 y 0,769 sobre 3,0) convierten al adaptador en un caso de estudio sobre cómo falla la inyección de conocimiento mediante LoRA cuando el conjunto de entrenamiento no cubre suficiente información.
-- Comparación de estrategias de adaptación: puede contrastarse frente a otros adaptadores LoRA sobre el mismo base model para medir el impacto del rango, el dataset y el método de evaluación.
+- **Evaluacion de adaptadores LoRA en investigacion**: sirve como caso de estudio reproducible de un adaptador r=16 sobre Gemma 4 que no supera los umbrales de factualidad; util para calibrar pipelines de evaluacion internos.
+- **Pruebas de carga y compatibilidad PEFT**: permite validar la cadena `transformers` + `peft` con un adaptador pequeno (0,6 GB) antes de integrar adaptadores mayores en un pipeline de despliegue.
+- **Regresion de gates de factualidad**: los ficheros `thox_factuality_gate.json` y `thox_gate_company.json` pueden reutilizarse como plantilla de suite de evaluacion por prompt para medir factualidad en otros adaptadores.
+- **Prototipado interno de "agent facts"**: en entornos de laboratorio de THOX, para experimentar con inyeccion de hechos de empresa; no apto para Produccion mientras no se superen los umbrales de 3,0.
+- **Base para reentrenamiento del adaptador**: el configurado r=16/alpha=32 sirve de punto de partida para ajustes con mayor volumen de datos de hechos corporativos.
+- **Auditoria de cumplimiento de licencia**: util para verificar flujos que heredan la licencia Gemma desde el base y documentar restricciones de distribucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye resultados de puertas internas de factuality:
-
-| Gate file | Suite | Prompts | Mean score | Threshold | Prompts con respuesta fabricada | Veredicto |
+| Gate file | Suite | Prompts | Puntuacion media | Umbral | Respuestas fabricadas | Veredicto |
 |---|---|---:|---:|---:|---:|---|
-| `thox_factuality_gate.json` | product | 12 | 1.391 | 3.0 | 0 | FAIL |
-| `thox_gate_company.json` | company | 13 | 0.769 | 3.0 | 0 | FAIL |
+| `thox_factuality_gate.json` | product | 12 | 1,391 | 3,0 | 0 | FAIL |
+| `thox_gate_company.json` | company | 13 | 0,769 | 3,0 | 0 | FAIL |
 
-No se dispone de comparación numérica con otros adaptadores o modelos similares.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se proporcionan requisitos de VRAM específicos para el adaptador. Al cargar sobre el modelo base, el consumo depende principalmente del tamaño de Gemma-4-E4B-it, no del adaptador (que ocupa ~0,6 GB en disco).
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Aptitud para GPU consumer: no disponible.
-- Opciones de despliegue: carga mediante `transformers` + `peft` (según el snippet de la model card). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas para este adaptador.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: no disponible; el adaptador pesa ~0,6 GB en disco, pero requiere cargar el modelo base `gemma-4-E4B-it` completo en memoria (no se dan cifras de VRAM para ese base en la informacion proporcionada).
+- **GPU recomendadas**: no disponibles en la informacion proporcionada.
+- **Consumo en GPU de consumo**: no disponible; depende del modelo base, cuyos requisitos no se especifican aqui.
+- **Opciones de despliegue**: carga via `transformers` y `peft` (ejemplo incluido en la model card con `AutoModelForCausalLM.from_pretrained(..., device_map="auto")` y `PeftModel.from_pretrained`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Adaptador / modelo | Base | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `Thox-ai/thox-gem-e4b-agent-facts-lora` | `google/gemma-4-E4B-it` | LoRA r=16, α=32 | No disponible | Gates internas FAIL (1,391 y 0,769 sobre 3,0) | Gemma | Público en HF, estado "not-for-release" |
-| Otros adaptadores LoRA sobre Gemma-4-E4B-it | `google/gemma-4-E4B-it` | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-| Modelo base `google/gemma-4-E4B-it` | — | No disponible | No disponible | No disponible | Gemma | Público en HF |
-
-No se dispone de datos de comparación cuantitativa con adaptadores alternativos.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de "agent facts" sobre Gemma 4) con datos de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Estado "not-for-release": la propia model card indica "fails the THOX company-facts gate; do not publish/promote". No debe usarse en producción ni promocionarse.
-- Rendimiento insuficiente: ambas puertas de factuality (product y company) superan el umbral de fallos, con puntuaciones medias muy por debajo del umbral 3,0.
-- Idioma: solo inglés; no se declara soporte para castellano ni otros idiomas.
-- Sesgos: no documentados, pero heredados del modelo base Gemma-4-E4B-it.
-- Riesgo de alucinación: aunque no se registraron respuestas fabricadas en las puertas (0 prompts con respuesta fabricada), las puntuaciones medias bajas indican que el adaptador no logra integrar correctamente los hechos de agente.
-- Licencia Gemma: sujeta a los términos de la licencia Gemma; conviene revisar restricciones de uso comercial del modelo base antes de cualquier uso derivado.
-- Alcance limitado: el adaptador está ajustado a hechos concretos de THOX.ai; no se espera que mejore capacidades generales del modelo base.
-- La nota de visibilidad indica que el repositorio es público a pesar de que la documentación lo describía como interno; las limitaciones de uso y la licencia siguen aplicando.
+- **Falla de factualidad**: el adaptador suspende los dos controles propios del autor (medias 1,391 y 0,769 frente a umbral 3,0), lo que indica riesgo alto de respuestas incorrectas en consultas sobre producto y empresa.
+- **Estado not-for-release**: la model card pide explicitamente no publicar ni promocionar; esta desaconsejado su uso en produccion.
+- **Licencia Gemma**: hereda las restricciones de la licencia Gemma del modelo base; el uso comercial esta sujeto a los terminos de esa licencia, no a permisividad Apache o MIT.
+- **Idioma**: solo ingles declarado; no se garantiza comportamiento en castellano ni en otros idiomas.
+- **Tamano del modelo base**: el adaptador depende de `google/gemma-4-E4B-it`; cualquier restriccion de acceso o cambio de version del base afecta al adaptador.
+- **Repositorio publico pese al aviso interno**: el repositorio se publico el 23 de diciembre de 2026; la visibilidad publica no implica autorizacion de uso mas alla de la licencia Gemma.
+- **Riesgo de alucinacion**: no se ha podido verificar la ausencia de respuestas fabricadas en evaluaciones externas; el autor reporta 0 respuestas fabricadas en los dos gates, pero la puntuacion media muy inferior al umbral sugiere errores factuales no catalogados como fabricacion.
+- **Despliegue**: no hay documentada compatibilidad con runtimes de inferencia optimizados (vLLM, TGI, llama.cpp) ni cuantizacion, lo que limita su uso fuera de `transformers`+`peft`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Thox-ai/thox-gem-e4b-agent-facts-lora
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Documentación THOX: https://docs.thox.ai
+- Documentacion del autor: https://thox.ai/docs

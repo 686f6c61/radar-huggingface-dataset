@@ -2,91 +2,103 @@
 
 ## Resumen
 
-DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2 es un paquete de pesos cuantizados a 2,8 bits por peso (EXL3, precisión mixta) del modelo DeepSeek-V4.1-Flash-1214, preparado por ProprietaryLegal para ejecutarse en dos NVIDIA DGX Spark con paralelismo de tensores (TP2) mediante su propio motor de inferencia. No es un modelo nuevo: recopila los 45 archivos de pesos de la cuantización de Plus-Ten, añade seis tensores Engram procedentes del paquete de Mia-AiLab y un índice actualizado, e incluye configuraciones, tokenizador y suma de comprobación SHA256.
+Este repositorio contiene una cuantización EXL3 de precisión mixta a 2,8 bits por peso del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, empaquetada específicamente para ejecutarse en un servidor personalizado sobre dos nodos NVIDIA DGX Spark (GB10) con paralelismo tensorial de grado 2 (TP2). El paquete lo publica el usuario ProprietaryLegal (PLI Labs) y no es una cuantización propia: los 45 archivos de pesos provienen sin modificar de Plus-Ten, mientras que seis tensores de las capas Engram (capas 1 y 14) se copian byte a byte de la cuantización de Mia-AiLab. El trabajo de PLI Labs se limita a fusionar ambos conjuntos en un único índice de tensores.
 
-El modelo base es un Mixture-of-Experts multimodal (pipeline image-text-to-text) con 40 capas, torre de visión, drafter MTP (modelo de predicción especulativa en tres módulos) y capas Engram. El repositorio ocupa 203,8 GB y su licencia es MIT, heredada de DeepSeek.
+El modelo base es un transformer de mezcla de expertos (MoE) de DeepSeek con capacidad de entrada imagen-texto, decodificación especulativa mediante cabezas MTP y capas Engram, y lo que el autor describe como anchos de experto heterogéneos, algunos en medios bits. El paquete ocupa 203,8 GB en el repositorio y está pensado exclusivamente para el motor de inferencia del proyecto "DGX Megaspeed Honeypot". El autor advierte explícitamente de que no es un checkpoint general: Transformers, llama.cpp, Ollama, LM Studio y vLLM no pueden cargarlo.
 
-Es relevante porque demuestra un patrón de despliegue especializado: pesos empaquetados exclusivamente para un motor concreto (ExLlamaV3 con soporte de Engram y tensorfold en GB10) sobre dos DGX Spark. No es un checkpoint de propósito general: Transformers, llama.cpp, Ollama, LM Studio y vLLM no pueden cargarlo, por lo que solo resulta útil a quien vaya a reproducir esa configuración de servidor.
+Su relevancia es acotada pero real para quien trabaje con hardware DGX Spark: demuestra un despliegue TP2 de un MoE de gran tamaño en dos nodos de escritorio con cuantización agresiva y decodificación especulativa, con métricas publicadas de prellenado (5.561 tokens/s con un prompt frío de 128K) y generación de código (98,4 tokens/s, y 179,5 tokens/s agregados con ocho peticiones concurrentes).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (DeepSeek-V4.1-Flash-1214), multimodal con torre de visión, capas Engram y drafter MTP; cuantización EXL3 con precisión mixta |
-| Parámetros totales | No disponible (el autor indica que el alcance del recuento de parámetros no está verificado) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | EXL3 a 2,8 bits por peso (precisión mixta; algunos expertos en medio bit) |
+| Arquitectura | Transformer MoE con capas Engram, lector de visión y cabezas MTP para decodificación especulativa (familia DeepSeek V4.1, tipo `deepseek_v41`) |
+| Parametros totales | No disponible (el autor del paquete no publica recuento; el aviso de Hugging Face indica que el alcance del recuento de parámetros no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible como valor nominal; se ha medido prellenado con un prompt frío de 128K tokens |
+| Tipos de cuantizacion | EXL3, precisión mixta a 2,8 bits por peso, con anchos de experto heterogéneos (algunos en medios bits) |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (copyright DeepSeek) |
-| Formato de pesos | safetensors (40 capas, 3 módulos MTP, top, visión y Engram) + SHA256SUMS |
+| Licencia | MIT |
+| Formato de pesos | safetensors (52 archivos: 40 capas, 3 MTP, top, visión, Engram, index y config) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, DeepSeek-V4.1-Flash-1214, es una arquitectura Mixture-of-Experts multimodal (image-text-to-text) con 40 capas, torre de visión (model-vision.safetensors, 1,0 GB), los módulos de embedding, norma final y cabeza de salida consolidados en model-top.safetensors (1,8 GB), tres módulos drafter de predicción especulativa (model-mtp0 a model-mtp2, 7,2 GB) y capas Engram en las capas 1 y 14 cuyos tensores k_weight, q_weight y wkv.weight se incorporan desde el paquete de Mia-AiLab (0,6 GB).
+El modelo base DeepSeek-V4.1-Flash-1214 es un transformer de mezcla de expertos con tres componentes adicionales visibles en el empaquetado: un lector de visión (`model-vision.safetensors`, 1,0 GB), tres módulos MTP (`model-mtp0` a `model-mtp2`, 7,2 GB) que actúan como drafter para decodificación especulativa, y capas Engram en las capas 1 y 14 con proyecciones `k_weight`, `q_weight` y `wkv.weight` (0,6 GB). Cuarenta capas de pesos principales ocupan 193,1 GB. La cuantización EXL3 de Plus-Ten comprime el conjunto a una media de 2,8 bits por peso con granularidad de ancho por experto, lo que requiere un motor capaz de leer descriptores de formato heterogéneos.
 
-Esta ficha no contiene información sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO). La cuantización EXL3 a 2,8 bpw la realizó Plus-Ten; ProprietaryLegal no cuantizó ni convirtió nada. El añadido propio es únicamente el archivo de tensores Engram y un model.safetensors.index.json con esos seis nombres extra. El motor asociado emplea paralelismo de tensores (TP2) sobre dos DGX Spark y técnicas de tensorfold en GB10.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documenta en la información proporcionada qué son exactamente las capas Engram ni cómo se entrenaron. El paquete no ha sido cuantizado ni convertido por su publicador: todos los tensores proceden de Plus-Ten (revisión `3953ff76ef9b44de9ec3006c05ede2810848dfc4`, o la actual `f3c6ccf650b0b1deee83bec7fcfba70b22172e4f`, verificada idéntica por SHA-256) y de Mia-AiLab (revisión `d6b31baf100cc5952ca854a1111f7bbf0bf7545f`), con DeepSeek `1589ebaa` como fuente original según Plus-Ten. Las tablas Engram no están incluidas: el servidor requiere además los archivos 47 y 48 del checkpoint original de DeepSeek (203 GB).
 
 ## Capacidades
 
-- Generación de texto conversacional en el modelo base DeepSeek-V4.1-Flash-1214.
-- Entrada de imagen y texto (pipeline image-text-to-text) mediante torre de visión, con image-text-to-text como tarea declarada.
-- Decodificación especulativa mediante los tres módulos drafter MTP incluidos.
-- Las capas Engram se recuperan mediante pesos específicos, no como recuperación externa genérica.
-- Capacidades de tool calling, agentes, razonamiento matemático y multilingüismo: no detalladas en la información disponible.
+- Generación de texto conversacional en inglés, con plantilla de chat (`chat_template.jinja`) incluida.
+- Entrada imagen-texto: pipeline `image-text-to-text` y archivo de pesos de visión dedicado.
+- Decodificación especulativa nativa mediante tres módulos MTP del drafter.
+- Generación de código, con rendimiento medido de 98,4 tokens/s en SparkModelBench.
+- Prellenado de contexto largo: 5.561 tokens/s con un prompt frío de 128K tokens.
+- Servicio concurrente: ocho peticiones de código simultáneas alcanzaron 179,5 tokens/s agregados, incluyendo lectura y espera.
+- No se documentan en la información disponible capacidades de tool calling, function calling, uso de agentes ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Inferencia de un MoE multimodal cuantizado a 2,8 bpw sobre un par de DGX Spark: el paquete existe para servir este modelo con TP2 y un motor parcheado que lee las capas Engram del paquete; se usaría con el servidor del repositorio de GitHub y su script de descarga.
-- Evaluación de precisión a 2,8 bpw frente al modelo completo: el autor remite a las mediciones en GitHub y a la página de Plus-Ten, de modo que sirve como referencia reproducible para comparar calidad por bit.
-- Reproducción de la receta de Mia-AiLab para dos Spark: los tensores Engram y la estructura de archivos siguen su receta de servidor, útil para validar esa configuración de hardware.
-- Despliegue con decodificación especulativa en entornos con VRAM muy limitada: la inclusión de tres drafter MTP permite experimentar con aceptación de tokens en GB10.
-- Laboratorio de cuantización mixta: como caso de estudio de cómo se organizan pesos de precisión heterogénea (expertos con anchura propia y medio bit) en un índice safetensors.
-- Verificación de integridad de despliegues: SHA256SUMS y descarga anclada a una revisión concreta permiten auditar que los 52 archivos son idénticos a los medidos.
+- Despliegue de inferencia distribuida en dos DGX Spark: el paquete está construido para el servidor del proyecto DGX Megaspeed Honeypot con TP2 y scripts `scripts/all.sh` que replican el modelo en el segundo nodo mediante `rsync --delete`. Es el caso de uso principal y el único soportado oficialmente.
+- Evaluación de cuantización EXL3 a 2,8 bpw: sirve para medir en hardware GB10 la degradación de precisión frente al checkpoint completo, comparando con las mediciones publicadas por Plus-Ten y por el repositorio de GitHub.
+- Análisis de documentos extensos con prellenado rápido: los 5.561 tokens/s en un prompt de 128K permiten procesar contratos, informes o bases de código largas en pocos segundos antes de empezar a generar.
+- Generación de código en lote con concurrencia: los 179,5 tokens/s agregados con ocho peticiones simultáneas lo hacen adecuado para servir a un pequeño equipo de desarrollo interno en redes locales.
+- Procesamiento de capturas y diagramas técnicos: la rama de visión (`model-vision.safetensors`) permite alimentar el modelo con imágenes junto a texto, aunque no hay benchmarks de calidad multimodal publicados.
+- Investigación sobre decodificación especulativa con MTP: los tres módulos drafter incluidos permiten estudiar la tasa de aceptación y el factor de aceleración en arquitecturas MoE cuantizadas.
+- Banco de pruebas de motores de inferencia alternativos: como el formato requiere lectura por experto con anchos heterogéneos, sirve para validar kernels personalizados o parches de motor (el repositorio incluye los parches aplicados).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor remite a la página de Plus-Ten y a la sección "What it costs in accuracy" del repositorio de GitHub para las mediciones de precisión, que no se detallan aquí.
+
+Las únicas métricas cuantitativas presentes son de rendimiento en SparkModelBench:
+
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Prellenado de prompt | 5.561 tokens/s | Prompt frío de 128K tokens |
+| Generación de código | 98,4 tokens/s | Petición individual |
+| Throughput agregado | 179,5 tokens/s | Ocho peticiones de código concurrentes, incluyendo lectura y espera |
+| Precisión de pesos | 2,8 bits por peso | Cuantización EXL3 de precisión mixta |
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 203,8 GB; suma de archivos de pesos: 193,1 GB (40 capas) + 7,2 GB (drafter) + 1,8 GB (top) + 1,0 GB (visión) + 0,6 GB (Engram).
-- Hardware objetivo: dos NVIDIA DGX Spark (GB10), con paralelismo de tensores TP2.
-- VRAM recomendada: no disponible; el modelo está pensado para ejecutarse repartido entre las dos Spark.
-- Compatibilidad con GPU de consumo: no disponible; el paquete no está verificado en otras pipelines.
-- Opciones de despliegue: únicamente el motor del repositorio MegaSpeed-Honeypot (ExLlamaV3 parcheado). Transformers, llama.cpp, Ollama, LM Studio y vLLM no pueden cargarlo.
-- Dependencia externa: el servidor necesita además los archivos 47 y 48 del checkpoint de DeepSeek (203 GB, revisión 1589ebaad349c28fa53ee02584ff0b48c1728522), ya que las tablas Engram no están incluidas.
-- Latencia y throughput: no disponibles; el autor remite a la sección Speed del repositorio de GitHub.
+- VRAM estimada: no disponible como cifra publicada. El repositorio ocupa 203,8 GB y el empaquetado está diseñado para repartirse entre dos nodos DGX Spark con TP2, por lo que cada nodo aloja aproximadamente la mitad de los tensores, más los archivos 47 y 48 del checkpoint original de DeepSeek (203 GB adicionales en origen, con tamaño final en disco no especificado).
+- GPU recomendadas: únicamente NVIDIA DGX Spark (GB10) en configuración de dos nodos. El autor no documenta compatibilidad con A100, H100 ni RTX 4090.
+- GPU de consumo: no hay datos sobre ejecución en GPUs consumer; el formato no es cargable por llama.cpp, Ollama ni LM Studio, que son las vías habituales en hardware de consumo.
+- Opciones de despliegue: exclusivamente el motor del repositorio DGX-MegaSpeed-Honeypot con los parches incluidos. Transformers, llama.cpp, Ollama, LM Studio y vLLM no pueden cargar este checkpoint según el autor.
+- Latencia y throughput: ver la tabla de benchmarks. La descarga puede hacerse con `hf download` o mediante `scripts/download.sh`, que fija la revisión y verifica los 52 archivos contra `SHA256SUMS`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2 | no disponible (repo 203,8 GB) | no disponible | no disponible | MIT | HF, solo con el motor MegaSpeed-Honeypot |
-| Plus-Ten/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw | no disponible | no disponible | mediciones en la página de Plus-Ten | MIT | HF, cuantización original |
-| Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw | no disponible | no disponible | no disponible | MIT | HF, paquete alternativo con Engram |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | MIT | HF, modelo base completo (203 GB) |
+| Este paquete (EXL3 2,8 bpw, 2x DGX Spark TP2) | No disponible | Prellenado medido a 128K | 98,4 tok/s código; 179,5 tok/s con 8 peticiones | MIT | Hugging Face, 203,8 GB, requiere motor propio |
+| DeepSeek-V4.1-Flash-1214 (original) | No disponible | No disponible | No disponible en la información | No disponible en la información | Hugging Face, checkpoint de 203 GB más tablas Engram |
+| Plus-Ten DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw | No disponible | No disponible | Mediciones en su página | No disponible en la información | Hugging Face; omite las proyecciones Engram que este paquete añade |
+| Mia-AiLab DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face; fuente de los seis tensores Engram |
+
+No se dispone de datos suficientes para comparar con alternativas de otros fabricantes de la misma categoría (tamaño o tarea), por lo que la comparativa se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Cuantizado a 2,8 bits por peso: no es el modelo completo y su pérdida de precisión no se cuantifica en esta ficha; el autor remite a las mediciones publicadas en GitHub y en la página de Plus-Ten.
-- No es un checkpoint de propósito general: Transformers, llama.cpp, Ollama, LM Studio y vLLM no pueden cargarlo, lo que restringe su uso a un único motor con parches.
-- Requiere descargar los archivos 47 y 48 del checkpoint de DeepSeek (203 GB adicionales) para las tablas Engram; sin ellos el servidor no funciona.
-- Los pesos base DeepSeek-V4.1-Flash-1214 pueden romper una respuesta ante saludos muy cortos («Hi»); el servidor incluye una protección activada por defecto, pero los archivos no.
-- Los archivos Plus-Ten encoding/, inference/, tools/ y ablit/ no están incluidos: quien los necesite debe descargarlos de la página original.
-- Idiomas soportados, longitud de contexto y sesgos: no disponibles.
-- El autor acumula fusiones de tres fuentes (DeepSeek, Plus-Ten, Mia-AiLab) con revisiones fijadas; cualquier cambio de motor obliga a revisar el índice y las sumas SHA256.
-- Licencia MIT heredada, permisiva para uso comercial; sin embargo, la práctica real depende de que el motor parcheado y la versión de ExLlamaV3 admitan esta configuración.
+- Cuantización agresiva: 2,8 bits por peso implican pérdida de precisión respecto al modelo completo; las mediciones de degradación están fuera de esta información y deben consultarse en Plus-Ten y en el repositorio de GitHub.
+- No es un checkpoint general: cada experto tiene un ancho propio, algunos en medios bits, y el índice de tensores es específico de este empaquetado. Transformers, llama.cpp, Ollama, LM Studio y vLLM no lo cargan.
+- Dependencia de archivos externos: el servidor necesita los archivos 47 y 48 del checkpoint de DeepSeek (revisión `1589ebaad349c28fa53ee02584ff0b48c1728522`), que no están incluidos en este repositorio.
+- Fallo en saludos muy cortos: los pesos 1214 pueden romper una respuesta a un saludo muy breve como "Hi", y estos también. El servidor del autor incluye una protección activada por defecto, pero los archivos por sí solos no la tienen.
+- Riesgo de alucinación y sesgos: no hay evaluación publicada de sesgos ni de tasas de alucinación para esta cuantización.
+- Idiomas: la información disponible no declara el conjunto de idiomas soportados, por lo que no debe asumirse cobertura multilingüe.
+- Restricciones de licencia: la licencia declarada es MIT, pero los pesos derivan de DeepSeek y de dos cuantizaciones de terceros; conviene verificar las condiciones de los modelos base antes de un uso comercial.
+- Hardware: el despliegue está probado solo en dos DGX Spark; no hay garantías de funcionamiento en otras configuraciones.
+- Operación destructiva: el script de construcción replica archivos en el segundo nodo con `rsync --delete`, por lo que debe usarse un directorio de modelo dedicado para no borrar datos ajenos.
+- Integridad: las revisiones citadas incluyen una que ya no está en Hugging Face; el paquete verifica los archivos con `SHA256SUMS`, que debe comprobarse tras la descarga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ProprietaryLegal/DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
-- Repositorio del motor: https://github.com/ProprietaryLegal/MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
-- Créditos: https://github.com/ProprietaryLegal/MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2/blob/main/CREDITS.md
-- Script de fusión Engram: https://github.com/ProprietaryLegal/MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2/blob/main/weights/engram_from_mia.py
-- Cuantización original: https://huggingface.co/Plus-Ten/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw
-- Paquete de Mia-AiLab: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Repositorio en Hugging Face: https://huggingface.co/ProprietaryLegal/DGX-2X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
+- GitHub del proyecto DGX Megaspeed Honeypot: https://github.com/ProprietaryLegal/DGX-MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2
+- Script de fusión de tensores Engram: https://github.com/ProprietaryLegal/DGX-MegaSpeed-Honeypot-DeepSeek-V4.1-Flash-1214-EXL3-2xDGX-Spark-TP2/blob/main/weights/engram_from_mia.py
+- Cuantización de Plus-Ten: https://huggingface.co/Plus-Ten/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw
+- Cuantización de Mia-AiLab: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw
+- Modelo base de DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - PLI Labs: https://proprietarylegal.com/labs.html
-- Sitio del autor: https://proprietarylegal.com
-- ExLlamaV3: https://github.com/turboderp-org
+- Sitio de ProprietaryLegal: https://proprietarylegal.com

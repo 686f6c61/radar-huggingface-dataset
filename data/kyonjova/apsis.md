@@ -2,111 +2,115 @@
 
 ## Resumen
 
-Apsis es un repositorio experimental publicado por el usuario kyonjova en Hugging Face que no contiene un modelo de lenguaje completo, sino un par de "sidecars" de runtime en formato `.safetensors` orientados a la inferencia local con el stack Flare. El repositorio agrupa dos artefactos: Metis v7e, un sidecar de steering de atencion, y Atlas v2.2, un sidecar de guardrails previo a la cabeza LM (`cache_invariant`).
+Apsis es un repositorio de "sidecars" de runtime para el framework Flare, desarrollado por el usuario kyonjova. No contiene pesos de un modelo de lenguaje propiamente dicho: empaqueta dos ficheros `.safetensors` que actúan como capas externas de control sobre un núcleo de inferencia cuantizado (en este caso `deepseek-ai/DeepSeek-V4.1-Flash-1214` en formato MXFP4+CSF), calibrados on-policy sobre NVIDIA DGX Spark (GB10). El autor lo etiqueta como "Experimental Learning Release".
 
-Ambos sidecars estan calibrados on-policy contra el modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214` en su variante cuantizada MXFP4+CSF, ejecutada sobre NVIDIA DGX Spark (GB10). El proposito es modificar el comportamiento del modelo base en tiempo de inferencia sin tocar los pesos originales: con `scale=0.0` el modelo se comporta como el original.
+El primero, Metis v8, es un sidecar de "smart steering" de solo atención que modifica la dirección de las activaciones en las capas L09..L36 para orientar el comportamiento del modelo sin tocar sus pesos (`scale=0.0` equivale al modelo original). El segundo, Atlas v2.2, es un sidecar de guardrails pre-LM-head con cinco "tools" (verificación de símbolos, escape de bucles, antisofonería, acción concisa y verificación de tests) que promete invariancia de caché KV (99,94 % de reutilización).
 
-La relevancia de este lanzamiento, etiquetado por el autor como "Experimental Learning Release", radica en que propone un mecanismo de control de comportamiento (steering y guardrails) desacoplado de los pesos y compatible con reutilizacion de cache KV (`99.94%` de reutilizacion de cache KV segun el autor). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamano de 0.0 GB y fue creado el 2026-12-28.
+Su relevancia es metodológica: propone un mecanismo de control de comportamiento en producción (steering y guardrails) desacoplado de los pesos, aplicable a modelos cuantizados de gran tamaño en hardware con memoria limitada como GB10, y con métricas de calibración publicadas en la model card. El tamaño del repositorio es de 0,0 GB, coherente con sidecars ligeros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo de lenguaje: sidecars de runtime (steering de atencion y guardrails pre-LM-head) para el stack Flare sobre DeepSeek-V4.1-Flash-1214 |
-| Parametros totales | No disponible (repositorio de 0.0 GB; contiene ficheros `.safetensors` auxiliares) |
+| Arquitectura | Sidecars de runtime sobre un transformer (núcleo DeepSeek-V4.1-Flash-1214); no es un modelo independiente |
+| Parametros totales | No disponible (los sidecars son ficheros `.safetensors` ligeros; el repo ocupa 0,0 GB) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo base DeepSeek-V4.1-Flash-1214) |
-| Tipos de cuantizacion | Calibrado contra activaciones MXFP4+CSF del modelo base; no disponible para los sidecars |
+| Longitud de contexto | No disponible (heredada del núcleo DeepSeek-V4.1-Flash-1214) |
+| Tipos de cuantizacion | El núcleo objetivo usa MXFP4+CSF; los sidecars se calibran sobre activaciones cuantizadas MXFP4 |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`.safetensors` como sidecar de runtime) |
+| Formato de pesos | Safetensors (sidecars); el núcleo se exporta vía `ignition export` / `ignition rebuild` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura de red neuronal propia. Los artefactos son sidecars que se cargan en el runtime Flare mediante los flags `--steering-sidecar` y `--guardrail-sidecar`, junto con el comando `ignition export` o `ignition rebuild` aplicado a `deepseek-ai/DeepSeek-V4.1-Flash-1214`.
+Apsis no entrena un modelo base. Metis v8 es un sidecar de steering de atención pura que opera sobre la proyección de salida de la atención (`post_o_proj`, con `shared = None`) en las capas L09..L36, mediante direcciones oblicuas calibradas con OOF-LDA (análisis discriminante lineal fuera de fold) para ejecución con `ffn_fused_mhc` tras la reducción. Usa escalas de dirección `dir_scales=(1.00, 0.70, 0.00)` y, en L24–36, `dir[1]×0.55`.
 
-Metis v7e (`metis_v7e_taper.safetensors`, SHA-256 con prefijo `7a98c405216486c7`) es un mecanismo de steering puramente de atencion, definido sobre `post_o_proj` con `shared = None`. Segun el autor, emplea un LDA oblicuo OOF (out-of-fold) con erasure exacta, un taper en capas tardias y ortogonalizacion EidoCal + Vision PCA-20. Se reportan `48/48` en EidoCal Top-1, `7/7` en PIL Vision, `0%` de rechazos de contenido en TP4 con `think_on` y `100%` de cumplimiento con `think_off`/extendido. Haria falta conocer el detalle de estos conjuntos de evaluacion para valorar las cifras.
-
-Atlas v2.2 (`guardrails_v22_prod5.safetensors`, SHA-256 con prefijo `df1f85eeb06107e7`) implementa guardrails previos a la cabeza LM mediante LDA con shrinkage de Woodbury conjunta Metis x Atlas, marcados como `cache_invariant: true`. Expone cinco herramientas (`atlas_stir_tool`): `1 = symbol_verify`, `2 = loop_escape` (`87.5%` Joint), `3 = anti_sycophancy` (`+25.7 pp` hasta `71.4%`), `4 = concise_action` (`+15.0 pp` hasta `100%`) y `5 = verify_tests`. El autor reporta `99.94%` de reutilizacion de cache KV, `0%` de DSML malformado y `4/4` en Vision en los cinco slots Joint.
-
-El proposito declarado es que Metis v7e se active por defecto al servir con `--core-parameter steering_scale=1.0`, mientras que los guardrails de Atlas permanecen opt-in por peticion con `atlas_stir_tool` y `atlas_stir_scale`, sin invalidar la cache KV. Con `scale=0.0` los pesos del modelo base permanecen sin cambios.
+Atlas v2.2 es un guardrail pre-LM-head basado en LDA con contracción Woodbury conjunta (`Metis × Atlas`), que decide si aplicar una de cinco herramientas antes de la cabeza de lenguaje. La calibración se realizó on-policy contra el núcleo cuantizado DeepSeek-V4.1-Flash-1214 (commit `1589ebaad349c28fa53ee02584ff0b48c1728522`) en NVIDIA DGX Spark GB10, con dos configuraciones de tensor parallel (TP4 y TP3). No se especifican volúmenes de datos de entrenamiento, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Steering de comportamiento en tiempo de inferencia: modificacion de activaciones de atencion (`post_o_proj`) en el modelo base mediante Metis v7e, sin alterar los pesos.
-- Guardrails por peticion: cinco controles (`symbol_verify`, `loop_escape`, `anti_sycophancy`, `concise_action`, `verify_tests`) activables individualmente con `atlas_stir_tool`.
-- Invarianza de cache KV: los guardrails se declaran compatibles con reutilizacion de la cache KV (`99.94%` segun el autor), lo que permite aplicarlos a mitad de una sesion de generacion.
-- Compatibilidad con el modo de razonamiento del modelo base: el autor reporta resultados diferenciados para `think_on` y `think_off`.
-- Soporte de vision: se reportan resultados en un conjunto PIL Vision (`7/7` Metis, `4/4` Atlas) asi que el sidecar se ha calibrado tambien para entradas de imagen del modelo base.
-- Carga por CLI en el runtime Flare: `--steering-sidecar`, `--guardrail-sidecar`, `--core-parameter steering_scale`, `atlas_stir_tool` y `atlas_stir_scale`.
+- Steering de comportamiento en tiempo de inferencia sin modificar pesos (`--steering-sidecar`, `--core-parameter steering_scale=1.0`).
+- Guardrails opt-in por petición (`--guardrail-sidecar`, `atlas_stir_tool`, `atlas_stir_scale`) con invariancia de caché KV declarada.
+- Cinco guardrails concretos: `1 = symbol_verify`, `2 = loop_escape`, `3 = anti_sycophancy`, `4 = concise_action`, `5 = verify_tests`.
+- Compatibilidad con dos topologías de tensor parallel (TP4 y TP3) en GB10.
+- Métricas declaradas en la model card: 0,0 % de rechazos duros `think_on` en TP4 y TP3, 96,4 % de `think_off`, 48/48 Top-1 en EidoCal con KL de 0,0037–0,0087, 7/7 en PIL Vision y 24/24 en needles de 2 saltos.
+- Precisión por guardrail en modo conjunto: `symbol_verify` 56,9 % / 58,6 %, `loop_escape` 79,2 %, `anti_sycophancy` 65,7 %, `concise_action` 100 %, `verify_tests` 85,0 %.
+- 99,94 % de reutilización de caché KV; 0 % de DSML malformado en modo standalone; 100 % Top-1 EidoCal en modo standalone.
+- Soporte de tool calling y agentes: heredado del núcleo DeepSeek-V4.1-Flash-1214, no definido por los sidecars.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de pensamiento: la model card distingue entre ejecución `think_on` y `think_off` (etiquetas think), pero no documenta la semántica.
 
 ## Casos de uso
 
-- Despliegue local de DeepSeek-V4.1-Flash-1214 en DGX Spark (GB10) con control de comportamiento sin re-cuantizar: al exportar el core Flare con `ignition export`, se pasan ambos sidecars para obtener un modelo con steering y guardrails activados por configuracion.
-- Mitigacion de salida malformada en produccion: el guardrail `symbol_verify` se aplica por peticion para evitar DSML malformado (el autor reporta `0%`) cuando el modelo emite marcado estructurado.
-- Deteccion y corte de bucles degradados: `loop_escape` (`87.5%` Joint reportado) sirve para sesiones multi-turno largas donde el modelo base tiende a repetir la misma accion o herramienta.
-- Reduccion de sycophancy en asistentes tecnicos: `anti_sycophancy` (`+25.7 pp` hasta `71.4%`) se activaria por defecto en revisiones de codigo o evaluaciones donde el modelo no debe plegarse a la afirmacion incorrecta del usuario.
-- Respuestas breves en llamadas a herramientas: `concise_action` (`+15.0 pp` hasta `100%`) reduce la longitud de las emisiones antes de invocar una herramienta, util cuando el coste por token o la latencia importan.
-- Verificacion obligatoria de pruebas: `verify_tests` se aplica por peticion en pipelines de CI/CD donde el modelo propone parches y debe comprobar las pruebas antes de cerrar la accion.
-- Aplicacion selectiva a peticiones con vision: al estar calibrado contra datos PIL Vision, permite reforzar el comportamiento en respuestas sobre imagenes (`4/4` Joint en los cinco slots segun el autor).
-- Reutilizacion de prefijos cacheados: al ser `cache_invariant`, los guardrails se pueden activar o desactivar entre peticiones sobre una misma conversacion sin recomputar la cache KV, lo que encaja con embeddings o con contextos de sistema estaticos.
+- Agentes de código con verificación de símbolos: activando el guardrail `symbol_verify` (precisión declarada 56,9–58,6 %) se evita que el modelo invoque funciones o identificadores inexistentes antes de ejecutar la acción.
+- Entornos de CI/CD autónomos: `verify_tests` (85,0 % de precisión) fuerza la comprobación de la batería de tests antes de cerrar una tarea, reduciendo parches que rompen la suite.
+- Control de bucles infinitos en agentes multi-paso: `loop_escape` (79,2 %) actúa como corte cuando el modelo repite la misma herramienta o acción, un fallo habitual en pipelines autónomos con tool calling.
+- Asistentes conversacionales: `anti_sycophancy` (65,7 %) penaliza respuestas que validan al usuario en lugar de corregirle, útil en soporte técnico y asistencia a desarrolladores.
+- Respuestas operativas concisas: `concise_action` (100 %) limita la verbosidad en interfaces de chat o en la salida de agentes que deben emitir comandos o JSON.
+- Serving con caché de prompt larga: la promesa de 99,94 % de reutilización de caché KV permite activar guardrails por petición sin reconstruir el prefijo, algo relevante en despliegues con prompts de sistema extensos.
+- Investigación en interpretabilidad y alineación: Metis v8 sirve como caso de estudio de steering basado en LDA calibrado sobre activaciones cuantizadas MXFP4, replicable sobre otros núcleos DeepSeek.
+- Despliegue en hardware con memoria restringida tipo GB10: los sidecars añaden un coste mínimo (repo de 0,0 GB) frente a los pesos del núcleo cuantizado, permitiendo control de comportamiento sin duplicar el modelo.
 
 ## Benchmarks y rendimiento
 
-Los resultados disponibles son los reportados por el autor en la model card, no comparables con benchmarks publicos estandar como MMLU o HumanEval, que no se han publicado en la informacion disponible.
+Datos declarados en la model card (no son benchmarks estándar de MMLU/HumanEval/GSM8K, sino métricas internas de calibración del sidecar sobre el núcleo DeepSeek-V4.1-Flash-1214):
 
-| Evaluacion | Metis v7e | Atlas v2.2 |
-|---|---|---|
-| EidoCal Top-1 | 48/48 | No disponible |
-| PIL Vision | 7/7 | 4/4 en los cinco slots Joint |
-| Rechazos de contenido en TP4 (`think_on`) | 0% | No disponible |
-| Cumplimiento en `think_off` / extendido | 100% | No disponible |
-| `loop_escape` (Joint) | No disponible | 87.5% |
-| `anti_sycophancy` | No disponible | 71.4% (+25.7 pp) |
-| `concise_action` | No disponible | 100% (+15.0 pp) |
-| Reutilizacion de cache KV | No disponible | 99.94% |
-| Salidas DSML malformadas | No disponible | 0% |
+| Metrica | Valor |
+|---|---|
+| Rechazos duros `think_on` | 0,0 % (TP4 y TP3) |
+| Tasa `think_off` | 96,4 % (TP4 y TP3) |
+| EidoCal Top-1 | 48/48 (KL 0,0037–0,0087) |
+| PIL Vision | 7/7 |
+| Needles de 2 saltos | 24/24 |
+| Reutilizacion de cache KV | 99,94 % |
+| DSML malformado (standalone) | 0 % |
+| EidoCal Top-1 (standalone) | 100 % |
+| Guardrail `symbol_verify` | 56,9 % / 58,6 % (Joint) |
+| Guardrail `loop_escape` | 79,2 % |
+| Guardrail `anti_sycophancy` | 65,7 % |
+| Guardrail `concise_action` | 100 % |
+| Guardrail `verify_tests` | 85,0 % |
 
-No hay datos de MMLU, HumanEval, GSM8K ni de otros benchmarks publicos en la informacion proporcionada. Las cifras anteriores son de evaluaciones internas del autor y no incluyen conjuntos de test publicos ni desviaciones estandar.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no contiene un modelo completo; el consumo viene determinado por el modelo base DeepSeek-V4.1-Flash-1214 y por el runtime Flare, del que no se publican requisitos en la informacion disponible.
-- GPU recomendadas: el autor calibra y evalua sobre NVIDIA DGX Spark con GPU GB10. No se indican recomendaciones para A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible; no hay datos sobre si el modelo base ni los sidecars caben en GPU consumer.
-- Opciones de despliegue: runtime Flare del autor (comandos `ignition export` y `ignition rebuild`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La unica cifra de rendimiento es el `99.94%` de reutilizacion de cache KV de Atlas v2.2.
-- Integracion en servido: `--core-parameter steering_scale=1.0` activa Metis por defecto y los guardrails se aplican por peticion con `atlas_stir_tool` y `atlas_stir_scale`, sin invalidar la cache KV.
+- VRAM: no determinable a partir de la información disponible; depende del núcleo DeepSeek-V4.1-Flash-1214 y de su cuantización MXFP4+CSF. Los sidecars añaden un coste marginal (repo de 0,0 GB).
+- Hardware de calibración y referencia: NVIDIA DGX Spark con GB10, en configuraciones TP4 y TP3.
+- GPU recomendadas: GB10 (validado); otras GPU (A100, H100, RTX 4090) no están documentadas.
+- Colocación en GPU de consumo: no disponible.
+- Despliegue: flujo propio del framework Flare mediante `ignition export` e `ignition rebuild`, con las opciones `--steering-sidecar` y `--guardrail-sidecar`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La única métrica de eficiencia publicada es la reutilización de caché KV del 99,94 %.
 
 ## Comparativa con modelos similares
 
-No hay modelos directamente comparables en la informacion disponible: Apsis no es un modelo de lenguaje sino un conjunto de sidecars de steering y guardrails especificos del runtime Flare y calibrados contra DeepSeek-V4.1-Flash-1214. El elemento mas aproximado es el propio modelo base:
+No hay modelos comparables directos: Apsis no es un modelo de lenguaje sino un par de sidecars de steering y guardrails específicos para un núcleo DeepSeek-V4.1-Flash-1214 en Flare. Como referencia de categoría (control de comportamiento sin reentrenar):
 
-| Elemento | Tipo | Contexto | Licencia | Disponibilidad |
+| Propuesta | Mecanismo | Requiere pesos modificados | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Apsis (Metis v7e + Atlas v2.2) | Sidecars de runtime | Depende del modelo base | MIT | Repositorio Hugging Face, 0 descargas |
-| DeepSeek-V4.1-Flash-1214 | Modelo base | No disponible | No disponible | `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
-| DeepSeek-V4.1-Flash-1214-Apsis-FLARE | Modelo base con sidecars empaquetados | Depende del modelo base | No disponible | `kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE` |
+| Apsis (Metis + Atlas) | Sidecars `.safetensors` de steering y guardrails pre-LM-head | No | MIT | Hugging Face (kyonjova/Apsis) |
+| Steering vector convencional (por ejemplo, repo de activations) | Vectores de dirección aplicados en inferencia | No | Variable | Comunidad |
+| Guardrails de salida (clasificadores externos) | Filtrado post-generación | No | Variable | Múltiples proveedores |
+| Fine-tuning con DPO/RLHF | Modificación de pesos | Sí | Variable | Requiere entrenamiento |
 
-Alternativas como MMLU-era modelos de guardrail (Llama Guard, NeMo Guardrails) no estan cubiertas en la informacion proporcionada, por lo que no se ofrece comparativa numerica.
+No disponible información sobre alternativas comparables en el mismo framework Flare.
 
 ## Limitaciones y advertencias
 
-- Lanzamiento experimental: el propio autor lo etiqueta como "Experimental Learning Release"; no hay indicios de uso en produccion verificado ni de validacion independiente.
-- Falsa apariencia de modelo: el ID `kyonjova/Apsis` sugiere un modelo, pero es un contenedor de sidecars. Descargarlo no aporta pesos de lenguaje; requiere el modelo base y el runtime Flare.
-- Dependencia de version exacta del modelo base: la calibracion se realiza contra un commit concreto de `DeepSeek-V4.1-Flash-1214` (`1589ebaad349c28fa53ee02584ff0b48c1728522`) en cuantizacion MXFP4+CSF. Un cambio de pesos, de cuantizacion o de runtime puede degradar el comportamiento de los sidecars.
-- Dependencia del runtime propietario del autor: los comandos `ignition export`, `ignition rebuild`, los flags `--steering-sidecar` y `--guardrail-sidecar`, y los parametros `atlas_stir_tool` / `atlas_stir_scale` pertenecen al proyecto Flare, cuya implementacion no se detalla aqui.
-- Cifras de rendimiento sin verificacion externa: los porcentajes de EidoCal, PIL Vision, `loop_escape` y `anti_sycophancy` no van acompanados de descripcion de conjuntos de test, tamano de muestras ni intervalos de confianza.
-- Riesgo de alucinacion: no se han publicado evaluaciones de alucinacion del modelo base ni del efecto de los guardrails sobre la misma; los sidecars de steering no eliminan la generacion de contenido incorrecto.
-- Idiomas: no disponibles; no hay informacion sobre lengua de entrenamiento, calidad multilingue ni sesgos por idioma.
-- Vision: los resultados de PIL Vision se basan en un conjunto muy pequeno (`7/7` y `4/4`), insuficiente para caracterizar comportamiento sobre imagenes reales.
-- Licencia: los sidecars se publican con MIT, pero la licencia del modelo base y las condiciones de uso del runtime Flare no se recogen en la informacion disponible; conviene verificar antes de un uso comercial.
+- Es una release experimental de aprendizaje, no un producto en producción; el autor lo declara explícitamente.
+- Los sidecars están calibrados para una revisión concreta del núcleo (commit `1589ebaad349c28fa53ee02584ff0b48c1728522`); cualquier cambio de versión, cuantización o topología invalida las métricas.
+- Calibración limitada a dos topologías (TP4 y TP3) en GB10; no hay garantías en otras GPU, precisiones o batch sizes.
+- Precisión moderada en varios guardrails: `symbol_verify` (56,9–58,6 %), `anti_sycophancy` (65,7 %) y `loop_escape` (79,2 %) generan falsos positivos y negativos relevantes si se usan como bloqueo estricto.
+- Las métricas publicadas son propias (EidoCal, PIL Vision, needles) y no comparables con benchmarks públicos; no hay MMLU, HumanEval ni GSM8K.
+- Riesgo de alucinación: no se evalúa; el steering no corrige errores factuales del núcleo.
+- Idiomas y sesgos: no documentados en la información disponible.
+- Licencia MIT: permisiva para uso comercial, pero el núcleo DeepSeek y el framework Flare tienen sus propias condiciones que el usuario debe verificar por separado.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, sin pipeline declarado; el soporte comunitario es inexistente.
+- Dependencia de un flujo de exportación propio (`ignition export` / `ignition rebuild`) no estándar frente a los servidores de inferencia habituales.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/kyonjova/Apsis
-- Repositorio Flare local inference: https://github.com/kyonjova/flare-local-inference
-- Rama de referencia para `cache_invariant`: https://github.com/kyonjova/flare-local-inference/tree/feat/core-parameter-cache-invariant
+- Nucleo asociado: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Paquete con sidecars incluidos: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE
-- Commit de referencia del modelo base: 1589ebaad349c28fa53ee02584ff0b48c1728522
+- Framework Flare (rama `apsis-core-parameter-cache-invariant`): https://github.com/kyonjova/flare-local-inference/tree/apsis-core-parameter-cache-invariant

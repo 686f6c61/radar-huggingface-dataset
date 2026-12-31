@@ -5,7 +5,7 @@
   "author": "mesmertech",
   "url": "https://huggingface.co/mesmertech/mesm-neutts-micro",
   "created_at": "2026-12-30T17:19:33.000Z",
-  "updated_at": "2026-12-30T17:20:33.000Z",
+  "updated_at": "2026-12-30T17:54:58.000Z",
   "license": "neutts-open-license-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -27,7 +27,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 3,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 29965519,

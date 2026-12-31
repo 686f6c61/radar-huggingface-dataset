@@ -2,90 +2,106 @@
 
 ## Resumen
 
-ChatrXL Uncensored es un modelo de generacion de imagenes texto-a-imagen desarrollado por Chatr Labs, publicado en Hugging Face bajo el identificador `chatrlabs/ChatrXL-Uncensored`. Se trata de un checkpoint de la familia SDXL/Pony orientado a generacion local sin filtros de prompt ni verificador de seguridad de salida, distribuido en dos variantes completas en FP16: una version de calidad a 20 pasos y una version acelerada DMD2 a 8 pasos. El modelo resuelve el caso de uso de creadores que necesitan control total sobre el proceso de generacion en local, sin dependencia de servicios en la nube ni de moderacion externa.
+ChatrXL Uncensored es un modelo de difusion text-to-image de la familia SDXL/Pony desarrollado por ChatR Labs (chatrlabs), publicado en Hugging Face el 25 de noviembre de 2026. El modelo se distribuye como dos checkpoints completos en FP16 de 6,94 GB cada uno: una build de calidad orientada a 20 pasos de muestreo y una build acelerada DMD2 orientada a 8 pasos, ambas con el VAE y los dos text encoders incluidos en un unico archivo safetensors autocontenido.
 
-La relevancia del lanzamiento reside en su empaquetado: ambos ficheros son checkpoints autonomos de 6,94 GB que incluyen el VAE y los dos codificadores de texto, por lo que no requieren descargar el modelo base SDXL por separado. Ademas, se distribuyen flujos de trabajo listos para ComfyUI (probados con la version 0.43.0 usando solo nodos nativos) y los embeddings recomendados para prompt positivo y negativo.
+El proposito del modelo es la generacion de imagenes local sin filtro de prompts ni safety checker en la salida, dirigida a creadores que necesitan control total sobre la generacion en su propio hardware. La linea base es la familia Pony/SDXL, por lo que hereda el prefijo de puntuacion `score_9, score_8_up, score_7_up` en los prompts y la compatibilidad con embeddings y LoRAs de ese ecosistema. La build DMD2 emplea destilacion DMD2 con sampler LCM para reducir el coste de inferencia, mientras que la build de calidad sigue un flujo estandar de 20 pasos con sampler euler_a.
 
-El modelo se apoya en la linea evolutiva v3.3 (build de calidad) y v3.2 DMD2 (build rapido). La build DMD2 no es una destilacion de la build de calidad, por lo que pueden aparecer diferencias de composicion entre ambas. La licencia es propietaria (`chatrlabs-model-license-1.0`), lo que condiciona su uso comercial.
+El modelo acumula 69.428 descargas y 14 likes en el momento de redactar esta ficha, con el repositorio ocupando 13,9 GB en total (incluyendo workflows, embeddings y sumas de verificacion). No se publican datos de idiomas soportados ni resultados de benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (familia SDXL/Pony, U-Net con VAE y doble codificador de texto) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen, sin ventana de contexto textual) |
-| Tipos de cuantizacion | FP16 (ambos checkpoints publicados en FP16); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (prompts en lenguaje natural, sin lista oficial de idiomas) |
-| Licencia | `chatrlabs-model-license-1.0` (propietaria, `license: other`) |
-| Formato de pesos | safetensors (checkpoint unico con VAE y text encoders incluidos) |
+| Arquitectura | Difusion latente (familia Stable Diffusion XL / Pony), UNet + VAE + dos text encoders |
+| Parametros totales | no disponible (tamano de checkpoint 6,94 GB en FP16 por build; parametros exactos no publicados) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image; longitud de prompt no especificada) |
+| Tipos de cuantizacion | FP16 en los checkpoints oficiales; no se publican builds GGUF, NF4 ni FP8 |
+| Idiomas soportados | no disponibles (prompts en texto, sin lista oficial de idiomas) |
+| Licencia | chatrlabs-model-license-1.0 (licencia propia, `license: other`) |
+| Formato de pesos | safetensors (un unico archivo autocontenido por build) |
+
+Detalles adicionales de los artefactos:
+
+| Archivo | Build | Pasos | CFG | Sampler | Tamano |
+|---|---|---:|---:|---|---:|
+| `chatrxl-uncensored-fp16.safetensors` | Calidad (linea v3.3) | 20 | 5.0 | `euler_a` | 6,94 GB |
+| `chatrxl-uncensored-dmd2-fp16.safetensors` | DMD2 rapida (linea v3.2 DMD2) | 8 | 1.1 | `LCM` | 6,94 GB |
 
 ## Arquitectura y entrenamiento
 
-ChatrXL Uncensored es un modelo de difusion de la familia SDXL/Pony. La arquitectura sigue el esquema SDXL: un U-Net de difusion que opera sobre latentes producidos por un VAE, condicionado por dos codificadores de texto (CLIP) que procesan el prompt positivo y el negativo. Los checkpoints publicados son ficheros unicos de 6,94 GB en FP16 que integran VAE y ambos text encoders, lo que simplifica el despliegue al no necesitar el modelo base.
+La arquitectura es la de un modelo de difusion latente de la familia SDXL/Pony: un UNet que opera sobre el espacio latente del VAE, condicionado por dos text encoders (el par habitual de SDXL) y decodificado por el VAE incluido en el propio checkpoint. El repo etiqueta explicitamente el modelo como `stable-diffusion-xl`, `stable-diffusion`, `sdxl` y `pony`, lo que confirma la linea base y el esquema de prompting por puntuacion (score tags) caracteristico de Pony. Los checkpoints se publican como archivos completos que incluyen VAE y text encoders, por lo que no requieren descargar un modelo base por separado.
 
-El entrenamiento parte de la linea Pony (reconocible por el prefijo de prompt `score_9, score_8_up, score_7_up`). La build de calidad corresponde a la linea v3.3 y la build rapida a la linea v3.2 DMD2. La variante DMD2 incorpora destilacion por matching de distribuciones (DMD2) para reducir el numero de pasos de muestreo de 20 a 8, y emplea el sampler LCM con CFG 1.1. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se detalla si se emplearon tecnicas adicionales como decodificacion especulativa o atencion lineal, propias de modelos de lenguaje y no aplicables directamente a este tipo de modelo.
+La build de calidad corresponde a la linea v3.3 y se usa con 20 pasos, CFG 5.0 y sampler euler_a. La build rapida se basa en la linea v3.2 DMD2: es una build acelerada por destilacion DMD2, no una destilacion de la build v3.3 de calidad, y el autor advierte de diferencias pequenas de composicion entre ambas. Emplea 8 pasos, CFG 1.1 y sampler LCM. No se publican en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si hubo etapas de ajuste con RLHF/DPO o similares, lo cual es esperable en un modelo de difusion pero se indica como no disponible. Tampoco se documentan innovaciones tecnicas adicionales mas alla del uso de DMD2 y LCM para aceleracion.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a resoluciones de 768x1152, 832x1216 y 1024x1024.
-- Dos modos de inferencia: calidad a 20 pasos con sampler `euler_a` y CFG 5.0, y rapido a 8 pasos con sampler LCM y CFG 1.1.
-- Generacion sin filtro de prompt ni verificador de seguridad de salida incorporado en el release.
-- Soporte de embeddings de prompt positivo (`ChatrXL_General_Positives_V1_PRO`) y negativo (`ChatrXL_Anatomy_Negatives_V1_PRO`) incluidos en el repositorio.
-- Compatibilidad con IP-Adapter opcional a escala 0.1 para condicionamiento por imagen de referencia.
-- Control fino de estilo mediante CFG: valores cercanos a 4 producen resultados mas fotograficos y suaves; valores cercanos a 6 aumentan contraste y saturacion.
-- Integracion con ComfyUI mediante flujos de trabajo incluidos (formato estandar y formato API) y con Diffusers mediante `StableDiffusionXLPipeline`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de generacion de imagen.
+- Generacion de imagenes text-to-image en resoluciones 768x1152, 832x1216 y 1024x1024.
+- Prompting con prefijo de puntuacion estilo Pony (`score_9, score_8_up, score_7_up`) para controlar la calidad percibida de la salida.
+- Uso de embeddings propios incluidos en el repo: `ChatrXL_General_Positives_V1_PRO` como embedding positivo y `ChatrXL_Anatomy_Negatives_V1_PRO` como prompt negativo.
+- Compatibilidad con IP-Adapter en modo opcional, con escala recomendada de 0.1; el modelo funciona sin el.
+- Modo de pocos pasos (few-step) mediante la build DMD2 con sampler LCM a 8 pasos.
+- Ajuste de estilo mediante CFG: valores bajos (en torno a 4) producen resultados mas suaves y fotograficos, valores altos (en torno a 6) aumentan contraste y saturacion.
+- Sin filtro de prompts ni safety checker de salida por defecto.
+- Carga directa en ComfyUI y en Diffusers; el repo incluye workflows en formato UI y API.
+- Capacidad de actuacion como base para el ecosistema de LoRAs y embeddings de la familia SDXL/Pony.
+- No se documentan capacidades de imagen a imagen, inpainting, vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion de ilustracion y arte conceptual: el build de calidad a 20 pasos con `euler_a` y CFG 5.0 permite obtener composiciones detalladas para bocetos y desarrollo visual, con control de estilo mediante el prefijo Pony y los embeddings incluidos.
-- Iteracion rapida en produccion creativa: el build DMD2 a 8 pasos con sampler LCM y CFG 1.1 reduce el coste por imagen y resulta adecuado para previsualizaciones, variaciones masivas y generacion de alta cadencia en pipelines internos.
-- Integracion en ComfyUI para flujos de trabajo personalizados: los ficheros `comfyui/chatrxl-quality.json` y `comfyui/chatrxl-dmd2.json` permiten arrancar sin configuracion manual, y las copias en formato API facilitan la orquestacion desde scripts o servicios.
-- Automatizacion via Diffusers en Python: el uso de `StableDiffusionXLPipeline` con `EulerAncestralDiscreteScheduler` o `LCMScheduler` permite integrar la generacion en aplicaciones backend, tareas por lotes o servicios internos de creacion de contenido.
-- Generacion local sin dependencia de la nube: al ser checkpoints autonomos de 6,94 GB con VAE y text encoders incluidos, el modelo se puede ejecutar en estaciones de trabajo sin conexion y sin llamadas a APIs externas.
-- Experimentacion con condicionamiento por imagen: el soporte opcional de IP-Adapter a escala 0.1 permite guiar la generacion a partir de referencias visuales, util para mantener coherencia de personaje o estilo entre imagenes.
-- Investigacion sobre modelos sin moderacion: el release no incorpora filtro de prompt ni safety checker, lo que lo hace util para estudiar comportamiento de modelos generativos en entornos controlados, asumiendo las responsabilidades legales y eticas correspondientes.
+- Ilustracion de personajes para proyectos creativos personales: el modelo esta ajustado con el esquema de score tags de Pony y permite describir atributos de personaje y estilo de forma granular, lo que encaja con flujos de trabajo de ilustracion por lotes en local.
+- Generacion de arte conceptual con control estricto de prompts: al no aplicar filtro de prompts ni safety checker, es adecuado para equipos que ya disponen de sus propias politicas de moderacion y necesitan que el modelo no bloquee consultas legitimas.
+- Iteracion rapida de ideas en ComfyUI: la build DMD2 con 8 pasos y CFG 1.1 reduce el tiempo por imagen, util para explorar variaciones de composicion antes de lanzar la build de calidad a 20 pasos.
+- Integracion como backend de generacion en aplicaciones de terceros: los checkpoints son archivos unicos safetensors con VAE y text encoders incluidos, lo que simplifica el despliegue en Diffusers o ComfyUI sin gestionar dependencias de un modelo base externo.
+- Produccion por lotes con requisitos de rendimiento: la build DMD2 permite aumentar el throughput por GPU al reducir a 8 el numero de pasos, adecuada para pipelines que necesitan muchas imagenes por hora con un compromiso de calidad controlado.
+- Generacion de imagenes a partir de prompts redactados o expandidos por un LLM local: el autor publica modelos LLM GGUF (Qwen4-35B-A3B Uncensored y Muse-Glimmer-1.5-30B Uncensored) pensados precisamente como redactores de prompts para este modelo.
+- Prototipado de LoRAs y embeddings: al ser una base compatible con el ecosistema SDXL/Pony, sirve como punto de partida para entrenar adaptadores propios en flujos de trabajo de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no proporciona metricas objetivas (FID, CLIP score, HPSv2 ni comparativas cuantitativas con otros modelos) en la model card ni en los metadatos. Los unicos datos de rendimiento disponibles son operativos: 20 pasos con CFG 5.0 y euler_a para la build de calidad, y 8 pasos con CFG 1.1 y LCM para la build DMD2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint FP16 ocupa 6,94 GB en disco, por lo que se requiere al menos esa cantidad de VRAM para cargarlo en FP16 sin offloading.
-- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano del checkpoint FP16, se necesitan GPU con al menos 8 GB de VRAM; tarjetas de gama alta (A100, H100) permiten mayor paralelismo y resoluciones mas altas.
-- Compatibilidad con GPU de consumo: previsiblemente si en tarjetas con 8 GB o mas de VRAM en FP16; no se confirma en la documentacion.
-- Opciones de despliegue: ComfyUI (probado con la version 0.43.0 usando solo nodos nativos) y Diffusers con `StableDiffusionXLPipeline`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: no disponibles. La build DMD2 a 8 pasos esta disenada para alta cadencia frente a los 20 pasos de la build de calidad, pero no se publican cifras concretas.
+- VRAM estimada: cada checkpoint pesa 6,94 GB en FP16, por lo que la inferencia requiere cargar ese tamano mas los buffers de activacion. Con pesos FP16 se situa en torno a 8-12 GB de VRAM efectiva; con cuantizaciones no oficiales (por ejemplo FP8 o 8 bits) podria reducirse a la mitad, aunque el autor no publica builds cuantificadas.
+- GPU recomendadas: tarjetas de gama alta de consumo como RTX 4090 (24 GB) ejecutan el modelo con holgura; tarjetas de 12-16 GB como RTX 3060 12 GB, RTX 4070 Ti o RTX 4080 manejan la build completa en FP16 con resolucion 1024x1024.
+- Caben en GPU de consumo: si, en GPUs con 12 GB o mas de VRAM. En tarjetas de 8 GB sera necesario offload de componentes o cuantizacion no oficial.
+- GPU de datacenter: A100, H100 y L40S son opciones sobredimensionadas para un modelo de este tamano, pero utiles para servido de alta concurrencia o entrenamiento de LoRAs.
+- Opciones de despliegue: ComfyUI (con workflows incluidos en el repo), Diffusers, y cualquier runtime compatible con SDXL (por ejemplo la parrilla de backends de ComfyUI o interfaces que acepten safetensors SDXL). No se documenta soporte especifico de vLLM, TGI ni llama.cpp, que no aplican a un modelo de difusion.
+- Latencia y throughput: el autor no publica cifras de latencia ni de imagenes por segundo. Como referencia estructural, la build DMD2 de 8 pasos reduce a menos de la mitad el numero de evaluaciones del UNet frente a la build de calidad de 20 pasos, con el consiguiente ahorro proporcional de tiempo por imagen.
+- IP-Adapter es opcional y anade un pequeno coste de VRAM adicional cuando se activa a escala 0.1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Pasos recomendados | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ChatrXL Uncensored (calidad) | SDXL/Pony v3.3 | 20 (`euler_a`, CFG 5.0) | safetensors FP16, 6,94 GB | `chatrlabs-model-license-1.0` | Hugging Face, ComfyUI, Diffusers |
-| ChatrXL Uncensored (DMD2) | SDXL/Pony v3.2 DMD2 | 8 (LCM, CFG 1.1) | safetensors FP16, 6,94 GB | `chatrlabs-model-license-1.0` | Hugging Face, ComfyUI, Diffusers |
-| SDXL base | SDXL | 20-30 | safetensors | CreativeML Open RAIL++-M | Hugging Face, Diffusers, ComfyUI |
-| Modelos Pony de la comunidad | Pony | 20-30 | safetensors | variable segun autor | Hugging Face, Civitai |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ChatrXL Uncensored | SDXL/Pony few-step, text-to-image | no disponible (checkpoint 6,94 GB FP16) | 768x1152, 832x1216, 1024x1024 | No publicado | chatrlabs-model-license-1.0 (otros) | Hugging Face, ComfyUI, Diffusers |
+| Stable Diffusion XL 1.0 (Stability AI) | SDXL text-to-image | no disponible en la informacion | 1024x1024 y variantes | No disponible en la informacion | CreativeML OpenRAIL++-M | Widely available |
+| Pony Diffusion V6 XL | SDXL/Pony text-to-image | no disponible en la informacion | Resoluciones SDXL | No disponible en la informacion | Licencia Pony (uso restringido) | Hugging Face / Civitai |
+| Builds LLM de ChatR Labs (Qwen4-35B-A3B, Muse-Glimmer-1.5-30B) | LLM GGUF para redaccion de prompts | 35B (MoE) y 30B | 36,0 GB y 16,9 GB en Q4_K_M | No disponible en la informacion | No disponible | Hugging Face |
 
-La comparativa se limita a la familia SDXL/Pony porque no se dispone de datos de rendimiento comparativo publicados para ChatrXL Uncensored. La principal diferencia frente a SDXL base es el empaquetado autonomo (VAE y text encoders incluidos) y la ausencia de filtros de moderacion; frente a otros modelos Pony de la comunidad, la diferencia es la doble build (calidad y DMD2) y los flujos de ComfyUI incluidos.
+Nota: los datos de los modelos comparables no aparecen en la informacion proporcionada y se reflectan como no disponibles; la tabla muestra la categoria y los atributos verificables. No se han publicado comparativas cuantitativas del rendimiento de ChatrXL Uncensored frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia de filtro de prompt y de safety checker: el modelo puede generar contenido no apto para todos los publicos; el autor lo etiqueta explicitamente como `not-for-all-audiences`.
-- Licencia propietaria `chatrlabs-model-license-1.0`: es necesario revisar el fichero `LICENSE` antes de cualquier uso comercial, ya que las condiciones no son las de una licencia open source estandar.
-- Riesgo de sesgos: al derivar de la familia Pony y de datos de entrenamiento no documentados, pueden reproducirse sesgos de representacion propios de los datasets de imagenes utilizados; no se detalla mitigacion.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomias incorrectas, texto ilegible o elementos incoherentes; los embeddings negativos de anatomia mitigan parcialmente este problema pero no lo eliminan.
-- Diferencias entre builds: la build DMD2 no es una destilacion de la build de calidad, por lo que la composicion puede variar entre ambas; no deben asumirse resultados identicos.
-- Dependencia del prefijo de prompt: el modelo espera el prefijo `score_9, score_8_up, score_7_up` y los embeddings recomendados; omitirlos puede degradar la calidad de forma notable.
-- Idiomas: no se documenta la cobertura linguistica de los prompts; el comportamiento con prompts en castellano no esta verificado en la informacion disponible.
-- Sin datos de benchmarks: no hay metricas publicadas (FID, CLIP score u otras) que permitan una evaluacion cuantitativa objetiva frente a alternativas.
+- Contenido no apto para todos los publicos: el modelo se etiqueta como `not-for-all-audiences` y se distribuye sin filtro de prompts ni safety checker, por lo que es responsabilidad del usuario aplicar sus propios controles de moderacion y cumplir la normativa aplicable.
+- Alucinacion y errores visuales: como todo modelo de difusion, puede producir anatomia incorrecta, manos deformes, texto ilegible y composiciones incoherentes; el autor incluye un embedding negativo anatomico especifico para mitigarlo.
+- Licencia no estandar: `chatrlabs-model-license-1.0` es una licencia propia con `license: other`. No se detallan en la informacion disponible las restricciones concretas de uso comercial, redistribucion ni atribucion, por lo que hay que revisar el archivo LICENSE del repositorio antes de usar el modelo en produccion.
+- Idiomas no documentados: no se especifica la lista de idiomas soportados para los prompts; los prefijos de puntuacion estilo Pony estan en ingles y no se garantiza el mismo comportamiento con prompts en castellano.
+- Diferencias entre builds: la build DMD2 parte de la linea v3.2 y no es una destilacion de la build v3.3 de calidad, por lo que aparecen diferencias pequenas de composicion; no son intercambiables sin validacion propia.
+- Configuracion sensible: el modelo espera settings concretos (prefijo de score, dos embeddings propios, pasos y CFG especificos). Usar otra configuracion degrada la calidad de forma no documentada.
+- Sin builds cuantificadas oficiales: solo existe FP16; en hardware con menos de 12 GB de VRAM habra que recurrir a offload o a conversiones no soportadas por el autor.
+- Sin datos de benchmarks ni de evaluacion de sesgos: no hay metricas publicadas que permitan comparar objetivamente la calidad ni conocer sesgos sistematicos del dataset de entrenamiento.
+- Tamanos de repo y modelo: el repositorio completo ocupa 13,9 GB y cada checkpoint 6,94 GB; es necesario prever el almacenamiento antes de descargarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chatrlabs/ChatrXL-Uncensored
 - Playground: https://thechatr.ai/playground
-- Descarga build de calidad (20 pasos): https://huggingface.co/chatrlabs/ChatrXL-Uncensored/resolve/main/chatrxl-uncensored-fp16.safetensors?download=true
-- Descarga build DMD2 (8 pasos): https://huggingface.co/chatrlabs/ChatrXL-Uncensored/resolve/main/chatrxl-uncensored-dmd2-fp16.safetensors?download=true
-- Repositorio GitHub con codigo y flujos de trabajo: https://github.com/chatrlabs/ChatrXL-Uncensored
+- Build de calidad (20 pasos): https://huggingface.co/chatrlabs/ChatrXL-Uncensored/resolve/main/chatrxl-uncensored-fp16.safetensors?download=true
+- Build DMD2 (8 pasos): https://huggingface.co/chatrlabs/ChatrXL-Uncensored/resolve/main/chatrxl-uncensored-dmd2-fp16.safetensors?download=true
+- Integridad de archivos (SHA256SUMS): https://huggingface.co/chatrlabs/ChatrXL-Uncensored/blob/main/SHA256SUMS
+- Repositorio GitHub con codigo y workflows: https://github.com/chatrlabs/ChatrXL-Uncensored
+- LLM Qwen4-35B-A3B Uncensored GGUF: https://huggingface.co/chatrlabs/Qwen4-35B-A3B-Uncensored-GGUF
+- LLM Muse-Glimmer-1.5-30B Uncensored GGUF: https://huggingface.co/chatrlabs/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- Licencia: https://huggingface.co/chatrlabs/ChatrXL-Uncensored/blob/main/LICENSE

@@ -2,114 +2,118 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-CoreAI-ANE es una cuantizacion experimental de Qwen/Qwen3-ASR-1.7B publicada por Luoke Labs que consigue ejecutar el pipeline completo de reconocimiento automatico del habla (codificador de audio y decodificador de texto) sobre la Apple Neural Engine (ANE) de dispositivos Apple con macOS 27 e iOS 27. El modelo resuelve el problema de inferencia ASR en local sin depender de la GPU ni de la nube, reduciendo el consumo energetico y permitiendo que la inferencia continue en segundo plano.
+Qwen3-ASR-1.7B-CoreAI-ANE es una adaptación experimental del modelo de reconocimiento automático del habla Qwen3-ASR-1.7B de Qwen, publicada por Luoke Labs, que ejecuta el pipeline completo de audio a texto sobre la Apple Neural Engine (ANE) mediante el framework Core AI en macOS 27 e iOS 27. El objetivo es la inferencia totalmente en dispositivo (on-device) con bajo consumo energético y sin depender de la GPU ni de servicios en la nube.
 
-Se trata de una release de investigacion, no integrada en productos en produccion y sin garantias de soporte. La base es un transformer de audio a texto de 1.700 millones de parametros con ventana de audio de 8 segundos, cuantizado de forma mixta (4, 6 y 8 bits en el codificador; 4 bits con escalado INT8 en partes del decodificador) y con decodificacion especulativa. Su relevancia radica en que demuestra una ejecucion end-to-end real en ANE con latencias de decodificacion de decenas de milisegundos y un consumo energetico muy inferior al de la GPU.
+La versión v2 (diciembre de 2026) sustituye el codificador Core ML de la v1 por un paquete Core AI (`e17m.aimodel`) de 219 MB, cuantiza el decodificador con GPTQ de 4 bits en LUT por cada 8 filas y mantiene `k_proj` y `down_proj` en INT8 por canal con escalado estático `/128`–`*128` para gestionar las activaciones masivas de Qwen3. El repositorio ocupa 3,9 GB e incluye codificador, decodificador en cuatro chunks, cabeza LM en cuatro partes y tabla de embeddings FP16.
+
+Es relevante ahora porque demuestra que un modelo ASR de 1,7B parámetros puede superar en velocidad y eficiencia energética a la ejecución en GPU (MLX) en Apple Silicon, con la GPU prácticamente inactiva (cerca de 0 W) y capacidad de seguir transcribiendo con la pantalla bloqueada. Se trata de una publicación de investigación sin garantías de soporte ni integración en productos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer audio a texto; codificador de 24 capas con ventana de 8 s (104 tokens, enmascarado) y decodificador de 28 capas (4 x 7) con KV cache en host |
-| Parametros totales | 1.700 millones (modelo base Qwen/Qwen3-ASR-1.7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Capacidad fija de KV de 512 tokens; ventana de audio de 8 s por fragmento |
-| Tipos de cuantizacion | Codificador: LUT mixto 4/6/8 bits; decodificador: GPTQ LUT 4 bits por 8 filas, `k_proj` y `down_proj` en INT8 por canal, escalado estatico /128 y *128; embeddings en FP16 |
-| Idiomas soportados | Chino (zh), ingles (en) y mezcla chino-ingles; la comparativa de v2 reporta ademas resultados en coreano y japones |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Paquetes Core AI (`.aimodel`), `embed.f16`, `build.json` y ficheros de tokenizer/configuracion de Qwen3-ASR |
+| Arquitectura | Transformer ASR (codificador de audio + decodificador de texto); codificador de 24 capas con ventana de 8 s y salida de 104 tokens; decodificador en 4 chunks de 7 capas |
+| Parametros totales | 1.7B (modelo base Qwen/Qwen3-ASR-1.7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | KV fija de 512 tokens en el decodificador |
+| Tipos de cuantizacion | Encoder: pesos LUT mixtos 4/6/8 bits. Decoder: GPTQ 4-bit LUT cada 8 filas + `k_proj` y `down_proj` INT8 por canal; embeddings en FP16 |
+| Idiomas soportados | zh, en (calibración v2 con chino, inglés y mezcla; el README reporta además resultados de coreano y japonés en iPhone) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Core AI (`e17m.aimodel`, `chunk0`–`chunk3.aimodel`, `head.aimodel`), `embed.f16`, `build.json`; el revision `v1` incluye encoder Core ML `e17m.mlmodelc` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del Qwen3-ASR-1.7B original, no un entrenamiento nuevo. La adaptacion reestructura el pipeline para la ANE: el codificador de audio (24 capas, ventana de 8 segundos, 104 tokens con enmascarado) se distribuye en pesos LUT de 4, 6 y 8 bits, y la GELU se sustituye por una aproximacion con sigmoide para evitar el error de GELU en la ANE. El decodificador se divide en cuatro chunks de 7 capas con una unica entrada `p64`, una KV cache de 512 tokens gestionada en el host y una LM head en cuatro partes (`v1` y `v64`). Las capas `k_proj` y `down_proj` usan INT8 por canal, y se aplica escalado estatico `/128` y `*128` para contener las activaciones de gran magnitud propias de Qwen3.
+El modelo no se ha entrenado desde cero: es una conversión cuantizada del Qwen3-ASR-1.7B original. El codificador de audio procesa ventanas de 8 segundos y produce 104 tokens enmascarados; para evitar el error de GELU en la ANE, la GELU se reescribe como una aproximación sigmoidea. Los pesos del codificador usan LUT mixtas de 4, 6 y 8 bits.
 
-La cuantizacion del decodificador es GPTQ en LUT de 4 bits por grupo de 8 filas, calibrada en v2 con voz en chino, ingles y mezcla (v1 solo usaba chino). Las normas emplean `amax + 1e-3` para que `coreai-build` pueda compilar los paquetes para la ANE por adelantado. La decodificacion especulativa se usa como accesorio opcional de verificacion de borradores, con reutilizacion entre borradores. No se dispone de datos de composicion de entrenamiento, volumen de tokens ni uso de RLHF/DPO en la informacion proporcionada.
+El decodificador se divide en cuatro chunks (`chunk0`–`chunk3`) de 7 capas cada uno con una única entrada `p64`, manteniendo la caché KV en el host (512 tokens). Se aplica GPTQ de 4 bits con LUT por cada 8 filas, `k_proj` y `down_proj` en INT8 por canal, y escalado estático `/128`–`*128` para evitar desbordamientos por las activaciones masivas de Qwen3. La cabeza LM se parte en cuatro piezas con entradas `v1` y `v64`. El sistema incluye decodificación especulativa con draft verification y reutilización entre borradores (cross-draft reuse). La normalización usa `amax + 1e-3` para permitir la compilación `coreai-build` anticipada para ANE.
+
+No se dispone en la información proporcionada de datos sobre tokens de entrenamiento, composición del dataset, ni uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en chino, ingles y mezcla de ambos, con resultados reportados en coreano y japones.
-- Dictado en streaming con validacion de borradores y reutilizacion entre borradores.
-- Deteccion automatica de idioma y lista de palabras clave (hot-word list).
-- Ejecucion en segundo plano y con la pantalla bloqueada en iOS (21/21 clips exactos en la prueba reportada).
-- Ejecucion end-to-end sobre la Apple Neural Engine, con GPU practicamente inactiva.
-- Compatibilidad con macOS 27 (Apple Silicon) e iOS 27 (A17 Pro o superior).
-- No se documentan capacidades de razonamiento, generacion de codigo, matemeticas, vision, tool calling ni uso de agentes para esta variante.
+- Transcripción de voz a texto (ASR) en chino e inglés, incluidas grabaciones mixtas chino-inglés.
+- Ventana de audio de 8 segundos por el codificador, con soporte de streaming y dictado continuo.
+- Decodificación especulativa con verificación de borrador y reutilización entre borradores para reducir latencia.
+- Ejecución completamente en dispositivo sobre ANE, con la GPU y la CPU casi inactivas.
+- Funcionamiento en segundo plano con pantalla bloqueada en iOS (según el README, 21/21 clips exactos frente a la terminación por iOS en GPU).
+- Gestión de lista de palabras clave (hot-words) y detección automática de idioma: en v2, 0 de 78 clips respondidos con idioma "None", frente a 30 en v1.
+- Caché KV fijada en 512 tokens en el host.
 
 ## Casos de uso
 
-- Dictado local en macOS: transcripcion en streaming con latencias finales p50 de 79 ms y p90 de 107 ms en las pruebas sobre Mac mini M6, sin enviar audio a la nube.
-- Transcripcion en segundo plano en iPhone: la inferencia continua con la pantalla bloqueada y audio silencioso, algo que la variante GPU de MLX Swift no consigue (iOS termina el proceso tras unos 15 s).
-- Aplicaciones de notas y reuniones offline: con ventana de 8 s por fragmento y KV de 512 tokens, se procesan locuciones en fragmentos cortos con consumo de aproximadamente 3,0 J por grabacion en un iPhone 17 Pro Max.
-- Asistentes de voz con consumo de recursos minimo: la ANE ocupa 0,05 cores de CPU y deja la GPU libre para la interfaz, con un coste energetico neto de 6,7 W en todo el telefono.
-- Investigacion en despliegue en hardware Apple: permite comparar ANE con GPU (MLX/MPSGraph) en las mismas cargas, con datos de latencia, memoria y energia reproducibles.
-- Prototipado de ASR en ONNX/Core AI para dispositivos de bajo consumo: la estrategia de cuantizacion mixta (LUT 4/6/8 bits + INT8 en proyecciones) sirve como referencia para proyectos de speech-to-text on-device.
-- Transcripcion en entornos sin conectividad o con requisitos de privacidad: el audio permanece en el dispositivo, lo que facilita cumplimiento con normativas de datos personales.
+- Dictado continuo en macOS: el pipeline procesa ventanas de 8 segundos sobre ANE con 79 ms de p50 y 107 ms de p90 en un Mac mini M6, adecuado para sustituir un dictado en el sistema operativo sin cargar la GPU.
+- Transcripción en segundo plano en iPhone: el README reporta que el modelo sigue ejecutándose con la pantalla bloqueada mientras la ejecución en GPU es terminada por iOS a los ~15 s, lo que habilita notas de voz y grabaciones prolongadas.
+- Aplicaciones de accesibilidad en dispositivo: dictado sin conexión con 95,37% de precisión en chino en 300 clips en iPhone y consumo de ~3,0 J por grabación.
+- Asistentes y agentes locales en iOS/macOS: integración del ASR en un pipeline de voz a texto dentro de apps Swift con el runtime de referencia de roundtable-demo, sin enviar audio a la nube.
+- Investigación sobre inferencia en ANE: repositorio de referencia (build.json, configs, scripts) para medir latencia, energía y precisión de kernels Core AI frente a MLX.
+- Transcripción de audio en tiempo real con latencia de primer token: 75 ms de TTFT en iPhone 17 Pro Max, adecuado para interfaces de voz interactivas.
+- Evaluación de cuantización: los datos comparativos v1/v2 permiten estudiar el impacto de INT8 en `k_proj` y de la calibración multilingüe sobre la precisión (95,46% a 95,37% en chino en iPhone).
 
 ## Benchmarks y rendimiento
 
-Los resultados de latencia, energia y comparacion con GPU corresponden a v1 y no se han vuelto a medir para v2; en v2 sobre un M6 se obtiene un 95,40 % en los mismos 300 elementos.
+Los datos siguientes provienen del README; la latencia, la energía y la comparación con GPU corresponden a la v1. En v2, en un M6, se obtiene un 95,40% sobre los mismos 300 ítems.
 
-Mac mini M6 (32 GB, macOS 27.0.1), 300 elementos de voz real:
+Mac mini (M6, 32 GB, macOS 27.0.1), 300 ítems de voz real:
 
-| Configuracion | Memoria residente | Precision en 300 items | AISHELL / CV / ASCEND | p50 / p90 final |
+| Config | Memoria residente | Precisión 300 ítems | AISHELL / CV / ASCEND | p50 / p90 final |
 |---|---:|---:|---|---:|
-| GPU MLX 8-bit (+ draft) | 3,0-3,5 GB | 95,57 % | 98,86 / 92,64 / 92,20 % | 146 / 193 ms |
-| ANE Core AI INT8 (+ draft + reutilizacion) | ~2,7 GB | 95,46 % | 98,77 / 92,45 / 92,20 % | 79 / 107 ms |
-| ANE Core AI 4-bit + down_proj INT8 (v1) | ~2,1 GB | 95,35 % | 98,82 / 92,38 / 91,56 % | 70 / 131 ms |
+| GPU MLX 8-bit (+ draft) | 3,0–3,5 GB | 95,57% | 98,86 / 92,64 / 92,20% | 146 / 193 ms (AISHELL silencioso) |
+| ANE Core AI INT8 (+ draft + reuse) | ≈2,7 GB | 95,46% | 98,77 / 92,45 / 92,20% | 79 / 107 ms (AISHELL silencioso) |
+| ANE Core AI 4-bit + `down_proj` INT8 (v1) | ≈2,1 GB | 95,35% | 98,82 / 92,38 / 91,56% | 70 / 131 ms (300 ítems) |
 
-En un Mac mini M6 con decodificador INT8, verificacion de borradores y reutilizacion entre borradores, la ANE es aproximadamente 1,8 veces mas rapida que MLX GPU con borrador en dictado en streaming AISHELL (79 frente a 146 ms de p50 final), con un 63 % menos de energia en locuciones de 5 s (10,8 frente a 29,2 J) y un 56 % menos en locuciones de 24 s (93 frente a 210 J).
+Energía y velocidad en M6: ANE es ~1,8× más rápido que MLX GPU + draft en dictado streaming de AISHELL (79 frente a 146 ms de p50 final), con un 63% menos de energía por dictado en locuciones de 5 s (10,8 frente a 29,2 J) y un 56% menos en locuciones de 24 s (93 frente a 210 J).
 
-iPhone 17 Pro Max (A19 Pro, 12 GB, iOS 27.2.1), 21 clips de voz real, sin borrador:
+iPhone 17 Pro Max (A19 Pro, 12 GB, iOS 27.2.1), 21 clips de voz real sin draft:
 
-| Metrica (mediana, mismos anchos de bit) | ANE (Core AI, v1) | GPU (MLX Swift) | GPU (Core AI / MPSGraph) |
+| Métrica (mediana) | ANE (Core AI, v1) | GPU (MLX Swift) | GPU (Core AI / MPSGraph) |
 |---|---:|---:|---:|
 | Codificador (8 s) / Prefill | 20 ms / 54 ms | 30 ms / 134 ms | 57 ms / 435 ms |
-| Tiempo hasta el primer token (TTFT) | 75 ms | ~165 ms | 490 ms |
-| Velocidad de decodificacion | 32 tok/s | 36 tok/s | 3,7 tok/s |
-| Total por grabacion (sin borrador) | 378 ms | ~530 ms | 3,2 s |
-| Limitacion termica en carga sostenida | 33 a 36 ms (+9-10 %, 3 min) | 27 a 35 ms (+28 %, 1,5 min) | Carga termica severa en 1,5 min |
+| TTFT | 75 ms | ≈165 ms | 490 ms |
+| Velocidad de decodificación | 32 tok/s | 36 tok/s | 3,7 tok/s |
+| Total por grabación (sin draft) | 378 ms | ≈530 ms | 3,2 s |
+| Throttling sostenido | 33 → 36 ms (+9–10%, 3 min) | 27 → 35 ms (+28%, 1,5 min) | térmico serio en 1,5 min |
 | Memoria de app / CPU | 1,8 GB / 0,05 cores | 1,6 GB / 0,40 cores | 2,8 GB / 0,45 cores |
-| Energia neta por grabacion | ~3,0 J (6,7 W en todo el telefono) | ~5,1 J (9,0 W) | ~26 J (5,8 W) |
-| Recarga en caliente del decodificador | 0,36 s (26 s primera compilacion) | 0,96 s | 15 s |
-| Pantalla bloqueada / segundo plano (audio silencioso) | Sigue funcionando (21/21 exactos) | Terminado por iOS (~15 s) | Terminado (inferido) |
+| Energía neta por grabación | ≈3,0 J (6,7 W) | ≈5,1 J (9,0 W) | ≈26 J (5,8 W) |
+| Recarga en caliente del decodificador | 0,36 s (26 s primera compilación) | 0,96 s | 15 s |
+
+Precisión v2 en iPhone (300 clips): chino 95,37%; coreano 94,95%; japonés 90,71%. La diferencia en japonés procede de 75 clips, insuficiente para determinar si es real. En app memory en iPhone 17 Pro Max (solo reconocimiento de voz), v2 usa 1.384 MB frente a 1.816 MB en v1.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Apple Silicon con macOS 27 o iOS 27; en iOS, A17 Pro o superior (requiere el framework Core AI de Apple).
-- La primera carga compila los seis ficheros en el dispositivo (aproximadamente un minuto en iPhone 17 Pro Max); las cargas posteriores tardan menos de un segundo (0,36 s en caliente en v1).
-- Memoria de app medida en iPhone 17 Pro Max: 1.384 MB en v2 (1.816 MB en v1) con reconocimiento de voz; la configuracion de menor huella en Mac mini es de aproximadamente 2,1 GB (4-bit + down_proj INT8, v1).
-- Tamano del repositorio: 3,9 GB. El codificador pesa 219 MB en v2 (606 MB en v1 con Core ML), el decodificador `cai_q4m` 1.020 MB y `embed.f16` 594 MB.
-- No cabe en GPU consumer de NVIDIA ni en otros aceleradores: los pesos estan empaquetados como paquetes Core AI (`.aimodel`) y no como safetensors o GGUF.
-- Opciones de despliegue: Core AI para ANE con runtime propio; el runtime Swift de referencia compartido para macOS e iOS esta en github.com/luokelabs/roundtable-demo. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: en Mac mini M6, p50 de 79 ms y p90 de 107 ms en dictado en streaming AISHELL; en iPhone 17 Pro Max, TTFT de 75 ms, decodificacion de 32 tok/s y 378 ms totales por grabacion.
+- Requisito de plataforma: macOS 27 (Apple Silicon) o iOS 27 (A17 Pro o superior) con Core AI.
+- Memoria: ≈2,1 GB residentes con el decoder 4-bit + `down_proj` INT8 en Mac mini M6; ≈2,7 GB con decoder INT8; 1,8 GB de memoria de app en iPhone 17 Pro Max (v1) y 1.384 MB en v2.
+- No cabe en GPU de consumidor convencionales (NVIDIA/AMD): es una conversión específica para ANE y no es portable a otras plataformas con este formato.
+- Opciones de despliegue: solo frameworks Core AI (ANE) o Core ML en la revisión v1; la primera carga compila los seis ficheros en el dispositivo (~1 minuto en iPhone 17 Pro Max; 26 s en M6 para el decodificador), con cargas posteriores sub-segundo.
+- Latencia: p50/p90 de 70/131 ms en 300 ítems (M6) y 79/107 ms en AISHELL silencioso; TTFT de 75 ms en iPhone 17 Pro Max; 32 tok/s de decodificación en ANE frente a 36 tok/s en GPU MLX Swift.
+- Energía: del orden de 3,0 J por grabación en iPhone y 10,8 J (5 s) / 93 J (24 s) por dictado en M6 con ANE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Rendimiento tipo | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Qwen3-ASR-1.7B-CoreAI-ANE (v2) | 1.700 M | KV 512 tokens; audio 8 s | 95,40 % en 300 items (M6); TTFT 75 ms (iPhone) | Apache-2.0 | Repo HF luokelabs; requiere macOS 27 / iOS 27 con Core AI |
-| Qwen/Qwen3-ASR-1.7B (base) | 1.700 M | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Repo HF Qwen; pesos de referencia |
-| Variante GPU MLX 8-bit (+ draft) de la comparativa del autor | 1.700 M | No disponible | 95,57 % en 300 items (M6); p50 146 ms | Apache-2.0 (licencia del derivado) | Requiere herramienta MLX propia |
-| Variante GPU Core AI / MPSGraph de la comparativa del autor | 1.700 M | No disponible | TTFT 490 ms, 3,7 tok/s en iPhone | Apache-2.0 (licencia del derivado) | Requiere Core AI con backend GPU |
+| Modelo | Parámetros | Contexto | Precisión ASR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-ASR-1.7B-CoreAI-ANE (v2) | 1,7B (4-bit/INT8) | KV 512 tokens | 95,37% (chino, iPhone, 300 clips); 95,40% (M6) | Apache 2.0 | Hugging Face, solo Apple Silicon con Core AI |
+| Qwen/Qwen3-ASR-1.7B (base) | 1,7B | no disponible | no disponible en la información | Apache 2.0 | Hugging Face |
+| Qwen3-ASR-1.7B-CoreAI-ANE v1 | 1,7B | KV 512 tokens | 95,46% (chino, iPhone) | Apache 2.0 | Revisión `v1` del mismo repo |
+| Ejecución MLX GPU (8-bit) del mismo modelo | 1,7B | KV 512 tokens | 95,57% (M6) | Apache 2.0 | Soporte Core AI/MLX en Apple Silicon |
 
-No se dispone de datos de otros modelos ASR comparables en la informacion proporcionada.
+La comparación con otras alternativas ASR on-device (Whisper en ANE, por ejemplo) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Release de investigacion de Luoke Labs: no integrada en productos en produccion, sin garantia de soporte ni de actualizaciones.
-- Capacidad de KV fija de 512 tokens en `cai_q4m`, suficiente para locuciones cortas, pero que limita la transcripcion de fragmentos largos sin segmentacion.
-- Solo se declaran chino e ingles en el campo de idiomas; las cifras en coreano y japones provienen de v2, con 75 clips para el japones, muestra demasiado pequena para confirmar la diferencia.
-- Las metricas de latencia, energia y comparacion con GPU estan medidas con v1 y no se han vuelto a medir para v2, salvo precision.
-- Incompatibilidad con codigo de v1: el codificador paso de Core ML (`e17m.mlmodelc`) a un paquete Core AI con otro nombre; quien cargue el formato antiguo debe usar `--revision v1`.
-- Riesgo de alucinacion y errores ASA inherente a un modelo ASR cuantizado con LUT de 4 bits y GPTQ; la calibracion de v2 se amplio a chino, ingles y mezcla para reducir ese impacto.
-- Restriccion de plataforma fuerte: exige macOS 27 en Apple Silicon o iOS 27 en A17 Pro o superior; no funciona en hardware anterior ni en otras arquitecturas.
-- Primera carga lenta por compilacion en dispositivo (aproximadamente un minuto en iPhone 17 Pro Max, 26 s de compilacion del decodificador).
-- Licencia Apache-2.0 del derivado, heredada del modelo base Qwen/Qwen3-ASR-1.7B; el uso comercial esta permitido por la licencia, pero la variante es experimental y sin mantenimiento garantizado.
-- No se han publicado datos de sesgos, robaleria ni evaluaciones de seguridad en la informacion disponible.
+- Publicación de investigación: el autor indica explícitamente que no está integrada en productos en producción y que no hay soporte ni garantía de actualizaciones.
+- Capacidad KV fija de 512 tokens en `cai_q4m`: suficiente para locuciones cortas, insuficiente para transcripciones muy largas sin segmentar.
+- La versión v2 no es compatible con el código de la v1: el nombre del paquete del codificador cambió y debe usarse `--revision v1` para cargar `e17m.mlmodelc`.
+- Las métricas de latencia, energía y comparación con GPU no se han vuelto a medir para v2; proceden de la v1.
+- La precisión en japonés se basa en 75 clips y la diferencia frente a v1 no es concluyente.
+- Solo chino e inglés como idiomas declarados en la model card; el coreano y el japonés aparecen como mediciones puntuales, no como idiomas oficialmente cubiertos.
+- Dependencia estricta de macOS 27 / iOS 27 y del framework Core AI; sin soporte directo en Linux, Windows ni GPUs de otros fabricantes.
+- La cuantización a 4 bits y la aproximación sigmoidea de GELU pueden degradar la precisión en dominios acústicos no representados en la calibración.
+- Riesgo de alucinación en audio muy ruidoso o con habla solapada: no se documentan mitigaciones específicas más allá del decodificador especulativo.
+- Licencia Apache 2.0 del repositorio; la del modelo base Qwen3-ASR-1.7B es Apache 2.0 según los metadatos. Debe verificarse el cumplimiento de las condiciones de atribución en uso comercial del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/luokelabs/Qwen3-ASR-1.7B-CoreAI-ANE
-- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Informe tecnico y benchmarks completos (LN-0008): https://github.com/luokelabs/luoke-research
-- Runtime Swift de referencia para macOS e iOS: https://github.com/luokelabs/roundtable-demo
+- https://huggingface.co/luokelabs/Qwen3-ASR-1.7B-CoreAI-ANE
+- https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- https://github.com/luokelabs/luoke-research (LN-0008)
+- https://github.com/luokelabs/roundtable-demo

@@ -2,111 +2,91 @@
 
 ## Resumen
 
-H3 Turnaround es un adaptador LoRA desarrollado por el usuario matlod sobre el modelo de difusión de vídeo y audio MiniMax-H3 (MiniMaxAI/MiniMax-H3). No es un modelo de lenguaje ni un modelo generativo completo: es un adaptador de bajo rango (rank 16, atención únicamente, 100 módulos en 50 bloques, 63 MB por fichero) que transforma la generación de vídeo de H3 en una herramienta de creación de hojas de personaje. A partir de una única imagen de referencia y una instrucción, produce cinco vistas coherentes del mismo sujeto con rotaciones progresivas, decodificadas como imágenes independientes en una sola pasada.
+H3 Turnaround es un LoRA de rango 16 publicado por el usuario matlod sobre el modelo base MiniMaxAI/MiniMax-H3, un modelo generativo de vídeo y audio. El adaptador convierte una única imagen de referencia y una instrucción en texto en cinco vistas coherentes del mismo sujeto con rotaciones progresivas, decodificadas como imágenes independientes de alta resolución en una sola pasada. La técnica, denominada por el autor "Contact-Sheet diffusion", reutiliza el eje temporal del latente de vídeo como un eje de posiciones (slots) para imágenes sueltas.
 
-La innovación técnica consiste en reutilizar el eje temporal del modelo de vídeo como eje de ranuras: cinco latentes de imagen independientes se empaquetan donde iría un latente de vídeo de cinco posiciones, con las posiciones temporales estiradas para que el modelo interprete que cubren un plano continuo. El autor lo denomina «Contact-Sheet diffusion» y demuestra que la maquinaria de consistencia temporal del modelo de vídeo se reconvierte en consistencia de identidad entre vistas.
+El adaptador ocupa 63 MB y se entrenó con 90 clips orbitales autogenerados (30 sujetos × 3 semillas, partición 75/15 por sujeto) usando un LoRA attention-only de rango 16 con alpha 16 sobre la partición `ref2va_pruned`. Se publican tres checkpoints según resolución y paso de entrenamiento (512² en paso 400 y 1500; continuación a 1024² en paso 600), con una transferencia de resolución medida hasta 2048² sin reescalado en el pipeline.
 
-Su relevancia actual es práctica: resolver la generación de turnarounds multi-vista (una tarea clásica y costosa en preproducción de animación, videojuegos y catálogos) en aproximadamente 10 segundos a 512² y 57 segundos a 1024² por hoja en una sola GPU. El repositorio es muy reciente (creado en agosto de 2026), acumula 19 likes y 0 descargas, y no incluye resultados de benchmarks estándar.
+Es relevante porque resuelve de forma barata un problema habitual en pipelines de generación de personajes (turnarounds y hojas de personaje consistentes a partir de una sola foto) con una sola GPU y sin reentrenar el modelo base, aunque requiere flujos de muestreo específicos y no funciona con samplers estándar de vídeo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el transformer de difusión de vídeo y audio MiniMax-H3; rank 16, alpha 16, solo atención (qkv/out), 100 módulos en 50 bloques, partición `ref2va_pruned` |
-| Parámetros totales | No disponible para el modelo base; el adaptador pesa 63 MB por fichero safetensors |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; el adaptador empaqueta cinco ranuras de imagen en la posición de un latente de vídeo de cinco posiciones) |
-| Tipos de cuantización | No especificado por el autor; la CLI de referencia mantiene el modelo base cuantizado residente (~41 GiB) |
-| Idiomas soportados | No disponible (las instrucciones de texto se introducen en lenguaje natural; el autor no declara idiomas) |
-| Licencia | `other`, con `license_name: minimax` y enlace a https://huggingface.co/MiniMaxAI/MiniMax-H3 |
-| Formato de pesos | safetensors (tres ficheros: `minimax_h3_five_view_512_s1500.safetensors`, `minimax_h3_five_view_512_s400_instruct.safetensors`, `minimax_h3_five_view_1024cont_s600.safetensors`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer de difusión vídeo+audio MiniMax-H3; rank 16, alpha 16, attention-only (qkv/out en 50 bloques, 100 módulos) |
+| Parametros totales | No disponible (el adaptador pesa 63 MB; el modelo base no se detalla) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (no aplica: modelo generativo de imagen/vídeo, no de texto) |
+| Tipos de cuantizacion | No disponible para el LoRA; el modelo base cuantizado ocupa ~41 GiB en VRAM según la model card |
+| Idiomas soportados | No disponible |
+| Licencia | minimax (licencia "other", enlazada a la del modelo base MiniMaxAI/MiniMax-H3) |
+| Formato de pesos | safetensors (3 ficheros, 63 MB cada uno; partición `ref2va_pruned`) |
 
 ## Arquitectura y entrenamiento
 
-MiniMax-H3 es un modelo de vídeo y audio cuyo VAE almacena el vídeo como un fotograma clave más paquetes de cuatro fotogramas, y cuyo transformer está optimizado para mantener la coherencia a lo largo de la línea temporal. El LoRA explota esa propiedad: empaqueta cinco latentes de imagen independientes en las posiciones que ocuparía un latente de vídeo de cinco posiciones, estirando las posiciones temporales para que el modelo crea que cubren un plano continuo. Cada «fotograma» es en realidad una imagen completa desde un ángulo de cámara distinto. El autor aporta una prueba de que el mecanismo es genuinamente temporal: al aplicar el LoRA a una generación de vídeo normal, el movimiento se rompe (las aspas de un molino se renderizan como posiciones discretas superpuestas), porque el adaptador ha aprendido que tiempo equivale a poses.
+MiniMax-H3 es un modelo de vídeo y audio cuyo VAE almacena el vídeo como un keyframe más paquetes de cuatro fotogramas, y cuyo transformer está optimizado para mantener coherencia a lo largo de la línea temporal. El LoRA aprovecha esa propiedad: empaqueta cinco latentes de imagen independientes en las posiciones donde iría un latente de vídeo de cinco posiciones, estirando las posiciones temporales para que el modelo interprete que cubren un plano continuo. Cada "fotograma" es una imagen completa desde un ángulo de cámara distinto, de modo que la maquinaria de consistencia temporal se reutiliza como consistencia de identidad entre vistas. Como prueba de que el mecanismo es efectivamente temporal, el autor señala que aplicar el LoRA a generación de vídeo normal degrada el movimiento: las aspas de un molino aparecen como posiciones discretas superpuestas.
 
-El entrenamiento utilizó un único dataset de 90 clips de órbita autogenerados (30 sujetos × 3 semillas, división de 75 para entrenamiento y 15 para validación por sujeto), una única configuración de LoRA (rank 16, alpha 16, solo atención) y un adaptador de de-destilación en tiempo de entrenamiento. La ejecución principal fue a 512², con learning rate 5e-5, adamw8bit, batch size 1 con acumulación de gradiente 4 y flowmatch/shift, a ~6,8 s por paso (unas 2,8 horas para los 1500 pasos en una sola tarjeta). Los tres ficheros publicados difieren solo en resolución y calendario: el de 400 pasos conserva mejor el seguimiento de instrucciones, el de 1500 pasos ofrece mejor geometría de rotación, y el de 1024 es una continuación de 200 pasos a 1024² con learning rate 1e-5 partiendo de los pesos de 400 pasos. Una tercera rama (1024 desde cero, 400 pasos) no se ha publicado.
+El entrenamiento usó un único dataset de 90 clips orbitales autogenerados (30 sujetos × 3 semillas, 75 de entrenamiento y 15 de validación separados por sujeto), configuración LoRA de rank 16 con alpha 16 y un adaptador de de-destilación de ostris (alpha) solo en tiempo de entrenamiento. Los checkpoints difieren únicamente en resolución y calendario: la ejecución a 512² usó lr 5e-5, adamw8bit, batch 1 con acumulación de gradiente 4 y flowmatch/shift, guardando en los pasos 400 (mejor seguimiento de instrucciones) y 1500 (mejor geometría de rotación); el checkpoint `1024cont_s600` continuó 200 pasos desde los pesos del paso 400 a 1024² con lr 1e-5. El coste de entrenamiento fue de ~6,8 s por paso, unas 2,8 h para la ejecución completa de 1500 pasos en una sola tarjeta. Una tercera rama entrenada desde cero a 1024² (400 pasos) no está publicada.
 
 ## Capacidades
 
-- Generación de hojas de personaje (character sheets): cinco vistas rotadas progresivamente del mismo sujeto a partir de una imagen de referencia y una instrucción.
-- Transferencia de identidad desde fotografías reales: el autor documenta que una fotografía real no vista durante el entrenamiento (DIV2K) produce cinco vistas coherentes, pese a ser un caso fuera de distribución.
-- Seguimiento de instrucciones parcial: el checkpoint de 400 pasos responde a indicaciones como sobrescribir el fondo («neutral studio background»); el de 1500 pasos lo hace en menor medida.
-- Transferencia de resolución en inferencia: pesos entrenados a 512² generan a 1024² y 2048² sin reescalado alguno en el pipeline (todas las vistas se generan desde ruido).
-- Ajuste de compromiso rotación/fidelidad de escena mediante la fuerza del LoRA: 1.0 prioriza la rotación y ~0.7 cambia rotación por fidelidad de la escena.
-- Salidas decodificadas de forma independiente: cada vista es una imagen nítida y autónoma, no un fotograma de vídeo.
-- No dispone de tool calling, function calling, soporte de agentes, razonamiento multi-paso ni capacidades de audio propias (el audio pertenece al modelo base, no al adaptador).
-- Capacidades multilingües: no disponibles/no declaradas por el autor.
+- Generación de hojas de personaje (character sheets) de cinco vistas con rotación progresiva y coherente a partir de una sola imagen de referencia y una instrucción en texto.
+- Transferencia de identidad desde fotografías reales nunca vistas en entrenamiento, aunque el LoRA solo se entrenó con sujetos generados por H3 (out-of-distribution).
+- Denoising conjunto de las cinco vistas en una sola pasada, con decodificación independiente de cada imagen a resolución completa.
+- Seguimiento de instrucciones configurable: el checkpoint del paso 400 responde mejor a instrucciones de estilo o fondo (por ejemplo, forzar un fondo neutro de estudio) a costa de una rotación menos marcada; el del paso 1500 prioriza la geometría de rotación.
+- Control de fuerza del adaptador: 1.0 para rotación, ~0.7 para priorizar fidelidad a la escena.
+- Generación sin upscaling: las vistas a 1024² y 2048² se generan desde ruido.
+- Compatibilidad de flujo mediante el nodo ComfyUI-H3-ContactSheet (dos nodos personalizados que envuelven un sampler estándar).
+- No disponible: tool calling, agentes, capacidades multilingües, visión o audio como tareas de entrada/salida propias del adaptador.
 
 ## Casos de uso
 
-- Preproducción de animación y videojuegos: generar una hoja de turnaround completa de un personaje a partir de un único concepto aprobado, en unos 10 segundos a 512² o 57 segundos a 1024², para pasarla al equipo de modelado 3D como referencia de múltiples ángulos.
-- Diseño de personajes iterativo: el artista parte de un boceto o fotografía, prueba variantes con fuerza de LoRA ~0.7 para mantener la escena y la iluminación, y sube a 1.0 cuando necesita la rotación máxima.
-- Catálogos de producto y e-commerce: obtener cinco ángulos de un artículo desde una sola fotografía de estudio, con la salvedad de que la transferencia desde fotografía real está documentada como fuera de distribución y requiere verificación manual.
-- Generación de datasets sintéticos multi-vista: producir conjuntos de imágenes con identidad consistente y ángulos conocidos para entrenar o evaluar modelos de reconstrucción 3D, estimación de pose o reidentificación.
-- Referencia para modelado 3D y escultura digital: entregar vistas ortogonales aproximadas de un sujeto a partir de una foto, reduciendo el trabajo manual de rotación en herramientas de modelado.
-- Integración en flujos de trabajo de ComfyUI: desplegar los nodos personalizados del autor para que artistas sin conocimientos de Python generen hojas desde una interfaz gráfica, con la ventaja de que el nodo permite offload a RAM del sistema en tarjetas pequeñas.
-- Ilustración de cómics, manga y storyboards: fijar la apariencia de un personaje recurrente a lo largo de una obra generando vistas coherentes que sirvan de referencia estable entre viñetas.
-- Prototipado rápido de avatares y personajes para redes o aplicaciones: obtener una hoja de vistas con resolución 2048² por vista en unos 227 segundos cuando se necesita detalle fino.
+- Producción de hojas de personaje para animación o videojuegos: un ilustrador sube una única foto o render del personaje y obtiene en una pasada cinco ángulos coherentes a 1024² (~57 s en RTX PRO 6000), listos para usarse como referencia de modelado o texturizado.
+- Aplicaciones de retrato y avatar: a partir de una foto de usuario se generan vistas consistentes para elegir el ángulo preferido o para alimentar pipelines de re-escena o manipulación de pose.
+- Prototipado rápido de merchandising y figuras: las vistas rotadas a 2048² (~227 s) sirven como referencia de órbita para diseño de figuras o juguetes, como ilustran los ejemplos "fennec" y "toybot" de la model card.
+- Integración en ComfyUI para estudios pequeños: el nodo ComfyUI-H3-ContactSheet permite a cualquier instalación que ya ejecute MiniMax-H3 vídeo producir hojas de contacto con el sampler estándar, con offload a RAM del sistema en GPUs de menos de 48 GB.
+- Investigación sobre reutilización de ejes temporales: el adaptador es un caso de estudio reproducible (dataset, configuración, curva de pasos y log de investigación publicados) sobre cómo transferir conocimiento temporal de modelos de vídeo a tareas de imagen sin reentrenar el base.
+- Generación de assets para catálogos e-commerce: con una imagen de producto se obtienen cinco perspectivas coherentes en una sola pasada, útil para fichas de producto o vistas previas 360 grados sintéticas.
+- Evaluación de transferencia de resolución: como los pesos entrenados a 512² transfieren a 1024² y 2048² sin reescalado, se puede validar en producción el escalado vía tamaño de slot y no vía upscaler.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni métricas equivalentes, que por otra parte no aplican a un adaptador de generación de imágenes). El autor sí publica mediciones propias de tiempo y memoria, con 28 pasos de muestreo en una RTX PRO 6000 limitada a 450 W:
+No se han publicado resultados de benchmarks numéricos (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos cuantitativos del autor son de tiempos, VRAM y configuración de entrenamiento:
 
-| Métrica por hoja (5 vistas) | 512²/ranura | 1024²/ranura | 2048²/ranura |
+| Perfil de inferencia | 512²/slot | 1024²/slot | 2048²/slot |
 |---|---|---|---|
-| Tiempo | ~10 s | ~57 s | ~227 s |
+| Tiempo por hoja (RTX PRO 6000, cap 450 W, 28 pasos) | ~10 s | ~57 s | ~227 s |
 | VRAM pico | 41 GiB | 42 GiB | 47 GiB |
 
-| Fichero | Pasos | Comportamiento declarado |
-|---|---|---|
-| `minimax_h3_five_view_512_s1500.safetensors` | 1500 | Por defecto; mejor geometría de rotación |
-| `minimax_h3_five_view_512_s400_instruct.safetensors` | 400 | Mejor seguimiento de instrucciones; rotación más superficial |
-| `minimax_h3_five_view_1024cont_s600.safetensors` | 600 (continuación a 1024²) | Calidad comparable a 1024/2048; respuesta a la sobrescritura de fondo más débil que el de 400 pasos |
+Además, el entrenamiento registró ~6,8 s por paso y ~2,8 h para 1500 pasos en una GPU, y el adaptador pesa 63 MB.
 
 ## Requisitos de hardware
 
-- Ruta CLI (ai-toolkit): requiere una tarjeta NVIDIA con 48 GB de VRAM o más, porque el toolkit mantiene todo el modelo base cuantizado residente (~41 GiB) sin offload por streaming.
-- VRAM pico medida: 41 GiB a 512², 42 GiB a 1024² y 47 GiB a 2048² por hoja de cinco vistas.
-- GPUs compatibles con la ruta CLI: RTX PRO 6000 (usada por el autor, con límite de 450 W), A100 80 GB, H100 80 GB, A6000 48 GB y, en general, cualquier acelerador con al menos 48 GB.
-- En GPU de consumo: el CLI no cabe en una RTX 4090 (24 GB) ni en tarjetas de 16 GB. La ruta ComfyUI sí puede funcionar, porque ComfyUI descarga a RAM del sistema en tarjetas pequeñas; el autor indica que cualquier equipo capaz de ejecutar vídeo con MiniMax-H3 puede generar hojas, a costa de velocidad.
-- Disco: ~43 GB para los pesos base, descargados automáticamente desde el repackage público de Comfy-Org sin necesidad de login. El repositorio del LoRA ocupa 0,2 GB.
-- Entorno: Linux y Python 3.10 o superior.
-- Opciones de despliegue: CLI de ai-toolkit (https://github.com/ostris/ai-toolkit) o los nodos personalizados de ComfyUI (https://github.com/matlowai/ComfyUI-H3-ContactSheet). No se documenta soporte para vLLM, TGI, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput: aproximadamente 10 s por hoja a 512², 57 s a 1024² y 227 s a 2048², siempre con 28 pasos de muestreo y en la configuración medida por el autor.
-- Advertencia de integración: no basta con colocar el LoRA en `loras/` con un flujo de trabajo normal. Los samplers estándar no realizan el empaquetado de cinco ranuras y, aplicado a generación de vídeo convencional, el LoRA degrada activamente el movimiento.
+- VRAM estimada: 41-47 GiB en el CLI de Python incluido, que mantiene residente el modelo base cuantizado (~41 GiB) sin offload en streaming.
+- GPU recomendadas: NVIDIA con 48 GB o más para la ruta CLI (el autor usó una RTX PRO 6000 con cap de 450 W); el nodo de ComfyUI hace offload a RAM del sistema y no tiene ese límite, así que funciona en cualquier tarjeta que ya pueda ejecutar vídeo de MiniMax-H3, a cambio de ser más lento.
+- Cabe en GPU de consumo: no en la ruta CLI directa (más de 48 GB); en la ruta ComfyUI, sí en cualquier configuración que soporte MiniMax-H3 con offload.
+- Almacenamiento y software: ~43 GB de disco para los pesos base (descarga automática del repack público de Comfy-Org, sin login), Linux y Python 3.10+.
+- Opciones de despliegue: CLI de ai-toolkit con la extensión five-view; nodo ComfyUI-H3-ContactSheet con sampler estándar. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput medidos: ~10 s, ~57 s y ~227 s por hoja de cinco vistas a 512², 1024² y 2048² respectivamente, con 28 pasos en una RTX PRO 6000 a 450 W.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de alternativas comparables en la información proporcionada (ni parámetros, ni contexto, ni licencias de otros adaptadores de multi-vista). La comparación posible se limita a este adaptador frente al modelo base sin él:
-
-| Criterio | MiniMax-H3 base | H3 Turnaround LoRA |
-|---|---|---|
-| Tipo de artefacto | Modelo de difusión de vídeo y audio | Adaptador LoRA de 63 MB sobre el modelo base |
-| Salida con el mismo prompt y semilla | Vídeo (o vista única) sin coordinación multi-ángulo | Cinco vistas rotadas coherentes en una sola pasada |
-| Tiempo por hoja de cinco vistas | No disponible | ~10 s a 512², ~57 s a 1024², ~227 s a 2048² |
-| Generación de vídeo normal | Comportamiento nativo | Se degrada (las aspas del molino se renderizan como posiciones superpuestas) |
-| Licencia | minimax (`other`) | minimax (`other`), heredada del modelo base |
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia estructural, el propio adaptador se compara en la model card con el modelo base MiniMax-H3 sin el LoRA (filas superiores de los ejemplos before/after con el mismo prompt y semilla), pero sin cifras numéricas publicadas.
 
 ## Limitaciones y advertencias
 
-- Dataset de entrenamiento reducido y sintético: 90 clips autogenerados por el propio modelo (30 sujetos × 3 semillas). Esto sesga el adaptador hacia dominios y estilos presentes en las generaciones de H3 y limita la diversidad de identidades cubiertas.
-- Transferencia desde fotografía real fuera de distribución: el autor reconoce explícitamente que el entrenamiento solo usó sujetos generados por H3 y que la transferencia de identidad desde fotos reales es un caso fuera de distribución, aunque funcione. No hay garantía de fidelidad en producción.
-- Degradación del modelo base: aplicar el LoRA a una generación de vídeo normal rompe el movimiento. No es un adaptador neutral y no debe usarse fuera del flujo de empaquetado de cinco ranuras.
-- Artefactos dependientes de resolución: el back-loading del arco temprano a 2048² no se corrige entrenando a 1024², porque es un efecto de muestreo dependiente de la resolución y no una carencia de pesos.
-- Seguimiento de instrucciones limitado y dependiente del checkpoint: solo el de 400 pasos responde con fiabilidad a indicaciones como cambiar el fondo; el de 1500 pasos prioriza la rotación.
-- Riesgo de alucinación visual: como todo modelo generativo, puede inventar rasgos, texturas o detalles anatómicos no presentes en la referencia, especialmente en la vista más alejada del ángulo original.
-- Requisitos de VRAM altos en la ruta CLI (48 GB o más) y ausencia de offload por streaming, lo que excluye GPU de consumo en ese camino.
-- Licencia restrictiva: la licencia es `other` con nombre `minimax`, heredada de MiniMaxAI/MiniMax-H3. Antes de cualquier uso comercial es imprescindible revisar los términos del modelo base enlazados por el autor.
-- Adopción y validación escasas: 0 descargas y 19 likes en el momento de la consulta, repositorio creado y actualizado el mismo día, sin benchmarks ni evaluación independiente publicada.
-- Idiomas y capacidades multimodales del adaptador no declarados; no debe asumirse soporte multilingüe de las instrucciones ni capacidades de audio.
-- La tercera rama de entrenamiento (1024 desde cero) quedó sin publicar y a 400 pasos, por lo que no existe una variante validada de alta resolución entrenada de forma completa.
+- El LoRA degrada activamente el movimiento si se aplica a generación de vídeo normal: no debe usarse con flujos de vídeo estándar.
+- No funciona "soltándolo" en `loras/` con un workflow normal de ComfyUI: los samplers estándar no realizan el empaquetado de cinco slots; es necesario el nodo específico o el CLI incluido.
+- El back-loading temprano del arco a 2048² no se corrige entrenando a 1024² (es un efecto de muestreo dependiente de la resolución), según el autor.
+- El checkpoint `1024cont_s600` responde peor a la sobrescritura de instrucciones de estilo (fondo de estudio) que el `512_s400_instruct`.
+- La transferencia de identidad desde fotos reales es out-of-distribution: funciona según el autor, pero no se garantiza su robustez.
+- Riesgo de alucinación de identidad y de deriva entre vistas: no se han publicado métricas cuantitativas de consistencia ni evaluaciones independientes.
+- Restricciones de licencia: el adaptador hereda la licencia "minimax" del modelo base (license_name minimax, license_link a MiniMaxAI/MiniMax-H3), con condiciones de uso comercial no detalladas en la información disponible; conviene revisar la licencia del base antes de uso comercial.
+- La ruta CLI exige GPU NVIDIA de 48 GB o más y Linux; no se documenta soporte para otras plataformas.
+- Los datos de idioma y de número de parámetros del modelo base no están disponibles en la ficha del adaptador.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/matlod/minimax-h3-turnaround
+- Repositorio en Hugging Face: https://huggingface.co/matlod/minimax-h3-turnaround
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia (enlace indicado en la model card): https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Nodos de ComfyUI para H3 Contact-Sheet: https://github.com/matlowai/ComfyUI-H3-ContactSheet
-- ai-toolkit (herramienta de entrenamiento e inferencia referenciada): https://github.com/ostris/ai-toolkit
-- Nota sobre la búsqueda web: los resultados devueltos no guardan relación con este modelo (foros de navegadores, comunidades de soporte técnico y contenidos no relacionados), por lo que no se incluye ningún enlace adicional. No se han encontrado papers, blogs ni demos independientes en la información disponible.
+- Nodo de ComfyUI: https://github.com/matlowai/ComfyUI-H3-ContactSheet
+- Toolkit de entrenamiento (ai-toolkit): https://github.com/ostris/ai-toolkit

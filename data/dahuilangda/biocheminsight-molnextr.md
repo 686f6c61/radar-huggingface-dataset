@@ -2,108 +2,104 @@
 
 ## Resumen
 
-BioChemInsight-MolNexTR es un modelo de reconocimiento óptico de estructuras químicas (OSCR, por sus siglas en inglés) desarrollado por el usuario dahuilangda para la aplicación BioChemInsight. Su tarea es convertir recortes de imagen de estructuras químicas en representaciones legibles por máquina: predice identidades de átomos, coordenadas en la imagen y enlaces químicos. No es un modelo de lenguaje, sino un modelo de visión especializado en química, basado en la arquitectura MolNexTR y afinado sobre un corpus masivo de páginas de patentes y fragmentos reales.
+BioChemInsight-MolNexTR es un modelo de reconocimiento óptico de estructuras químicas (OCSR) desarrollado por el autor de Hugging Face `dahuilangda` y puesto en producción por la plataforma BioChemInsight desde el 28 de diciembre de 2026. Su tarea es convertir recortes de imágenes de dibujos químicos en representaciones gráficas de moléculas (átomos con identidad y coordenadas, y enlaces), cubriendo moléculas pequeñas, estructuras Markush, péptidos y péptidos cíclicos, incluidas moléculas de más de cien átomos.
 
-El modelo destaca por cubrir en un único checkpoint moléculas pequeñas, estructuras Markush, péptidos y péptidos cíclicos, además de leer etiquetas impresas tal como están dibujadas (grupos R, variables Markush, abreviaturas como OMe o CF3). La versión publicada el 17 de diciembre de 2026 es el resultado de 16 épocas adicionales de afinamiento sobre el release del 13 de diciembre de 2026, entrenadas en cuatro segmentos con un total de más de 1,2 millones de filas de manifiesto y 144.105 páginas sintéticas de patentes Markush.
+El modelo se distribuye como un checkpoint PyTorch de 0,38 GiB (`structure-recognition.pth`) que contiene los argumentos del modelo y los pesos del codificador y del decodificador compartido, sin estado del optimizador. La detección de páginas del documento, el ensamblaje de Markush, la extracción de secuencias y el enlazado de medidas se delegan en la aplicación BioChemInsight, por lo que el modelo cubre exclusivamente el recorte y la decodificación del grafo molecular.
 
-La relevancia actual radica en la digitalización automática de literatura química y de patentes, un cuello de botella histórico en quimioinformática. El modelo incluye además una cabeza de confianza de decodificación (`decode-confidence.json`) que estima la probabilidad de que una estructura decodificada sea exactamente correcta, lo que permite filtrar lecturas dudosas en pipelines de producción.
+La relevancia de esta versión (actualizada el 29 de diciembre de 2026) radica en la incorporación de cinco cabezas de grafo largo y una puerta de densidad para estructuras de 56 átomos o más, más un refinador de posición de átomo subcelda, lo que mejora la lectura de péptidos y macrociclos de 35 a 170 átomos sin alterar la decodificación de moléculas pequeñas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MolNexTR (encoder-decoder para reconocimiento de estructuras químicas; detalles internos no disponibles) |
-| Parametros totales | No disponible (el checkpoint pesa 1,13 GB, de los cuales unos 0,38 GB corresponden a argumentos del modelo, pesos de encoder y decoder) |
+| Arquitectura | Codificador y decodificador transformer de secuencia a grafo; cinco cabezas de grafo largo (pointer, transition, neighborhood, history y long context) con puerta de densidad; refinador de átomo subcelda |
+| Parametros totales | No disponible (checkpoint de 0,38 GiB, sin recuento de parametros publicado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; tamaño de entrada de 384 píxeles) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el modelo procesa imágenes de estructuras químicas, no texto libre) |
+| Longitud de contexto | 560 tokens de secuencia maxima en las cabezas de grafo largo; longitud de contexto del decodificador base no disponible |
+| Tipos de cuantizacion | No disponible (solo pesos PyTorch en punto flotante) |
+| Idiomas soportados | No disponible (modelo de vision para dibujos quimicos y etiquetas impresas; no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pth`), con fichero auxiliar `decode-confidence.json` |
+| Formato de pesos | PyTorch (`structure-recognition.pth`, 0,38 GiB); archivo auxiliar `decode-confidence.json`; repositorio de 3,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MolNexTR, un sistema encoder-decoder diseñado para reconocimiento óptico de estructuras químicas que predice átomos, coordenadas y enlaces a partir de recortes de imagen. El checkpoint publicado contiene los argumentos del modelo, los pesos del encoder y del decoder, así como el estado del optimizador, scheduler y gradient scaler del último segmento de entrenamiento; para inferencia solo se usan los argumentos del modelo y los pesos de encoder y decoder (aproximadamente 0,38 GB de los 1,13 GB totales). Los argumentos del modelo son los del release anterior, con un tamaño de entrada de 384 píxeles.
+MolNexTR es un modelo de reconocimiento óptico de estructuras químicas con arquitectura codificador-decodificador de tipo transformer: el codificador procesa la imagen del recorte químico y el decodificador compartido emite secuencias de tokens de átomo (elemento, coordenada x, coordenada y) y de enlace, que posteriormente se convierten en un grafo molecular y en SMILES o molfile. Sobre esa base, la versión del 17 de diciembre de 2026 añadió cinco cabezas de grafo largo y una puerta de densidad, entrenadas conjuntamente sobre características del codificador en caché con el codificador, el decodificador compartido y las capas de salida congelados.
 
-El afinamiento parte del checkpoint del release del 13 de diciembre de 2026 y se extiende durante 16 épocas adicionales en cuatro segmentos de cuatro épocas cada uno, encadenados secuencialmente. Se usó un learning rate de 2e-5 para el encoder y 4e-5 para el decoder por segmento, con schedule coseno, batches de 8 imágenes con 4 pasos de acumulación y 5.400 actualizaciones por segmento. Una época equivale a 1.350 actualizaciones, aproximadamente 43.200 imágenes, sin recorrer el manifiesto completo. Los tres primeros segmentos entrenaron sobre las 1.061.715 filas del manifiesto del release anterior, cada uno en un orden distinto. El último segmento entrenó sobre 1.205.820 filas: las anteriores más 144.105 páginas sintéticas extraídas de 9.266 registros fuente del corpus de patentes Markush. De estas páginas sintéticas, 141.867 marcan un punto de unión anónimo mediante squiggle cruzado, línea ondulada, punto, cuña, asterisco o extremo de enlace desnudo, y 56.045 llevan corchetes o paréntesis con subíndice alrededor de una secuencia de átomos; en ambos casos el objetivo es la molécula sin marcadores ni corchetes.
+El entrenamiento parte del checkpoint del 13 de diciembre de 2026, afinado durante dieciséis épocas adicionales en cuatro segmentos de cuatro, con tasa de aprendizaje de 2e-5 para el codificador y 4e-5 para el decodificador en cada segmento, schedule coseno, lotes de 8 imágenes con 4 pasos de acumulación y 5.400 actualizaciones por segmento. Los tres primeros segmentos usaron las 1.061.715 filas del manifiesto del 13 de diciembre en órdenes distintos; el último usó 1.205.820 filas, que incluyen 144.105 páginas sintéticas procedentes de 9.266 registros del corpus de patentes Markush (141.867 marcando un punto de unión anónimo y 56.045 con corchetes alrededor de una secuencia de átomos, con la molécula sin marcadores como objetivo). Ninguno de esos registros compartía esqueleto molecular con los benchmarks IP5-Markush, m2s, uspto-markush o MolMole Patent300 ni con los conjuntos de retención.
 
-Una convención relevante del entrenamiento: en 22.976 páginas un enlace que termina sin átomo es el punto de unión, mientras que en notación lineal el mismo dibujo representa un grupo metilo. En un conjunto de prueba de 172 páginas de este tipo, el modelo lee correctamente 14. El efecto en otros conjuntos es pequeño: de las 2.463 cajas de MolMole Patent300 cuya referencia no tiene punto de unión, 232 se leen con uno, frente a 215 del release anterior. La cabeza de confianza `decode-confidence.json` se ajustó con los mismos 45.947 páginas que la cabeza del release anterior (ninguna en las filas de entrenamiento) y está vinculada al checkpoint por SHA-256, fallando al cargar con cualquier otro fichero. Estima la probabilidad de que una estructura decodificada sea exactamente correcta y almacena la regla por la que lecturas coincidentes de copias rotadas sustituyen a una lectura de baja confianza.
+Las cabezas de grafo largo se entrenaron sobre péptidos sintéticos, dibujos reales de patente alineados con sus molfiles (peptoides y macrociclos de 35 a 170 átomos y moléculas de menos de 70 átomos) y variantes escaladas y densificadas; las secuencias de hasta 560 tokens y los conjuntos de moléculas pequeñas se mantuvieron fijados al decodificador inicial. La puerta de densidad se forzó abierta en los dibujos reales porque permanece cerrada en imágenes reales si no se ven en entrenamiento. El refinador de átomo, inicializado a cero, se entrenó 16 épocas sobre 15.000 imágenes de cinco dominios, muestreando características del codificador de stride 4 y 8 alrededor de la celda del token para devolver una posición subcelda con escala por coordenada.
 
 ## Capacidades
 
-- Reconocimiento óptico de estructuras químicas a partir de recortes de imagen: predice identidades de átomos, coordenadas en la imagen y enlaces.
-- Lectura de moléculas pequeñas, estructuras Markush, péptidos y péptidos cíclicos con un único modelo.
-- Lectura de etiquetas impresas tal como están dibujadas: variables Markush, grupos R y letras sueltas como X se conservan como puntos de unión etiquetados con su posición y su texto.
-- Interpretación de letras sueltas que también son símbolos de elementos (por ejemplo W o V) como variables dentro de un marco orgánico.
-- Expansión de abreviaturas fijas como OMe o CF3 mediante el código de inferencia.
-- Conversión de marcas de unión sin texto en puntos de unión anónimos.
-- Cabeza de confianza de decodificación que estima la probabilidad de que una estructura sea exactamente correcta y aplica una regla de consenso entre copias rotadas para sustituir lecturas de baja confianza.
-- No es un modelo de lenguaje: no genera texto, no hace tool calling, no soporta agentes ni razonamiento multi-paso, y no tiene capacidades multilingües ni de audio.
+- Reconocimiento de estructuras químicas en imagen: predice identidades de átomo, coordenadas de imagen y enlaces a partir de recortes.
+- Lectura de moléculas pequeñas, estructuras Markush, péptidos y péptidos cíclicos con un único modelo, incluidas moléculas de más de cien átomos.
+- Tratamiento de etiquetas impresas tal como están dibujadas: una variable Markush o grupo R permanece como punto de unión etiquetado con su posición y su texto; las abreviaturas fijas como OMe o CF3 se expanden en el código de inferencia; una marca de unión sin texto se convierte en punto de unión anónimo.
+- Desambiguación de letras que también son símbolos de elemento (W, V): se interpretan como variable dentro de un marco orgánico y como elemento cuando llevan carga, halógeno, doble enlace a oxígeno o azufre, o más de tres enlaces.
+- Conversión de estructuras Markush a dummies numerados (`[1*]`, `[2*]`, etc.), conservando los dígitos impresos.
+- Decodificación adaptativa por puerta de densidad: por debajo de 56 átomos predichos no se ejecutan las cabezas de grafo largo y la decodificación es idéntica a la del lanzamiento anterior; desde 56 átomos las cabezas participan.
+- Mecanismo de recuperación: un grafo de hasta 128 átomos leído con las cabezas que no convierte se vuelve a decodificar sin ellas y se conserva si convierte (`decoder_fallback` `base`); un grafo de más de 128 átomos que no convierte devuelve `draft_molblock` para corrección manual.
+- Estimación de confianza de la decodificación mediante la cabeza `decode-confidence.json`, con reglas de sustitución por lecturas de copias rotadas y un mapa logístico `long_graph` para grafos de más de 128 átomos.
+- Refinado de posiciones de átomo subcelda, usado para la conversión a SMILES en grafos de 100 átomos o más.
+- No incluye detección de páginas del documento, ensamblaje de Markush, extracción de secuencias ni enlazado de medidas: esas funciones las realiza la aplicación BioChemInsight.
 
 ## Casos de uso
 
-- Digitalización de patentes químicas: el modelo convierte recortes de estructuras de patentes en representaciones legibles por máquina (átomos, coordenadas y enlaces), lo que permite indexar y buscar estructuras en grandes corpus de patentes. Su entrenamiento sobre 144.105 páginas sintéticas de patentes Markush lo hace adecuado para este dominio.
-- Extracción de estructuras Markush: lee variables Markush, grupos R y puntos de unión etiquetados conservando su posición y su texto, lo que permite reconstruir el esqueleto y las sustituciones variables en pipelines de quimioinformática.
-- Reconocimiento de péptidos y péptidos cíclicos: el modelo cubre ambas categorías con un único checkpoint, útil en bases de datos de péptidos y en literatura de química de péptidos donde antes se requerían modelos separados.
-- Control de calidad en pipelines de digitalización: la cabeza de confianza `decode-confidence.json` permite filtrar lecturas con baja probabilidad de ser exactamente correctas; según el autor, en las páginas con puntuación de 0,95 o más, el 98,4 % son correctas, lo que permite enrutar solo las lecturas dudosas a revisión humana.
-- Procesamiento de fragmentos reales de literatura: con la cabeza de confianza, el modelo lee exactamente 717 de 2.000 páginas de fragmentos reales (frente a 678 del release anterior), lo que lo hace apto para extraer estructuras de artículos y documentos escaneados.
-- Lectura de etiquetas y abreviaturas en diagramas: expande abreviaturas como OMe o CF3 y conserva etiquetas impresas como grupos R, lo que simplifica la normalización de estructuras dibujadas con convenciones de etiquetado habituales en química orgánica.
-- Integración en la aplicación BioChemInsight: el checkpoint se despliega en el contenedor de BioChemInsight (ruta por defecto `/app/data/models/structure-recognition.pth`), donde la detección de páginas, el ensamblaje Markush, la extracción de secuencias y el enlazado de medidas los gestiona la aplicación, no el modelo.
+- Digitalización de patentes químicas: conversión de miles de dibujos de patentes (incluidas estructuras Markush) a molfiles y SMILES para bases de datos de búsqueda estructural; el modelo maneja etiquetas Markush y variables R sin perder la posición ni el texto de la etiqueta.
+- Extracción de péptidos y peptoides: lectura de cadenas peptídicas impresas y macrociclos de 35 a 170 átomos mediante las cabezas de grafo largo, con la puerta de densidad activándose automáticamente a partir de 56 átomos.
+- Revisión de artículos científicos: procesamiento por lotes de recortes de figuras para reconstruir compuestos descritos en texto y validar contra el SMILES publicado, usando la confianza por página para priorizar la revisión manual.
+- Corrección asistida de estructuras: explotación de `draft_molblock` en grafos de más de 128 átomos que no convierten, de modo que el químico recupera átomos y enlaces leídos y corrige manualmente en lugar de perder el resultado.
+- Control de calidad en bases de datos químicas: uso del estimador de confianza y de la relectura de copias rotadas para detectar recortes de baja fiabilidad y reenviarlos a revisión humana.
+- Automatización en la gestión de colecciones de compuestos: integración del modelo en un pipeline que, tras la detección de pagina y el ensamblaje Markush de la aplicación BioChemInsight, produce SMILES con coordenadas refinadas para grafos grandes y así alimenta sistemas de inventario o registro.
+- Procesamiento de dibujos densificados o escalados: modelo entrenado también sobre variantes escaladas y densificadas de dibujos reales, adecuado para escaneos de baja resolución o figuras muy compactas.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de exactitud de lectura página a página frente al release anterior, leído de la misma forma:
+| Conjunto | Resultado | Notas |
+|---|---|---|
+| Páginas de retención (1.722) | 1.316 leídas exactamente | 7 mejores y 7 peores frente al lanzamiento anterior; 260/337 páginas concretas, 207/309 Markush, 237/329 péptidos, 135/178 péptidos cíclicos, 477/569 etiquetas |
+| Páginas de retención con menos de 56 átomos | 1.473 de 1.722 | Decodifican de forma idéntica al lanzamiento anterior |
+| MolMole Patent300 (2.463 cajas sin punto de unión en la referencia) | 232 leídas con punto de unión | 215 en el lanzamiento del 13 de diciembre de 2026 |
+| Sonda de páginas con enlace sin átomo (172) | 14 con estructura correcta | Marcador convencional de punto de unión frente a metilo en notación lineal |
+| Cabeza de confianza para grafos largos (510 moléculas) | Pérdida logarítmica con validación cruzada de 5 pliegues: 1,60 | Frente a 0,22 de la cabeza base |
 
-| Conjunto de evaluación | Nuevo release | Release anterior | Diferencia |
-|---|---|---|---|
-| Hold-out con cabeza de confianza (1.722 páginas) | 1.314 exactas | 1.310 exactas | +44 mejores, 40 peores |
-| Páginas con puntuación ≥ 0,95 (con cabeza) | 425 de 98,4 % correctas | 426 de 98,4 % correctas | — |
-| Fragmentos reales sin cabeza (2.000 páginas) | 717 exactas | 678 exactas | +67 mejores, 28 peores |
-| IP5-Markush sin cabeza (878 páginas) | 602 con estructura correcta | 590 | +38 mejores, 26 peores (dentro del azar) |
-| Páginas concretas con cabeza (337) | 260 exactas | 257 | — |
-| Páginas Markush con cabeza (309) | 206 exactas | 205 | — |
-| Páginas de péptidos con cabeza (329) | 238 exactas | 236 | — |
-| Páginas de péptidos cíclicos con cabeza (178) | 136 exactas | 140 | — |
-| Páginas de etiquetas con cabeza (569) | 474 exactas | 472 | — |
-
-No se han publicado resultados de benchmarks estándar de quimioinformática (como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo) en la información disponible. El autor indica que leer con la cabeza de confianza tarda aproximadamente tres veces más por página que sin ella.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint completo pesa 1,13 GB y la parte de inferencia (argumentos, encoder y decoder) unos 0,38 GB, por lo que el requisito de memoria es modesto y cabe en GPUs de consumo.
-- GPU recomendadas: no disponible; por el tamaño del modelo de inferencia (unos 0,38 GB de pesos) es razonable esperar que funcione en GPUs de consumo como RTX 4090, aunque el autor no publica requisitos concretos.
-- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño reducido de los pesos de inferencia; no se especifican modelos concretos.
-- Opciones de despliegue: el autor documenta el despliegue en el contenedor de BioChemInsight (ruta por defecto `/app/data/models/structure-recognition.pth`, cabeza de confianza configurable con `STRUCTURE_RECOGNITION_CONFIDENCE_HEAD`) y la descarga con `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput estimados: no disponibles; el autor solo indica que leer con la cabeza de confianza tarda aproximadamente tres veces más por página que sin ella.
+- VRAM estimada para inferencia: no disponible con precisión; el checkpoint ocupa 0,38 GiB en disco, pero no se publica el tamaño del codificador ni el consumo en memoria de inferencia.
+- GPU recomendadas: no disponible; el entrenamiento usa lotes de 8 imágenes con acumulación de 4 pasos y 5.400 actualizaciones por segmento, lo que implica GPUs con memoria suficiente para inferencia de visión por lotes.
+- Cabe en GPU de consumo: no disponible; no se detalla el modelo de GPU usado ni el consumo.
+- Opciones de despliegue: inferencia en PyTorch con el código del repositorio; vLLM, llama.cpp, Ollama y TGI no aplican ni están documentados como soportados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BioChemInsight-MolNexTR | OSCR (visión, química) | Entrada de 384 píxeles | 1.314/1.722 páginas hold-out exactas con cabeza; 717/2.000 fragmentos reales sin cabeza | Apache 2.0 | Hugging Face (`dahuilangda/BioChemInsight-MolNexTR`) |
-| MolNexTR (upstream) | OSCR (visión, química) | No disponible | No disponible en la información proporcionada | No disponible | Pesos en Hugging Face (`CYF200127/MolNexTR`) y código en GitHub |
-| Release anterior de BioChemInsight-MolNexTR (13 dic 2026) | OSCR (visión, química) | Entrada de 384 píxeles | 1.310/1.722 hold-out; 678/2.000 fragmentos reales | Apache 2.0 | Checkpoint base del afinamiento (SHA-256 `e116ce37...`) |
+| Modelo | Tarea | Contexto / grafo largo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BioChemInsight-MolNexTR | OCSR (moléculas pequeñas, Markush, péptidos, macrociclos) | Cabezas de grafo largo hasta 560 tokens; más de 100 átomos | Apache 2.0 | Hugging Face (`dahuilangda/BioChemInsight-MolNexTR`), repo de 3,4 GB |
+| IP5-Markush (conjunto de evaluación citado) | OCSR de estructuras Markush | No disponible | No disponible | No disponible |
+| m2s | OCSR de moléculas | No disponible | No disponible | No disponible |
+| uspto-markush | OCSR de estructuras Markush | No disponible | No disponible | No disponible |
+| MolMole Patent300 | OCSR de dibujos de patentes | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros modelos comparables de OSCR en la información proporcionada.
+Los cuatro conjuntos citados se usan como referencias de evaluación y no como modelos comparables con especificaciones publicadas.
 
 ## Limitaciones y advertencias
 
-- Convención ambigua de enlace sin átomo: en 22.976 páginas de entrenamiento un enlace que termina sin átomo es el punto de unión, mientras que en notación lineal el mismo dibujo es un grupo metilo. En una prueba de 172 páginas de este tipo, el modelo solo lee correctamente 14, por lo que este caso es un punto débil conocido.
-- Falsos puntos de unión: de las 2.463 cajas de MolMole Patent300 cuya referencia no tiene punto de unión, 232 se leen con uno (frente a 215 del release anterior), lo que indica una tasa pequeña pero no nula de puntos de unión espurios.
-- La mejora en IP5-Markush sin cabeza de confianza (602 frente a 590 de 878 páginas) está dentro del azar según el propio autor, por lo que no debe asumirse una mejora real en ese conjunto.
-- La cabeza de confianza triplica el tiempo de lectura por página, lo que afecta al throughput en producción.
-- La cabeza de confianza está vinculada por SHA-256 al checkpoint `structure-recognition.pth` y falla al cargar con cualquier otro fichero, lo que restringe su uso a ese checkpoint concreto.
-- El modelo no es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; su ámbito es exclusivamente el reconocimiento de estructuras químicas a partir de imágenes.
-- El checkpoint incluye estado de optimizador, scheduler y gradient scaler del último segmento; el contador de pasos cuenta solo el último segmento y el learning rate almacenado es cero, por lo que reanudar el entrenamiento requiere reiniciar el schedule (la inferencia no usa estos campos).
-- La detección de páginas, el ensamblaje Markush, la extracción de secuencias y el enlazado de medidas no los hace el modelo, sino la aplicación BioChemInsight.
-- Licencia Apache 2.0: permite uso comercial con atribución; el autor incluye un fichero NOTICE con la atribución correspondiente y el copyright de 2026 de dahuilangda para el afinamiento y el release.
-- No se han publicado datos sobre sesgos, idiomas soportados ni cuantizaciones disponibles.
+- Convención ambigua de punto de unión: en 22.976 páginas un enlace que termina sin átomo es el punto de unión, mientras que en notación lineal el mismo dibujo representa un metilo; en 172 páginas de sonda el modelo acierta la estructura solo en 14 casos.
+- Falso positivo de punto de unión: de 2.463 cajas de MolMole Patent300 cuya referencia no tiene punto de unión, 232 se leen con uno (215 en el lanzamiento anterior).
+- Los grafos de más de 128 átomos que no convierten no se recuperan automáticamente: se devuelve `draft_molblock` para corrección manual.
+- La conversión a SMILES de grafos de 100 átomos o más depende de las posiciones refinadas; grafos de menos átomos usan las coordenadas del token.
+- El estimador de confianza para grafos largos tiene una pérdida logarítmica de 1,60 frente a 0,22 de la cabeza base, por lo que su fiabilidad es menor.
+- La puerta de densidad solo se abre con seguridad en dibujos reales si estos aparecen en el entrenamiento; puede permanecer cerrada en dominios no vistos.
+- No se documentan sesgos demográficos ni lingüísticos; el modelo no es un modelo de lenguaje y no se evalúa en tareas de texto.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; no hay cláusulas de uso restringido documentadas.
+- Advertencia de contexto: la longitud de contexto de las cabezas de grafo largo está limitada a 560 tokens; estructuras muy grandes pueden excederla.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dahuilangda/BioChemInsight-MolNexTR
+- Hugging Face: https://huggingface.co/dahuilangda/BioChemInsight-MolNexTR
 - Aplicación BioChemInsight: https://www.biocheminsight.top/
-- Repositorio BioChemInsight en GitHub: https://github.com/dahuilangda/BioChemInsight
-- Instrucciones de despliegue: https://github.com/dahuilangda/BioChemInsight/blob/main/docs/model-deployment.md
-- MolNexTR (upstream) en GitHub: https://github.com/CYF2000127/MolNexTR
-- Pesos de MolNexTR (upstream): https://huggingface.co/datasets/CYF200127/MolNexTR
+- Repositorio del autor: no disponible (no se cita en la información proporcionada)
+- Artículo o paper: no disponible
+- Demos: no disponible

@@ -53,7 +53,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 67,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 4576133523,
   "parameters_human": "4.58B",
@@ -71,8 +71,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Wombatson/yue-agent-24b-a3b-v0-MTPLX",
+  "renamed_at": "2026-12-31T07:14:21.383Z",
   "benchmarks": [],
   "sources": []
 }

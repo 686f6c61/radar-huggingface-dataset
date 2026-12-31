@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Hair Trigger Lily 85M es un transformer a nivel de byte-BPE de 85,2 millones de parametros, con 11 capas, anchura 768, 12 cabezas de atencion y una ventana de contexto de 512 tokens. Lo publica el autor tjamescouch dentro del proyecto Kindera y esta especializado en jugar a Hair Trigger, un juego de estrategia por turnos: recibe una descripcion textual del tablero y responde con una frase de razonamiento seguida de una orden con formato `[ACTION: nombre]`.
+Hair Trigger Lily 85M es un transformer a nivel de bytes con BPE de 85,2 millones de parámetros (11 capas, anchura 768, 12 cabezas de atención, contexto de 512 tokens) desarrollado por tjamescouch y publicado bajo el identificador `tjamescouch/hair-trigger-lily-85m`. No es un modelo de propósito general: se trata de un ajuste fino supervisado sobre el checkpoint base Gen-3 Lily 85M (`zigzag little 85M`) especializado en jugar al juego de estrategia por turnos Hair Trigger, leyendo una descripción textual del tablero y respondiendo con una frase de razonamiento seguida de una orden del tipo `[ACTION: build_reactor]`.
 
-El modelo parte de un checkpoint base de proposito general (Gen-3 85M Lily, descrito como "zigzag little 85M") y se ha ajustado mediante supervised fine-tuning sobre 20.466 ejemplos generados a partir de partidas simuladas con el reglamento del juego. La etiqueta de cada tablero es la orden que emitiria un jugador de referencia escrito a mano, acompanada de una justificacion breve que cita numeros del propio tablero.
+Su relevancia es acotada pero distintiva: el modelo se entrena, ejecuta y despliega dentro del ecosistema propio del autor (librería `kindera`, lenguaje SEL y compilador `sel2metal` sobre CUDA y Apple Metal), y sirve como demostración de un pipeline completo de generación de datos sintéticos por simulación, etiquetado con un jugador de referencia escrito a mano y ajuste fino puramente supervisado. El modelo se distribuye en formato `.npz` en float32 (sin cuantizaciones publicadas) y está pensado para ejecutarse en el navegador mediante WebGPU con un tamaño de repositorio de 1,0 GB.
 
-Su relevancia es acotada pero concreta: demuestra un pipeline completo de entrenamiento propio (red, perdida y optimizador definidos en un programa SEL compilado con `sel2metal` sobre Apple M3 Ultra) aplicado a un dominio cerrado, con evaluacion de imitacion publicada y honesta (100 % de ordenes validas y 88,9 % de coincidencia con el jugador de referencia en 144 estados no vistos). No es un modelo de chat ni de proposito general.
+La versión actual (v4, commit `b54091a`, sha256 `5c7429587ac71631...`) se ajustó durante 1.500 pasos de Adam sobre 16 fragmentos de partidas posteriores al PR #108, con reglas que incluyen facciones Swarm/Heavy, energía, reactores, viento, silos, salvas y colocación libre validada por terreno.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autoregresivo, tokenizador byte-level BPE |
-| Parametros totales | 85,2 M (11 capas, 768 de anchura, 12 cabezas) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder con tokenización byte-level BPE; 11 capas, dimensión 768, 12 cabezas de atención |
+| Parametros totales | 85,2 M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; el repo ocupa 0,3 GB) |
-| Idiomas soportados | Ingles (etiqueta `en`) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | `.npz` (`hair_trigger_lily_85m.npz`, tensores `p::name`, float32), mas `bpe.json` y `config.json` |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32; sin GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | `.npz` en float32 con tensores `p::name`; incluye `bpe.json`, `config.json` y `eval_heldout_144.json` |
 
 ## Arquitectura y entrenamiento
 
-El nucleo es un transformer denso de 11 capas, dimension de modelo 768 y 12 cabezas, con tokenizacion byte-level BPE y 512 tokens de contexto. El modelo pertenece a la familia Kindera (`kindera_sel_transformer`) y su ejecucion se apoya en la pila propia del proyecto: una red definida como programa SEL (`emergent_game_bpe.sel`) compilada y ejecutada por `sel2metal` con precision `metal-f32` sobre una Apple M3 Ultra.
+El modelo es un transformer de 11 capas y anchura 768 con 12 cabezas de atención y un contexto máximo de 512 tokens, tokenizado con BPE a nivel de bytes. El base es el checkpoint Gen-3 85M Lily, un modelo de inglés general. Sobre él se aplica un ajuste fino supervisado de 1.500 pasos de Adam con batch 16 y tasa de aprendizaje 3e-5, ejecutado con el programa SEL propio del proyecto (`emergent_game_bpe.sel`), compilado y lanzado con `sel2metal` sobre Tensor Cores CUDA y Apple M3 Ultra en modo `metal-f32`. La pérdida se calcula únicamente sobre los tokens de la razón y de la orden, no sobre el prompt del tablero.
 
-El ajuste es un SFT con 1.500 pasos de Adam, batch 16 y learning rate 3e-5, sobre 20.466 ejemplos. Los datos son tableros de partidas simuladas con el reglamento del juego, mezclando jugadores escritos a mano, aleatorios y de tipo "siempre disparar", de forma que el modelo ve tambien posiciones malas. La etiqueta es la orden del jugador de referencia (`selectStateAwareHairTriggerAction`) con una razon corta que cita cifras del tablero. La perdida se calcula unicamente sobre los tokens de la razon y de la orden. La version de reglas entrenada incluye energia, reactores, turbinas eolicas, silos, salvas y colocacion libre validada por terreno (PR #35, rama `feat/free-placement`); no se han aplicado RLHF, DPO ni refuerzo sobre resultados de partida.
+Los datos proceden de partidas simuladas con el reglamento del juego, mezclando jugadores escritos a mano, aleatorios y de disparo constante para que el modelo vea también posiciones desfavorables. La etiqueta de cada tablero es la orden que daría el jugador de referencia escrito a mano (`selectStateAwareHairTriggerAction`), acompañada de una razón breve que cita cifras concretas del estado. La v3 se entrenó con 38.395 ejemplos cubriendo ambas facciones y ambos asientos; la v4 mantiene el mismo esquema con datos posteriores al PR #108. No hay RLHF, DPO ni aprendizaje por refuerzo sobre resultados de partida: el autor lo señala explícitamente como trabajo futuro.
 
 ## Capacidades
 
-- Generacion de texto restringida al dominio del juego: descripcion de tablero a razon + orden.
-- Salida estructurada: emite `[ACTION: nombre]` con nombres de orden fijados por el reglamento; en la evaluacion publicada el 100 % de las 144 ordenes generadas parsea correctamente.
-- Seleccion de accion basada en estado numerico (energia, mineral, agua, municion, silos, salvas, naves, tropas, turno y condiciones como `hot_war`).
-- Sensibilidad a los valores del tablero: al intercambiar las cifras del tablero la orden cambia en el 76,4 % de los casos.
-- Cierre con una frase de verbalizacion (`Build a nuclear power plant on our coast!`).
-- Ejecucion en navegador via WebGPU (etiqueta `webgpu`) y carga de ficheros `.npz` desde el cliente.
-- No es un modelo de chat: la capacidad conversacional general no se evaluo tras el ajuste.
-- Vision: presente en la interfaz del juego (imagen 96x96, ojo en primera persona, proyectada a un vector de 384 numeros), pero no entrenada ni cableada en el motor de navegador; no afecta al comportamiento.
-- Tool calling, uso de agentes y razonamiento multi-paso: no disponibles.
+- Generación de texto restringida al dominio del juego: razón de una frase más una orden en el formato `[ACTION: nombre]`.
+- Producción de órdenes válidas del conjunto fijado por el reglamento (el 100 % de las salidas del conjunto de evaluación parsean a una orden legal).
+- Razonamiento numérico de corto alcance basado en las cifras del prompt (energía, mineral, agua, reactores, silos).
+- Sensibilidad a los datos del tablero: las órdenes cambian en el 83,3 % de los casos al permutar las cifras del estado.
+- Instrucciones en inglés únicamente; sin capacidades multilingües.
+- Tool calling, function calling y uso como agente: no soportados ni documentados.
+- Capacidades de conversación general: no evaluadas tras el ajuste fino y probablemente degradadas.
+- Visión: el juego renderiza una imagen de 96x96 por comandante que se agrupa en un vector de 384 números proyectado mediante un adaptador `vision0.Wv` (384 x d_model), pero el adaptador no está entrenado y el autor documenta una ablución de «ojo en blanco» sin efecto apreciable (KL medio de logits entre 0,0001 y 0,005 nats, 0 de 4 cambios de top-1). Existe además un error conocido en el motor del navegador: el vector ocular se calcula y almacena pero nunca se suma a la entrada del modelo.
+- No hay modo de pensamiento (thinking mode), ni audio, ni decodificación especulativa documentada.
 
 ## Casos de uso
 
-- Jugador automatico en el juego web: el modelo se carga en el motor de navegador (WebGPU) o desde un `.npz` local y actua como comandante que lee el prompt de tablero y responde con la orden en cada turno, sin infraestructura de servidor.
-- Generacion de datos etiquetados de estrategia: en el pipeline de `src/training/`, el modelo sirve para preanotar tableros antes de revisar las discrepancias frente al jugador de referencia.
-- Referencia de imitacion en investigacion de SFT: es un caso reproducible de ajuste supervisado sobre etiquetas de una politica heuristica con evaluacion de acuerdo, util para comparar imitacion frente a refuerzo.
-- Control de calidad del reglamento: al estar acoplado a una version concreta de reglas, sirve para detectar cambios en el formato del prompt o en la lista de ordenes tras modificar el juego (si tras un cambio las respuestas dejan de parsear, hay que regenerar datos y reentrenar).
-- Pruebas de despliegue en hardware modesto: con 85,2 M de parametros y 0,3 GB de repo, es viable como modelo de prueba para validar motores de inferencia o integraciones WebGPU con un dominio acotado.
-- Simulacion masiva de partidas: ejecutado en bucle contra si mismo o contra el jugador de referencia, permite generar trayectorias y posiciones para analisis de balanceo, aunque no se ha medido su tasa de victoria.
-- Estudio de robustez a perturbaciones: el experimento de barajado de cifras (76,4 % de cambio de orden) sirve como plantilla de evaluacion de sensibilidad al estado en agentes basados en texto.
+- Agente de IA para el juego Hair Trigger en el navegador: el modelo consume el prompt textual del tablero que genera el juego y devuelve una orden legal en el 100 % de los casos evaluados, lo que permite enchufarlo directamente en el motor mediante el menú de ajustes o cargando `hair_trigger_lily_85m.npz`.
+- Generación de datos de entrenamiento para estrategias: al imitar a un jugador de referencia con un 85,4 % de acuerdo, puede usarse como política etiquetadora barata para preanotar posiciones de tablero antes de un ajuste con refuerzo.
+- Banco de pruebas para pipelines de juego por WebGPU: con 85,2 M de parámetros y pesos en float32, es un caso de estudio de inferencia en navegador sin dependencias de servidor.
+- Evaluación reproducible de imitación: el repositorio incluye `eval_heldout_144.json`, de modo que un investigador puede reproducir la métrica de acuerdo con la política de referencia y medir la sensibilidad al permutado de cifras.
+- Prototipado de agentes de texto con vocabulario cerrado de acciones: el formato `[ACTION: ...]` sirve como plantilla para tareas de decisión discreta donde la salida debe ser parseable por un motor externo.
+- Investigación sobre entrenamiento unimodal residual: al haberse entrenado únicamente en texto y mantener un adaptador de visión sin entrenar, es útil para estudiar el impacto real de entradas multimodales mal inicializadas en transformers pequeños.
+- Referencia para el ecosistema SEL/`sel2metal`: el código de entrenamiento en `src/training/` del repositorio del juego documenta un flujo completo de definición de red, pérdida y optimizador fuera de frameworks convencionales.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada sobre 144 estados de tablero de semillas no vistas, con el modelo escribiendo razon + orden en el motor del juego con los 512 tokens completos de contexto:
+Evaluación sobre 144 estados de tablero de semillas no vistas, con el modelo generando razón y orden dentro del motor del juego con el contexto completo de 512 tokens:
 
-| Metrica | Resultado |
-|---|---|
-| Orden valida (parsea a una orden del juego) | 100 % |
-| Misma orden que el jugador de referencia escrito a mano | 88,9 % (128/144) |
-| Cambio de orden al barajar los numeros del tablero | 76,4 % |
+| Metrica | v3 (actual) | v2 (reglas anteriores) |
+|---|---|---|
+| Orden valida (parsea a una orden del juego) | 100 % | 100 % |
+| Misma orden que el jugador de referencia | 85,4 % (123/144) | 88,9 % |
+| La orden cambia al permutar las cifras del tablero | 83,3 % | 76,4 % |
 
-Las discrepancias se concentran en pares casi equivalentes (`cut_water` frente a `fire`, `fire` frente a `salvo`) y en 3 tableros donde emitio `pump_water` en lugar de `build_silo`. No hay resultados de MMLU, HumanEval, GSM8K ni tasa de victoria frente a oponentes.
+Los fallos más frecuentes de la v3 son `build_silo` donde la referencia elige `build_reactor` (8 de 21 errores), seguidos de `salvo` o `pump_water` en lugar de `abm_defense`. El autor advierte de que los conjuntos de prueba de v2 y v3 son distintos (reglas distintas), por lo que la comparación entre columnas no es estricta. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de ningún benchmark generalista para este modelo, ni tasas de victoria frente a oponentes.
 
 ## Requisitos de hardware
 
-- Inferencia en float32: 85,2 M de parametros equivalen a unos 341 MB de pesos, mas el estado del codificador BPE; encaja en cualquier GPU de consumo con 1-2 GB de VRAM libre.
-- Entrenamiento (referencia del autor): Apple M3 Ultra con `sel2metal` en `metal-f32`, 1.500 pasos y batch 16.
-- GPU recomendadas para inferencia: cualquiera con soporte WebGPU o con Metal/CUDA; no se publican requisitos especificos ni pruebas en A100/H100/RTX 4090.
-- Contexto de 512 tokens: la memoria de activaciones es minima, lo que permite lotes grandes de generacion.
-- Opciones de despliegue: motor del juego en navegador (WebGPU), servidor Python del proyecto (unica ruta que inyecta el vector de vision) y ejecucion directa del `.npz` con la libreria `kindera`; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 340 MB aproximados en float32 para los 85,2 M de parámetros, más las activaciones del contexto de 512 tokens y la caché KV de 11 capas y 12 cabezas; el autor no publica cifras exactas de pico de memoria.
+- GPU recomendadas: Apple M3 Ultra (configuración usada por el autor para el entrenamiento en `metal-f32`), GPUs NVIDIA con Tensor Cores CUDA para el flujo de herramienta `sel2metal`. No hay binarios publicados para otros backends.
+- GPU de consumo: el tamaño de parámetros cabe holgadamente en cualquier GPU de consumo (RTX 4090, RTX 3060, incluso GPUs integradas), pero la disponibilidad real de kernels depende del runtime `kindera` y de WebGPU, no de servidores de inferencia estándar.
+- Opciones de despliegue: motor WebGPU del juego Hair Trigger en el navegador (cargando `hair_trigger_lily_85m.npz` o seleccionándolo en el menú de ajustes) y el servidor Python del proyecto, que es el único donde la ruta de visión queda activa sin el bug del motor web. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no publicarse pesos en safetensors ni GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hair Trigger Lily 85M | 85,2 M | 512 | Ordenes de Hair Trigger | CC BY-SA 4.0 | Hugging Face + juego web |
-| `tjamescouch/kindera-lily-84m` (Gen-1/Gen-2) | ~84 M | no disponible | Chat general en ingles | no disponible en la informacion | Hugging Face |
-| Gen-2 1.6B (mencionado en la model card) | ~1.600 M | no disponible | General + vision sin entrenar | no disponible en la informacion | Hugging Face |
+| `tjamescouch/hair-trigger-lily-85m` | 85,2 M | 512 tokens | 100 % órdenes válidas, 85,4 % de acuerdo con la referencia en 144 estados | CC-BY-SA-4.0 | Hugging Face (.npz, float32) |
+| `tjamescouch/kindera-lily-84m` | ~84 M (Gen-1/Gen-2) | No disponible | Orientado a conversación general; no comparable en la tarea del juego | No disponible | Hugging Face |
+| Checkpoint base Gen-3 85M Lily (`zigzag little 85M`) | 85,2 M | No disponible | Inglés general; sin ajuste al juego | No disponible | Referenciado como base del ajuste |
 
-El unico comparable claro dentro del mismo proyecto es `kindera-lily-84m`, que conserva capacidad de conversacion pero no esta especializado en el juego. No hay datos de benchmarks ni de win rate que permitan comparar rendimiento con otros agentes de juego.
+No se dispone de modelos comparables de terceros en el mismo nicho (agente textual para un juego de estrategia por turnos de código abierto), por lo que la comparación relevante es interna al propio proyecto `kindera`.
 
 ## Limitaciones y advertencias
 
-- Imita al jugador de referencia, no lo supera: el 88,9 % de acuerdo es un techo de imitacion, no una tasa de victoria, y no se ha medido ningun win rate frente a oponentes.
-- La evaluacion usaI la misma politica heuristica para las etiquetas de entrenamiento y de test, por lo que mide imitacion y no calidad estrategica.
-- Acoplamiento a la version de reglas (PR #35, `feat/free-placement`): el formato de prompt y la lista de ordenes son fijos; cualquier cambio del reglamento obliga a regenerar datos y reentrenar, y las reglas de las facciones Swarm/Heavy no estan incluidas.
-- No es un modelo de chat: la habilidad conversacional general no se evaluo tras el ajuste y probablemente ha degradado; para chat hay que usar `kindera-lily-84m`.
-- Vision no operativa: el adaptador de vision no esta entrenado ni incluido en el `.npz` (el juego crea adaptadores sin entrenar al cargar); ademas, hay un bug conocido del 27-12-2026 por el que el motor de navegador calcula el vector visual pero nunca lo suma a la entrada, por lo que en el juego alojado la imagen no influye.
-- Solo ingles en el dominio del prompt; no hay soporte multilingue.
-- Riesgo de alucinacion acotado al formato: emite ordenes del reglamento (100 % validas en el test), pero puede elegir la accion equivocada o justificar con cifras repetidas del tablero sin razonamiento causal real.
-- Licencia CC BY-SA 4.0: cualquier uso comercial obliga a respetar la atribucion y la clausula share-alike sobre obras derivadas.
-- Sesgos: heredados del checkpoint base y de la politica de referencia, y no auditados; el dataset incluye posiciones de jugadores aleatorios y de "siempre disparar", lo que puede reforzar sesgos de politicas pobres en estados extremos.
-- Cero descargas y cero likes en el momento de la ficha, sin historial de uso en produccion.
+- Imita al jugador de referencia, no lo supera: el 85,4 % de acuerdo es un techo del método de ajuste supervisado, no una tasa de victoria. No se ha medido la tasa de victoria frente a ningún oponente.
+- La evaluación de 144 estados USA la misma política escrita a mano que etiqueta el entrenamiento, por lo que mide imitación, no calidad estratégica.
+- Acoplamiento fuerte a la versión de reglas: el formato del prompt y la lista de órdenes están fijados por el reglamento; cualquier cambio de reglas obliga a regenerar datos y reentrenar.
+- Ya no es un modelo de conversación: la capacidad de diálogo general no se evaluó tras el ajuste fino y probablemente haya empeorado; el autor remite a `tjamescouch/kindera-lily-84m` para uso conversacional.
+- Visión no entrenada y sin efecto demostrado; en el motor del navegador el vector ocular nunca se incorpora a la entrada del modelo y la actualización del adaptador corre sobre una copia del motor en el hilo principal en lugar del worker con los pesos vivos.
+- Idioma único: inglés; cualquier prompt fuera de ese idioma y del formato del juego degrada la salida.
+- Riesgo de alucinación acotado por la lista cerrada de órdenes (el 100 % de las salidas parsean), pero la razón puede citar cifras incorrectas del estado al entrenarse solo con supervisión de la orden y la frase.
+- Licencia CC-BY-SA-4.0: permite uso comercial, pero obliga a atribución y a compartir derivados bajo la misma licencia, lo que puede ser incompatible con productos propietarios cerrados.
+- Sesgos del dataset de simulación: la mezcla de jugadores escritos a mano, aleatorios y de disparo constante condiciona la distribución de posiciones vistas; la etiqueta única de referencia introduce el sesgo de esa política concreta.
+- El repositorio pesa 1,0 GB para un modelo de 85 M en float32, de modo que el artefacto de descarga es desproporcionado si solo se quiere el checkpoint final.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tjamescouch/hair-trigger-lily-85m
-- Juego en el navegador: https://tjamescouch.github.io/hair-trigger/
-- Modelo de chat del mismo autor: https://huggingface.co/tjamescouch/kindera-lily-84m
-- Pipeline de entrenamiento: `src/training/` y `src/training/README.md` del repositorio del juego (Hair Trigger)
+- Hugging Face: https://huggingface.co/tjamescouch/hair-trigger-lily-85m
+- Juego Hair Trigger (demostración en navegador): https://tjamescouch.github.io/hair-trigger/
+- Modelo hermano conversacional: https://huggingface.co/tjamescouch/kindera-lily-84m
+- Repositorio del juego y del pipeline de entrenamiento: `src/training/` del repositorio de Hair Trigger del autor (referenciado en la model card; no se proporciona URL directa)
+- Datos de evaluación: `eval_heldout_144.json` incluido en el repositorio de Hugging Face
+- Commit de la versión actual: `b54091a` (v4, `sft_85m_a`)

@@ -2,90 +2,86 @@
 
 ## Resumen
 
-capa-ml es un repositorio de artefactos de investigación publicado por el usuario cycloevan en Hugging Face, orientado al análisis de malware con la herramienta capa (Mandiant) y el conjunto de datos EMBER2024. No se trata de un modelo de lenguaje ni de un modelo generativo al uso: es un espacio de trabajo que agrupa salidas de experimentos, tablas derivadas y, a partir de la fase 3, modelos entrenados para tareas de clasificación o extracción de capacidades sobre binarios PE.
+`capa-ml` (ID `cycloevan/capa-ml`) es un repositorio de Hugging Face que actúa como copia de seguridad privada de los artefactos de investigación de un proyecto de análisis de malware basado en la herramienta `capa` de Mandiant. El autor es el usuario `cycloevan`, vinculado a un repositorio de GitHub privado (`seok-hee97/capa-ml`) cuya rama activa es `research/capa-feature-layer`.
 
-El repositorio se describe explicitamente como una copia de seguridad privada ("private backup") del código y del historial de un proyecto alojado en un repositorio de GitHub privado. Cada copia de seguridad se realiza mediante un script (`experiments/hf_backup.py`) en un commit concreto, y los manifiestos en `manifests/` registran los ficheros con sus hashes sha256. La última copia documentada corresponde al commit `73b2fc4`, con 489 ficheros y 24,87 GB en alcance.
+El repositorio no contiene una model card convencional ni describe un modelo desplegable: agrupa salidas de experimentos (`results/`), tablas procesadas (`data/processed/`), manifiestos de copia (`manifests/`) y, a partir del paso 3, modelos entrenados (`models/`). El objetivo declarado es el entrenamiento de clasificadores sobre características extraídas con `capa` y sobre el conjunto de datos EMBER2024 / EMBER2024-capa, disponible en el Hub de Hugging Face y no copiado en este repo.
 
-Su relevancia es limitada fuera del ámbito de la investigación en seguridad: no hay model card descriptiva del modelo en sí, no se declaran parámetros, arquitectura ni benchmarks, y el repositorio ocupa 81,4 GB. Para un desarrollador o investigador externo, el interés está en comprender cómo se estructuran los artefactos de un pipeline de análisis de malware basado en capa y EMBER2024, no en desplegar el modelo en producción.
+Su relevancia es limitada fuera del proyecto: el repositorio no documenta arquitectura, hiperparámetros, métricas de evaluación ni instrucciones de uso, y la licencia figura como `other` sin texto asociado. Con 89,8 GB de tamaño y ninguna descarga registrada, debe tratarse como un archivo de trabajo, no como un artefacto listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (el repositorio almacena artefactos de experimentos y modelos entrenados sin describir su arquitectura) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | other |
-| Formato de pesos | no disponible (el repositorio contiene `models/` a partir del paso 3, sin formato declarado) |
-
-Datos adicionales del repositorio: ID `cycloevan/capa-ml`, autor `cycloevan`, tamano del repo 81,4 GB, tags `malware-analysis`, `capa`, `ember2024`, `license:other`, `region:us`, 0 descargas, 1 like, pipeline no disponible. Creado el 2026-10-27, actualizado el 2026-12-24.
+| Formato de pesos | No disponible (los archivos se agrupan por directorios: `results/`, `data/processed/`, `models/`, `manifests/`) |
 
 ## Arquitectura y entrenamiento
 
-No se publica informacion sobre la arquitectura del modelo. La model card describe unicamente la organizacion del repositorio y el proceso de copia de seguridad:
+No se documenta una arquitectura concreta. Los directorios dejan entrever un flujo experimental por fases: `results/step1/`, `results/step2/`, `results/pilots/`, `results/gate/`, `results/eda_*` y `results/step3/`. En `data/processed/` se almacenan tablas derivadas, entre ellas metadatos binarios, huellas generadas por `capa` (fingerprints) y un memmap de características de EMBER-PE. Los modelos entrenados aparecen únicamente a partir del paso 3 (`models/`).
 
-| Ruta | Contenido |
-|---|---|
-| `results/` | salidas de experimentos por paso (`step1/`, `step2/`, `pilots/`, `gate/`, `eda_*` y posteriores `step3/`) |
-| `data/processed/` | tablas derivadas (metadatos de binarios, huellas de capa, memmap de caracteristicas EMBER-PE) |
-| `models/` | modelos entrenados por paso (desde el paso 3 en adelante) |
-| `manifests/` | un JSON por copia de seguridad |
-
-La fuente de datos es EMBER2024 / EMBER2024-capa, alojada en Hugging Face Hub y no copiada en este repositorio. Se indica explicitamente que ningun binario se ejecuta ni se almacena. El repositorio de codigo e historial (`https://github.com/seok-hee97/capa-ml`) es privado.
-
-No hay informacion sobre volumen de tokens, composicion del dataset de entrenamiento, tecnicas de ajuste (RLHF, DPO) ni innovaciones tecnicas. La unica innovacion metodologica identificable es el propio proceso de trazabilidad: cada copia de seguridad queda vinculada a un commit de git y a un manifiesto con sha256 de cada fichero.
+Los datos de origen son EMBER2024 y EMBER2024-capa, disponibles en el Hub de Hugging Face y no incluidos en el repositorio. La model card afirma explícitamente que «ningún binario se ejecuta ni se almacena». Cada copia se realiza mediante `experiments/hf_backup.py` y se registra en `manifests/` con hashes sha256; la última copia documentada es `manifests/20261231T075441Z_08b8b70.json`, correspondiente al commit git `08b8b70` (157 archivos, 1,11 GB dentro del ámbito de la copia). No hay información sobre número de tokens, composición del dataset de entrenamiento, técnicas de ajuste (RLHF, DPO) ni innovaciones de inferencia.
 
 ## Capacidades
 
-- No se describen capacidades de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- El proposito declarado del proyecto es el analisis de malware con capa y EMBER2024, lo que sugiere clasificacion o extraccion de capacidades sobre binarios PE, aunque los modelos concretos no estan documentados.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte para agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declara modo thinking ni capacidades multimodales.
+- Análisis estático de ficheros PE mediante características derivadas de `capa` (extracción de reglas de capacidades).
+- Procesamiento de características de formato EMBER (metadatos binarios, memmaps EMBER-PE).
+- Almacenamiento y versionado de salidas experimentales por fases (`step1`, `step2`, `pilots`, `gate`, `eda_*`, `step3`).
+- Trazabilidad de copias de seguridad mediante manifiestos JSON con sha256 por archivo.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigacion academica en deteccion de malware: el repositorio sirve como referencia para estructurar un pipeline experimental sobre EMBER2024 y capa, con salidas por fase y trazabilidad de cada copia de seguridad mediante manifiestos con sha256.
-- Reproducibilidad de experimentos: los manifiestos en `manifests/` permiten verificar la integridad de cada conjunto de resultados y vincularlo al commit de git correspondiente.
-- Ingenieria de caracteristicas sobre binarios PE: `data/processed/` contiene tablas derivadas con metadatos de binarios, huellas de capa y el memmap de caracteristicas EMBER-PE, reutilizables como entrada para modelos de clasificacion.
-- Auditoria de flujos de analisis estatico: el repositorio documenta que no se ejecuta ni almacena ningun binario, lo que puede servir de plantilla para disenos con restricciones legales o de seguridad equiparables.
-- Comparacion de fases de experimentacion: la estructura `step1/`, `step2/`, `pilots/`, `gate/`, `step3/` permite rastrear decisiones metodologicas entre iteraciones del proyecto.
-- Formacion de equipos de seguridad: el material sirve como ejemplo documentado de organizacion de artefactos de investigacion de gran tamano (81,4 GB) en Hugging Face Hub.
+- Clasificación de malware PE: el repositorio aloja las tablas de características derivadas (huellas de `capa` y memmap EMBER-PE) que servirían de entrada a un clasificador entrenado en el paso 3; se usaría como fuente de datos preprocesados para reproducir o continuar los experimentos.
+- Auditoría de reproducibilidad de experimentos: los manifiestos con sha256 y el registro `results/hf_backup_log.jsonl` permiten verificar que las salidas de cada fase coinciden bit a bit con las de una ejecución dada.
+- Investigación sobre detección basada en capacidades de `capa`: al separar `results/` por fase, un investigador puede comparar el rendimiento de distintas configuraciones de extracción de características sin reejecutar el pipeline completo.
+- Trazabilidad de cadenas experimentales: el mapeo entre commits git (`08b8b70`) y copias en el Hub permite reconstruir qué versión del código produjo cada conjunto de modelos o tablas.
+- Punto de partida para entrenamiento en entornos sin acceso a los binarios originales: como EMBER2024 no se copia en el repositorio, el flujo evita distribuir muestras ejecutables y trabaja únicamente con características derivadas.
+- Integración en un pipeline de análisis de malware offline: los modelos de `models/`, una vez documentados, podrían servir como etapa de clasificación previa sobre características de `capa` antes de un análisis dinámico en sandbox.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, recall, AUC, F1 ni comparativas con otros sistemas de detección.
 
 ## Requisitos de hardware
 
-- No se especifica VRAM para inferencia; al no conocerse la arquitectura ni el tamano del modelo, no es posible estimarla.
+- VRAM estimada: no disponible; depende de la arquitectura de los modelos almacenados en `models/`, que no se describe.
 - GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Viabilidad en GPU de consumo: no determinable con la información disponible.
+- Opciones de despliegue: no disponible; el repositorio no documenta servidores de inferencia (vLLM, llama.cpp, Ollama, TGI) ni scripts de carga de modelos.
+- Almacenamiento: el repositorio ocupa 89,8 GB, por lo que la descarga completa exige espacio en disco considerable; la última copia registrada cubre 1,11 GB en 157 archivos.
 - Latencia y throughput: no disponible.
-- Requisito de almacenamiento: el repositorio ocupa 81,4 GB, con 24,87 GB correspondientes a la ultima copia de seguridad documentada (489 ficheros).
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables. Se trata de un repositorio de artefactos de investigacion con datos insuficientes (sin arquitectura, parametros ni benchmarks declarados) para establecer una comparacion tecnica fiable con otros modelos o proyectos.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cycloevan/capa-ml | Repositorio de artefactos de experimentos (malware, capa, EMBER2024) | No disponible | No aplica | other | Hugging Face Hub |
+| EMBER2024 / EMBER2024-capa | Conjuntos de datos de características para análisis de malware PE | No aplica | No aplica | No disponible en la información proporcionada | Hugging Face Hub (fuente de datos citada) |
+| Alternativas de clasificación de malware PE con características de `capa` | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+
+No se dispone de información sobre otros modelos comparables en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: las condiciones de uso no estan detalladas en la informacion disponible, por lo que no se puede confirmar si se permite uso comercial. Habria que consultar el texto de licencia en el repositorio antes de cualquier uso.
-- El repositorio se declara explicitamente como "private backup"; el codigo y el historial estan en un repositorio de GitHub privado, de modo que no es posible auditar la metodologia de entrenamiento.
-- No hay model card tecnica: se desconocen arquitectura, parametros, contexto, datos de entrenamiento y rendimiento.
-- Los modelos solo aparecen a partir del paso 3 y no se documenta su formato de pesos, por lo que no se puede garantizar su carga en frameworks estandar.
-- No se declarn idiomas soportados; la tipologia de datos (binarios PE y metadatos) hace inaplicable la cuestion multilingue, pero no se puede asumir ningun comportamiento concreto.
-- El proyecto manipula metadatos de malware; aunque se afirma que no se ejecutan ni almacenan binarios, cualquier reutilizacion de los datos debe evaluar los riesgos legales y de seguridad aplicables.
-- Riesgo de alucinacion y sesgos: no evaluables, al no tratarse de un modelo generativo documentado.
+- No existe model card funcional: no se describen arquitectura, entrenamiento, evaluación ni uso previsto, lo que impide validar su comportamiento.
+- La licencia figura como `other` sin texto de licencia asociado; no se puede determinar si el uso comercial está permitido.
+- El repositorio se presenta como «copia de seguridad privada» de un proyecto con repositorio de GitHub privado; el código de entrenamiento no es accesible al público.
+- No se almacenan binarios, pero tampoco se garantiza que los archivos incluidos no contengan datos sensibles derivados de muestras de malware.
+- La copia más reciente procede de una rama con cambios sin confirmar (`uncommitted changes`), por lo que el estado del repositorio puede no ser reproducible contra un commit limpio.
+- Ausencia total de métricas: cualquier uso en producción requeriría reentrenar y evaluar los modelos, asumiendo riesgo de falsos positivos y negativos no cuantificado.
+- El tamaño de 89,8 GB frente a 1,11 GB documentados en la última copia sugiere historial acumulado de varias copias, lo que dificulta identificar el estado canónico.
+- Riesgo de alucinación y sesgos: no aplica directamente al no ser un modelo generativo, pero los clasificadores subyacentes heredan los sesgos de EMBER2024 y de las reglas de `capa`, no analizados aquí.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/cycloevan/capa-ml
-- Repositorio de codigo (privado): https://github.com/seok-hee97/capa-ml
-- Manifiesto de la ultima copia de seguridad: `manifests/20261224T115427Z_73b2fc4.json`
-- Fuente de datos: EMBER2024 / EMBER2024-capa en Hugging Face Hub (no copiada en este repositorio; enlace concreto no disponible)
+- Repositorio de código (privado, citado en la model card): https://github.com/seok-hee97/capa-ml
+- Fuente de datos citada, EMBER2024 / EMBER2024-capa: disponible en el Hugging Face Hub (enlace concreto no proporcionado en la información disponible)
+- Manifiesto de la última copia: `manifests/20261231T075441Z_08b8b70.json` (ruta interna del repositorio)
+- Registro de copias: `results/hf_backup_log.jsonl` (ruta interna del repositorio)

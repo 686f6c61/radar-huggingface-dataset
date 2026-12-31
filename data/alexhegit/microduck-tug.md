@@ -1,83 +1,78 @@
 # alexhegit/microduck-tug
 
 ## Resumen
+`alexhegit/microduck-tug` es una política de control para el robot caminante Microduck, publicada por el usuario alexhegit y destinada al evento `tug-of-war` de la Microduck Arena de Pollen Robotics. El modelo actúa como controlador de locomoción: recibe 61 observaciones del estado del robot y emite 14 objetivos de posición articular a 50 Hz.
 
-Microduck-tug es un controlador de locomocion para el robot cuadrupedo de bajo coste Microduck, desarrollado por el usuario alexhegit y publicado bajo licencia Apache 2.0. No es un modelo de lenguaje: es una politica de control entrenada con aprendizaje por refuerzo (PPO) sobre el simulador MuJoCo, exportada a formato ONNX para su despliegue en el robot real. Su proposito concreto es participar en el evento "tug-of-war" (tiro de la cuerda) de la Microduck Arena, una competicion organizada por Pollen Robotics.
+Se trata de una política entrenada con PPO en MuJoCo mediante el framework `microduck_rl_unilab`, optimizada para una marcha de tipo hill-race derivada de `sprint_race_straight` y reanudada sobre una inclinación gravitatoria de 8 grados orientada hacia atrás. Según la model card, obtiene una mejora de 9,4 cm en la prueba de tug-of-war de la Arena.
 
-La politica recibe 61 observaciones como entrada y emite 14 objetivos de posicion articular como salida, ejecutandose a 50 Hz. Segun la model card, la variante "tug-rocm" reanuda un entrenamiento previo de marcha en linea recta (sprint_race_straight) sobre una inclinacion gravitatoria de 8 grados, lo que produce una marcha de tipo hill-race adaptada al tiraje. El autor reporta una mejora de +9,4 cm en el marcador del tiro de la cuerda en la Arena.
-
-El modelo es relevante dentro del nicho de la robotica de bajo coste y la investigacion en RL aplicada: demuestra un flujo completo de entrenamiento en simulacion con PPO sobre GPU AMD (ROCm) y despliegue en hardware real mediante ONNX. El repositorio tiene un tamano practicamente nulo (0,0 GB), lo que sugiere que los pesos son ligeros, coherente con una politica de red neuronal pequena para control motor.
+El repositorio tiene 0 descargas y 0 likes, un tamaño de 0,0 GB y se mantiene como espejo de una versión mantenida en `alexhegit/microduck-policies` con el nombre `tug-xl330-unilab-v2`. Su relevancia es acotada: no es un modelo de lenguaje, sino un artefacto de robótica en formato ONNX para una competición concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica de control entrenada con PPO (red neuronal de control motor); arquitectura interna no detallada |
+| Arquitectura | Política neuronal de control robótico (no se especifica si es MLP, transformer u otra); entrada de 61 observaciones y salida de 14 objetivos de posición articular |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (politica de control, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; pesos distribuidos en ONNX |
-| Idiomas soportados | no aplica (controlador robotico) |
+| Longitud de contexto | no disponible (control paso a paso a 50 Hz, sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de control robótico, no lingüístico) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Entradas | 61 observaciones |
-| Salidas | 14 objetivos de posicion articular |
-| Frecuencia de control | 50 Hz |
-| Entorno de entrenamiento | MuJoCo (microduck_rl_unilab) |
-| Hardware de entrenamiento | GPU AMD con ROCm |
 
 ## Arquitectura y entrenamiento
+La model card únicamente indica que es una política de control para el robot Microduck con 61 observaciones de entrada y 14 objetivos de posición articular de salida, ejecutada a 50 Hz. No se detalla la arquitectura interna de la red, su número de capas, neuronas o parámetros.
 
-La model card no detalla la topologia interna de la red (numero de capas, unidades ocultas ni funcion de activacion). Lo que si se especifica es el paradigma: aprendizaje por refuerzo con Proximal Policy Optimization (PPO) sobre el simulador fisico MuJoCo, usando el framework microduck_rl_unilab. El espacio de observacion tiene 61 dimensiones y el de accion 14 dimensiones (posiciones articulares objetivo), con un bucle de control a 50 Hz.
-
-El entrenamiento de esta variante parte de una politica previa de carrera en linea recta (sprint_race_straight) reanudada bajo una inclinacion gravitatoria de 8 grados, lo que constituye la innovacion principal: reutilizar una marcha de sprint existente y adaptarla al escenario de tiraje mediante ajuste del entorno fisico en lugar de entrenar desde cero. El autor indica que un reentrenamiento dedicado en sentido inverso no supero aun este resultado, lo que sugiere que la estrategia de resume sobre la marcha de sprint es la que mejor rinde en la competicion.
+El entrenamiento se realizó con PPO (Proximal Policy Optimization) en el simulador MuJoCo, empleando el proyecto `microduck_rl_unilab`, sobre una GPU AMD con ROCm. La política parte de `sprint_race_straight` y se reanuda con una inclinación gravitatoria de 8 grados hacia atrás. La model card indica que un reanudamiento dedicado hacia atrás no mejoró el resultado. No se especifican el número de pasos de entrenamiento, la composición de los episodios ni técnicas adicionales como RLHF o DPO, que no aplican a este tipo de controlador. No se mencionan innovaciones técnicas como decodificación especulativa ni atención lineal.
 
 ## Capacidades
-
-- Locomocion cuadrupeda para el robot Microduck en el escenario de tiro de la cuerda (tug-of-war) de la Microduck Arena.
-- Generacion de trayectorias articulares a 50 Hz a partir de 61 observaciones sensoriales.
-- Marcha adaptada a inclinacion gravitatoria de 8 grados (hill-race).
-- Despliegue en hardware real mediante inferencia ONNX.
-- Entrenamiento reproducible sobre GPU AMD con ROCm.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es una politica de control motor, no un modelo generativo.
+- Control de locomoción de un robot caminante Microduck a 50 Hz.
+- Generación de 14 objetivos de posición articular a partir de 61 observaciones del estado del robot.
+- Marcha de carrera en colina (hill-race) adaptada a una inclinación gravitatoria de 8 grados.
+- Participación en el evento tug-of-war de la Microduck Arena.
+- Inferencia en formato ONNX, exportable a distintos entornos de ejecución compatibles.
+- No dispone de capacidades de texto, código, visión, audio, tool calling ni agentes.
 
 ## Casos de uso
-
-- Competicion en Microduck Arena: el caso de uso principal y documentado; la politica se carga en el robot para disputar el evento de tiro de la cuerda, donde el autor reporta +9,4 cm de mejora en el marcador.
-- Investigacion en RL aplicada a robotica de bajo coste: sirve como referencia reproducible de un pipeline completo simulacion-a-real (MuJoCo + PPO + ONNX) sobre hardware AMD, util para laboratorios con GPUs ROCm.
-- Punto de partida para fine-tuning de marchas: al ser una politica de sprint reanudada, puede reutilizarse como inicializacion para otras tareas de locomocion (subida de pendientes, arrastre de cargas) mediante ajuste del entorno simulado.
-- Docencia en aprendizaje por refuerzo: el modelo y el framework asociado permiten ilustrar el ciclo entrenamiento-evaluacion-despliegue con un robot fisico accesible.
-- Benchmark de robustez ante perturbaciones: la inclinacion gravitatoria de 8 grados lo convierte en un test util para medir la resistencia de politicas de marcha ante cambios de dinamica.
-- Evaluacion de inferencia ONNX en sistemas embebidos: al ser un modelo ligero, permite medir latencia de inferencia a 50 Hz en la computadora a bordo del Microduck.
+- Competición en Microduck Arena: sirve como entrada directamente ejecutable del evento `tug-of-war`, cargando el archivo `policy.onnx` en el entorno de la Arena.
+- Investigación en locomoción con PPO: como punto de partida para estudiar cómo una política de marcha se adapta a inclinaciones gravitatorias de 8 grados en MuJoCo.
+- Referencia de despliegue ONNX en robótica: útil para validar pipelines de inferencia ONNX a 50 Hz sobre hardware modesto, dado el bajo requisito de cómputo de una política de control.
+- Entrenamiento de nuevas políticas con `microduck_rl_unilab`: la política puede servir como baseline o punto de reanudación para experimentos posteriores de locomoción.
+- Pruebas de reanudación de políticas: permite reproducir el resultado reportado de que un reanudamiento específico hacia atrás no supera a esta marcha hill-race.
+- Integración en simulaciones MuJoCo para comparar estrategias de marcha frente a otras entradas de la Arena.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es cualitativo y especifico de la competicion: una mejora de +9,4 cm en el marcador del tiro de la cuerda en la Arena respecto a la politica de partida, y la observacion de que un reentrenamiento dedicado en sentido inverso no la supero.
+El único dato de rendimiento explícito en la model card es una mejora de +9,4 cm en la prueba de tug-of-war de la Microduck Arena. No se ofrecen métricas adicionales como recompensa media, tasa de éxito ni latencia medida.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible; el repo ocupa 0,0 GB, lo que indica pesos muy ligeros y compatibles con inferencia en CPU o en GPUs de gama baja.
-- GPU recomendadas: no hay requisitos publicados para inferencia; el entrenamiento se realizo en una GPU AMD con ROCm (modelo concreto no especificado).
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del artefacto, aunque no hay cifras oficiales.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime u otro compatible) sobre la computadora del robot; frecuencia de control de 50 Hz.
-- Latencia y throughput: no disponibles; el unico requisito temporal conocido es el bucle de control a 50 Hz.
+- La política tiene 61 entradas y 14 salidas, por lo que la inferencia requiere muy poca VRAM; no se publica una cifra concreta, pero es previsible que quepa en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no disponible. El entrenamiento se realizó en GPU AMD con ROCm; la inferencia se distribuye como ONNX y puede ejecutarse en CPU o GPU compatibles con ONNX Runtime.
+- Cabe en GPU consumer: sí, por el reducido tamaño de entrada y salida, aunque no se especifica el modelo exacto de GPU mínimo.
+- Opciones de despliegue: ONNX Runtime, directamente sobre el entorno de la Microduck Arena o en MuJoCo.
+- Latencia y throughput: 50 Hz como frecuencia de control declarada; no se publican cifras de latencia ni throughput más allá de eso.
 
 ## Comparativa con modelos similares
+No se dispone de información sobre modelos comparables en la información proporcionada. La política `tug-xl330-unilab-v2` del repositorio `alexhegit/microduck-policies` es la versión mantenida del mismo artefacto (mismo SHA-256 según la model card), no una alternativa distinta.
 
-No disponible. La informacion proporcionada no incluye otras politicas de control comparables ni datos de rendimiento de competidores en la Microduck Arena.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| alexhegit/microduck-tug | no disponible | no disponible (control a 50 Hz) | +9,4 cm en tug-of-war | Apache 2.0 | ONNX en Hugging Face |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Especificidad de tarea: la politica esta entrenada para el tiro de la cuerda con inclinacion de 8 grados; su comportamiento fuera de ese escenario no esta documentado.
-- Ausencia de metricas formales: no hay benchmarks publicados, solo un resultado cualitativo de competicion, lo que dificulta evaluar su robustez general.
-- Arquitectura no documentada: se desconoce la topologia de la red, lo que limita la reproducibilidad del entrenamiento a partir de la model card.
-- Dependencia del simulador: el rendimiento depende de la fidelidad de la simulacion MuJoCo y de la calibracion del robot real; puede haber desviaciones simulacion-a-real.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias sobre el comportamiento del controlador en produccion.
-- Sin soporte de lenguaje ni de herramientas: no debe confundirse con un modelo conversacional; no procesa texto ni instrucciones.
-- Riesgo de alucinacion: no aplica en el sentido habitual; el riesgo equivalente es la generacion de acciones no validas fisicamente ante observaciones fuera de distribucion.
+- el repositorio es un espejo; la versión mantenida se publica en `alexhegit/microduck-policies` como `tug-xl330-unilab-v2`.
+- La política está especializada en una tarea concreta (tug-of-war sobre Microduck) y no se documenta su generalización a otras tareas, terrenos o robots.
+- El rendimiento reportado (+9,4 cm) procede de una única entrada en la Arena y no se acompaña de métricas estadísticas ni de varianza entre episodios.
+- No se especifican los datos de entrenamiento, la arquitectura ni los parámetros, lo que dificulta la reproducibilidad.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y la atribución correspondiente.
+- El uso en producción fuera del entorno simulado o de la Arena no está validado en la información disponible.
+- No se documentan sesgos, idiomas ni riesgos de alucinación porque no es un modelo lingüístico.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/alexhegit/microduck-tug
-- Microduck Arena (Pollen Robotics): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Framework de entrenamiento microduck_rl_unilab: https://github.com/rocPAI-Forge/microduck_rl_unilab
+- Repositorio del modelo: https://huggingface.co/alexhegit/microduck-tug
+- Repositorio de políticas mantenidas: https://huggingface.co/alexhegit/microduck-policies
+- ONNX de la versión mantenida: https://huggingface.co/alexhegit/microduck-policies/resolve/main/policies/tug-xl330-unilab-v2/tug-xl330-unilab-v2.onnx
+- Microduck Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Framework de entrenamiento: https://github.com/rocPAI-Forge/microduck_rl_unilab

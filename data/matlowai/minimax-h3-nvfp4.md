@@ -1,97 +1,93 @@
 # MATLOWAI/minimax-h3-nvfp4
 
 ## Resumen
+MiniMax H3 NVFP4 es una cuantización post-entrenamiento en formato NVFP4 del modelo de difusión MiniMax H3 (variante FL2VA pruned) publicada por el usuario MATLOWAI para su uso en ComfyUI sobre GPU Blackwell. El archivo pesa 12,5 GB y almacena las 200 capas lineales de los 50 bloques (qkv, out, fc1 y fc2) en fp4 e2m1 con escalas de bloque fp8 e4m3 de 16 elementos y una escala fp32 por tensor; las capas de embedding, el refinador de tokens, las normas y las cabezas permanecen en bf16.
 
-MiniMax H3 NVFP4 es una cuantización de precisión mixta del modelo MiniMax H3 FL2VA pruned, desarrollada por MATLOWAI para su uso exclusivo en ComfyUI. El modelo base, MiniMax H3, es un sistema de difusión omni-modal de MiniMax AI que genera vídeo en resolución 2K con audio estéreo 3D sincronizado en una única pasada de inferencia. Esta variante NVFP4 está pensada para GPUs Blackwell (serie RTX 50) y explota los tensor cores fp4 nativos de esa arquitectura para acelerar la generación.
+El objetivo no es reducir memoria, sino acelerar la inferencia: ocupa exactamente lo mismo que la variante W4A8 (4,54 bits por parámetro) pero ejecuta las GEMM de forma nativa en los tensor cores fp4 de Blackwell (sm120), logrando 0,84x de tiempo total a 29k tokens y 0,90x a 45k frente a W4A8 sobre una RTX PRO 6000. Es relevante ahora porque permite usar el stack de vídeo y audio de MiniMax H3 en ComfyUI sin nodos personalizados, aprovechando los metadatos `comfy_quant` por capa.
 
-La cuantización almacena los 200 bloques lineales (qkv, out, fc1, fc2 en los 50 bloques) en formato fp4 e2m1 con escalas de bloque fp8 e4m3 de 16 elementos y una escala por tensor fp32. Los embeddings, el token refiner, las normas y las cabezas permanecen en bf16. El resultado es un archivo de 12,5 GB con 4,54 bits por parámetro, que ofrece una velocidad de inferencia superior al archivo W4A8 en hardware Blackwell, aunque con un coste de calidad ligeramente mayor (error RMS relativo mediano del 9,4 % frente al 7,3 % del W4A8).
+Al ser una cuantización, no cambia la arquitectura ni el entrenamiento del modelo base; el autor documenta además las mediciones de error por capa y una comparativa completa de regímenes de cuantización en un sitio de revisión externo.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion multimodal (video + audio), no transformer autoregresivo |
-| Parametros totales | no disponible (el archivo de 12,5 GB a 4,54 bits/parametro sugiere ~22 B, sin confirmar) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de difusion, no un LLM) |
-| Tipos de cuantizacion | NVFP4 (fp4 e2m1 + escalas de bloque fp8 e4m3) |
-| Idiomas soportados | no disponible |
-| Licencia | MiniMax H3 Community License Agreement (restricciones territoriales) |
-| Formato de pesos | safetensors (diffusion-single-file) |
+| Arquitectura | Modelo de difusión (variante FL2VA pruned de MiniMax H3), 50 bloques con capas lineales qkv, out, fc1 y fc2; detalles internos del transformer no disponibles |
+| Parámetros totales | No disponible (el repo pesa 12,5 GB en 4,54 bits por parámetro, lo que equivale aproximadamente a 22 mil millones de parámetros) |
+| Parámetros activos | No disponible (no es MoE según la documentación) |
+| Longitud de contexto | No disponible (se mencionan renders de 29k y 45k tokens) |
+| Tipos de cuantización | NVFP4: fp4 e2m1 en pesos con escalas de bloque fp8 e4m3 de 16 elementos y escala fp32 por tensor; embeddings, refinador de tokens, normas y cabezas en bf16 |
+| Idiomas soportados | No disponible |
+| Licencia | minimax-h3-community-license-agreement (licencia "other", enlazada a MiniMaxAI/MiniMax-H3) |
+| Formato de pesos | Safetensors de archivo único con metadatos `comfy_quant` por capa (librería `diffusion-single-file`) |
 
 ## Arquitectura y entrenamiento
+El modelo base es MiniMax H3 en su variante FL2VA pruned, un modelo de difusión con 50 bloques y 200 capas lineales cuantizables (cuatro por bloque). Esta publicación no reentrena el modelo: aplica cuantización post-entrenamiento de esas 200 lineales a NVFP4, manteniendo en bf16 el resto de componentes (embeddings, refinador de tokens, normas y cabezas). La cuantización se realizó el 19 de agosto de 2026 a partir de `diffusion_models/minimax_h3_fl2va_pruned_bf16.safetensors` del repositorio Comfy-Org/MiniMax-H3, revisión `3f57e8291d2ef846f9a074b1b76d2767db434abe`.
 
-MiniMax H3 es un modelo de difusion conjunta que genera video 2K y audio estereo 3D sincronizado en una sola pasada. La arquitectura se aleja de los modelos video-only tradicionales al emplear un proceso de difusion conjunto para las modalidades visual y auditiva. La version pruned (FL2VA) es una poda de la version completa que reduce el numero de bloques a 50, cada uno con cuatro lineales (qkv, out, fc1, fc2), totalizando 200 lineales. El modelo original se entreno con datos multimodales, aunque no se disponen de detalles concretos sobre el dataset ni el procedimiento de entrenamiento en la informacion proporcionada.
-
-La cuantizacion NVFP4 se realizo post-entrenamiento sobre el archivo `minimax_h3_fl2va_pruned_bf16.safetensors` de Comfy-Org, usando el layout `TensorCoreNVFP4Layout` de ComfyUI. No se aplico ningun proceso de calibracion o ajuste fino posterior a la cuantizacion. El archivo incluye metadatos `comfy_quant` por capa que permiten a ComfyUI ejecutar las GEMMs de forma nativa en los tensor cores fp4 de Blackwell (sm120) sin nodos personalizados.
+La innovación práctica es el uso nativo de los tensor cores fp4 de Blackwell (sm120) mediante los metadatos `comfy_quant` que ya incorpora ComfyUI, sin nodos personalizados. El autor documenta un error mediano de pesos del 9,4 % rms relativo frente a bf16 (7,3 % en el archivo W4A8 y 1,0 % en int8_convrot) y explora otros regímenes de cuantización (mid, nofc2, fc1, int8_convrot), concluyendo que dejar más capas en mayor precisión aumenta tamaño, tiempo y VRAM sin una ventaja de calidad medible de forma fiable. También probó escalas estáticas calibradas (`all_staticscale`), un resultado negativo que no se publica como pesos.
 
 ## Capacidades
-
-- Generacion de video de alta resolucion (2K) a partir de texto, imagen o referencia.
-- Sincronizacion de audio 3D estereo con el video en la misma inferencia.
-- Soporte de modos T2V (texto a video), I2V (imagen a video) y REF2V (referencia a video).
-- Capacidad de procesar secuencias largas de tokens (probado hasta 45k tokens sin degradacion de velocidad).
-- Compatible con flujos de trabajo avanzados de ComfyUI, incluyendo opciones de control de calidad y velocidad.
-- No soporta tool calling, agentes ni razonamiento multi-step, ya que no es un modelo de lenguaje.
+- Generación de vídeo condicionada por texto y por imagen de primer/último fotograma (FL2VA) en el ecosistema ComfyUI.
+- Generación de audio sincronizado con el vídeo, con pilas LoRA turbo (lightx2v) compatibles.
+- Ejecución con kernels fp4 nativos en GPU Blackwell (sm120), con detección mediante el log `Native ops: nvfp4`.
+- Carga directa con `UNETLoader` en ComfyUI estándar, sin nodos personalizados, usando los metadatos por capa del archivo.
+- Inferencia en flujos de trabajo de H3 existentes junto al text encoder y los VAE de vídeo y audio de Comfy-Org.
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni visión clásica; es un modelo de generación multimedia.
 
 ## Casos de uso
-
-- **Generacion de video para produccion cinematografica**: permite crear clips de video 2K con audio sincronizado directamente desde texto o imagenes de referencia, agilizando el proceso de previsualizacion y storyboard.
-- **Creacion de contenido para redes sociales**: Generacion rapida de clips cortos con audio para plataformas como TikTok o Reels, sin necesidad de equipos de edicion complejos.
-- **Prototipado de escenas en publicidad**: Los equipos de marketing pueden generar borradores de anuncios con voz y efectos de sonido para presentar a clientes antes de la produccion final.
-- **Desarrollo de videojuegos**: Generacion de cinematicas o cutscenes provisionales con audio para pruebas de gameplay y narrativa.
-- **Generacion de material educativo**: Creacion de videos explicativos con narracion y efectos de sonido a partir de guiones de texto.
-- **Investigacion en modelos multimodales**: Utilizado como referencia para estudiar el impacto de cuantizaciones de baja precision en modelos de difusion conjunta video-audio.
+- Renderizado de vídeo corto en local sobre RTX 50-series: el modelo acelera las GEMM al ejecutarse en tensor cores fp4 nativos, con 0,84x de tiempo frente a W4A8 a 29k tokens en una RTX PRO 6000.
+- Producción de vídeo con audio sincronizado: la variante FL2VA incluye generación de audio en el mismo grafo, útil para clips con narración o efectos.
+- Prototipado de flujos ComfyUI: el archivo se integra con cualquier workflow de H3 apuntando `UNETLoader` a él, sin instalar nodos adicionales.
+- Generación acelerada con LoRA turbo: la combinación con lightx2v turbo (12 pasos) mantiene la ventaja de velocidad (210 s frente a 239 s en W4A8, 0,88x).
+- Evaluación comparativa de cuantizaciones: el repo incluye censos de error por capa y 59 brazos de medición que permiten analizar el impacto de NVFP4 frente a W4A8 o int8 en vídeo y audio.
+- Investigación reproductible: los metadatos de construcción (archivo origen, fecha, modo de escala) facilitan auditar las diferencias entre cuantizaciones de la misma familia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor proporciona metricas internas de calidad y velocidad:
+| Medición | NVFP4 (este archivo) | W4A8 | int8_convrot |
+|---|---|---|---|
+| Tamaño | 12,5 GB | 12,5 GB | 21,0 GB |
+| Bits por parámetro | 4,54 | 4,54 | No disponible |
+| Tiempo total (render, RTX PRO 6000) | 421,2 s | 458,5 s | 458,5 s |
+| VRAM pico | 59,3 GB | No disponible | 82,5 GB |
+| Error mediano de pesos (rms rel. vs bf16) | 9,4 % | 7,3 % | 1,0 % |
+| PSNR de píxel | No disponible | No disponible | 14,76 |
+| Acuerdo de flujo | No disponible | No disponible | 0,549 |
+| Correlación de audio | 0,329-0,528 (rango de brazos fp4) | No disponible | 0,147 |
 
-| Metrica | Valor |
-|---|---|
-| Error RMS relativo mediano vs bf16 | 9,4 % |
-| Error RMS relativo del W4A8 | 7,3 % |
-| Error RMS relativo del int8_convrot | 1,0 % |
-| Velocidad relativa vs W4A8 (29k tokens) | 0,84x |
-| Velocidad relativa vs W4A8 (45k tokens) | 0,90x |
-
-Estas metricas indican que la cuantizacion NVFP4 es mas rapida que la W4A8 en hardware Blackwell, pero con un coste de precision ligeramente mayor. No hay datos comparativos con otros modelos de generacion de video.
+Otros regímenes probados en el mismo escenario y semilla: `mid` (14,7 GB, 432,2 s, 65,2 GB de VRAM), `nofc2` (18,0 GB, 450,8 s, 63,9 GB), `fc1` (29,1 GB, 525,6 s, 75,8 GB). El autor advierte explícitamente de que las métricas de distancia a la referencia no sirven para ordenar calidad dentro de esta familia: el checkpoint int8 tiene el mejor PSNR y flujo pero la peor correlación de audio.
 
 ## Requisitos de hardware
-
-- **VRAM estimada**: el archivo de 12,5 GB requiere al menos 16 GB de VRAM para cargar el modelo completo; se recomienda 24 GB para margen de seguridad.
-- **GPU compatibles**: exclusivamente NVIDIA RTX 50-series (sm120, Blackwell) para ejecucion nativa de las GEMMs fp4. En otras GPU (Ampere, Ada Lovelace), ComfyUI recurre a matmuls dequantizadas que son mas lentos que el archivo int8_convrot.
-- **GPU recomendadas**: RTX 5090, RTX 5080, RTX PRO 6000 Blackwell (probada por el autor).
-- **Software**: PyTorch con CUDA 13.0+ (cu130) y ComfyUI actualizado.
-- **Opciones de despliegue**: ComfyUI (unico soportado), sin soporte para vLLM, llama.cpp, Ollama o TGI (no es un LLM).
-- **Latencia y throughput**: la velocidad se mide en relacion al archivo W4A8: 0,84x a 29k tokens y 0,90x a 45k tokens, lo que implica una mejora del 16 % y 10 % respectivamente en tiempo de generacion.
+- GPU Blackwell obligatoria para kernels nativos: RTX 50-series o RTX PRO Blackwell (sm120).
+- PyTorch compilado para CUDA 13.0 o superior, junto con ComfyUI y su dependencia comfy-kitchen actualizados.
+- VRAM medida: 59,3 GB pico en la configuración completa; no cabe en GPU de consumo de 24 GB (como la RTX 4090 o RTX 5090), siendo necesaria una RTX PRO 6000 o similar con 60+ GB.
+- En GPU no Blackwell, ComfyUI recurre a descomposición a matmul dequantizado, más lento que int8_convrot; el autor recomienda usar el archivo `int8_convrot` de Comfy-Org en ese caso.
+- Throughput medido: render de 421,2 s (0,84x frente a W4A8 a 29k tokens, 0,90x a 45k) en RTX PRO 6000; con turbo LoRA de 12 pasos, 210 s (0,88x frente a 239 s en W4A8).
+- Vía de descarga: colocar el `.safetensors` en `models/diffusion_models/minimax_h3/` junto al text encoder y los VAE de vídeo y audio de Comfy-Org.
 
 ## Comparativa con modelos similares
 
-| Modelo | Precision | Tamano (GB) | Bits/parametro | Error RMS vs bf16 | Velocidad relativa |
+| Modelo | Tamaño | VRAM pico | Tiempo de render | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax H3 NVFP4 (este) | fp4 e2m1 + fp8 e3m3 | 12,5 | 4,54 | 9,4 % | 1,0x (referencia) |
-| MiniMax H3 W4A8 (Comfy-Org) | int8 convrot | 12,5 | 4,54 | 7,3 % | 0,84x |
-| MiniMax H3 int8_convrot (Comfy-Org) | int8 | 12,5 | 4,54 | 1,0 % | no disponible |
+| MATLOWAI/minimax-h3-nvfp4 | 12,5 GB | 59,3 GB | 421,2 s | minimax-h3-community-license-agreement | Repo HF (4.535 descargas, 4 me gusta) |
+| Comfy-Org int8_convrot (H3) | 21,0 GB | 82,5 GB | 458,5 s | MiniMax H3 (community) | Repositorio Comfy-Org/MiniMax-H3 |
+| MiniMax H3 pruned W4A8 | 12,5 GB | No disponible | 458,5 s | MiniMax H3 (community) | No disponible |
+| MiniMax H3 FL2VA pruned bf16 (base) | No disponible | No disponible | No disponible | MiniMax H3 (community) | Comfy-Org/MiniMax-H3 |
 
-No se han identificado otros modelos de generacion de video comparables con cuantizacion NVFP4 en la informacion proporcionada.
+La ventaja de este archivo frente a las alternativas de la misma familia es la velocidad en Blackwell con el mismo tamaño que W4A8; frente a int8_convrot reduce VRAM pico en unos 23 GB y es ligeramente más rápido, pero con mayor error de pesos.
 
 ## Limitaciones y advertencias
-
-- **Restricciones de licencia**: la licencia MiniMax H3 Community License Agreement incluye restricciones territoriales y condiciones de uso; es obligatorio leerla antes de usar o redistribuir el modelo.
-- **Hardware limitado**: solo es recomendable en GPU Blackwell; en cualquier otra GPU el rendimiento es peor que la alternativa int8.
-- **Error de cuantizacion**: el error RMS mediano del 9,4 % puede provocar diferencias visibles en el resultado respecto al modelo bf16, aunque el autor indica que se mantiene la misma escena y palabras.
-- **Alucinacion visual**: como modelo de difusion, puede generar contenido visual no deseado o artefactos en escenas complejas.
-- **Sin soporte de agentes ni tool calling**: no es un modelo de lenguaje, por lo que no se puede integrar en pipelines de agentes.
-- **Dependencia de ComfyUI**: requiere una version actualizada de ComfyUI con soporte para metadatos `comfy_quant`; no funciona en otros frameworks.
+- Rendimiento óptimo restringido a GPU Blackwell; en otros equipos es más lento que int8_convrot por la caída a matmul dequantizado.
+- Error mediano de pesos del 9,4 % rms relativo frente a bf16, superior al 7,3 % de W4A8 y al 1,0 % de int8; la calidad visual debe evaluarse manualmente.
+- Los datos de medición muestran que las métricas de distancia no ordenan calidad de forma fiable dentro de la familia (el int8 obtiene el mejor PSNR pero la peor correlación de audio).
+- Licencia comunitaria de MiniMax H3: incluye cláusula de notificación de modificación (ya cumplida por el autor) y cabe revisar restricciones de uso comercial en el enlace de licencia antes de producción.
+- No es un modelo de propósito general: no maneja razonamiento, código ni tool calling; es un modelo de difusión para vídeo y audio.
+- Los escalas estáticas calibr dió un resultado negativo en streaming (0,392 frente a 0,364 en rms relativo), por lo que la reproducibilidad exacta en inferencia en streaming no está resuelta.
+- No se dispone de información sobre idiomas soportados ni sobre benchmarks estándar (MMLU, HumanEval, etc.), al no ser aplicables a un modelo de difusión.
+- Los datos de rendimiento provienen de un único entorno (RTX PRO 6000) y pueden variar según el hardware y la versión de ComfyUI.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/MATLOWAI/minimax-h3-nvfp4
-- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Coleccion MiniMax H3: https://huggingface.co/collections/MiniMaxAI/minimax-h3
-- Documentacion tecnica (DeepWiki): https://deepwiki.com/ai-models-lab/minimax-h3/4-minimax-h3-model-reference
-- Herramientas y quants (awesome-minimax-H3): https://github.com/wildminder/awesome-minimax-H3
-- Workflow de filmacion avanzado (Civitai): https://civitai.com/models/2834514/minimax-h3-t2v-i2v-ref2v-advanced-filmmaking-workflow-or-all-speedups-qol-features
-- Repositorio del builder (ComfyUI-MAINodes): https://github.com/matlowai/ComfyUI-MAINodes
-- Pagina de comparacion A/B: https://matlowai.github.io/ComfyUI-MAINodes/a6-review/
+- Repositorio en Hugging Face: https://huggingface.co/MATLOWAI/minimax-h3-nvfp4
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Repositorio Comfy-Org/MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Sitio de revisión y comparativa (vídeo, píxel, flujo y audio): https://matlowai.github.io/ComfyUI-MAINodes/a6-review/

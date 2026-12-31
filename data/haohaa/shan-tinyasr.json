@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "haohaa/shan-tinyasr",
+  "slug": "haohaa-shan-tinyasr",
+  "author": "haohaa",
+  "url": "https://huggingface.co/haohaa/shan-tinyasr",
+  "created_at": "2026-12-31T08:39:16.000Z",
+  "updated_at": "2026-12-31T08:48:38.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "tinyasr",
+  "languages": [
+    "shn"
+  ],
+  "tags": [
+    "tinyasr",
+    "shan",
+    "tai",
+    "speech-recognition",
+    "on-device",
+    "automatic-speech-recognition",
+    "shn",
+    "dataset:ttkeyboard/shan-speech-v1",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:finetune:TelegramMessenger/TinyASR",
+    "license:gpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 303049901,
+  "storage_human": "303 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "TTKeyboard Shan Speech v1 (test)",
+      "metric": "CER without spaces",
+      "value": 6.6
+    },
+    {
+      "task": null,
+      "dataset": "TTKeyboard Shan Speech v1 (test)",
+      "metric": "CER",
+      "value": 8.2
+    },
+    {
+      "task": null,
+      "dataset": "TTKeyboard Shan Speech v1 (test)",
+      "metric": "WER",
+      "value": 68.8
+    }
+  ],
+  "sources": []
+}

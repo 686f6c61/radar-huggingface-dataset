@@ -2,93 +2,132 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-ACOER es un ajuste fino (post-entrenamiento) del modelo base Nanbeige4.3-3B, desarrollado por el usuario dschauhan08. Se trata de un modelo de generación de texto de tipo transformer con arquitectura "looped-transformer": 22 capas físicas que se aplican dos veces, lo que da 44 capas efectivas, y un total de aproximadamente 4,17 mil millones de parámetros en los pesos completos. El modelo está orientado a razonamiento y matemáticas.
+Nanbeige4.3-3B-ACOER es un ajuste fino (post-entrenamiento) del modelo base Nanbeige/Nanbeige4.3-3B, desarrollado por el usuario dschauhan08. Se trata de un transformer con recurrencia de profundidad ("looped-depth"): 22 capas fisicas que se ejecutan dos veces por token, lo que da 44 capas logicas efectivas, con pesos compartidos ("weight-tied") y un vocabulario no atado de 166.144 tokens.
 
-El ajuste se realizó en dos fases sobre el modelo base: primero un SFT (fine-tuning supervisado) de compresión de trayectorias durante una epoch completa (257 pasos), y después un entrenamiento de refuerzo con verificación de recompensas (RLVR) mediante DAPO-ACOER con política on-policy, regularización de longitud adaptativa a la dificultad y una protección de ventaja "0/4". Todo el entrenamiento se llevó a cabo en 2 GPUs Tesla T4.
+El modelo se ha post-entrenado en dos fases: primero un SFT (Stage-1) sobre un dataset curado de 8.000 filas orientado a depuracion con Codex CLI y explicaciones financieras, y despues una fase de RLVR ("reinforcement learning with verifiable rewards") on-policy con el algoritmo DAPO-ACOER, realizada integramente en dos GPU Tesla T4 de 14,56 GiB de gama gratuita. El objetivo del proyecto es mejorar la eficiencia del razonamiento: reducir la longitud de las trazas de pensamiento manteniendo o mejorando la precision en matematicas.
 
-Es relevante ahora porque demuestra un pipeline de RLVR completo y reproducible sobre un modelo de 3-4B en hardware de consumo, con mejoras reportadas tanto en precisión en matemáticas (20,0 % frente a 16,7 % del base en un conjunto de 60 prompts) como en eficiencia de razonamiento (un 26,1 % menos de tokens en las etiquetas think). El modelo se publica con licencia Apache 2.0 y pesos BF16 fusionados en formato safetensors.
+Su relevancia actual radica precisamente en ese angulo: el modelo busca demostrar que se puede comprimir el razonamiento (hasta un 26,1 % menos de tokens think que el base en la evaluacion emparejada de 60 preguntas) y aumentar la precision por cada 1.000 tokens de pensamiento (1,62x respecto al base), todo con recursos de hardware muy limitados y con licencia Apache 2.0. El repositorio incluye pesos BF16 fusionados, una suite complementaria de 25 cuantizaciones GGUF y los checkpoints de LoRA rsLoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (22 capas fisicas x 2 loops = 44 capas efectivas) |
-| Parametros totales | 4.169.800.704 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | NanbeigeForCausalLM (transformer con recurrencia de profundidad, "looped-depth", pesos compartidos; requiere `trust_remote_code=True`) |
+| Parametros totales | 4.169.800.704 (~4,17 B) |
+| Parametros activos | no disponible (no es un modelo MoE; en cada pasada se ejecutan los mismos 22 capas fisicas dos veces) |
+| Longitud de contexto | 524.288 tokens (`max_position_embeddings`, `rope_theta = 120.000.000`) |
+| Tipos de cuantizacion | BF16 en este repositorio; suite companion GGUF con 25 variantes (`BF16`, `F16`, `Q8_0`, `UD-Q4_K_XL`, `AUTO-6.50bpw`, `UD-Q6_K_XL`, `IQ4_XS-imat`, entre otras) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (pesos BF16 fusionados, requiere trust_remote_code) |
+| Formato de pesos | Safetensors (BF16 fusionado, dos shards: `model-00001-of-00002` y `model-00002-of-00002`, ~8,34 GB) |
+
+Otras especificaciones de arquitectura:
+
+| Propiedad | Valor |
+|---|---|
+| Recurrencia | 22 capas fisicas x `num_loops = 2` = 44 capas logicas |
+| Hidden size | 3072 |
+| Intermediate size (FFN) | 10752 |
+| Cabeceras | 48 de consulta / 8 de clave-valor (GQA), `head_dim = 128` |
+| Vocabulario | 166.144 tokens, `tie_word_embeddings = false` |
+| Muestreo por defecto | `temperature = 0.6`, `top_p = 0.95`, `top_k = 20` |
+| Tamano del repositorio | 8,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Nanbeige4.3-3B: un transformer con bucle interno de 22 capas físicas aplicadas dos veces (44 capas efectivas), lo que permite mayor profundidad efectiva sin aumentar el número de parámetros. Los pesos publicados son la fusión completa en BF16 del adaptador `dschauhan08/Nanbeige4.3-3B-Compressed-ACOER-LoRA` (rsLoRA de rango 16 aplicado sobre 154 capas lineales fusionadas).
+El modelo hereda la arquitectura `NanbeigeForCausalLM` del base: un transformer con recurrencia de profundidad en el que 22 capas fisicas se ejecutan dos veces por token (`num_loops = 2`), lo que equivale a 44 capas logicas sin duplicar el numero de parametros almacenados. Emplea embeddings no atados con un vocabulario de 166.144 tokens, atencion con GQA (48 cabeceras de consulta y 8 de clave-valor, `head_dim` de 128) y RoPE con `rope_theta` de 120.000.000 sobre una ventana maxima declarada de 524.288 tokens.
 
-El post-entrenamiento consta de dos etapas: Stage-1 SFT de compresión de trayectorias durante una epoch completa (257 pasos), y Stage-2 RLVR on-policy con DAPO-ACOER, regularización de longitud adaptativa a la dificultad y una protección de ventaja 0/4, detenido en el paso 70. El procedimiento se ejecutó sobre 2 GPUs Tesla T4. Se reporta una reducción del 23,9-26,1 % en la longitud de las etiquetas think (2.486 tokens frente a 3.363 del base) y una mejora de 1,62x en precisión por cada 1.000 tokens de razonamiento.
+El post-entrenamiento consta de dos fases. La Stage-1 es un SFT sobre el dataset `dschauhan08/nanbeige4.3-3b-frontier-curated-8k` (`stage1_sft_8k.parquet`, 4.102 filas), orientado a depuracion con Codex CLI y explicaciones financieras. La Stage-2 es un RLVR on-policy con DAPO-ACOER sobre 6.000 prompts de RL (`stage2_rl_prompts.parquet`); los pesos publicados corresponden al checkpoint `stage2_rl_step_0070`, en el que se fusionaron los 154 pares LoRA rsLoRA (154/154). Todo el entrenamiento se realizo en dos Tesla T4 de 14,56 GiB. No se dispone de informacion sobre el numero total de tokens de preentrenamiento del modelo base, la composicion completa del dataset ni el uso de RLHF o DPO en fases previas.
 
 ## Capacidades
 
-- Generación de texto en inglés con soporte conversacional (pipeline `text-generation`).
-- Razonamiento matemático con modo de razonamiento explícito mediante etiquetas think, con trayectorias más cortas que el modelo base.
-- Resolución de problemas complejos de competición (se reportan resultados en AIME 2026).
-- Entrenado con RLVR (recompensa verificable en matemáticas), lo que favorece respuestas verificables y autocontenidas.
-- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento explicito mediante trazas de pensamiento (etiquetas think) con un modo de razonamiento mas corto y eficiente que el modelo base.
+- Razonamiento matematico, con evaluaciones especificas en AIME 2026, GPQA Diamond y un conjunto retenido de 60 problemas de matematicas.
+- Soporte de tool calling / function calling: no disponible (no se documenta en la informacion proporcionada).
+- Capacidades de agente y razonamiento multi-paso: parcialmente cubiertas a traves de las trazas de razonamiento; el SFT incluye tareas de depuracion con Codex CLI, pero no se documenta un protocolo de agentes formal.
+- Capacidades plurilingues: limitadas al ingles (`en`).
+- Capacidad especial: modo de razonamiento con trazas think comprimidas y mejor relacion precision/tokens de pensamiento que el base; el modelo esta disenado para RLVR con recompensas verificables.
 
 ## Casos de uso
 
-- Resolución de problemas matemáticos de competición: el modelo está específicamente post-entrenado con RLVR en dominios de matemáticas y rinde en problemas tipo AIME; adecuado para pipelines de evaluación de razonamiento donde se necesita precisión verificable.
-- Generación de soluciones paso a paso con presupuesto de tokens acotado: la compresión de trayectorias aprendida en Stage-1 reduce la longitud de las etiquetas think, útil en aplicaciones con límites estrictos de contexto o coste por token.
-- Tutoría matemática automatizada: puede generar explicaciones paso a paso en inglés con razonamiento interno visible (etiquetas think), útil en entornos educativos de habla inglesa.
-- Evaluación de técnicas de RLVR: sirve como referencia reproducible del pipeline DAPO-ACOER para investigadores que quieran estudiar regularización de longitud y protección de ventajas en modelos pequeños.
-- Despliegue en hardware limitado: con ~4,17B parámetros en BF16 puede ejecutarse en GPUs de consumo con cuantización (no se publican versiones GGUF pero los pesos safetensors permiten conversión), útil para prototipado en single-GPU.
-- Fine-tuning adicional sobre razonamiento: al ser un merged de un LoRA sobre un base pequeño y con licencia Apache 2.0, es una base práctica para continuar entrenando tareas matemáticas o de razonamiento específicas.
-- Benchmark interno de eficiencia de razonamiento: su métrica acc/1k think sirve para medir coste-eficacia de modelos frente al baseline Nanbeige4.3-3B.
+- Resolucion de problemas matematicos con razonamiento acotado: el modelo genera trazas think mas cortas que el base (2.485,6 frente a 3.363,4 tokens en la evaluacion retenida de 60 preguntas, un 26,1 % menos) con mayor precision (20,0 % frente a 16,67 %), lo que resulta adecuado para entornos donde el presupuesto de tokens de pensamiento esta limitado o se factura por token de salida.
+- Despliegue local en hardware de gama media: con ~4,17 B de parametros y cuantizaciones GGUF (recomendadas `UD-Q4_K_XL`, `AUTO-6.50bpw`, `UD-Q6_K_XL` o `IQ4_XS-imat`), puede ejecutarse en GPU de consumo, lo que lo hace viable para prototipos, investigacion academica y desarrollo sin acceso a clusters.
+- Evaluacion e investigacion en RLVR: el repositorio publica checkpoints intermedios, `training_metrics.jsonl` y resultados de evaluacion retenida, lo que permite reproducir o comparar tecnicas DAPO-ACOER sobre un modelo pequeno con presupuesto de dos T4.
+- Asistencia en depuracion de codigo por linea de comandos: el Stage-1 SFT incluye tareas de depuracion con Codex CLI, por lo que el modelo puede emplearse como asistente conversacional para diagnosticar errores en sesiones de terminal dentro de su ventana de contexto.
+- Explicaciones de contenido financiero: la segunda parte del dataset de SFT cubre explicaciones financieras, lo que apoya su uso en asistentes de divulgacion o resumenes de conceptos financieros en ingles.
+- Banco de pruebas de compresion de razonamiento: el modelo puede integrarse en pipelines de evaluacion que midan precision por 1.000 tokens think, comparando variantes cuantizadas de la suite GGUF frente al checkpoint BF16 y al base.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Nanbeige4.3-3B-ACOER | Nanbeige4.3-3B (base) |
-|---|---|---|
-| Held-out 60-prompt math (cap=4096, greedy, exact match) | 20,0 % | 16,7 % |
-| Longitud media de etiquetas think (held-out) | 2.486 tokens | 3.363 tokens (-26,1 %) |
-| Precision por 1.000 tokens think | 1,62x respecto al base | 1,00x |
-| AIME 2026 (FP16, T=0.6, top_p=0.95, cap=12K) | 71,7 % avg@2 (43/60); 72,9 % excl. 1 timeout | no disponible |
-| AIME 2026 pass@2 | 83,3 % (25/30) | no disponible |
+Evaluacion retenida de 60 preguntas de matematicas, en 4 bits NF4 con decodificacion greedy (`T=0.0`, limite de 4096 tokens):
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+| Checkpoint | Precision (n=60) | Media de tokens think | Variacion vs. base | Precision por 1k tokens think | % formato | % bucle | Respuestas ausentes |
+|---|---|---|---|---|---|---|---|
+| Base (Nanbeige4.3-3B) | 16,67 % (10/60) | 3.363,4 | — | 4,96 (1,00x) | 21,7 % | 50,0 % | 34 |
+| Stage-1 SFT (step 257) | 10,00 % (6/60) | 2.589,7 | -23,0 % | 3,86 (0,78x) | 30,0 % | 53,3 % | 24 |
+| Stage-2 RL step 50 | 16,67 % (10/60) | 2.484,1 | -26,1 % | 6,71 (1,35x) | 38,3 % | 50,0 % | 19 |
+| **Stage-2 RL step 70 (este repo)** | **20,00 % (12/60)** | 2.485,6 | **-26,1 %** | **8,05 (1,62x)** | 30,0 % | 55,0 % | 21 |
+| Stage-2 RL final (step 78) | 18,33 % (11/60) | 2.372,6 | -29,5 % | 7,73 (1,56x) | 35,0 % | 48,3 % | 18 |
+
+Comparativa frente al GGUF oficial `Q6_K_XL` (120 preguntas emparejadas, benchmark GGUF de 2 bucles, `T=0.6`, hasta 53.000 tokens):
+
+| Metrica | ACOER (este repo) | Q6_K_XL oficial | Diferencia |
+|---|---|---|---|
+| Tokens think, mediana | 4.200 | 7.944 | -47,1 % |
+| Tokens think, media | 9.194 | 12.477 | -26,3 % |
+| Perplejidad WikiText-2 | 27,78 | 31,18 | -3,40 |
+| Precision por 1k tokens think | 1,27x | 1,00x | +27 % |
+| GPQA Diamond | 17/20 (85 %) | 16/20 (80 %) | +5,0 pp (con -51,3 % de tokens think) |
+| Precision global | 70/120 (58,33 %) | 75/120 (62,50 %) | -4,17 pp (McNemar p = 0,442; empate estadistico) |
+
+Otras cifras:
+
+| Evaluacion | Resultado |
+|---|---|
+| AIME 2026 FP16 (`T=0.6`, limite 8K a 12K) | 71,7 % avg@2 (43/60); 72,9 % excluyendo un timeout; 83,3 % pass@2 (25/30); 35/36 (97,2 %) en rollouts completados dentro de 8K |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,4 GB en BF16 (tamaño del repo); con cuantización a 8 bits ~4,2 GB y a 4 bits ~2,1 GB (estimación segun 4,17B parámetros, no publicada por el autor).
-- GPUs recomendadas: entrenado en 2x Tesla T4 (16 GB cada una); para inferencia BF16 se necesita al menos una GPU con 10-12 GB (RTX 3080/4070 o superior, A10, L4). A100/H100 no son necesarias pero aceleran la inferencia.
-- Consumer GPU: sí cabe en placas de 16 GB o más en BF16; en 8 GB mediante cuantización (p. ej. RTX 3060 Ti/4060 Ti).
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requisito del código personalizado). No se documentan soporte verificado para vLLM, llama.cpp, Ollama ni TGI; al no haber versiones GGUF publicadas, llama.cpp requeriría conversión propia.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en BF16: los pesos ocupan ~8,34 GB, por lo que se necesita al menos una GPU con 10-12 GB de VRAM libre; una T4 de 16 GB o una RTX 3060 de 12 GB son el minimo practico.
+- Cuantizaciones GGUF: la suite companion ofrece 25 variantes; la recomendacion del autor incluye `UD-Q4_K_XL`, `AUTO-6.50bpw`, `UD-Q6_K_XL` e `IQ4_XS-imat`. Una cuantizacion de 4 bits reduce el peso a alrededor de 2-2,5 GB, lo que permite ejecucion en GPU de consumo (RTX 3060, RTX 4060, RTX 4070, RTX 4090) o incluso en CPU con llama.cpp/Ollama.
+- Entrenamiento: el autor realizo tanto el SFT como el RLVR (DAPO-ACOER) en dos Tesla T4 de 14,56 GiB, lo que confirma que el ajuste fino es viable en hardware de gama gratuita con cuantizacion y LoRA rsLoRA.
+- Despliegue: disponible en `transformers` (con `trust_remote_code=True`), y en GGUF para llama.cpp u Ollama; el repositorio de evaluacion menciona vCLM/vLLM (las trazas FP16 se generaron con vLLM). Soporte en TGI: no disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la metrica publica es el numero de tokens think generados, no tiempos de pared.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-ACOER | 4,17B | no disponible | 20,0 % held-out math; 71,7 % AIME 2026 avg@2 | Apache 2.0 | Hugging Face |
-| Nanbeige4.3-3B (base) | no disponible (~3-4B) | no disponible | 16,7 % held-out math; 3.363 tokens think | no disponible | Hugging Face |
-| Alternativas de ~3-4B con RLVR matematico | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Precision / rendimiento relevante | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Nanbeige4.3-3B-ACOER (este repo) | ~4,17 B (22 capas x 2 bucles) | 524.288 | Apache 2.0 | Ingles | 20,0 % en 60 preguntas de matematicas; 71,7 % avg@2 en AIME 2026 FP16 | HF: safetensors BF16 + suite GGUF |
+| Nanbeige4.3-3B (base) | ~4,17 B | 524.288 | Apache 2.0 (upstream; verificar) | Ingles | 16,67 % en el mismo test retenido; 3.363 tokens think de media | HF: `Nanbeige/Nanbeige4.3-3B` |
+| Nanbeige4.3-3B GGUF oficial `Q6_K_XL` (`maternion/Nanbeige4.3-3B-GGUF`) | 3,52 GiB (7,25 bpw) | 524.288 | Apache 2.0 (upstream) | Ingles | 75/120 (62,50 %) en benchmark emparejado; 7.944 tokens think de mediana | HF: GGUF |
+| Otras alternativas del mismo tamano (~3-4 B de parametros) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Solo se dispone de datos comparativos directos frente al modelo base del mismo autor; no hay en la información proporcionada datos de modelos externos equivalentes.
+Nota: en el benchmark emparejado de 120 preguntas, el modelo ACOER queda estadisticamente empatado en precision global con el GGUF oficial `Q6_K_XL` (58,33 % frente a 62,50 %, p = 0,442), pero con trazas de pensamiento sustancialmente mas cortas y mejor precision en GPQA Diamond.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (language: en); no se garantiza el rendimiento en castellano u otros idiomas.
-- Mayor riesgo de alucinación en problemas fuera del dominio matemático del RLVR; el ajuste se centró en matemáticas.
-- Precisión absoluta moderada en el conjunto held-out (20,0 %), incluso en dominio matemático; no es un modelo generalista fiable.
-- Licencia Apache 2.0 permite uso comercial, pero se requiere `trust_remote_code=True` y revisar el código personalizado del repositorio antes de desplegarlo en producción.
-- No se publica longitud de contexto, tipos de cuantización ni benchmarks generales (MMLU, HumanEval, GSM8K), lo que limita la evaluación completa.
-- Modelo con 0 descargas y 0 likes en el momento de la publicación: sin validación de la comunidad.
-- Prompt de evaluación AIME 2026 con un timeout (resultado 72,9 % excluyéndolo); los parciales de 43/60 y 25/30 son muestras pequeñas.
-- Los resultados de AIME dependen de configuración de muestreo específica (T=0.6, top_p=0.95, cap=12K); fuera de esos ajustes pueden variar.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; el modelo solo soporta ingles, lo que restringe su uso en otros idiomas.
+- Riesgo de alucinacion: inherente a un modelo de ~4 B con ventana larga; las respuestas ausentes (metrica `pnone`) son frecuentes en la evaluacion retenida (21 de 60 con el checkpoint publicado, frente a 34 del base), lo que indica que en algunos casos el modelo no llega a cerrar la respuesta dentro del presupuesto de tokens.
+- Bucles de generacion: en decodificacion greedy (`T=0.0`) se observa un 48-55 % de bucles segun el checkpoint, por lo que la decodificacion greedy no es recomendada; el propio autor emplea `temperature = 0.6`, `top_p = 0.95`, `top_k = 20`.
+- La evaluacion retenida es pequena (n=60 problemas); una diferencia de 10/60 a 12/60 es un cambio de dos problemas, por lo que la conclusion robusta es la compresion de trazas (-26 % a -29,5 %) y no la ganancia puntual de precision.
+- El checkpoint publicado es el paso 70 del RL, no el final (paso 78), que obtiene menos precision pero trazas aun mas cortas y menos respuestas ausentes; la seleccion de checkpoint debe hacerse segun el compromiso deseado.
+- La atencion en un contexto declarado de 524.288 tokens no ha sido validada a esa longitud en la informacion disponible; los benchmarks usan limites de 4K, 8K-12K y hasta 53K tokens.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo de terceros del repositorio; conviene auditar `modeling_*.py` antes de uso en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base Nanbeige/Nanbeige4.3-3B y de la suite de cuantizaciones companion.
+- Las cifras de AIME 2026, GPQA y el test retenido provienen del autor del repositorio; no hay evaluacion independiente publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dschauhan08/Nanbeige4.3-3B-ACOER
-- Adaptador LoRA fuente: dschauhan08/Nanbeige4.3-3B-Compressed-ACOER-LoRA
+- Repositorio principal en Hugging Face: https://huggingface.co/dschauhan08/Nanbeige4.3-3B-ACOER
+- Suite de cuantizaciones GGUF: https://huggingface.co/dschauhan08/Nanbeige4.3-3B-ACOER-GGUF
+- Checkpoints LoRA rsLoRA y logs: https://huggingface.co/dschauhan08/Nanbeige4.3-3B-Compressed-ACOER-LoRA
+- Dataset de entrenamiento: https://huggingface.co/datasets/dschauhan08/nanbeige4.3-3b-frontier-curated-8k
+- Trazas de evaluacion FP16 (AIME 2026): https://huggingface.co/datasets/dschauhan08/nanbeige4.3-3b-acoer-eval-results
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la busqueda web.
+- GGUF oficial `Q6_K_XL` empleado como linea base: https://huggingface.co/maternion/Nanbeige4.3-3B-GGUF
+- Resultados de evaluacion retenida: https://huggingface.co/dschauhan08/Nanbeige4.3-3B-Compressed-ACOER-LoRA/blob/main/heldout_eval_results.json
+- Paper tecnico: no disponible
+- Blog del autor: no disponible
+- Demo publica: no disponible

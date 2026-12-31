@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Qwen2.5-3B-Instruct-q8kv-ExecuTorch es una distribucion cuantizada del modelo Qwen2.5-3B-Instruct de Alibaba Qwen, preparada por experimentalmachines para ejecucion en CPU mediante XNNPACK dentro del runtime ExecuTorch. El artefacto esta pensado para inferencia en dispositivo (Android, x86) y se caracteriza por almacenar la cache KV en 8 bits en lugar de 32, lo que reduce el consumo de memoria y acelera la generacion con ventanas de contexto casi llenas.
+Qwen2.5-3B-Instruct-q8kv-ExecuTorch es una exportación cuantizada del modelo Qwen2.5-3B-Instruct de Alibaba Qwen, preparada por experimentalmachines para ejecutarse en CPU mediante ExecuTorch con backend XNNPACK. El elemento diferencial es la caché KV almacenada en 8 bits en lugar de 32, lo que reduce la memoria necesaria durante la generación y acelera la escritura de respuestas en ventanas de contexto largas. Los pesos están cuantizados a 4 bits (esquema 8da4w con GPTQ), por lo que cada archivo ocupa alrededor de 2,05-2,12 GB.
 
-El paquete incluye cinco ficheros `.pte` (formato de modelo ejecutable de ExecuTorch) con pesos cuantizados a 4 bits (esquema `8da4w-GPTQ`) y ventanas de contexto fijas de 2k, 4k, 8k, 16k y 32k tokens. El tamano de cada fichero oscila entre 2,05 GB y 2,12 GB, frente a los 10,4 GB totales del repositorio. La anchura de la cache queda fijada dentro de cada fichero.
+El repositorio ofrece cinco variantes con ventanas de contexto fijas de 2k, 4k, 8k, 16k y 32k tokens, todas con el mismo juego de pesos. Está orientado a inferencia on-device en Android mediante las aplicaciones openweights y ExecuServe, y requiere ExecuTorch 1.5.1 o superior con los kernels cuantizados y la operación personalizada `llama::custom_quantized_sdpa`.
 
-Su relevancia radica en demostrar una via de despliegue de un modelo de 3.000 millones de parametros en telefonos y equipos sin GPU, combinando cuantizacion de pesos, cache KV de 8 bits y kernels cuantizados de ExecuTorch. No obstante, el propio autor advierte de que estos ficheros concretos no se han cronometrado en telefono y de que la validacion de calidad es limitada.
+Su relevancia radica en que permite desplegar un modelo de 3B parámetros en dispositivos móviles con un consumo de memoria contenido, manteniendo una fidelidad razonable respecto al modelo original en fp32 según las métricas de KL divulgada por el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen2.5-3B-Instruct), compilada a ExecuTorch (.pte) para CPU con XNNPACK |
-| Parametros totales | Aproximadamente 3.000 millones (modelo base Qwen2.5-3B-Instruct; cifra no detallada en la model card) |
-| Parametros activos | No disponible (arquitectura densa, no MoE) |
-| Longitud de contexto | Hasta 32.768 tokens; ventanas fijas por fichero: 2.048, 4.096, 8.192, 16.384 y 32.768 |
-| Tipos de cuantizacion | Pesos en 4 bits (8da4w-GPTQ, grupo 32) y cache KV en 8 bits (q8kv) |
-| Idiomas soportados | No disponibles en la informacion proporcionada (heredados de Qwen2.5, sin listado en la model card) |
-| Licencia | qwen-research (campo `other` en el repositorio, con `license_name: qwen-research`) |
-| Formato de pesos | ExecuTorch `.pte` (no safetensors ni GGUF) |
+| Arquitectura | Transformer decoder-only (Qwen2.5), exportado a ExecuTorch |
+| Parámetros totales | 3B (modelo base Qwen2.5-3B-Instruct) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 5 variantes: 2.048, 4.096, 8.192, 16.384 y 32.768 tokens |
+| Tipos de cuantización | Pesos 4 bits (8da4w + GPTQ); caché KV en 8 bits (q8kv) |
+| Idiomas soportados | No disponible en la información proporcionada |
+| Licencia | qwen-research (derivada de Qwen2.5-3B-Instruct) |
+| Formato de pesos | `.pte` (ExecuTorch) para XNNPACK |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-3B-Instruct, un transformer denso de Qwen con instruccion afinada, del que esta publicacion es un derivado cuantizado (revision `aa8e72537993` del modelo base). El trabajo de experimentalmachines no reentrena el modelo: reutiliza exactamente los pesos de 4 bits de su publicacion previa `Qwen2.5-3B-Instruct-ExecuTorch` y anade una cache KV de 8 bits integrada en los ficheros `.pte`.
+El modelo es una cuantización derivada de Qwen/Qwen2.5-3B-Instruct (revisión `aa8e72537993`), un transformer decoder-only de 3.000 millones de parámetros. No se ha reentrenado: los pesos 4 bits son idénticos a los de la release previa del autor con caché de 32 bits (experimentalmachines/Qwen2.5-3B-Instruct-ExecuTorch), y la única modificación es el almacenamiento de la caché KV en 8 bits. La anchura de la caché está fijada dentro de cada archivo `.pte`, de modo que la ventana de contexto efectiva queda determinada por el archivo elegido.
 
-La compilacion se ha realizado con ExecuTorch 1.5.1, requiere esa version o posterior junto con los operadores personalizados de LLM (`llama::custom_quantized_sdpa`) y los kernels cuantizados. Segun el autor, cinco de sus ficheros con cache de 8 bits, procedentes de cinco familias de modelos, tambien se ejecutaron en las versiones 1.6.0 y 1.7.0 sobre x86. La anchura de la cache KV esta fijada internamente en cada fichero, de modo que no es configurable en tiempo de ejecucion.
+Los artefactos se construyeron con ExecuTorch 1.5.1 y requieren esa versión o superior, junto con las operaciones personalizadas del LLM (`llama::custom_quantized_sdpa`) y los kernels cuantizados. El autor indica que cinco de sus archivos con caché de 8 bits, procedentes de cinco familias de modelos distintas, también se ejecutaron en ExecuTorch 1.6.0 y 1.7.0 sobre x86. No se detallan datos de entrenamiento, dataset, ni procesos de RLHF/DPO en la información proporcionada, más allá de lo que hereda del modelo base Qwen2.5-3B-Instruct.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruccion, heredada de Qwen2.5-3B-Instruct.
-- Soporte de tool calling / function calling, verificado de forma parcial por el autor (la comprobacion de calidad se hizo sobre unas pocas instrucciones de tool calling).
-- Generacion de codigo y respuestas a matematicas, capacidades propias del modelo base, no evaluadas especificamente en esta publicacion.
-- Razonamiento en varios pasos y uso como agente de bajo coste, limitado por el tamano de 3.000 millones de parametros.
-- Funcionamiento sin GPU en CPU mediante XNNPACK, orientado a Android y a equipos x86.
-- Ventana de contexto configurable a priori entre 2k y 32k tokens eligiendo el fichero correspondiente.
-- No se documentan capacidades de vision, audio ni modo de pensamiento en esta publicacion.
+- Generación de texto en modo instrucción, heredada de Qwen2.5-3B-Instruct.
+- Razonamiento y respuesta a instrucciones conversacionales.
+- Generación de código y resolución de problemas matemáticos (capacidades del modelo base; no se aportan benchmarks específicos de esta exportación).
+- Ejecución on-device en CPU mediante XNNPACK, sin necesidad de GPU.
+- Ventanas de contexto seleccionables entre 2k y 32k tokens según el archivo `.pte` elegido.
+- Caché KV en 8 bits que reduce el consumo de memoria y acelera la fase de decodificación en ventanas largas.
+- Compatibilidad con las aplicaciones Android openweights y ExecuServe (nombre corto terminado en `-q8kv`).
+- Soporte de tool calling y agentes: no se documenta de forma explícita en la información disponible; depende del modelo base.
 
 ## Casos de uso
 
-- Asistentes conversacionales en Android sin conexion: el fichero de 4k o 8k permite mantener conversaciones multi-turno en un telefono sin GPU, con aproximadamente 2,06 GB de pesos y una cache KV reducida a 8 bits.
-- Autocompletado y redaccion en aplicaciones ofimaticas de escritorio: el fichero de 2k, de 2,05 GB, es adecuado para tareas cortas de redaccion y revision ejecutadas en CPU x86 dentro de la aplicacion.
-- Atencion al cliente integrada en el dispositivo: con el fichero de 16k o 32k se pueden gestionar hilos largos de conversacion sin enviar datos a la nube, lo que encaja en escenarios con requisitos de privacidad.
-- Agentes locales con tool calling en aplicaciones moviles: la publicacion cita instrucciones de tool calling como criterio de validacion, por lo que el modelo puede invocar funciones de la aplicacion anfitriona en flujos sencillos.
-- Clasificacion y extraccion de informacion en lotes de documentos: el fichero de 8k permite procesar documentos medianos localmente en estaciones x86 sin requisitos de GPU.
-- Prototipado y evaluacion de ExecuTorch: sirve como referencia reproducible para desarrolladores que quieran medir el impacto de la cache KV de 8 bits en sus propias aplicaciones.
-- Asistencia dentro de entornos sin acceso a red: al ser un paquete ejecutable autonomo con runtime ExecuTorch, encaja en despliegues aislados donde no se permite acceso a servicios en linea.
+- Asistentes conversacionales en Android sin conexión: el modelo cabe en un archivo de ~2 GB y se ejecuta en CPU con XNNPACK, lo que permite integrar un chatbot local en aplicaciones móviles sin depender de la nube.
+- Resumen de documentos largos en dispositivos: las variantes de 8k, 16k y 32k tokens permiten procesar artículos, correos o informes extensos directamente en el terminal, manteniendo bajo el uso de memoria gracias a la caché KV en 8 bits.
+- Autocompletado y redacción en teclados o editores móviles: la ventana de 2k tokens y el tamaño reducido facilitan la generación rápida de sugerencias contextuales mientras el usuario escribe.
+- Clasificación y extracción de información estructurada en el dispositivo: el modelo puede etiquetar textos, extraer entidades o generar JSON a partir de entradas del usuario sin enviar datos a servidores externos.
+- Prototipado de flujos agénticos en móvil: la ventana de 32k permite mantener el historial completo de una tarea multi-paso en memoria, útil para experimentar con agentes locales antes de portarlos a dispositivos de producción.
+- Evaluación de cuantizaciones 4-bit y caché 8-bit por parte de investigadores: el repositorio publica métricas de fidelidad (KL, tasa de coincidencia con el original) que sirven para estudiar el impacto de la cuantización de la caché KV en modelos de 3B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo declara una comprobacion cualitativa frente al modelo original sobre unas pocas instrucciones de tool calling, en la que los cinco ficheros conservan el "primer token original" en 12 de 12 casos. Tampoco se ha ejecutado aun una comparacion amplia frente a la variante de cache de 32 bits.
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo proporciona métricas de fidelidad frente al modelo original en fp32, medidas en el archivo de 2k con ExecuTorch 1.5.1 en x86, sobre 141 prompts held-out (primer token) y 1337 tokens a lo largo de las respuestas del original:
 
-| Metrica | Resultado publicado |
-|---|---|
-| Calidad frente al modelo original (tool calling) | 12 de 12 primeros tokens coincidentes en los cinco ficheros |
-| Velocidad de generacion en telefono | No medida para estos ficheros |
-| Mejora de velocidad de cache de 8 bits frente a 32 bits | 1,2 a 3,4 veces mas rapida en un estudio previo con otros cuatro modelos, con la ventana casi llena |
-| Latencia de lectura del prompt | Igual o ligeramente inferior en ese mismo estudio |
+| Métrica | Caché 8 bits | Caché 32 bits |
+|---|---|---|
+| Held-out: se conserva el primer token del original | 71,6% | 73,0% |
+| Held-out: KL media | 0,772 | 0,981 |
+| A lo largo de las respuestas: se conserva el token del original | 92,0% | 92,4% |
+| A lo largo de las respuestas: KL media | 0,124 | 0,117 |
+
+El autor advierte que estas medidas son de primer token y de distribución, no de precisión en tareas concretas. No se han cronometrado los archivos en un teléfono; en un estudio previo del autor sobre otros cuatro modelos, la caché de 8 bits escribió respuestas entre 1,2 y 3,4 veces más rápido que la de 32 bits con la ventana casi llena, con mayores ganancias en ventanas largas y menor uso de memoria.
 
 ## Requisitos de hardware
 
-- Memoria de pesos: entre 2,05 GB (ventana de 2k) y 2,12 GB (ventana de 32k) por fichero `.pte`, mas la cache KV de 8 bits y las activaciones.
-- CPU de destino: x86 o ARM con soporte para XNNPACK; el caso de uso declarado es Android y equipos x86.
-- GPU: no es necesaria; el paquete se ejecuta en CPU. No se documenta soporte de GPU en la model card.
-- Encaje en hardware de consumo: al rondar los 2 GB en disco y ejecutarse en CPU, cabe en telefonos y portatiles sin GPU dedicada, aunque el autor no aporta mediciones de memoria en telefono.
-- Opciones de despliegue: aplicaciones basadas en ExecuTorch 1.5.1 o posterior, concretamente las apps `openweights` y ExecuServe (en esta ultima el nombre corto del modelo termina en `-q8kv`).
-- Throughput y latencia: no disponibles para estos ficheros; solo se dispone del rango general de mejora de 1,2 a 3,4 veces frente a la cache KV de 32 bits obtenido en un estudio con otros cuatro modelos.
+- VRAM/RAM estimada: cada archivo `.pte` ocupa entre 2,05 y 2,12 GB; el consumo en ejecución añade la caché KV en 8 bits y los buffers de activaciones, no cuantificados en la información disponible.
+- GPU recomendadas: no aplica; el backend es XNNPACK sobre CPU.
+- Compatibilidad con GPU de consumo: no aplica, el modelo está diseñado para CPU móvil y x86.
+- Opciones de despliegue: runtime de ExecuTorch 1.5.1+ con kernels cuantizados y `llama::custom_quantized_sdpa`; aplicaciones Android openweights y ExecuServe. No se documenta soporte con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible. Los archivos no se han cronometrado en teléfono; las cifras de aceleración de 1,2 a 3,4 veces proceden de un estudio del autor con otros cuatro modelos, no de estos archivos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato / backend | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen2.5-3B-Instruct-q8kv-ExecuTorch | Aprox. 3.000 M | Hasta 32.768 tokens (fichero por ventana) | Pesos 4 bits, cache KV 8 bits, `.pte` | qwen-research | Inferencia en CPU con ExecuTorch/XNNPACK |
-| experimentalmachines/Qwen2.5-3B-Instruct-ExecuTorch | Aprox. 3.000 M | No disponible | Pesos 4 bits, cache KV 32 bits, `.pte` | qwen-research | Misma familia de pesos; menor velocidad con ventana llena segun el estudio del autor |
-| Qwen/Qwen2.5-3B-Instruct | Aprox. 3.000 M | No disponible en la informacion proporcionada | Pesos originales | qwen-research | Modelo base; requiere conversiones adicionales para CPU movil |
-| Otros modelos de 3B para ejecucion en dispositivo | No disponible | No disponible | No disponible | No disponible | No se dispone de datos suficientes en la informacion proporcionada |
+| Qwen2.5-3B-Instruct-q8kv-ExecuTorch | 3B (4 bits) | 2k a 32k (fijo por archivo) | ExecuTorch `.pte` / XNNPACK CPU | qwen-research | KL 0,772 held-out frente a fp32; sin benchmarks de tarea |
+| Qwen2.5-3B-Instruct-ExecuTorch (mismo autor) | 3B (4 bits) | Hasta 32k | ExecuTorch `.pte` / XNNPACK CPU | qwen-research | Mismos pesos; caché KV en 32 bits, más memoria y escritura más lenta |
+| Qwen/Qwen2.5-3B-Instruct | 3B (fp32/bf16) | 32.768 tokens | safetensors (Hugging Face) | qwen-research | Modelo original de referencia |
+| Alternativas on-device de ~3B (por ejemplo Gemma 2 2B o Llama 3.2 3B en formatos GGUF/Mediatek) | 2-3B | 8.192 tokens en la mayoría | GGUF, LiteRT, etc. | Licencias propias | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia `qwen-research`: la publicacion hereda exactamente los terminos del modelo base, y el propio tag de licencia es `other`. Conviene revisar las condiciones antes de cualquier uso comercial.
-- Sin mediciones en telefono: el autor indica expresamente que estos ficheros no se han cronometrado en un dispositivo movil; las ganancias de velocidad proceden de un estudio distinto con otros cuatro modelos.
-- Ventana fija por fichero: no es posible cambiar la longitud de contexto sin descargar otro archivo. El paquete de 32k anade solo 70 MB sobre el de 2k, pero el consumo real de la cache no se detalla.
-- Validacion de calidad muy limitada: solo se comprueba el primer token en 12 casos de tool calling; no hay evaluacion comparativa frente a la cache de 32 bits.
-- Riesgo de alucinacion propio de un modelo de 3.000 millones de parametros en tareas de razonamiento complejo; no se ha medido en esta publicacion.
-- Idiomas soportados no documentados en la model card; no se garantiza un rendimiento multilingue uniforme.
-- Requiere versiones concretas del runtime: ExecuTorch 1.5.1 o superior, operador `llama::custom_quantized_sdpa` y kernels cuantizados; una integracion no actualizada fallara.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que implica una base de usuarios praticamente inexistente y soporte comunitario muy limitado.
-- Al tratarse de un derivado cuantizado, no se pueden reutilizar de forma directa las herramientas de cuantizacion adicionales de la comunidad para safetensors o GGUF.
+- El autor advierte de que las métricas de calidad son de primer token y de distribución (KL), no de precisión en tareas; no hay evaluación en benchmarks estándar.
+- La ventana de contexto está fija dentro de cada archivo: no se puede ampliar en tiempo de ejecución sin cambiar de `.pte`.
+- Los archivos no se han medido en teléfono; la latencia real en dispositivo está sin verificar.
+- Requiere ExecuTorch 1.5.1 o superior con operaciones personalizadas; versiones antiguas o backends distintos pueden no cargarlos.
+- La licencia es qwen-research, derivada del modelo base; conviene revisar las condiciones del repositorio Qwen/Qwen2.5-3B-Instruct antes de uso comercial.
+- Los idiomas soportados no se detallan en la información proporcionada; las capacidades multilingües dependen del modelo base Qwen2.5-3B-Instruct.
+- El modelo de 3B con cuantización a 4 bits y caché KV en 8 bits puede acumular errores de cuantización en ventanas largas; el autor solo ha comprobado la fidelidad de los archivos de 4k a 32k con la prueba de primer token, no con evaluaciones completas.
+- Riesgo de alucinación inherente a modelos de 3B sin verificación externa; no se documenta mitigación específica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/experimentalmachines/Qwen2.5-3B-Instruct-q8kv-ExecuTorch
+- Repositorio Hugging Face: https://huggingface.co/experimentalmachines/Qwen2.5-3B-Instruct-q8kv-ExecuTorch
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
 - Licencia upstream: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Publicacion previa con cache de 32 bits: https://huggingface.co/experimentalmachines/Qwen2.5-3B-Instruct-ExecuTorch
-- Estudio de cache KV del autor: https://experimentalmachines.org/experiments/kv-cache-apps/
-- Aplicacion openweights: https://github.com/alpharomercoma/openweights
+- Release previa con caché de 32 bits: https://huggingface.co/experimentalmachines/Qwen2.5-3B-Instruct-ExecuTorch
+- Estudio del autor sobre caché KV: https://experimentalmachines.org/experiments/kv-cache-apps/
+- Aplicación Android openweights: https://github.com/alpharomercoma/openweights

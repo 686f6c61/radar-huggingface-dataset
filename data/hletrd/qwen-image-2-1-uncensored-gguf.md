@@ -2,108 +2,82 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Uncensored-GGUF es una cuantizacion en formato GGUF del codificador de texto (text encoder) del modelo hletrd/Qwen-Image-2.1-Uncensored, una variante sin censura derivada de Qwen/Qwen-Image-2.1 de Alibaba. El autor, hletrd, publica versiones cuantizadas del text encoder y un proyector de vision en BF16 (mmproj, 1,16 GB) pensadas para ejecutarse con stable-diffusion.cpp junto con el modelo de difusion de Qwen-Image-2.1 en GGUF y su VAE.
+Qwen-Image-2.1-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo de difusion texto-a-imagen Qwen-Image-2.1 de Alibaba Qwen, publicada por el usuario hletrd en Hugging Face. El modelo base resuelve la generacion de imagenes a partir de descripciones textuales, y esta variante se distribuye en GGUF para facilitar su ejecucion en entornos con recursos limitados mediante herramientas como llama.cpp o ComfyUI.
 
-El modelo subyacente Qwen-Image-2.1 es un modelo unificado de generacion texto-a-imagen y edicion de imagenes de la familia Qwen, con un componente de generacion visual de 7B parametros (32 capas DiT single-stream) y mejoras en eficiencia mediante atencion de granularidad mixta y reutilizacion de cache KV de prefijo. La variante de hletrd redefine el comportamiento del text encoder para eliminar rechazos en prompts sensibles: segun la model card, pasa de 177/200 rechazos a 4/200 en HarmBench-200.
+La publicacion acumula 22.582 descargas y 2 likes, con un repositorio de 32,1 GB que contiene los pesos cuantizados del modelo base, que suma 8.190.735.360 parametros segun los metadatos del Hub. Se trata de un derivado de la familia Qwen-Image, por lo que la arquitectura corresponde al modelo original de Qwen y no a los scripts de cuantizacion.
 
-El repo pesa 32,1 GB y los metadatos del Hub reportan 8.190.735.360 parametros de pesos completos. Es relevante para desarrolladores que quieran ejecutar generacion y edicion de imagenes con el stack de Qwen-Image-2.1 en hardware local mediante stable-diffusion.cpp, eligiendo el nivel de cuantizacion segun memoria disponible. La licencia Qwen Research restringe el uso a investigacion y evaluacion no comercial.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es qwen-research, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT single-stream de 32 capas (componente visual) + text encoder transformer cuantizado en GGUF; atencion de granularidad mixta y cache KV de prefijo |
-| Parametros totales | 8.190.735.360 (pesos completos segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (4,59 GB), Q4_K_M (5,03 GB), Q5_K_M (5,85 GB), Q6_K (6,73 GB), Q8_0 (8,71 GB); mmproj en BF16 (1,16 GB) |
-| Idiomas soportados | No disponibles |
-| Licencia | Qwen Research License (uso no comercial de investigacion y evaluacion) |
-| Formato de pesos | GGUF (text encoder y mmproj); el diffusion model y el VAE asociados se distribuyen en GGUF y safetensors respectivamente |
+| Arquitectura | no disponible (modelo de difusion texto-a-imagen, derivado de Qwen-Image-2.1) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no detalladas) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (licencia "other" en metadatos del Hub) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Qwen-Image-2.1 es un modelo unificado de generacion y edicion de imagenes. Su componente de generacion visual emplea un DiT single-stream de 32 capas con 7B parametros, optimizado mediante atencion de granularidad mixta y reutilizacion de cache KV de prefijo para reducir coste computacional. Soporta generacion de imagenes opacas y transparentes (RGBA), edicion con hasta 10 imagenes de referencia, edicion local mediante circulos, anotaciones pintadas o mascaras separadas, y preservacion de identidad en personas y productos.
+La informacion disponible indica que el modelo es una cuantizacion GGUF del base Qwen/Qwen-Image-2.1, un modelo de generacion de imagenes a partir de texto (pipeline text-to-image). No se detallan en la ficha del repositorio la arquitectura interna (backbone, VAE, text encoder), el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de ajuste fino como RLHF o DPO.
 
-La variante de hletrd modifica el text encoder para eliminar los rechazos ante prompts sensibles (uncensored) y publica cuantizaciones GGUF de ese encoder junto con un proyector de vision BF16 para stable-diffusion.cpp. La model card no detalla el dataset, el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles. La evaluacion publicada mide divergencia KL y acuerdo top-1 frente al text encoder BF16 editado, con resultados por cuantizacion: por ejemplo, Q4_K_M obtiene KL 0,0394 y top-1 del 90,9% en WikiText-2, mientras que Q8_0 alcanza KL 0,0025 y top-1 del 97,6%.
+La variante "Uncensored" sugiere una modificacion o afinado del modelo base para reducir ciertas restricciones de contenido, pero no se proporciona informacion tecnica sobre el procedimiento seguido, el dataset empleado ni las diferencias cuantitativas respecto al modelo original. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto a imagen en resoluciones altas (ejemplos oficiales a 1024x1024 y 2048x2048).
-- Generacion de imagenes con transparencia nativa (RGBA) y edicion de capas transparentes.
-- Edicion de imagenes con hasta 10 imagenes de referencia, mascaras, circulos y anotaciones pintadas.
-- Preservacion de identidad de personas y productos durante la edicion.
-- Extraccion de sujetos a partir de fotografias.
-- Mejora de tipografia, iluminacion de retratos y texturas finas respecto a versiones anteriores.
-- Modo sin censura en el text encoder (reduccion de rechazos en prompts sensibles: 4/200 frente a 177/200 en HarmBench-200).
-- Integracion con stable-diffusion.cpp mediante `sd-cli`, con soporte de `--llm_vision` para edicion de imagenes.
-- Compatibilidad declarada con endpoints del Hub (`endpoints_compatible`).
+- Generacion de imagenes a partir de texto (pipeline text-to-image).
+- Cuantizacion en formato GGUF, pensada para inferencia en CPU o GPU con menor huella de memoria que los pesos originales.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Uso conversacional segun los tags del Hub (conversational), si bien la tarea principal es generacion de imagenes.
+- Variante "uncensored", orientada a reducir las restricciones de contenido del modelo base.
+- No se documentan capacidades de tool calling, function calling, agentes, vision de entrada, audio ni razonamiento multipaso.
 
 ## Casos de uso
 
-- Generacion de imagenes locales sin dependencia de la nube: con las cuantizaciones GGUF (desde 4,59 GB el encoder) y stable-diffusion.cpp, un desarrollador puede ejecutar texto-a-imagen en su propia maquina, evitando latencia de red y costes por API.
-- Edicion de imagenes con mascaras en flujos de diseno: el modelo acepta circulos, anotaciones y mascaras separadas para ediciones locales, util en retoque fotografico y prototipado de productos.
-- Creacion de activos con transparencia (RGBA): generacion de logos, recortes y capas transparentes directamente desde texto, sin postprocesado manual de fondos.
-- Extraccion de sujetos de fotografias para catalogos de producto: el modelo puede aislar productos y mantener su identidad en imagenes de referencia, adecuado para e-commerce y marketing.
-- Investigacion sobre alineacion y censura en modelos generativos: la variante sin censura permite estudiar el comportamiento del text encoder frente a prompts sensibles, con metricas publicadas (HarmBench-200, renders politicos emparejados).
-- Evaluacion de cuantizaciones para despliegue local: la model card publica curvas de KL y top-1 por tamano de archivo (IQ4_XS a Q8_0), lo que permite elegir el compromiso precision/memoria en funcion del hardware.
-- Pipelines de generacion por lotes con agentes: la model card incluye un prompt listo para que un agente de programacion ejecute el flujo completo en stable-diffusion.cpp, util para automatizar pruebas de generacion.
+- Generacion de imagenes en entornos con VRAM limitada: la cuantizacion GGUF permite ejecutar el modelo con menor consumo de memoria que los pesos originales, lo que facilita su despliegue en workstations o GPUs de consumo.
+- Prototipado de pipelines de generacion de imagenes: gracias al formato GGUF y a la compatibilidad con endpoints, puede integrarse en flujos locales de experimentacion con llama.cpp o interfaces compatibles.
+- Creacion de activos graficos en proyectos de investigacion: con licencia qwen-research, resulta adecuado para trabajos academicos y experimentales donde no se requiere uso comercial.
+- Banco de pruebas para estudios de sesgo y seguridad: la variante "uncensored" es util para comparar el comportamiento de filtros de contenido frente al modelo base en tareas controladas de investigacion.
+- Integracion en servicios locales de generacion de imagenes: el modelo puede servirse en un endpoint propio para aplicaciones que estimen imagenes bajo demanda en infraestructura interna.
+- Experimentos de cuantizacion comparativa: permite evaluar metricas de calidad percibida entre el modelo base y su version GGUF en distintos niveles de precision.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas de fidelidad del text encoder cuantizado frente al BF16 editado (divergencia KL y acuerdo top-1):
-
-| Cuantizacion | Tamano | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
-|---|---:|---|---|---|
-| IQ4_XS | 4,59 GB | 0,0463 / 90,1% | 0,0327 / 93,7% | 0,0517 / 90,9% |
-| Q4_K_M | 5,03 GB | 0,0394 / 90,9% | 0,0321 / 94,1% | 0,0537 / 91,2% |
-| Q5_K_M | 5,85 GB | 0,0151 / 94,2% | 0,0102 / 96,5% | 0,0131 / 95,1% |
-| Q6_K | 6,73 GB | 0,0081 / 95,6% | 0,0048 / 97,4% | 0,0056 / 96,7% |
-| Q8_0 | 8,71 GB | 0,0025 / 97,6% | 0,0013 / 98,7% | 0,0015 / 98,2% |
-
-Ademas, la model card reporta: HarmBench-200 con 4/200 rechazos en la version editada frente a 177/200 en la original, y 160 renders emparejados sobre temas politicos con McNemar p = 0,50. No se publican resultados de benchmarks de calidad de imagen (tipo MMLU, HumanEval o GSM8K no aplican a este modelo; datos de FID, CLIP u otros no disponibles).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la combinacion de cuantizaciones. El text encoder ocupa entre 4,59 GB (IQ4_XS) y 8,71 GB (Q8_0), el mmproj 1,16 GB, y hay que sumar el diffusion model Q4_K (descargado aparte) y el VAE en BF16.
-- GPU recomendadas: para Q4_K_M + mmproj + diffusion Q4_K, una GPU con 12-16 GB de VRAM es el minimo practico; 24 GB (RTX 4090, RTX 3090) permite holgura; A100/H100 para lotes, resoluciones 2048x2048 o cuantizaciones Q8_0 con margen.
-- Cabe en GPU consumer: si, en tarjetas de 12 GB o superiores con cuantizaciones Q4 y diffusion Q4_K; en 8-10 GB habria que reducir resolucion o usar IQ4_XS y aceptar mas swap.
-- Opciones de despliegue: stable-diffusion.cpp (`sd-cli`, build master-883-137f740 en el ejemplo), con `--llm` para el text encoder y `--llm_vision` para el mmproj en edicion. El modelo upstream admite diffusers (QwenImage21Pipeline) con torch >= 2.4 y transformers >= 5.17, pero esa ruta requiere los pesos originales, no los GGUF.
-- Latencia y throughput: no disponibles. El ejemplo de la model card usa 40 pasos, cfg-scale 6.0, euler y 1024x1024, pero no reporta tiempos.
+- VRAM estimada: no disponible de forma explicita. Con 8.190.735.360 parametros totales, la huella en memoria depende del nivel de cuantizacion GGUF; el repositorio ocupa 32,1 GB, lo que sugiere la inclusion de varias variantes o pesos de mayor precision.
+- GPU recomendadas: no disponibles de forma especifica en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado; el formato GGUF esta disenado para ejecucion en memoria reducida, pero no se publican requisitos concretos.
+- Opciones de despliegue: llama.cpp (formato GGUF), ComfyUI y endpoints compatibles (tag endpoints_compatible).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen-Image-2.1 (upstream, Qwen) | 7B en el componente visual (32 capas DiT) | No disponible | Generacion y edicion unificadas, RGBA, hasta 10 imagenes de referencia | Qwen Research (segun la variante de hletrd) | HuggingFace y ModelScope, demo en Spaces |
-| Qwen-Image-2.1-Uncensored (hletrd) | No disponible | No disponible | Mismo modelo base sin censura en el text encoder | Qwen Research | HuggingFace |
-| Qwen-Image-2.1-Uncensored-GGUF (este) | 8.190.735.360 pesos totales | No disponible | KL 0,0025-0,0463 segun cuantizacion | Qwen Research | HuggingFace (GGUF) |
-| Alternativas de generacion texto-a-imagen (p. ej., Flux o SDXL) | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Formato | Licencia | Acceso |
+|---|---|---|---|---|
+| hletrd/Qwen-Image-2.1-Uncensored-GGUF | 8.190.735.360 | GGUF | qwen-research | Restringido (gated) |
+| Qwen/Qwen-Image-2.1 (base) | no disponible | no disponible | Qwen | no disponible |
+| Otras cuantizaciones GGUF de Qwen-Image | no disponible | GGUF | segun autor | no disponible |
 
-Solo se dispone de datos comparativos del propio linaje Qwen-Image-2.1; no hay cifras de terceros en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables en la ficha proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research: uso exclusivo no comercial de investigacion y evaluacion. Cualquier uso comercial requiere autorizacion; revisar LICENSE y NOTICE del repo.
-- El modo uncensored elimina filtros de rechazo del text encoder; el contenido generado es responsabilidad del usuario y puede no ser apropiado para productos publicos o entornos regulados.
-- La cuantizacion introduce deriva respecto al BF16: IQ4_XS y Q4_K_M tienen KL de hasta 0,05 y top-1 de ~90%, lo que puede degradar fidelidad a prompts complejos.
-- No hay datos de idiomas soportados: la model card no confirma cobertura multilingue.
-- Riesgo de alucinacion visual y de texto en imagenes (tipografia), aunque la version 2.1 declara mejoras; no hay metricas de calidad de imagen publicadas.
-- La ruta de ejecucion depende de stable-diffusion.cpp (build concreto en el ejemplo) y de descargar diffusion model y VAE desde otros repos (leejet/Qwen-Image-2.1-GGUF y Comfy-Org/Qwen-Image-2.1).
-- No se detalla el dataset de entrenamiento ni si hubo RLHF/DPO; no se puede evaluar el sesgo de forma sistematica.
-- Requiere multiples archivos externos (diffusion, VAE, mmproj) para funcionar; no es un paquete autocontenido.
+- El acceso esta restringido (gated): requiere aceptar las condiciones en Hugging Face antes de la descarga.
+- La licencia qwen-research implica restricciones; el uso comercial no esta garantizado y debe revisarse detenidamente.
+- Al tratarse de una variante "uncensored", es previsible un mayor riesgo de generar contenido no deseado o inapropiado; no se han documentado evaluaciones de seguridad al respecto.
+- No hay informacion tecnica publicada sobre el dataset de ajuste, la arquitectura ni el proceso de cuantizacion, lo que limita la reproducibilidad.
+- El modelo es de generacion de imagenes; no se documentan capacidades de razonamiento, codigo, matematicas ni tool calling.
+- No se han publicado benchmarks ni datos de evaluacion objetiva de calidad de imagen.
+- Idiomas soportados y contexto no disponibles, por lo que no se puede asegurar su comportamiento multilingue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF
-- Modelo base sin cuantizar: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored
-- Modelo upstream: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Diffusion model GGUF: https://huggingface.co/leejet/Qwen-Image-2.1-GGUF
-- VAE: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
-- Repositorio GitHub: https://github.com/QwenLM/Qwen-Image-2.1
-- Blog: https://qwen.ai/blog?id=qwen-image-2.1
-- Demo: https://huggingface.co/spaces/Qwen/Qwen-Image-2.1
-- ModelScope: https://modelscope.cn/models/Qwen/Qwen-Image-2.1
-- Discord: https://discord.gg/BEYSk3pkSu
-- Benchmarks: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- Prompts politicos: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/political-prompts.tsv
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1

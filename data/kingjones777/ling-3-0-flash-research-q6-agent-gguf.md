@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Ling-3.0-flash-Research-Q6-AGENT-GGUF es una cuantización de precisión mixta (6 y 8 bits, 7,38 bits por peso de media) del checkpoint `inclusionAI/Ling-3.0-flash`, publicada por el usuario `kingjones777`. Se distribuye en formato GGUF con tipos de tensor propietarios ROCmFPX (6,5 y 8,25 bits por peso) más routers y capas recurrentes en FP32, y ocupa 117,6 GB en disco. No es un modelo distinto: comparte pesos, alineamiento y comportamiento con el checkpoint original; la etiqueta "Research" se refiere únicamente a la receta de cuantización.
+Ling-3.0-flash-Research-Q6-AGENT-GGUF es una cuantización GGUF de precisión mixta del checkpoint `inclusionAI/Ling-3.0-flash`, publicada por el usuario `kingjones777`. No es un modelo nuevo ni un ajuste fino: los pesos, el comportamiento y el alineamiento son idénticos a los del modelo base; lo que cambia es la receta de cuantización, orientada a servir como referencia de máxima fidelidad dentro de la familia de builds del autor.
 
-El modelo base emplea la arquitectura `bailingmoe3` (MoE con mezcla de expertos y una cabeza MTP de predicción multi-token, `nextn_predict_layers = 1` en el bloque 42), con 43 bloques, 938 tensores y una longitud de contexto declarada de 262.144 tokens. El repo del Hub reporta 127.486.405.600 parámetros en los metadatos de pesos completos.
+El repositorio emplea el formato `ftype 114` (`Q6_0_ROCMFPX_AGENT`): cuerpo de expertos y capas recurrentes en 6 bits ROCmFPX, y cabezas (`output.weight`, `token_embd.weight`) junto con la salida de atención en 8 bits ROCmFPX. El resultado son 7,38 bits por peso de media y un tamaño de 117,6 GB. La arquitectura declarada en los metadatos del GGUF es `bailingmoe3` (MoE), con 938 tensores, 43 bloques, una cabeza MTP (`nextn_predict_layers = 1` en `blk.42`) y una longitud de contexto de 262.144 tokens.
 
-Su relevancia es acotada pero específica: sirve como referencia de fidelidad máxima ("techo") dentro de la familia de cuantizaciones del autor, pensada para medir cuánta calidad pierden las variantes de 4 y 6 bits en tareas de tool calling y salida estructurada. Requiere una compilación de llama.cpp con soporte ROCmFPX, por lo que no carga en llama.cpp estándar, Ollama ni LM Studio.
+Su relevancia es acotada pero clara: sirve como techo de fidelidad para comparar cuantizaciones más agresivas (4 y 6 bits) del mismo modelo, y como build orientado a tool calling y salida estructurada gracias a mantener las cabezas en 8 bits. Requiere un build de llama.cpp con soporte ROCmFPX, por lo que no carga en llama.cpp estándar, Ollama ni LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `bailingmoe3` (MoE con cabeza MTP), 43 bloques, 938 tensores |
-| Parametros totales | 127.486.405.600 (metadatos del Hub; no se desglosa el reparto entre expertos y capas densas) |
+| Arquitectura | `bailingmoe3` (MoE, 43 bloques, con cabeza MTP en `blk.42`) |
+| Parametros totales | 127.486.405.600 (según metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Precisión mixta: ROCmFPX 8 bits (8,25 bpw) para expertos, cabeza draft, atención, cabeza de salida, embedding de entrada, expertos compartidos y capas feed-forward; ROCmFPX 6 bits (6,5 bpw) para expertos, atención, capas recurrentes y expertos compartidos; FP32 para routers, capas recurrentes y cabeza draft. Media: 7,38 bpw. Ftype 114 `Q6_0_ROCMFPX_AGENT` |
+| Tipos de cuantizacion | Mixta: ROCmFPX 8-bit (8,25 bpw) y ROCmFPX 6-bit (6,5 bpw), routers y capas recurrentes en FP32; 7,38 bits por peso de media |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (tipos de tensor ROCmFPX: 102 y 103; tensores F32) |
+| Formato de pesos | GGUF (`general.file_type` 114, `Q6_0_ROCMFPX_AGENT`; 938 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `bailingmoe3`, una mezcla de expertos con 43 bloques y una cabeza de predicción multi-token (`nextn_predict_layers = 1`, situada en `blk.42`), lo que habilita decodificación especulativa nativa. El histograma de tipos de tensor del archivo es F32 × 390, tipo 102 × 338 y tipo 103 × 210. Las cabezas críticas (`output.weight` y `token_embd.weight`) se almacenan explícitamente como `Q8_0_ROCMFPX` (tensor type 103, 8 bits), lo que el autor denomina enrutado AGENT: mantener a mayor precisión las salidas de atención y la cabeza de salida, los tensores que más afectan al tool calling y a la salida estructurada. Los routers, que seleccionan expertos, se conservan en FP32 para evitar degradación en el direccionamiento.
+El modelo base es `inclusionAI/Ling-3.0-flash`, una arquitectura MoE identificada en los metadatos como `bailingmoe3`. El GGUF contiene 938 tensores distribuidos en 43 bloques más una capa de predicción especulativa integrada (`nextn_predict_layers = 1`, cabeza MTP en `blk.42`), lo que permite decodificación especulativa con un borrador interno. El contexto declarado en el archivo es de 262.144 tokens.
 
-No hay información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF o DPO). Lo que sí se detalla es el proceso de cuantización: parte del checkpoint `inclusionAI/Ling-3.0-flash` en la revisión `42766a814ab117e75e2e61465d5e131b72d931a3`, convertido a un GGUF BF16 de 255.091.083.232 bytes (938 tensores), y se cuantiza con `llama-quantize` sobre una compilación con soporte ROCmFPX usando el ftype `Q6_0_ROCMFPX_AGENT` y 16 hilos. El dry-run estimó 112.153,77 MiB frente a los 117.608.292.512 bytes finales, con una desviación de +6,238 MiB. El autor descartó aplicar `--output-tensor-type q6_K` porque habría rebajado la cabeza de 8 a 6 bits respecto a su valor nativo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF, DPO u otras técnicas de alineamiento. La model card indica explícitamente que este build no está "uncensored" ni "ablated": es el checkpoint alineado sin modificar.
+
+La innovación de esta publicación es exclusivamente de cuantización. La receta "research" del autor mantiene las cabezas (`output.weight`, `token_embd.weight`) y la salida de atención en 8 bits (`Q8_0_ROCMFPX`, tipo de tensor 103), mientras que el cuerpo de expertos, atención, capas recurrentes y expertos compartidos se reparten entre bloques de 8 y 6 bits. Los routers, las capas recurrentes y la cabeza de borrador se conservan en FP32 (0,22 GB). El autor descartó una sobreescritura `--output-tensor-type q6_K` porque habría degradado las cabezas nativas de 8 a 6 bits.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y salida estructurada orientados a agentes: el enrutado AGENT preserva a 8 bits las salidas de atención y la cabeza de salida.
-- Tool calling y function calling, por el mayor cuidado de precisión en los tensores de atención de salida.
-- Decodificación especulativa mediante la cabeza MTP integrada.
-- Ventana de contexto de 262.144 tokens útil para conversaciones multi-turno y documentos extensos.
-- Capacidades multilingües y de visión/audio: no disponibles en la información proporcionada.
-- Modo de razonamiento extendido (similares a las etiquetas think): no disponible en la información proporcionada.
+- Generación de texto conversacional y de razonamiento, con ventana de contexto de hasta 262.144 tokens.
+- Tool calling y salida estructurada reforzados por la mayor precisión de las capas de atención-output y de las cabezas.
+- Uso como agente multi-paso, etiquetado en los tags del repositorio como `agent`.
+- Decodificación especulativa mediante la cabeza MTP integrada (`nextn_predict_layers = 1`).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio y otros modos: no disponibles.
+- Modo de razonamiento extendido ("thinking"): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Referencia de fidelidad en estudios de cuantización: el autor lo usa para medir si una variante de 4 bits ha perdido calidad real, comparando directamente las salidas de una y otra en las mismas tareas antes de elegir el build de servicio.
-- Tool calling de alta precisión en local: con 117 GB cabe en estaciones de 128 GB (Strix Halo) y ofrece cabezas de 8 bits para minimizar errores en llamadas a herramientas y JSON estructurado.
-- Agentes de múltiples pasos con contexto largo: los 262.144 tokens permiten mantener historial de herramientas, documentos y trazas de ejecución sin truncado.
-- Evaluación de prompts y regresiones de formato: al estar controlada la precisión de los tensores críticos, resulta adecuado para validar plantillas de salida estructurada antes de pasarlas a un build más ligero.
-- Investigación sobre arquitecturas MoE con MTP: la cabeza `nextn_predict_layers` permite medir tasas de aceptación y aceleración de decodificación especulativa sobre hardware ROCm.
-- Análisis comparativo de tipos de tensor ROCmFPX frente a GGUF estándar: útil para equipos que quieran cuantificar el impacto real de tipos de 6 y 8 bits sobre un mismo checkpoint.
-- Generación de documentación técnica con referencias largas: contexto de 262 K más el alineamiento original del checkpoint para tareas de redacción extensa.
+- **Referencia de fidelidad para calibrar cuantizaciones**: el autor lo emplea como línea base de máxima calidad para medir si los builds de 4 y 6 bits pierden capacidades reales frente al modelo original; siendo el build de mayor precisión de la familia, cualquier degradación observada en un build ligero se contrasta contra este.
+- **Agentes de tool calling en producción con memoria de sobra**: el mantenimiento de las cabezas en 8 bits protege la calidad de la salida estructurada y de las llamadas a herramientas, que es la parte más sensible a la cuantización; adecuado en entornos donde el rendimiento de la función importa más que la velocidad de decodificación (25,8 t/s).
+- **Procesamiento de documentos extensos en una sola pasada**: con 262.144 tokens de contexto se pueden analizar repositorios, expedientes o informes largos sin troceado ni recuperación externa, manteniendo la fidelidad del build de referencia.
+- **Evaluación comparativa de recetas de cuantización en investigación**: el fichero incluye recuentos verificables (bytes exactos, sha256, histograma de tipos de tensor, BPW por bloque) que permiten reproducir análisis de coste de precisión por componente.
+- **Generación de código asistida en flujos agenticos**: los tags `agent` y `research` y la preservación de `attn_output.weight` en 8 bits lo orientan a tareas de edición y llamada a herramientas donde la salida estructura no admite errores de formato.
+- **Servidor de inferencia local de alta fidelidad sobre hardware AMD**: la familia está afinada para ROCm/ROCmFPX en gfx1151 (Strix Halo), por lo que encaja en despliegues locales sobre APU AMD con 128 GB de memoria unificada cuando se prioriza calidad sobre latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos medidos son de throughput en el hardware del autor (gfx1151, Strix Halo):
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Metric | Este build (research 114) | Serving 106 STRIX_LEAN | Research 106 |
-|---|---|---|---|
-| Bytes en disco | 117.608.292.512 | 68.136.565.408 | 68.020.249.248 |
-| `output.weight` | Q8_0_ROCMFPX (8 bits) | Q6_K | Q4_0_ROCMFP4_FAST (4 bits) |
-| Decode | 25,8 t/s | 30,7 t/s | 32,0 t/s |
-| Prompt | 78,7 t/s | no disponible | no disponible |
+Los únicos datos de rendimiento medidos en la model card son de velocidad de decodificación en hardware gfx1151 (Strix Halo):
 
-El coste frente al build de servicio es de 73 GB adicionales y 4,9 t/s menos en decode.
+| Build | Tamaño (bytes) | `output.weight` | Decode |
+|---|---:|---|---:|
+| serving 106 STRIX_LEAN | 68.136.565.408 | Q6_K | 30,7 t/s |
+| research 106 | 68.020.249.248 | Q4_0_ROCMFP4_FAST (4-bit) | 32,0 t/s |
+| **research 114 (esta ficha)** | **117.608.292.512** | **Q8_0_ROCMFPX (8-bit)** | **25,8 t/s** |
+
+Prompt processing: 78,7 t/s. La diferencia frente al build de servicio es de +73 GB y −4,9 t/s de decodificación.
 
 ## Requisitos de hardware
 
-- VRAM/espacio estimado: 117.608.292.512 bytes (unos 112 GB lógicos; 117,6 GB en repositorio) para cargar el archivo completo.
-- En equipos de 128 GB (Strix Halo, gfx1151) el margen es ajustado; conviene comprobar el headroom antes de descargarlo.
-- No cabe en GPU de consumo tipo RTX 4090 (24 GB) ni en A100 de 40 GB; solo es viable en configuraciones de 80 GB por GPU con tensor parallelism o en sistemas unificados APU de 128 GB.
-- Inferencia compatible únicamente con compilaciones de llama.cpp con soporte ROCmFPX: no carga en llama.cpp mainline, Ollama ni LM Studio.
-- vLLM, TGI y otros servidores estándar no están soportados, dado que los tipos de tensor ROCmFPX no existen en el kernel upstream.
-- Throughput medido en Strix Halo: 25,8 t/s en decode y 78,7 t/s en prompt.
+- **VRAM/memoria estimada**: 117,6 GB de archivo GGUF, aproximadamente 112.153,77 MiB según el dry-run del autor, con 7,38 bits por peso.
+- **GPU recomendadas**: el build está específicamente orientado a AMD con ROCmFPX, medido en gfx1151 (Strix Halo, APU de 128 GB de memoria unificada). No hay datos de funcionamiento en NVIDIA (A100/H100) ni en RTX 4090, puesto que los tipos de tensor ROCmFPX no forman parte del llama.cpp principal.
+- **¿Cabe en GPU consumer?**: no en GPUs consumer convencionales (24 GB máximo en RTX 4090); el autor advierte de que incluso con 128 GB de Strix Halo el margen es estrecho.
+- **Opciones de despliegue**: exclusivamente un build de llama.cpp con soporte ROCmFPX. No es compatible con llama.cpp estándar, Ollama ni LM Studio.
+- **Latencia y throughput**: decodificación de 25,8 t/s y prompt processing de 78,7 t/s en gfx1151; el autor lo describe como "el más lento de los tres" builds de la familia.
 
 ## Comparativa con modelos similares
 
-| Build | Bytes | Cabeza de salida | Decode medido | Uso recomendado por el autor |
-|---|---|---|---|---|
-| Servicio 106 STRIX_LEAN | 68,1 GB | Q6_K | 30,7 t/s | Por defecto, para servir |
-| Research 106 | 68,0 GB | Q4_0_ROCMFP4_FAST (4 bits) | 32,0 t/s | Medir el coste de una cabeza sin protección |
-| Research 114 (esta ficha) | 117,6 GB | Q8_0_ROCMFPX (8 bits) | 25,8 t/s | Techo de fidelidad y referencia de comparación |
+| Modelo | Relación | Tamaño | Bits/peso | Contexto | Velocidad (gfx1151) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Ling-3.0-flash-Research-Q6-AGENT-GGUF (este) | Cuantización research 114 | 117,6 GB | 7,38 (mixta 6/8-bit ROCmFPX) | 262.144 | 25,8 t/s decode / 78,7 t/s prompt | MIT | Hub, requiere llama.cpp ROCmFPX |
+| Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF | Cuantización serving 106 | 68,1 GB | no disponible (4-bit en cabeza y cuerpo) | no disponible en el build | 30,7 t/s decode | MIT | Hub, requiere llama.cpp ROCmFPX |
+| Ling-3.0-flash research 106 | Cuantización research 106 | 68,0 GB | no disponible | no disponible en el build | 32,0 t/s decode | MIT | Hub del mismo autor |
+| `inclusionAI/Ling-3.0-flash` (BF16) | Modelo base | 255,1 GB (GGUF BF16 de 938 tensores) | 16 (BF16) | 262.144 | no disponible | no disponible en la información proporcionada | Hub |
 
-Los tres comparten el mismo checkpoint base `inclusionAI/Ling-3.0-flash` y la misma licencia MIT; solo difieren en la receta de cuantización. No hay datos comparativos con modelos de fuera de esta familia.
+Comparativas con modelos de otras familias y del mismo tamaño: no disponibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo sin censura ni abatido: conserva el alineamiento del checkpoint original `inclusionAI/Ling-3.0-flash`.
-- "Research" hace referencia a la receta de cuantización, no a un modelo distinto.
-- Requiere una compilación de llama.cpp con ROCmFPX (tipos 102 y 103); el binario estándar fallará al cargarlo.
-- No confundir el tensor type 103 (`Q8_0_ROCMFPX`, 8 bits) con el ftype 103 (`FAST`, 4 bits): el número coincide, concepto distinto.
-- Los metadatos de parámetros del Hub (127.486.405.600) y el tamaño del repo (117,6 GB) no coinciden con un modelo en BF16, lo que puede confundir la lectura inicial de specs.
-- El consumo de 117 GB deja poco margen incluso en equipos de 128 GB y podría obligar a descargar otros modelos o vaciar caché.
-- Penalización de rendimiento de 4,9 t/s frente al build de servicio, sin mejora medible documentada salvo en escenarios sensibles al formato.
-- Los riesgos generales del modelo base (alucinaciones, sesgos) no están evaluados en la información disponible.
-- La licencia es MIT según el Hub, pero los términos de uso del checkpoint base `inclusionAI/Ling-3.0-flash` no se detallan y conviene verificarlos antes de uso comercial en producción.
-- El idioma de entrenamiento y cobertura lingüística no están documentados; no hay garantía sobre calidad multilingüe.
+- **No es un modelo diferente ni sin censura**: el propio autor aclara que "research" se refiere a la receta de cuantización, no a una modificación del modelo; los pesos, el comportamiento y el alineamiento son los del checkpoint `inclusionAI/Ling-3.0-flash`.
+- **Compatibilidad de despliegue muy restringida**: los tipos de tensor ROCmFPX no están en el llama.cpp principal, por lo que llama.cpp estándar, Ollama y LM Studio no cargan el archivo; es imprescindible un build específico con soporte ROCmFPX.
+- **Coste desproporcionado frente al build de servicio**: ocupa 73 GB más y decodifica 4,9 t/s menos que el build STRIX_LEAN recomendado; el autor recomienda el build de servicio salvo que se necesite explícitamente el techo de fidelidad.
+- **Requisito de memoria**: 117,6 GB de archivo resultan ajustados incluso en una máquina de 128 GB; conviene verificar el margen disponible antes de descargarlo.
+- **Riesgo de confusión de nomenclatura**: el tipo de tensor 103 (`Q8_0_ROCMFPX`, 8 bits) no debe confundirse con el ftype 103 (`FAST`, 4 bits); el autor advierte de esta coincidencia numérica.
+- **Sesgos y riesgo de alucinación**: no se han publicado evaluaciones de sesgo ni de tasas de alucinación en la información disponible.
+- **Cobertura idiomática**: no disponible; no se puede confirmar el rendimiento fuera del inglés.
+- **Licencia**: MIT, sin restricciones conocidas para uso comercial derivadas del propio build; las condiciones del modelo base no se detallan en la información disponible.
+- **Caveat de producción**: al ser una build marcada como referencia de fidelidad y no de servicio, la latencia y el consumo de memoria son peores que los de las alternativas del mismo autor; en producción con restricciones de memoria o de rendimiento no es la elección por defecto.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/kingjones777/Ling-3.0-flash-Research-Q6-AGENT-GGUF
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-flash
-- Build de servicio recomendado por el autor: https://huggingface.co/kingjones777/Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/Ling-3.0-flash-Research-Q6-AGENT-GGUF
+- Build de servicio recomendado: https://huggingface.co/kingjones777/Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF
+- Modelo base: inclusionAI/Ling-3.0-flash (commit `42766a814ab117e75e2e61465d5e131b72d931a3`)
+- El resultado de la búsqueda web proporcionado (un artículo sobre oráculos de blockchain) no está relacionado con este modelo y no se incluye.

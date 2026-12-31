@@ -1,117 +1,88 @@
 # NeuralNotwerk/nemotron-3.5-decision-8b-Glint-d1q
 
 ## Resumen
-
-Nemotron-3.5-Decision-8b-Glint-d1q es una conversion cuantizada a 8 bits del modelo NVIDIA-Nemotron-3.5-Decision-8B-BF16, publicada por NeuralNotwerk para su uso dentro del Glint Decision Server (`gds`). No es un modelo generativo de uso general: es un modelo de decision que responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado textual, es decir, devuelve valores continuos o selecciona entre opciones predefinidas en lugar de generar texto libre.
-
-El modelo original tiene 34 capas y 8.000 millones de parametros. Esta version reencodifica las 238 matrices de atencion y feed-forward de las 34 capas como codigos enteros de 8 bits (pesos y activaciones W8A8) mediante GPTQ calibrado sobre 157 peticiones reales de decision (458 preguntas, 381.891 tokens), y recorta la cabeza de salida para conservar solo las 256 filas de codigos de opcion. El repositorio ocupa 8,5 GB y el ejecutable solo funciona en Glint.
-
-Su relevancia es practica: permite ejecutar un modelo de 8B en tarjetas Intel Arc, AMD Radeon y NVIDIA RTX 4090 —o en CPU— con baja latencia y sin perdida medible de decisiones en la mayoria de escenarios, aunque con desviaciones por encima de los limites declarados por el autor en varias de las pruebas realizadas.
+Nemotron-3.5-Decision-8B-Glint-d1q es una conversión cuantizada del modelo NVIDIA-Nemotron-3.5-Decision-8B-BF16, publicada por NeuralNotwerk el 28 de diciembre de 2026. El modelo está especializado en tareas de decisión y clasificación de texto: responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado dado. La conversión re-codifica las 238 matrices de sus 34 capas en formatos `d1q` (enteros de 8 y 4 bits, y flotantes pequeños) y conserva únicamente las 256 filas del head de salida correspondientes a códigos de opción. Este repositorio solo funciona con el Glint Decision Server (`gds`), un servidor pensado para ejecutar estos formatos sobre hardware con matrices de enteros de Intel, AMD y NVIDIA, o en CPU. Su relevancia radica en ofrecer un despliegue de clasificación/decisiones de 8B parámetros con cuantizaciones calibradas mediante GPTQ sobre estadísticas de activaciones reales, con distintos compromisos de tamaño y precisión (de 4,79 a 8,73 GB por archivo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 34 capas (arquitectura del modelo base NVIDIA-Nemotron-3.5-Decision-8B; no se detalla en la informacion disponible) |
-| Parametros totales | 8.000 millones (8B) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | 32.768 tokens por defecto en `gds`; el modelo empieza a escalar consultas a partir de 16.384 tokens |
-| Tipos de cuantizacion | W8A8: pesos enteros de 8 bits y activaciones enteras de 8 bits en atencion y feed-forward; embedding, normas, rotary embedding, escala de query, productos de atencion y filas de la cabeza de opciones en coma flotante |
-| Idiomas soportados | No disponible |
-| Licencia | openmdw-1.1 (`license: other`, con fichero LICENSE incluido) |
-| Formato de pesos | `d1q` (fichero `nemotron-3.5-decision-8b-w8a8.d1q.safetensors`, 8,5 GB) |
+| Arquitectura | transformer de 34 capas, head de salida reducido a 256 filas (códigos de opción) |
+| Parametros totales | 8B (según nombre del modelo base); número exacto no disponible |
+| Parametros activos | no aplica (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | w8a8 (int8×int8), w4a8 (int4×int8), int4 (int4×int4 con secciones críticas en int8), int4-all, FP8 (E4M3), MXFP8 |
+| Idiomas soportados | no disponible |
+| Licencia | openmdw-1.1 (etiquetada `other` en el repo) |
+| Formato de pesos | `.d1q.safetensors` (formato propietario Glint d1q) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de 34 capas con 238 matrices en total. En esta conversión, todas ellas se re-codifican a formatos enteros o flotantes de precisión reducida, y el head de salida se recorta para mantener solo las 256 filas de códigos de opción. La conversión no es un simple redondeo: las escalas y códigos de pesos se resuelven con GPTQ y estadísticas de activaciones de peticiones reales, y la búsqueda de escalas de pesos usa esas mismas estadísticas. Los archivos enteros incorporan un factor de paso calibrado por matriz para las entradas; los flotantes derivan el paso de cada fila a partir de su máximo valor en tiempo de ejecución, teniendo en cuenta el ruido añadido durante la solución de pesos.
 
-La arquitectura subyacente es la del modelo base `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` (revision `cb83b363e8cbef0b2345a5f656eee0c5fc820146`, ejecutado originalmente bajo transformers 5.23.0): 34 capas con 238 matrices de proyeccion de atencion y feed-forward. Sobre esa base, NeuralNotwerk aplica una cuantizacion W8A8 especifica para el formato `d1q` del Glint Decision Server. Cada codigo entero se resolvio con GPTQ contra estadisticas de activacion de 157 peticiones reales de decision (458 preguntas, 381.891 tokens); segun el autor, ninguna matriz se redondeo directamente. Los elementos sensibles a precision (embedding, normas, rotary embedding, escala de query, productos de atencion) permanecen en coma flotante, y la cabeza de salida se recorta a las 256 filas correspondientes a codigos de opcion.
-
-El modelo no genera texto: sobre un estado textual responde tres tipos de pregunta —`noul` (valor escalar continuo), `choice` (seleccion entre 11 a 23 opciones habituales) y `score` (puntuacion)— a traves de la API `POST /v1/systemone`. Las sumas enteras son bit a bit identicas a la simulacion en Python: 238 de 238 productos de una peticion dorada, en cada backend y tarjeta. El proceso de conversion y los comandos exactos estan documentados en `RECIPE.md` dentro del repositorio.
+No se dispone de información sobre el entrenamiento original (tokens, composición del dataset, RLHF/DPO o innovaciones técnicas como decodificación especulativa). Tampoco se documenta la arquitectura interna del modelo base más allá del recuento de capas y matrices.
 
 ## Capacidades
-
-- Clasificacion y decision sobre texto: responde preguntas tipadas `noul`, `choice` y `score` sobre un estado.
-- Salida continua (`noul`): valores escalares que en el modelo original se interpretan con umbral 0,5 para decisiones binarias.
-- Seleccion entre opciones (`choice`): eleccion entre conjuntos de 11 a 23 opciones en las pruebas publicadas.
-- Puntuacion (`score`): asignacion de niveles o puntuaciones a un estado.
-- Ventana de contexto de hasta 32.768 tokens en `gds` (probado con peticiones unidas de 20.540 a 29.186 tokens).
-- Ejecucion en backends enteros: CPU, SYCL (Intel Arc), HIP (AMD Radeon), CUDA (NVIDIA) y Vulkan multiplataforma.
-- No soporta generacion de texto libre, tool calling, agentes, vision, audio ni modo de razonamiento; no aplica el concepto de etiquetas think en esta variante.
-- Multilingue: no disponible (no se documentan idiomas).
+- Clasificación de texto y toma de decisiones tipadas: respuestas `noul`, `choice` y `score` sobre un estado dado.
+- Salida restringida a 256 códigos de opción gracias al recorte del head.
+- Inferencia en CPU e interfaces nativas o emuladas para SYCL (Intel), HIP (AMD), CUDA (NVIDIA, incluyendo Blackwell en algunos formatos), Vulkan (Intel/AMD/NVIDIA), Metal (Apple) y la NPU Rockchip RK3588.
+- Tipos de cuantización configurable por archivo para intercambiar tamaño, velocidad y fidelidad.
+- Soporte de tool calling no disponible.
+- Capacidades de agente y razonamiento multi-paso no disponibles.
+- Capacidades multilingües no disponibles.
+- Modo de visión, audio o etiquetas think no disponibles.
+- Solo funciona en el Glint Decision Server (`gds`), no en runtimes genéricos como transformers o vLLM.
 
 ## Casos de uso
-
-- Enrutamiento de peticiones en un servidor de decision: el modelo responde `choice` sobre un estado textual para elegir entre opciones predefinidas (por ejemplo, 11 a 23 candidatos) con contexto de hasta 32.768 tokens. La latencia de 2.000 a 7.600 tokens/s en GPU permite integrarlo en rutas sincronas.
-- Clasificacion binaria en produccion: las respuestas `noul` con umbral 0,5 permiten filtrar, moderar o priorizar textos en pipelines de alta concurrencia. La tasa medida de cambio de decision fue 0% en las 172 respuestas retenidas en tarjetas dentro de los limites, y como maximo 2 de 120 (1,7%) en las `score` inventadas.
-- Puntuacion de calidad o riesgo: `score` sobre resenas, tickets o alertas para asignar niveles; requiere validar contra el original con trafico propio, pues las `score` inventadas superaron el percentil 99 limite en 1 de 6 ejecuciones.
-- Despliegue en hardware sin NVIDIA: el backend SYCL/HIP/Vulkan permite servir el modelo en Intel Arc Pro B70 (3.938 tokens/s con SYCL) o AMD Radeon R9700 (7.649 tokens/s con HIP) sin depender de CUDA.
-- Inferencia en CPU para entornos restringidos: 46 tokens/s con 12 hilos de un EPYC 7532 ocupado; suficiente para lotes offline o servicios de bajo volumen.
-- Evaluacion de estado en sistemas de control o simulacion: al aceptar estados largos (probado con peticiones combinadas de hasta 29.186 tokens), se puede preguntar por el estado acumulado de una sesion o traza sin trocear la entrada.
-- Comparacion de decisiones contra el modelo en coma flotante: el autor publica un metodo de evaluacion reproducible (diferencias medias, percentiles y cambios de decision) que sirve como plantilla para auditar la cuantizacion con trafico propio.
+- Enrutamiento de decisiones en backend: el modelo responde `choice` sobre un conjunto cerrado de 256 opciones para dirigir peticiones a servicios o acciones concretas, ejecutándose en CPU o en hardware de enteros.
+- Clasificación de documentos: uso de la salida `choice` para asignar categorías predefinidas a tickets o correos, aprovechando el head restringido a códigos de opción.
+- Puntuación de relevancia: la salida `score` permite ordenar candidatos o priorizar contenido dentro de un pipeline de búsqueda.
+- Despliegue de baja latencia en GPUs SYCL (Intel): el formato w8a8 reporta 3.938 tokens/s con 0 cambios de respuesta, apto para extracción rápida de decisiones en línea.
+- Despliegue de alta latencia tolerada en GPU AMD: el formato w8a8 alcanza 7.649 tokens/s nativos vía HIP.
+- Evaluación en entornos Apple Silicon o RK3588: los archivos int8 o FP8 permiten ejecutar el modelo con aritmética de shader o conversiones a float16 para validar decisiones en local.
+- Prototipado en CPU: el formato w8a8 corre en CPU (46 tokens/s, no juzgado) para pruebas sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K). El autor si publica metricas de fidelidad de la cuantizacion frente al modelo original en float32, sobre 172 respuestas de 58 peticiones reales retenidas y 159.866 tokens:
+Los archivos se evalúan por fidelidad frente al modelo float32: peor ejecución con media, percentil 99 y máximo de cambios de respuesta en 172 casos, y pérdida relativa en respuestas.
 
-| Ejecucion | Respuestas | Diferencia media | Percentil 99 | Maxima | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint, CPU (muestra de retenidas) | 61 | 0,0068 | 0,084 | 0,084 | 0 (0,0%) |
-| Arc Pro B70, SYCL | 172 | 0,0048 | 0,097 | 0,098 | 0 (0,0%) |
-| Arc Pro B70, Vulkan | 172 | 0,0058 | 0,076 | 0,123 | 0 (0,0%) |
-| Radeon R9700, HIP | 172 | 0,0045 | 0,051 | 0,089 | 0 (0,0%) |
-| Radeon R9700, Vulkan | 172 | 0,0044 | 0,071 | 0,079 | 0 (0,0%) |
-| RTX 4090, CUDA | 172 | 0,0054 | 0,077 | 0,094 | 0 (0,0%) |
-| RTX 4090, Vulkan | 172 | 0,0045 | 0,056 | 0,111 | 0 (0,0%) |
-| Simulacion entera exacta (muestra CPU) | 61 | 0,0059 | 0,054 | 0,054 | 0 (0,0%) |
+| Archivo | Tamaño | Peor ejecución (media / p99 / máx.) | Cambios | SYCL | HIP | CUDA (Ada) | Vulkan NVIDIA |
+|---|---|---|---|---|---|---|---|
+| w8a8 | 8,50 GB | 0,0068 / 0,097 / 0,123 | 0 (0,0%) | 3.938 tok/s | 7.649 tok/s | 6.056 tok/s | 2.230 tok/s |
+| w4a8 | 4,79 GB | 0,0083 / 0,097 / 0,135 | 0 (0,0%) | 0 cambios | no probado | no probado | no probado |
+| int4 | 7,00 GB | 0,0141 / 0,220 / 0,255 | 1 (0,6%) | 1 cambio | no probado | no probado | no probado |
+| int4-all | 4,79 GB | 0,0647 / 0,756 / 0,834 | 10 (5,8%) | 10 cambios | no probado | no probado | no probado |
+| FP8 | 8,50 GB | 0,0047 / 0,052 / 0,064 | 0 (0,0%) | no probado | no probado | no probado | no probado |
+| MXFP8 | 8,73 GB | 0,0051 / 0,054 / 0,135 | 0 (0,0%) | 0 cambios | no probado | no probado | no probado |
 
-Limites fijados por el autor: media 0,012, percentil 99 0,07, maximo 0,20 y 2% de decisiones en tarjetas; en CPU, media 0,01, percentil 99 0,06, maximo 0,15 y 1,5% de decisiones. Resultado de la auditoria: fuera de limites en peticiones reales retenidas en 5 de 7 ejecuciones (peor percentil 99: 0,097); fuera de limites en las 40 `score` inventadas en 1 de 6 ejecuciones (Vulkan en Arc B70, percentil 99: 0,071); fuera de limites en las 30 `choice` inventadas de 11 a 23 opciones en 5 de 6 ejecuciones (peor percentil 99: 0,105). El peor caso cambio 2 de 120 respuestas (1,7%, `score` en Vulkan sobre RTX 4090).
-
-Rendimiento medido, un peticion a la vez, en tokens por segundo:
-
-| Plataforma | Backend | Tokens/s |
-|---|---|---|
-| Arc Pro B70 | SYCL | 3.938 |
-| Arc Pro B70 | Vulkan | 2.034 |
-| Radeon R9700 | HIP | 7.649 |
-| Radeon R9700 | Vulkan | 2.386 |
-| RTX 4090 | CUDA | 6.056 |
-| RTX 4090 | Vulkan | 2.230 |
-| EPYC 7532 (12 hilos, ocupado) | CPU | 46 |
+No se han publicado resultados de benchmarks en MMLU, HumanEval, GSM8K ni otros estándares en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 8,5 GB de peso en `d1q`; hay que sumar el estado de activaciones por el contexto (probado hasta 32.768 tokens). No se publica la medicion exacta de VRAM en ejecucion.
-- GPU validadas por el autor: Intel Arc Pro B70, AMD Radeon R9700 y NVIDIA RTX 4090, en backends nativos (SYCL, HIP, CUDA) y Vulkan.
-- Uso en GPU de consumo: cabe en tarjetas de 16 GB o mas como RTX 4090; el resto de tarjetas consumer no se ha probado en la informacion disponible.
-- CPU: ejecutable con el backend CPU del repositorio (`make -C kernels/cpu`); 46 tokens/s con 12 hilos de un EPYC 7532 bajo carga.
-- Opciones de despliegue: exclusivamente el Glint Decision Server (`gds`, Rust, compilacion con `cargo build --release`). No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de rendimiento; medido con una peticion a la vez, sin concurrencia.
+- VRAM/memoria: según el archivo, entre 4,79 GB (w4a8, int4-all) y 8,73 GB (MXFP8); el repo completo ocupa 68,2 GB.
+- GPU recomendadas: NVIDIA Ada o Blackwell (CUDA), AMD (HIP), Intel (SYCL), Apple (Metal), Rockchip RK3588 (NPU); también CPU para w8a8.
+- Cabe en GPU de consumo: w4a8 e int4-all caben en GPUs con 6 GB o más; w8a8 y FP8 en GPUs con 10-12 GB o más.
+- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`) con archivos `.d1q`; no compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
+- Rendimiento: w8a8 alcanza 7.649 tok/s en HIP, 6.056 tok/s en CUDA Ada, 3.938 tok/s en SYCL, 2.230 tok/s en Vulkan NVIDIA y 46 tok/s en CPU. Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de terceros comparables publicados en la informacion proporcionada. El unico punto de referencia es el modelo base en coma flotante:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Funcionamiento |
+| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Decision-8b-Glint-d1q | 8B (W8A8) | 32.768 tokens en `gds` | `d1q` | openmdw-1.1 | Solo en Glint Decision Server |
-| NVIDIA-Nemotron-3.5-Decision-8B-BF16 | 8B (BF16) | No disponible | Safetensors BF16 | No disponible en esta ficha | Servidor propio del original (transformers 5.23.0) |
-| Otros modelos de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Nemotron-3.5-Decision-8B-BF16 (base) | 8B | no disponible | no disponible | nvidia (BF16) | Referencia original en BF16 |
+| Este modelo (Glint d1q) | 8B | no disponible | openmdw-1.1 | Glint `gds` | Cuantizado a 8/4 bits y floats pequeños; solo en Glint |
+| Alternativas de clasificación 8B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables |
 
 ## Limitaciones y advertencias
-
-- Alcance restringido: solo responde preguntas `noul`, `choice` y `score` dentro de Glint; no es un LLM de generacion de texto y no sirve para chat, codigo ni agentes.
-- Dependencia de software: el fichero `d1q` solo funciona en el Glint Decision Server; no es cargable en stacks habituales (transformers, vLLM, llama.cpp).
-- Desviaciones fuera de los limites declarados: en 5 de 7 ejecuciones sobre peticiones reales retenidas el percentil 99 fue 0,097 (limite 0,07); en 5 de 6 ejecuciones con `choice` de 11 a 23 opciones inventadas el peor percentil 99 fue 0,105.
-- Cambios de decision: hasta 2 de 120 respuestas (1,7%) en `score` con Vulkan sobre RTX 4090.
-- Contexto: `gds` toma 32.768 tokens por defecto; una peticion de prueba de 34.705 tokens fue rechazada. No hay trafico real del autor por encima de 16.384 tokens, donde el modelo empieza a escalar consultas.
-- La evaluacion mide solo la distancia al original, no la calidad de las respuestas del original; no hay benchmark de exactitud de la tarea.
-- Golden vectors, peticiones de calibracion y evaluacion no se han incluido (son privados segun el autor), lo que impide reproducir la auditoria.
-- Idiomas, sesgos y riesgo de alucinacion: no disponible en la documentacion; al ser un modelo de decision, el riesgo se manifiesta como puntuaciones o elecciones erroneas, no como texto inventado.
-- Licencia: openmdw-1.1 sobre un modelo derivado de un base model de NVIDIA; revisar las condiciones del original antes de uso comercial.
-- Repositorio recien creado (28 de diciembre de 2026), con 0 descargas y 0 likes: sin validacion de la comunidad.
+- Todos los archivos cuantizados se marcan en la model card como "outside our limits", es decir, sus respuestas se alejan más del modelo float32 de lo aceptado por el autor; los cambios de respuesta llegan a 10 de 172 en int4-all.
+- Solo funciona en el Glint Decision Server; no es utilizable en pipelines estándar de transformers, vLLM o llama.cpp.
+- El head de salida está recortado a 256 códigos de opción, por lo que no puede generar texto libre ni vocabulario completo.
+- No se documenta la composición de datos ni sesgos potenciales; riesgo de alucinación no medido más allá de los cambios frente a float32.
+- Varios formatos no han sido probados en múltiples backends (Blackwell, Metal, Vulkan en según qué casos) y NVFP4 nunca se ha ejecutado en hardware Blackwell.
+- Licencia openmdw-1.1 con etiqueta `other`: revisar los términos antes de uso comercial.
+- El modelo base pertenece a NVIDIA y este repositorio no documenta si la cuantización cumple las condiciones de uso del original.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/NeuralNotwerk/nemotron-3.5-decision-8b-Glint-d1q
+- Repositorio Hugging Face: https://huggingface.co/NeuralNotwerk/nemotron-3.5-decision-8b-Glint-d1q
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
-- Servidor Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
-- Ficheros citados en el repositorio: `RECIPE.md`, `release/`, `docs/nemotron.md`
+- Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Receta de conversión: `RECIPE.md` en el repositorio
+- Licencia: `LICENSE` en el repositorio

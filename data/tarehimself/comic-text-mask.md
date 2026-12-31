@@ -2,86 +2,107 @@
 
 ## Resumen
 
-`TareHimself/comic-text-mask` es un modelo de segmentación semántica binaria diseñado específicamente para generar máscaras de texto en viñetas de cómics y manga. Forma parte del pipeline de limpieza del proyecto [comic-localizer](https://github.com/TareHimself/comic-localizer), donde actúa sobre los recortes de regiones de texto detectadas por un detector previo y produce una máscara píxel a píxel que indica si cada píxel pertenece a texto o no. Esta máscara alimenta posteriormente un modelo de inpainting (LaMa) para eliminar el texto de forma natural.
+`comic-text-mask` es un modelo de segmentación de imagen desarrollado por TareHimself que identifica qué píxeles de un recorte de globo de diálogo o cartela de cómic corresponden a texto, con el objetivo de poder borrarlos posteriormente (por ejemplo, antes de dibujar una traducción encima). No procesa una página completa, sino un recorte individual de una burbuja o cartela, generado normalmente por el detector previo `comic-detector` y consumido por la herramienta `comic-localizer`.
 
-El modelo fue desarrollado por TareHimself y se distribuye bajo licencia MIT. Tiene 14,34 millones de parámetros y se entrena con texto sintético renderizado sobre superficies planas generadas proceduralmente y páginas de cómic reales limpiadas, cubriendo alfabeto latino, japonés (kana y kanji, horizontal y vertical), coreano y chino, incluyendo una gran proporción de secuencias de glifos aleatorios para cubrir caracteres raros. En validación alcanza un IoU de 0,918, precisión 0,956 y recall 0,959 sobre conjuntos de validación sintéticos y reales.
+Arquitectónicamente es una U-Net con encoder ResNet-18 de aproximadamente 14,3 millones de parámetros, entrenada con `segmentation-models-pytorch` y distribuida también como TorchScript. Su relevancia radica en que cubre un paso crítico de los pipelines de traducción automática de manga, manhwa, manhua y cómics en 13 idiomas: la limpieza precisa del texto original sin destruir el arte subyacente, algo que los modelos genéricos de segmentación no resuelven bien en recortes pequeños.
 
-La relevancia de este modelo radica en su especialización: no es un segmentador genérico, sino una pieza optimizada para un flujo de trabajo concreto de localización y traducción de cómics, donde la precisión en los bordes del texto es crítica para que el posterior inpainting no deje artefactos visibles.
+El modelo se publica bajo licencia MIT, con pesos en `model.pt` (TorchScript), `model.safetensors` y `config.json`, y está pensado para ejecutarse en CPU o GPU con un coste muy bajo (entrada fija de 384 x 384 píxeles).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de segmentación binaria basada en encoder-decoder (segmentation-models-pytorch), backbone no especificado |
+| Arquitectura | U-Net con encoder ResNet-18 (segmentation-models-pytorch) |
 | Parametros totales | 14.339.793 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen, tamaño cuadrado S definido en `tm_meta.json`) |
-| Tipos de cuantizacion | no disponible; pesos en fp32 (safetensors) y TorchScript |
-| Idiomas soportados | en, ja, ko, zh |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 384 x 384 píxeles) |
+| Tipos de cuantizacion | no disponible (pesos fp32 en safetensors / TorchScript) |
+| Idiomas soportados | ar, zh, en, fr, de, he, ja, ko, pl, ru, es, th, vi (13 idiomas en los datos de entrenamiento) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (red pristina) y TorchScript (`model.pt` con preprocesado integrado) |
+| Formato de pesos | `model.pt` (TorchScript), `model.safetensors` + `config.json`; metadatos en `tm_meta.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no se detalla en la model card, pero al usar la librería `segmentation-models-pytorch` se trata de una red encoder-decoder típica de segmentación, probablemente una U-Net con un backbone preentrenado (ResNet, EfficientNet u otro). El modelo acepta una entrada cuadrada de tamaño `S` (definido en los metadatos) y devuelve un mapa de probabilidades de un canal. El checkpoint `model.pt` incluye normalización (división por 255, normalización ImageNet) y la activación sigmoide final, mientras que `model.safetensors` contiene la red sin preprocesado.
+El modelo es una U-Net cuyo encoder parte de pesos ResNet-18 preentrenados en ImageNet. Toma como entrada imágenes `uint8` RGB de 384 x 384 (el recorte se reescala preservando proporción y se rellena con ceros hasta ese cuadrado), y devuelve un mapa de probabilidad por píxel entre 0 y 1. En la variante TorchScript (`model.pt`) el propio modelo normaliza los colores; en la variante `safetensors` para `smp.from_pretrained` la normalización con valores de ImageNet debe hacerse externamente y la salida es un logit crudo positivo para texto.
 
-El entrenamiento se realizó con datos sintéticos: texto renderizado sobre superficies planas generadas proceduralmente con clutter sintético y sobre páginas de cómic reales limpiadas, enmarcadas como recortes estilo detector. El texto incluye alfabeto latino, japonés (kana y kanji en orientación horizontal y vertical), coreano y chino. Una fracción grande de los ejemplos usa secuencias de glifos aleatorios para cubrir caracteres poco frecuentes. No se redistribuye ninguna imagen fuente original.
+El entrenamiento se hizo exclusivamente con imágenes generadas, sin páginas reales de cómic. La mitad de los datos son recortes de páginas generadas en 13 idiomas (árabe, chino, inglés, francés, alemán, hebreo, japonés, coreano, polaco, ruso, español, tailandés y vietnamita); la otra mitad son recortes con letras aleatorias, signos, guiones largos y texto inclinado. Las fuentes empleadas son gratuitas (OFL o Apache 2.0), los fondos son CC0 o de dominio público y algunas frases provienen de Tatoeba (CC BY 2.0 FR). No se menciona uso de RLHF, DPO ni etapas de ajuste por preferencias, algo esperable en un modelo discriminativo de segmentación.
 
 ## Capacidades
 
-- Segmentación binaria de texto en imágenes de cómic y manga: genera una máscara donde cada píxel se clasifica como texto o no texto.
-- Soporte multilingüe para texto latino, japonés, coreano y chino, incluyendo escritura vertical.
-- Manejo de recortes de regiones de texto (crops) provenientes de un detector, no de páginas completas.
-- Salida como mapa de probabilidades o máscara binaria según umbral configurable (definido en `tm_meta.json`).
-- Integración directa con pipelines de limpieza: el resultado alimenta modelos de inpainting como LaMa.
-- Dos formatos de despliegue: TorchScript con preprocesado integrado (fácil de usar) y safetensors para carga con `segmentation-models-pytorch`.
+- Segmentación binaria de píxeles de texto dentro de un recorte de globo de diálogo o cartela.
+- Salida de probabilidad por píxel (0 a 1) o logit, según la variante de pesos utilizada.
+- Funcionamiento sobre recortes de cualquier tamaño, reescalados internamente a 384 x 384.
+- Cobertura multilingüe en 13 sistemas de escritura, incluidos alfabetos latinos, cirílico, árabe, hebreo, CJK y tailandés.
+- Integración con el pipeline de cómic del mismo autor: `comic-detector` (detección de burbujas) y `comic-localizer` (borrado del texto y sobreescritura de la traducción).
+- Inferencia en CPU o GPU con solo PyTorch (vía TorchScript) o con `segmentation-models-pytorch`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo (es un modelo puramente de visión).
 
 ## Casos de uso
 
-- Limpieza automática de cómics para traducción: el modelo genera la máscara de texto que permite a un modelo de inpainting (p. ej. LaMa) eliminar el texto original y dejar la viñeta lista para insertar la traducción.
-- Preprocesado en pipelines de localización de texto: se usa como etapa intermedia entre el detector de regiones de texto y el módulo de inpainting en el proyecto comic-localizer.
-- Segmentación de texto en manga japonés con escritura vertical: el modelo maneja tanto orientación horizontal como vertical, cubriendo un caso habitual en manga.
-- Extracción de texto para OCR o reconocimiento: la máscara generada puede servir para aislar los píxeles de texto y mejorar la precisión de un OCR posterior.
-- Generación de datasets de entrenamiento para otros modelos: las máscaras producidas pueden usarse como anotaciones automáticas para entrenar detectores de texto o segmentadores más generales.
-- Automatización de flujos de edición de cómics en masa: al ser un modelo ligero (14M parámetros), puede procesar grandes volúmenes de páginas en lote sin necesidad de hardware especializado.
+- Limpieza de texto en traducción automática de manga y cómics: el modelo genera la máscara de píxeles de texto para que `comic-localizer` los elimine antes de superponer la traducción, manteniendo intactos los trazos y sombras del dibujo.
+- Pipelines de escaneo y digitalización de editoriales: procesar recortes de burbujas para localizar y eliminar texto en ediciones localizadas de forma masiva, usando una entrada fija de 384 x 384 que permite paralelización en lotes.
+- Reconstrucción de fondos en globos y cartelas: tras obtener la máscara, aplicar inpainting solo sobre esos píxeles en lugar de sobre toda la burbuja, reduciendo artefactos en fondos degradados o con tramas.
+- Extracción previa a OCR: aislar los píxeles de texto antes de pasar el recorte por un OCR como `comic-ocr`, lo que según la model card reduce los errores de lectura al 0,1 % de letras mal leídas en Manga109-s.
+- Etiquetado asistido de corpus de cómic: generar automáticamente máscaras de texto para construir datasets de entrenamiento o validación de otros modelos de OCR o de traducción.
+- Filtrado de ruido en bases de datos de viñetas: descartar o marcar recortes que contienen texto antes de reutilizarlos en tareas de generación de imagen o de análisis visual.
+- Herramientas de edición para fansubers y grupos de scanlation: integrar el modelo en utilidades de escritorio que borran el texto original de una burbuja concreta de forma selectiva y reversible (la máscara se guarda como imagen binaria).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible. La model card reporta métricas de validación sobre conjuntos sintéticos y reales:
+Datos publicados en la model card sobre recortes generados con fuentes y fondos no vistos durante el entrenamiento:
 
-| Metrica | Valor |
+| Conjunto | Texto detectado | Píxeles marcados que son texto | IoU |
+|---|---|---|---|
+| Todos | 97,4 % | 97,6 % | 0,95 |
+| Lado corto < 40 píxeles | 96,1 % | 97,5 % | 0,94 |
+
+Evaluación indirecta sobre manga real (Manga109-s, tres páginas por libro, solo texto leído correctamente por `comic-ocr`; Manga109-s no se usó en entrenamiento):
+
+| Condición | Resultado |
 |---|---|
-| IoU | 0,918 |
-| Precision | 0,956 |
-| Recall | 0,959 |
+| Solo quedan los píxeles marcados | 0,1 % de letras mal leídas por `comic-ocr` |
+| Píxeles marcados eliminados | `comic-ocr` aún lee el 2,3 % |
+| Imagen vacía (línea base) | 0,2 % de acierto por azar |
 
-Estos valores corresponden a la validación del modelo sobre datos no vistos durante el entrenamiento.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) porque no aplican a un modelo de segmentación.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de solo 14,3 millones de parámetros, es extremadamente ligero. La inferencia puede ejecutarse en CPU sin problemas, con latencias del orden de decenas de milisegundos por imagen (dependiendo del tamaño de entrada y del hardware).
-- En GPU, cualquier tarjeta con al menos 1-2 GB de VRAM es suficiente (incluso GPUs integradas). Una RTX 3060 o superior procesará cientos de imágenes por segundo.
-- El tamaño de entrada `S` (definido en `tm_meta.json`) afecta directamente al consumo de memoria; valores típicos de 256 o 512 píxeles son manejables en cualquier hardware moderno.
-- Opciones de despliegue: se puede usar directamente con TorchScript (`model.pt`) o mediante `segmentation-models-pytorch` con los pesos safetensors. También puede exportarse a ONNX para inferencia con TensorRT u otros runtimes.
-- No requiere bibliotecas especiales más allá de PyTorch y torchvision, lo que facilita su integración en entornos de producción.
+- Inferencia muy ligera: 14,3 M de parámetros en fp32, aproximadamente 57 MB de pesos, más buffers de activación de la U-Net.
+- VRAM estimada: por debajo de 1 GB en fp32 para lotes pequeños; con lotes de decenas de recortes de 384 x 384 conviene reservar 1-2 GB.
+- Cabe sin problema en GPU de consumo: cualquier RTX con 4 GB o más (RTX 3050, RTX 4060, RTX 4090) y en integradas modernas con soporte de PyTorch.
+- Funciona en CPU: la model card incluye un ejemplo con `map_location="cpu"`, adecuado para procesar páginas sueltas o lotes pequeños.
+- Opciones de despliegue: PyTorch con `torch.jit.load` (TorchScript) o `segmentation-models-pytorch` con `smp.from_pretrained`; no hay versión GGUF, ONNX ni integración directa con Ollama, vLLM o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (ResNet-18 a 384 x 384) se espera del orden de milisegundos por recorte en GPU y decenas de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos directamente comparables en la misma tarea (segmentación de texto en cómics con esas características). Existen segmentadores genéricos de texto en escenas (como los basados en DBNet o PAN), pero no están especializados en el dominio cómic/manga ni en la generación de máscaras para inpainting. Por tanto, no se puede ofrecer una comparativa cuantitativa fiable.
+| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| comic-text-mask | U-Net + ResNet-18 para máscara de texto en cómic | 14,3 M | 384 x 384 píxeles | 97,4 % texto detectado, IoU 0,95 en recortes generados | MIT | Hugging Face, TorchScript y smp |
+| comic-detector (mismo autor) | Detector de burbujas de diálogo | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| comic-ocr (mismo autor) | OCR especializado en cómic | no disponible | no disponible | usado como evaluador en la model card | no disponible | Hugging Face |
+| Modelos genéricos de segmentación (p. ej. SAM, U2-Net) | Segmentación general de objetos | desde decenas de M hasta > 300 M | resolución variable | no disponible para esta tarea concreta | variable | múltiples repositorios |
+
+La comparativa con segmentadores genéricos es cualitativa: no hay datos publicados de estos modelos sobre la tarea específica de máscara de texto en burbujas de cómic, por lo que no se pueden dar cifras de rendimiento comparadas.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado específicamente para recortes de regiones de texto (crops) y no para páginas completas; aplicarlo directamente a una página entera puede degradar el rendimiento.
-- La validación se realizó sobre datos sintéticos y reales, pero el rendimiento en dominios muy distintos (por ejemplo, cómics occidentales con estilos de letra muy ornamentados) puede ser inferior.
-- No se especifica el backbone ni la arquitectura exacta, lo que limita la reproducibilidad y el ajuste fino.
-- Aunque la licencia MIT permite uso comercial sin restricciones, el modelo se distribuye sin garantías; el autor no se hace responsable de resultados en producción.
-- No hay información sobre sesgos específicos, pero al entrenarse con una gran proporción de glifos aleatorios, es posible que caracteres poco comunes tengan una representación suficiente; sin embargo, no se ha evaluado la robustez frente a fuentes tipográficas muy estilizadas o degradadas.
-- El modelo no realiza detección de texto; depende de un detector previo que le proporcione los recortes adecuados.
+- Puede perder parte de un guion largo muy extendido.
+- Marca en ocasiones puntos y líneas adyacentes al texto, así como bordes de burbujas pequeñas.
+- No fue entrenado con onomatopeyas dibujadas (efectos de sonido), por lo que su comportamiento en ese tipo de texto no está garantizado.
+- Entrenado solo con imágenes generadas: el salto a páginas reales puede introducir errores no medidos directamente; la validación en manga real es indirecta, a través de `comic-ocr`.
+- La entrada está fijada a 384 x 384 con relleno de ceros; recortes muy alargados o de lado corto por debajo de 40 píxeles pierden resolución efectiva (aunque el rendimiento reportado sigue siendo alto en ese rango).
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede producir falsos positivos (marcar arte como texto) o falsos negativos (dejar texto sin marcar), lo que se traduce en residuos o borrado de arte.
+- Licencia MIT: permite uso comercial sin restricciones relevantes, pero los datos de entrenamiento incluyen frases de Tatoeba (CC BY 2.0 FR), lo que conviene tener en cuenta si se redistribuyen los datos derivados, aunque los pesos no incorporan esas frases como contenido textual.
+- Requiere aplicar el recorte con un 10 % de margen adicional por cada lado, tal como se entrenó; no hacerlo degrada la precisión en los bordes.
+- No es un modelo de OCR ni de traducción: solo produce una máscara binaria y debe combinarse con otras piezas del pipeline.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/TareHimself/comic-text-mask)
-- [Repositorio comic-localizer](https://github.com/TareHimself/comic-localizer)
-- [Repositorio de entrenamiento del modelo](https://github.com/TareHimself/comic-localizer-text-masking)
-- [Perfil del autor en GitHub](https://github.com/TareHimself)
-- [Perfil del autor en Hugging Face](https://huggingface.co/TareHimself)
+- Hugging Face: https://huggingface.co/TareHimself/comic-text-mask
+- Repositorio `comic-localizer`: https://github.com/TareHimself/comic-localizer
+- Modelo `comic-detector`: https://huggingface.co/TareHimself/comic-detector
+- Modelo `comic-ocr`: https://huggingface.co/TareHimself/comic-ocr
+- Manga109-s: http://www.manga109.org/en/
+- Tatoeba: https://tatoeba.org

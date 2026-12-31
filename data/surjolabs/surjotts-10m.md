@@ -1,87 +1,96 @@
 # SurjoLabs/SurjoTTS-10M
 
 ## Resumen
+SurjoTTS-10M es un modelo experimental de texto a voz (TTS) en inglés desarrollado por SurjoLabs, publicado en Hugging Face bajo licencia Apache 2.0. Genera audio mono a 24 kHz a partir de texto mediante un planificador acústico de 10,29 millones de parámetros y un decodificador Vocos de 13,53 millones, para un total de 23,82 millones de parámetros. Incorpora tres voces integradas (UK_Charlotte, US_Emma y UK_George) con control de emoción, velocidad y eventos paralingüísticos como risas o suspiros.
 
-SurjoTTS-10M es un modelo de síntesis de voz (text-to-speech) publicado por SurjoLabs en Hugging Face con acceso restringido (gated), lo que obliga a aceptar condiciones antes de descargar los pesos. El modelo combina extracción de características con *flow matching* y adaptación de voz, según las etiquetas declaradas en el repositorio, lo que apunta a un enfoque generativo basado en modelos de flujo continuo en lugar de los habituales modelos autorregresivos de tokens acústicos o los modelos GAN clásicos.
+El modelo se entrenó íntegramente con voz sintética de narración de libros generada por Ming-3.0-TTS sobre el conjunto de datos SurjoLabs/voice-books-500h-aligned. Su pipeline combina predicción de tiempos de fonemas y prosodia en dos pasadas con generación de espectrogramas mel de 100 bins mediante flow matching en cuatro pasos, seguido de la conversión a forma de onda con el decodificador Vocos. Es relevante por su tamaño reducido y su facilidad para adaptar voces mediante adaptadores LoRA de rango 4 a 64, aunque el propio autor advierte de que es un lanzamiento experimental y no un checkpoint de producción.
 
-El tamaño declarado es modesto: los metadatos del Hub indican 10.287.446 parámetros totales (aproximadamente 10,3 millones), muy por debajo de los sistemas TTS neuronales de producción habituales, que suelen moverse en el rango de decenas a cientos de millones. Está etiquetado como monolingüe en inglés y con *pipeline* de tipo text-to-speech, librería `transformers` y pesos en `safetensors`, aunque incluye código personalizado (`custom_code`), por lo que la carga requiere `trust_remote_code`.
+## Especificaciones tecnicas
 
-Su relevancia es acotada pero identificable: se trata de una publicación muy reciente (creada el 20 de diciembre de 2026 y actualizada el 28 de diciembre de 2026), con 34 descargas y 0 *likes*, sin *model card* pública plenamente documentada en la información disponible. Resulta interesante como ejemplo de TTS compacto con flow matching, pero la ausencia de licencia, de benchmarks y de documentación de entrenamiento limita seriamente su evaluación objetiva para producción.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con flow matching y adaptación de voz (según etiquetas del Hub); sin detalle arquitectónico en la información disponible |
-| Parámetros totales | 10.287.446 (10,3 M) |
-| Parámetros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en safetensors; no se documentan variantes GGUF, AWQ, GPTQ ni similares) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (con código personalizado en la librería transformers) |
-| Pipeline | text-to-speech / feature-extraction |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Tamaño del repositorio | 27,4 GB |
-| Descargas / likes | 34 / 0 |
+| Arquitectura | Planificador acustico con flow matching y decodificador Vocos (mel 24 kHz) |
+| Parametros totales | 10.287.246 (planificador acustico); 23.818.896 incluyendo decodificador Vocos (13.531.650) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (limite por clip: 224 tokens de fonema y frontera) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors; codigo personalizado de Transformers |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura en dos etapas. Primero, un planificador acústico de 10,29 millones de parámetros predice en dos pasadas los tiempos de fonemas y la prosodia, y genera un espectrograma mel de 100 bins mediante flow matching con `num_flow_steps=4` y `noise_scale=0.85`. Después, un decodificador Vocos de 24 kHz (13,53 millones de parámetros) convierte el espectrograma mel en forma de onda mono a 24 kHz.
 
-Las etiquetas del repositorio indican `surjo_tts`, `flow-matching`, `voice-adaptation`, `feature-extraction` y `custom_code`. Esto sugiere una arquitectura que codifica texto y referencia de voz en representaciones intermedias y genera audio mediante flow matching (modelos de flujo continuo de tipo *velocity field*), con un componente específico de adaptación de voz que permitiría condicionar el timbre a partir de una muestra o embedding de hablante. Al no existir una *model card* detallada, no es posible determinar el número de capas, dimensiones ocultas, tipo de codificación acústica, ni si el vocoder está integrado o se delega a un módulo externo.
-
-No hay información disponible sobre el número de tokens de entrenamiento, la composición o procedencia del dataset, si se aplicó *fine-tuning* con preferencias (RLHF/DPO) o sobre la duración total de audio utilizada. Tampoco se documentan innovaciones técnicas verificables más allá de las etiquetas mencionadas. Cualquier afirmación sobre calidad de audio, naturalidad o fidelidad de clonación requeriría evaluar demostraciones que la información disponible no aporta.
+El entrenamiento se realizó exclusivamente con audio sintético de narración de libros procedente del dataset SurjoLabs/voice-books-500h-aligned, generado por el modelo Ming-3.0-TTS. No se indica el número exacto de tokens ni si se emplearon técnicas de RLHF o DPO. El motor de texto a fonemas utiliza CMUdict con respaldo de pronunciación mediante `g2p-en`, y un frontend en inglés expansión de números, monedas, porcentajes, fechas, horas, unidades, rangos, códigos telefónicos, abreviaturas y URLs en palabras habladas antes de la síntesis. El modelo permite entrenar adaptadores de voz (LoRA) de rango 4, 16, 32 y 64 apoyándose en un alineador de fonemas basado en wav2vec.
 
 ## Capacidades
-
-- Síntesis de voz en inglés (pipeline text-to-speech): conversión de texto a audio.
-- Extracción de características (etiqueta `feature-extraction`), presumiblemente embeddings de hablante o representaciones intermedias para condicionamiento.
-- Adaptación de voz (etiqueta `voice-adaptation`): el nombre apunta a capacidades de estilización o adaptación de timbre, aunque su alcance exacto no está documentado.
-- Generación mediante flow matching, un esquema de muestreo iterativo por integración del campo de velocidad.
-- Carga con `transformers` y código personalizado (requiere `trust_remote_code=True`).
-- Capacidades de *tool calling*, agentes, razonamiento multi-paso, visión o audio de entrada: no disponibles; el modelo es un sistema TTS y no se le atribuyen otras funciones.
+- Generación de voz en inglés a 24 kHz con tres voces fijas integradas: `UK_Charlotte` (por defecto), `US_Emma` y `UK_George`.
+- Control de emoción por turno de habla: `neutral`, `happy`, `sad`, `angry`, `fearful`, `disgusted` y `surprised`.
+- Control de velocidad: `normal`, `slow` y `fast`.
+- Eventos paralingüísticos opcionales de apertura: `[Breathing]`, `[Sigh]`, `[Laughter]`, `[Uhm]` y `[Surprise-oh]`, introducidos mediante el argumento `event`.
+- Narración multi-turno con distintas voces, emociones y velocidades entre frases dentro de una misma pasada, con pausas configurables (`pause_ms`).
+- Generación en streaming mediante `tts.stream(passage)` y por lotes con `tts.batch(...)`.
+- Expansión automática en inglés de números, monedas, porcentajes, fechas, horas, unidades, rangos, códigos y abreviaturas antes de sintetizar.
+- Adaptación de voz mediante adaptadores LoRA (rangos 4, 16, 32 y 64); no existe clonación de voz a partir de una única grabación de referencia.
+- No dispone de capacidades de razonamiento, visión, tool calling, agentes ni audio de entrada.
 
 ## Casos de uso
-
-- Síntesis de voz para lectura de contenidos: dado su tamaño (10,3 M de parámetros) y su naturaleza de TTS, permitiría generar narraciones en inglés para artículos, noticias o documentación técnica con huella de memoria reducida, siempre que la calidad verificada lo permita.
-- Prototipado de interfaces de voz en aplicaciones web o móviles: integrable en el ecosistema `transformers` y desplegable en hardware modesto, útil para pruebas de concepto de asistentes conversacionales en inglés.
-- Generación de audios de prueba en pipelines de accesibilidad: conversión de texto a voz para validar flujos de accesibilidad en aplicaciones internas antes de adoptar un proveedor comercial.
-- Investigación sobre flow matching en audio: el repositorio etiqueta explícitamente `flow-matching`, por lo que puede servir como referencia académica para comparar muestreadores y calidad en modelos de flujo con muy pocos parámetros.
-- Experimentos de adaptación de voz: la etiqueta `voice-adaptation` permite plantear escenarios de investigación sobre condicionamiento de hablante con pocos datos de referencia.
-- Evaluación de despliegue con acceso controlado: el estado *gated* lo hace útil en entornos donde se exige control de trazabilidad sobre las copias descargadas y el uso aceptado, como laboratorios internos.
+- Audiolibros y narración de ficción: el modelo genera 24 kHz mono con control de emoción y velocidad por frase, lo que permite narrar capítulos con cambios de intención y pausas configurables en una sola pasada.
+- Prototipado rápido de asistentes de voz: su tamaño reducido (23,82 millones de parámetros incluyendo decodificador) y su API en Python permiten integrarlo en pruebas de concepto de interfaz voz para aplicaciones en inglés sin infraestructura GPU dedicada.
+- Generación de locuciones para vídeo y e-learning: los eventos `[Laughter]`, `[Sigh]` y `[Breathing]` y las siete emociones posibilitan contenido didáctico y de entretenimiento con marcas expresivas básicas por turno.
+- Personalización de voz para marcas o personajes: el entrenamiento de adaptadores LoRA (rango 4 a 64) permite crear voces autorizadas a partir de clips de 0,6 a 15 segundos y transcripciones exactas.
+- Generación de datos sintéticos de audio: el modelo puede producir audio etiquetado con emoción, velocidad y hablante para aumentar datasets de entrenamiento de clasificadores de emoción o sistemas ASR.
+- Pruebas automatizadas de sistemas TTS y de evaluación ASR: el prompt permite sintetizar cadenas controladas (fechas, números, abreviaturas, URLs) para verificar el frontend y periféricos de evaluación WER/UTMOS.
+- Agentes dialogantes sin componente de razonamiento: como componente de salida de voz en canalizados multi-turno, gestionando la síntesis frase a frase con pausas y cambios de emoción según la respuesta del sistema.
 
 ## Benchmarks y rendimiento
+Evaluación local del inglés, generada con 2.241 clips con `UK_Charlotte` a cuatro pasos de flow y `noise_scale=0.85`, analizada con los scripts de Open TTS Leaderboard (no es una presentación oficial al leaderboard). WER más bajo indica mejor transcripción y UTMOS estima la calidad perceptual en una escala de cinco puntos.
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MOS (Mean Opinion Score), WER, similitud de hablante, RTF ni comparaciones con otros sistemas TTS en el material proporcionado.
+| Dataset | Clips | WER ↓ | UTMOS ↑ |
+|---|---:|---:|---:|
+| MiniMax | 100 | 0,11 % | 4,373 |
+| Seed-TTS | 1.088 | 0,87 % | 4,400 |
+| CV3-Eval | 500 | 1,36 % | 4,377 |
+| ZTTS2 Mini Clean | 53 | 1,57 % | 4,344 |
+| Gradium Hard | 500 | 4,77 % | 4,419 |
+| Media ponderada equivalente | 2.241 | 1,74 % | 4,383 |
+
+No se han publicado evaluaciones humanas, ni métricas de similitud de hablante o de precisión emocional; las cifras corresponden a una única voz integrada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precisión; con 10,3 M de parámetros el peso en precisión completa (FP32) rondaría los 40 MB, pero el repositorio ocupa 27,4 GB, lo que indica que el tamaño total incluye artefactos adicionales (posiblemente codificadores, vocoders, checkpoints intermedios o dependencias) y no es posible estimar VRAM real sin conocer su composición.
-- GPU recomendadas: no disponible; un modelo de 10,3 M de parámetros en FP32 o FP16 debería ejecutarse en cualquier GPU moderna de gama baja o incluso en CPU, pero la dependencia de código personalizado y artefactos no documentados impide garantizarlo.
-- Cabe en GPU de consumo: previsiblemente sí, por el tamaño de parámetros, aunque no está verificado ni documentado qué módulos adicionales requiere en ejecución.
-- Opciones de despliegue: compatible con `transformers` (requiere `trust_remote_code=True`). No se documenta soporte de vLLM, llama.cpp, Ollama, TGI ni ONNX.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia con PyTorch en CPU o GPU NVIDIA; el modelo no requiere GPU por su tamaño (23,82 millones de parámetros incluido el decodificador).
+- VRAM estimada: por debajo de 1 GB en pesos en BF16 para el modelo completo; Disponible para cualquier GPU consumer, incluso integradas, y también en CPU.
+- GPU recomendadas: no se han publicado recomendaciones oficiales; para entrenamiento de adaptadores se exige una GPU CUDA con soporte BF16 (por ejemplo RTX 30xx/40xx, A100 o H100).
+- Despliegue: cargando el paquete desde el directorio local con `SurjoTTS.from_pretrained(Path.cwd())` y la librería Transformers (probado con 5.13.1 y 5.27.0), con Python 3.10 o superior. No se documentan exportaciones a GGUF, vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles; la generación tarda `num_flow_steps=4` pasos de flow por clip y descarga las pesas fijadas de Vocos en la primera ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / limite | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SurjoTTS-10M | 10,3 M | No disponible | Sin benchmarks publicados | No disponible | Gated, Hugging Face |
-| Alternativas de TTS neuronal de propósito general | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+| SurjoTTS-10M | 10,29 M (23,82 M con decodificador) | 224 tokens de fonema y frontera por clip | WER medio 1,74 %; UTMOS 4,383 en evaluación local | Apache 2.0 | Hugging Face (SurjoLabs/SurjoTTS-10M) |
+| Ming-3.0-TTS (0.5B) | 0,5 B (modelo generador del dataset) | No disponible | No disponible | No disponible | Hugging Face (inclusionAI/Ming-3.0-tts-0.5B) |
+| Vocos mel 24 kHz | 13,53 M | No aplica (decodificador mel a onda) | No disponible | No disponible | Hugging Face (charactr/vocos-mel-24khz) |
 
-No se dispone en la información proporcionada de modelos comparables concretos de flow matching TTS con los que realizar una comparación cuantitativa fiable. Cualquier listado de alternativas (por ejemplo, familia VITS, Bark, XTTS, Piper) requeriría datos no presentes en esta búsqueda y no se incluye para evitar afirmaciones no verificadas.
+No se dispone de datos de benchmarks publicados para los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se especifica permiso de uso comercial, redistribución ni atribución; en producción esto bloquea su adopción hasta que el autor publique términos legales claros.
-- Acceso restringido (gated): el uso requiere aceptar condiciones en Hugging Face, lo que puede imponer restricciones adicionales no reflejadas en etiquetas de licencia.
-- Idiomas: únicamente inglés; no hay evidencia de soporte multilingüe ni de adaptación a otros idiomas.
-- Sin model card completa: no se documentan el dataset de entrenamiento, las métricas ni las condiciones recomendadas de uso, por lo que el riesgo de alucinación acústica (artefactos, pronunciación incorrecta, inestabilidad en textos largos) no puede cuantificarse.
-- Código personalizado (`custom_code`): obliga a ejecutar código del autor con `trust_remote_code=True`, con el consiguiente riesgo de seguridad y de reproducibilidad.
-- Repositorio de 27,4 GB frente a 10,3 M de parámetros: la composición del repositorio no está detallada y el espacio de almacenamiento necesario es desproporcionado respecto al tamaño del modelo.
-- Riesgo de sesgos: procedentes del corpus de audio de entrenamiento (acento, género, edad, calidad de grabación), no auditados en la información disponible.
-- Reutilización de voz: funciones de adaptación de voz implican riesgos legales y éticos de clonación sin consentimiento; deben aplicarse controles en cualquier despliegue.
-- Bajo uso observado (34 descargas, 0 likes): no existe evidencia externa de estabilidad ni soporte de la comunidad.
+- Es un lanzamiento experimental; el autor indica explícitamente que no es un checkpoint de producción y recomienda escuchar las salidas antes de usarlo en una aplicación.
+- Solo soporta inglés; no cubre otros idiomas.
+- El entrenamiento se realizó únicamente con voz sintética de narración de libros generada por Ming-3.0-TTS, lo que puede limitar la cobertura de estilos, acentos y dominios.
+- Las etiquetas de emoción describen la interpretación solicitada; la emoción entregada puede diferir de la etiqueta.
+- No hay evaluación humana y las métricas de WER y UTMOS se obtuvieron solo con la voz `UK_Charlotte`; no miden similitud de hablante ni precisión emocional.
+- No es posible clonar una voz a partir de una sola grabación de referencia: se requiere entrenar un adaptador con clips de 0,6 a 15 segundos y transcripciones precisas.
+- El wrapper de Python carga código personalizado de Transformers del propio repositorio; el autor recomienda revisar el código antes de ejecutarlo.
+- Los clips deben respetar el límite de 224 tokens de fonema y frontera; las palabras fuera de CMUdict necesitan `g2p-en` o una pronunciación explícita.
+- No se han publicado datos de cuantización, así que no hay rutas de despliegue comprimido verificadas.
+- Riesgo de alucinación o de pronunciación errónea en texto no preparado para el frontend en inglés (abreviaturas poco comunes o dominios técnicos).
+- La licencia Apache 2.0 permite uso comercial, pero las voces adaptadas deben entrenarse solo con grabaciones cuya adaptación esté autorizada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/SurjoLabs/SurjoTTS-10M
+- Modelo en Hugging Face: https://huggingface.co/SurjoLabs/SurjoTTS-10M
+- Dataset de entrenamiento: https://huggingface.co/datasets/SurjoLabs/voice-books-500h-aligned
+- Modelo generador del audio sintético (Ming-3.0-TTS): https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B
+- Decodificador Vocos 24 kHz: https://huggingface.co/charactr/vocos-mel-24khz
+- Scripts de evaluación Open TTS Leaderboard: https://github.com/huggingface/open-tts-leaderboard/tree/0e95671b2a3fc57a45ce157331cdd8bbcfc069b9
+- Alineador de fonemas para entrenamiento de adaptadores: https://huggingface.co/nrshoudi/speech_ocean_wav2vec_mdd

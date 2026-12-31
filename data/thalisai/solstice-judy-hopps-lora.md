@@ -1,89 +1,84 @@
 # ThalisAI/solstice-judy-hopps-lora
 
 ## Resumen
+Solstice Judy Hopps LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes de texto a imagen, desarrollado por ThalisAI, especializado en la generación de sprites y retratos de pixel art del personaje Judy Hopps con múltiples atuendos. Se monta sobre el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de 62 millones de parámetros de la misma familia, y no modifica sus pesos originales.
 
-Solstice Judy Hopps LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes text-to-image especializado en el personaje Judy Hopps de Zootopia, en estilo pixel art de 32x32. Lo desarrolla ThalisAI y se monta sobre el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de difusion de 62 millones de parametros orientado a sprites y retratos pixel art.
+El adaptador permite generar vistas de cuerpo entero y retratos a 32×32 píxeles con seis conjuntos de ropa distintos (uniforme policial, peto naranja, impermeable amarillo, chaqueta de deporte, camisa de cuadros y traje de baño), manteniendo el estilo de pixel art del modelo base. Su entrenamiento incluyó un 50 % de preservación de conocimiento previo para limitar el deriva («drift») sobre prompts no relacionados.
 
-El adaptador permite generar sprites de cuerpo completo y retratos del personaje con seis conjuntos de ropa distintos (uniforme de policia azul, mono naranja, camisa de cuadros rosa, impermeable amarillo, chaqueta deportiva verde y uniforme azul marino con botones dorados), en varias vistas y poses, con control de proporciones mediante prompts. Funciona tanto con el modo Regular como con Turbo del modelo base y se activa colocando el token "Judy Hopps" al principio del prompt.
-
-Es relevante ahora porque demuestra un flujo de entrenamiento de LoRA muy economico y reproducible sobre un modelo de difusion pequeno (62M), con validacion cuantitativa del drift sobre prompts no relacionados (+0.0% de cambio de perdida en 156 sprites de validacion) y publicacion del config de entrenamiento completo. Su uso principal es la generacion de assets de videojuego en pixel art, aunque la licencia no cubre los derechos sobre el personaje.
+Resulta relevante porque demuestra un enfoque de ajuste fino ligero y reutilizable para activos de videojuego: un único archivo LoRA (fp32 o bf16) es compatible con las variantes Regular y Turbo del modelo base y con tres codificadores de texto distintos (Prism 60M, Prism 140M y T5Gemma 2B), lo que facilita su integración en pipelines de generación de sprites.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusion text-to-image (Solstice 62M) |
-| Parametros totales | Base de 62M; parametros del adaptador no disponibles (rango 8 tras reduccion desde 16) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen) |
-| Tipos de cuantizacion | fp32 y bf16 en los pesos publicados del adaptador |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos) |
-| Licencia | Apache 2.0 (solo pesos del adaptador) |
-| Formato de pesos | safetensors (`judy-hopps.safetensors`, `judy-hopps.bf16.safetensors`) |
+| Arquitectura | No disponible el detalle del adaptador; LoRA de rango 16 y alfa 16 sobre capas de atención y MLP del modelo base |
+| Parametros totales | No disponible (repositorio de 0,1 GB; el modelo base tiene 62 millones de parámetros) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo de difusión de texto a imagen) |
+| Tipos de cuantizacion | fp32 y bf16 (archivos `judy-hopps.safetensors` y `judy-hopps.bf16.safetensors`) |
+| Idiomas soportados | No disponible (prompts en inglés en los ejemplos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El adaptador aplica un LoRA de rango 16 y alfa 16 sobre las capas de atención y MLP de la variante 1.0 del modelo base Solstice 62M (fecha de corte d62-1224). Se entrenó con 50 % de preservación de conocimiento previo, usando sprites ordinarios generados por el modelo base sin el nombre del personaje, con el objetivo de reducir el desplazamiento sobre prompts no relacionados. El optimizador fue AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y después constante), lote de 16 y aumento de datos por espejo. Se publicó con el rango completo de entrenamiento.
 
-El adaptador se entrena sobre el modelo base Solstice 62M, un modelo de difusion text-to-image de 62 millones de parametros especializado en pixel art de 32x32. El LoRA se aplica a las capas de atencion y MLP con rango y alpha 16 durante el entrenamiento, y luego se reduce a rango 8 mediante el comando `reduce` del trainer de publicacion.
-
-Los datos de entrenamiento son sprites sinteticos generados con Krea 2, el pixel-art LoRA del mismo autor y adaptadores de personaje de la comunidad para Krea 2, con aproximadamente un 10% reservado para validacion. No se incluyen pesos de esos adaptadores en el repositorio. El entrenamiento usa preservacion previa del 50% (sprites ordinarios generados por el modelo base sin el nombre del personaje), AdamW con tasa de aprendizaje 2e-4 (100 pasos de warmup y luego constante), batch de 16 y mirroring activado. Se ejecutaron 5.000 de 5.000 pasos; la perdida de validacion bajo de 0.1745 a 0.0731 (minimo de 0.0726 en el paso 4.000). Sobre 156 sprites de validacion no relacionados, la perdida cambio un +0.0% respecto al base, lo que indica ausencia de drift medible (metrica de drift, no de parecido). Existe tambien una version beta (d62-1211) entrenada 5.000 de 10.000 pasos.
+Los datos consisten en sprites sintéticos de cuerpo entero y retratos generados con Krea 2, con aproximadamente una décima parte reservada para validación. Cada pie de foto de entrenamiento se codificó con uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para una cuarta parte y Prism 140M para otra cuarta parte. Se completaron 5.000 pasos de 5.000; la pérdida de validación pasó de 0,1745 a 0,0727 (mínimo de 0,0722 en el paso 4.750). En 156 sprites ordinarios reservados generados por la base 1.0 sin el nombre, la pérdida cambió un +1,3 % respecto al modelo base (el umbral considerado bueno es inferior al 3 %), lo que mide deriva y no semejanza.
 
 ## Capacidades
-
-- Generacion text-to-image de sprites pixel art de 32x32 del personaje Judy Hopps, en cuerpo completo y retrato.
-- Seis conjuntos de ropa controlables mediante texto en el prompt (uniforme azul, mono naranja, camisa de cuadros rosa, impermeable amarillo, chaqueta deportiva verde, uniforme azul marino con botones dorados).
-- Control de proporciones: `game proportions` (cabeza grande, cuerpo corto), `film proportions` (figura mas alta) o ninguna para retratos.
-- Vistas y poses: frontal, lateral izquierdo, de espaldas, saludando, corriendo y sentado.
-- Compatible con los modos Regular y Turbo del modelo base.
-- Reproducibilidad por semilla (los ejemplos usan semillas 0 y 1).
-- No soporta tool calling, agentes ni capacidades multilingues documentadas (es un modelo de imagen, no de texto).
+- Generación de sprites de pixel art a 32×32 píxeles de Judy Hopps en cuerpo entero y en retrato.
+- Seis atuendos controlables por prompt: uniforme policial azul con chaleco marino, peto naranja, impermeable amarillo, chaqueta de deporte verde, camisa de cuadros rosa y traje de baño de dos piezas.
+- Control de proporciones mediante `game proportions` (cabeza mayor, cuerpo más corto), `film proportions` (figura más alta) o ninguna para retratos.
+- Vistas frontales, laterales, traseras y poses como saludar, correr y sentarse; el hocico blanco se mantiene en todos los atuendos.
+- Compatibilidad con dos modos del modelo base (Regular y Turbo) y tres codificadores de texto (Prism 60M, Prism 140M y T5Gemma 2B).
+- Activación por palabra clave (`Judy Hopps` primero en el prompt) con fuerza recomendada de 1.0.
+- No ofrece tool calling, agentes, razonamiento multimodal, audio ni capacidades específicas de lenguajes de programación.
 
 ## Casos de uso
-
-- Generacion de sprites para videojuegos indie: producir hojas de personaje coherentes en 32x32 con distintas vistas (frontal, lateral, espalda) y poses de animacion (correr, saludar, sentar), usando el token "Judy Hopps" al inicio del prompt y semillas fijas para mantener consistencia.
-- Prototipado rapido de personajes: validar variantes de vestuario (seis conjuntos predefinidos por prompt) antes de encargar arte definitivo, dado que el modelo base de 62M es ligero y permite iterar en local.
-- Generacion de retratos para dialogos: prompts de tipo `head-and-shoulders portrait, front view`, utiles para retratos de interfaz de conversacion en juegos de rol o aventuras.
-- Assets para documentacion o demos de frameworks de diffusers: el repo incluye script `generate.py` y un nodo LoRA para ComfyUI (Pixel Art Nodes), lo que facilita integrar la generacion en pipelines de prueba.
-- Creacion de conjuntos de datos sinteticos etiquetados: al ser sprites pequenos y reproducibles por semilla, sirven como material de entrenamiento de clasificadores o detectores de pixel art.
-- Experimentos de investigacion sobre LoRA de bajo rango en modelos de difusion pequenos: el config de entrenamiento, la preservacion previa y la metrica de drift sobre prompts no relacionados estan publicados, lo que permite reproducir el metodo.
-- Integracion en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede encadenar con otros flujos del modelo base para generar escenas o fondos pixel art junto al personaje.
+- Generación rápida de sprites para videojuegos de 32×32: el LoRA produce vistas frontales y traseras coherentes del personaje con seis atuendos distintos, útiles como base para animaciones de personajes.
+- Diseño de retratos para diálogos o interfaz: la variante de retrato a 32×32 permite generar caras del personaje para cuadros de diálogo o iconos de interfaz reutilizando los mismos prompts de atuendo.
+- Prototipado de arte conceptual por lotes: usar el modo Turbo de 20 pasos con Prism 60M reduce el coste por imagen en una fase de exploración de proporciones (`game proportions` frente a `film proportions`).
+- Evaluación de adaptadores LoRA en investigación: el adaptador se entrenó con tres codificadores de texto y sirve como caso de prueba de versatilidad de codificadores y de preservación de conocimiento previo.
+- Integración en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes puede cargarse en flujos de trabajo existentes de la familia Solstice sin cambiar el modelo base.
+- Catalogación y búsqueda de LoRA: el adaptador está publicado en el Solstice LoRA Atlas y en el Atlas de embeddings, lo que permite inspeccionarlo y comparar prompts directamente en entorno web.
+- Pruebas de robustez sobre prompts no relacionados: el procedimiento de comparación del autor (generación con la base y con el adaptador sobre los mismos seeds sin el nombre) sirve como guía para medir deriva en otros adaptadores.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica objetiva publicada es la perdida de validacion del LoRA: 0.1745 al inicio y 0.0731 al final del entrenamiento (minimo 0.0726 en el paso 4.000), y un cambio de +0.0% en la perdida sobre 156 sprites no relacionados respecto al modelo base.
+Solo se reporta la métrica de validación del entrenamiento: pérdida de validación de 0,1745 a 0,0727 (mínimo 0,0722 en el paso 4.750) y un cambio de pérdida del +1,3 % sobre 156 sprites ordinarios reservados, medida de deriva y no de semejanza.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo base de difusion de 62M de parametros con adaptador LoRA en fp32 o bf16, la huella es muy inferior a la de modelos de difusion de miles de millones de parametros.
-- GPU recomendadas: no se indican modelos concretos en la informacion proporcionada.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer moderna, dado el tamano del modelo base de 62M (no confirmado con cifras de VRAM en la informacion).
-- Opciones de despliegue: script `generate.py` del checkout del modelo base con el parametro `--lora`; nodo LoRA de ComfyUI (repositorio thalimind/comfyui-pixel-art-nodes); formatos safetensors fp32 y bf16.
-- Latencia y throughput: no disponible.
+- No se dispone de cifras de VRAM publicadas para el adaptador ni para el modelo base en la información proporcionada; el repositorio del adaptador ocupa 0,1 GB.
+- El modelo base tiene 62 millones de parámetros; el adaptador debe cargarse junto con él, por lo que los requisitos reales de memoria los determina el modelo base más el codificador de texto seleccionado (Prism 60M o Prism 140M, o el T5Gemma 2B, este último con descarga restringida).
+- GPU recomendadas: no disponible.
+- No se indica si cabe en GPU de consumo; los datos de VRAM no están disponibles.
+- Opciones de despliegue: el script `generate.py` del modelo base con la opción `--lora`, y el nodo LoRA de ComfyUI en el repositorio github.com/thalismind/comfyui-pixel-art-nodes. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. Se indica que la configuración Turbo de 20 pasos con Prism 60M es el ajuste por defecto y que el modo Regular con T5Gemma 2B es más lento.
 
 ## Comparativa con modelos similares
+No disponible. La información proporcionada no incluye adaptadores LoRA alternativos de pixel art ni modelos comparables de la misma categoría. Las únicas referencias disponibles son el propio modelo base y sus variantes de codificador.
 
-No se han identificado en la informacion proporcionada alternativas comparables de LoRA de personaje sobre modelos de difusion de 62M. A continuacion se compara con el propio modelo base y con la version beta del mismo adaptador:
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Judy Hopps LoRA 1.0 (d62-1224) | Base 62M + LoRA rango 8 | No aplica | Perdida val. 0.0731; drift +0.0% | Apache 2.0 (adaptador) | Hugging Face |
-| Solstice Judy Hopps LoRA beta (d62-1211) | Base 62M + LoRA | No aplica | Entrenado 5.000/10.000 pasos | Apache 2.0 (adaptador) | Hugging Face (`d62-1211/`) |
-| Solstice 62M pixel art (base) | 62M | No aplica | Referencia de drift | No disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solstice Judy Hopps LoRA | no disponible (base 62M) | no aplica | Apache 2.0 | Hugging Face, 0 descargas, 10 likes |
+| Solstice 62M pixel art (base) | 62M | no aplica | no disponible | Hugging Face |
+| Otros adaptadores de personaje | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Derechos del personaje: Judy Hopps pertenece a Disney (Zootopia). El repositorio no esta afiliado ni respaldado por Disney y la licencia Apache 2.0 solo cubre los pesos del adaptador, no los derechos sobre el personaje, el nombre ni la imagen. Hay que revisar las normas aplicables antes de cualquier uso comercial.
-- Licencias de terceros: el entrenamiento uso Krea 2, el pixel-art LoRA y adaptadores de personaje de la comunidad; sus avisos de licencia aplican por separado. No se incluyen pesos de esos adaptadores ni imagenes de pelicula o fotogramas de juego en el repositorio.
-- Artefactos conocidos: los primeros planos pueden recortar las orejas; el boligrafo-zanahoria suele aparecer como una zanahoria de tamano completo; el hocico blanco se mantiene entre conjuntos de ropa.
-- Sesgos y alucinacion: no hay informacion publicada sobre sesgos, y al ser un modelo de difusion de 62M no se documenta riesgo de alucinacion textual; el riesgo principal es la fidelidad limitada del personaje en detalles pequenos.
-- Idioma: los prompts de ejemplo estan en ingles; no se documenta soporte multilingue.
-- Contexto de aplicacion: el adaptador esta disenado para pixel art de 32x32; su comportamiento fuera de ese estilo o resolucion no esta documentado.
-- Integridad de la publicacion: el tamano del repositorio figura como 0.0 GB y las descargas y likes son 0, por lo que conviene verificar la disponibilidad real de los ficheros de pesos al clonar.
+- El carrot pen suele representarse como una zanahoria de tamaño real, no como el bolígrafo del personaje.
+- Los planos cerrados pueden recortar las orejas.
+- Las vistas traseras, de cuerpo entero y de fila de juego y película se parecen entre sí, lo que limita la variedad de pose más allá de las indicadas (saludar, correr, sentarse y vistas de espaldas).
+- El adaptador depende del modelo base y de un codificador de texto concreto; el modo Regular con T5Gemma 2B requiere una descarga con acceso restringido y es más lento.
+- La métrica publicada (+1,3 % de cambio de pérdida) mide deriva sobre sprites ordinarios, no la fidelidad del parecido al personaje, por lo que no es un indicador de calidad de semejanza.
+- Licencia Apache 2.0 en el adaptador; no se especifica la licencia del modelo base en la información disponible, lo que conviene comprobar antes de uso comercial.
+- No se documentan sesgos, idiomas admitidos ni comportamiento fuera de los prompts en inglés de ejemplo.
+- La versión beta (d62-121…) aparece truncada en la model card, por lo que no se pudo revisar su contenido completo.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ThalisAI/solstice-judy-hopps-lora
-- Modelo base Solstice 62M pixel art: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-judy-hopps-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=judy-hopps
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Krea-2 Pixel Art LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Repositorio ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes

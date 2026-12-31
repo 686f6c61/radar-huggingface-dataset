@@ -2,129 +2,98 @@
 
 ## Resumen
 
-`chanind-goodfire/bsf-qwen3.5-4b-base` no es un modelo de lenguaje generativo, sino una coleccion de block-sparse featurizers (BSF) entrenados sobre la corriente residual de `Qwen/Qwen3.5-4B-Base`. Un BSF es una variante de autoencoder disperso (SAE) en la que las unidades no se activan de forma individual sino por bloques contiguos de latentes, lo que impone estructura en las representaciones aprendidas y facilita su interpretacion. El autor es `chanind-goodfire` y el repositorio se publica bajo la libreria `saelens`, con 7.790 descargas y 268,5 GB de peso total.
+`chanind-goodfire/bsf-qwen3.5-4b-base` no es un modelo de lenguaje, sino una colección de block-sparse featurizers (BSF) entrenados sobre el residual stream de `Qwen/Qwen3.5-4B-Base` para tareas de interpretabilidad mecanística. Se trata de autoencoders dispersos con estructura de bloques JumpReLU que descomponen las activaciones internas del modelo base en características interpretables, agrupadas en bloques de 4, 8 o 12 latentes.
 
-El repositorio agrupa decenas de variantes organizadas por capa de extraccion (capas 2, 8, 16 y 23), numero de bloques (16k, 32k y 65k), tamano de bloque (4, 8 y 12 latentes) y nivel de dispersión objetivo (L0 de 8 o 32 bloques). Cada variante se expone como un subdirectorio independiente que se carga con `SAE.from_pretrained` indicando la ruta, por ejemplo `layer_2/blocks_16k_size_4/l0_8`. La relevancia actual reside en que permite estudiar el modelo base Qwen3.5-4B con granularidad de 32 a 384,7 latentes activos por token, con metricas de reconstruccion (FVU y dCE) publicadas para cada configuracion.
+El repositorio publica variantes para las capas 2, 8 y 16 del transformer, con configuraciones que van de 16.384 a 65.536 bloques y de 65.536 a 393.216 latentes totales, cubriendo distintos niveles de dispersión (L0 de bloques de 8 a 96). Cada variante incluye métricas de calidad estándar en el campo: fracción de varianza no explicada (FVU), cambio en cross-entropy (dCE) y número de latentes muertos e inertes.
 
-Al tratarse de un artefacto de interpretabilidad, sus especificaciones se miden en bloques, latentes y dispersión, no en parametros de un transformer. La model card no documenta licencia, idiomas ni pipeline, por lo que estos campos figuran como no disponibles.
+Su relevancia para investigadores radica en que los BSF imponen agrupación estructural de características, lo que facilita el análisis de circuitos y la interpretación de representaciones que en SAE tradicionales aparecen fragmentadas. El repo ocupa 343,7 GB y requiere SAELens 6.61.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-sparse featurizer (SAE con activacion por bloques) sobre la corriente residual de Qwen/Qwen3.5-4B-Base |
-| Parametros totales | No disponible (depende de la configuracion; el repo completo ocupa 268,5 GB) |
+| Arquitectura | Block-sparse featurizer (autoencoder disperso JumpReLU agrupado en bloques) sobre el residual stream de Qwen/Qwen3.5-4B-Base |
+| Parametros totales | No disponible (65.536 a 393.216 latentes por variante) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Longitud de contexto | No aplica (artefacto de interpretabilidad; hereda la del modelo base, no disponible) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | Pesos compatibles con SAELens 6.61.0 o superior (formato de fichero no especificado) |
-
-Configuraciones disponibles por capa, con metricas publicadas en la model card:
-
-| Capa | Bloques | Tamano de bloque | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | Dead | Inert |
-|---|---|---|---|---|---|---|---|---|---|
-| 2 | 16.384 | 4 | 65.536 | 7,99 / 31,93 | 32,0 / 127,7 | 0,163 / 0,130 | 0,033 / 0,016 | 50 / 36 | 116 / 54 |
-| 2 | 16.384 | 8 | 131.072 | 7,99 / 32,00 | 63,9 / 256,0 | 0,131 / 0,106 | 0,022 / 0,012 | 19 / 11 | 65 / 23 |
-| 2 | 16.384 | 12 | 196.608 | 7,99 / 32,06 | 95,9 / 384,7 | 0,114 / 0,079 | 0,017 / 0,006 | 15 / 18 | 50 / 44 |
-| 2 | 32.768 | 8 | 262.144 | 7,99 / 31,81 | 63,9 / 254,5 | 0,111 / 0,089 | 0,016 / 0,008 | 74 / 32 | 276 / 107 |
-| 2 | 32.768 | 12 | 393.216 | 7,96 / 31,76 | 95,6 / 381,1 | 0,097 / 0,067 | 0,012 / 0,004 | 74 / 60 | 254 / 229 |
-| 2 | 65.536 | 4 | 262.144 | 7,98 / 31,93 | 31,9 / 127,7 | 0,121 / 0,095 | 0,019 / 0,010 | 292 / 198 | 745 / 393 |
-| 8 | 16.384 | 4 | 65.536 | 7,99 / 31,94 | 32,0 / 127,7 | 0,279 / 0,199 | 0,114 / 0,035 | 3 / 14 | 17 / 22 |
-| 8 | 16.384 | 8 | 131.072 | 7,99 / 31,93 | 63,9 / 255,5 | 0,235 / 0,162 | 0,073 / 0,022 | 4 / 6 | 10 / 9 |
-| 8 | 16.384 | 12 | 196.608 | 7,98 / 31,96 | 95,8 / 383,5 | 0,212 / 0,138 | 0,054 / 0,013 | 15 / 10 | 25 / 23 |
-| 8 | 32.768 | 8 | 262.144 | 7,99 / 31,94 | 63,9 / 255,5 | 0,218 / 0,150 | 0,060 / 0,019 | 17 / 12 | 46 / 21 |
-| 8 | 32.768 | 12 | 393.216 | 7,99 / 31,94 | 95,9 / 383,3 | 0,198 / 0,128 | 0,045 / 0,011 | 213 / 128 | 980 / 191 |
-| 8 | 65.536 | 4 | 262.144 | 7,98 / 31,96 | 31,9 / 127,9 | 0,238 / 0,170 | 0,076 / 0,026 | 35 / 19 | 1.505 / 49 |
-| 16 | 16.384 | 4 | 65.536 | 8,00 / 31,93 | 32,0 / 127,7 | 0,347 / 0,245 | 0,281 / 0,078 | 3 / 3 | 5 / 6 |
-| 16 | 16.384 | 8 | 131.072 | 8,00 / 31,98 | 64,0 / 255,9 | 0,301 / 0,201 | 0,183 / 0,047 | 7 / 1 | 10 / 4 |
-| 16 | 16.384 | 12 | 196.608 | 8,00 / 32,04 | 95,9 / 384,5 | 0,276 / 0,175 | 0,145 / 0,032 | 561 / 326 | 584 / 336 |
-| 16 | 32.768 | 8 | 262.144 | 7,99 / 31,92 | 64,0 / 255,3 | 0,287 / 0,192 | 0,156 / 0,043 | 535 / 161 | 667 / 182 |
-| 16 | 32.768 | 12 | 393.216 | 7,97 / 32,06 | 95,7 / 384,7 | 0,265 / 0,167 | 0,130 / 0,029 | 3.231 / 2.207 | 4.062 / 2.315 |
-| 16 | 65.536 | 4 | 262.144 | 8,00 / 31,98 | 32,0 / 127,9 | 0,315 / 0,221 | 0,200 / 0,060 | 4.357 / 243 | 6.609 / 355 |
-| 23 | 16.384 | 4 | 65.536 | 8,00 / 31,95 | 32,0 / 127,8 | 0,272 / 0,175 | 0,376 / 0,110 | 9 / 18 | 14 / 23 |
-| 23 | 16.384 | 8 | 131.072 | 7,99 / no disp. | 63,9 / no disp. | 0,228 / no disp. | 0,258 / no disp. | 7 / no disp. | 21 / no disp. |
-
-En cada celda con dos valores, el primero corresponde a la variante `l0_8` y el segundo a `l0_32`.
+| Formato de pesos | Pesos compatibles con SAELens 6.61.0+ (formato concreto no disponible) |
 
 ## Arquitectura y entrenamiento
 
-Cada featurizer es un SAE de tipo JumpReLU con activacion estructurada por bloques: en lugar de seleccionar latentes individuales, se activan bloques contiguos de tamano 4, 8 o 12, de modo que una activacion dispersa de nivel L0 se mide en bloques (7,99-32,06 en todos los casos registrados) y se traduce en 31,9-384,7 latentes activos por token. El hook punto de extraccion es `blocks.N.hook_resid_post`, es decir, la salida de la corriente residual del bloque N del modelo Qwen/Qwen3.5-4B-Base en las capas 2, 8, 16 y 23.
+Cada variante es un block-sparse featurizer con activación JumpReLU entrenada sobre la salida de los hook points `blocks.2.hook_resid_post`, `blocks.8.hook_resid_post` y `blocks.16.hook_resid_post` del modelo `Qwen/Qwen3.5-4B-Base`. A diferencia de un SAE convencional, los latentes se agrupan en bloques contiguos (tamaño 4, 8 o 12) y la penalización de dispersión opera a nivel de bloque, de modo que un bloque completo se activa o se desactiva de forma conjunta. Las variantes publicadas se organizan por número de bloques (16k, 32k y 65k) y por objetivo de L0 en bloques (8, 16, 32 o 96).
 
-La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de ajuste tipo RLHF o DPO (no aplica a un SAE). Si documenta las metricas de calidad por configuracion: FVU (fraccion de varianza no explicada) y dCE en nats, ademas del numero de latentes muertos (`dead`) e inertes (`inert`). Las cifras muestran una degradacion clara con la profundidad: en la capa 2 se alcanza un FVU minimo de 0,067 (32k bloques, tamano 12, L0 32), mientras que en la capa 16 las mismas configuraciones pasan a FVU de 0,167-0,347 y las variantes densas acumulan miles de latentes muertos (hasta 4.357 en `layer_16/blocks_65k_size_4/l0_8`). Requiere SAELens 6.61.0 o superior.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, si se usó regularización adicional ni detalles del optimizador. El autor reporta por variante cuatro métricas de evaluación: FVU, dCE en nats, latentes muertos y latentes inertes. A modo de referencia, la variante `layer_2/blocks_16k_size_8/l0_32` alcanza FVU 0,106 y dCE 0,012 con 11 latentes muertos y 23 inertes; la variante de mayor capacidad `layer_8/blocks_65k_size_4/l0_96` obtiene FVU 0,128 y dCE 0,012 con 62 latentes muertos y 83 inertes, mientras que `layer_2/blocks_32k_size_12/l0_32` logra el mejor FVU (0,067) y dCE (0,004). Se observa que la capa 16 presenta peor reconstrucción que las capas 2 y 8, con FVU entre 0,17 y 0,35.
 
 ## Capacidades
 
-- Descomposicion dispersa de activaciones del modelo base Qwen/Qwen3.5-4B-Base en la corriente residual de las capas 2, 8, 16 y 23.
-- Extraccion de caracteristicas interpretables con granularidad configurable: de 65.536 a 393.216 latentess totales y de 32,0 a 384,7 latentes activos por token.
-- Analisis comparativo de compromiso entre reconstruccion y dispersión (51 configuraciones con FVU y dCE documentados).
-- Deteccion de latentes no utilizados o inertes durante el entrenamiento, reportada por variante.
-- Integracion programatica via `SAE.from_pretrained` de la libreria SAELens.
-- No realiza generacion de texto, codigo, matematicas ni vision por si mismo; requiere el modelo base Qwen3.5-4B-Base para producir activaciones.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no aplica (no disponible).
+- Descomposición de activaciones del residual stream de Qwen3.5-4B-Base en características dispersas agrupadas en bloques.
+- Selección de granularidad de bloque (4, 8, 12 latentes por bloque) para ajustar el compromiso entre cobertura y nivel de dispersión.
+- Evaluación de calidad de reconstrucción mediante FVU y dCE, con recuento de latentes muertos e inertes por variante.
+- Análisis de circuitos y atribución de características en capas tempranas (2), medias (8) y tardías (16).
+- Integración con la librería SAELens 6.61.0 o superior mediante `SAE.from_pretrained`.
+- Compatible con flujos de trabajo de interpretabilidad mecanística que operen sobre hooks de Hugging Face Transformers.
+- No dispone de capacidades de generación de texto, código, visión, tool calling ni agentes: es un artefacto de análisis.
 
 ## Casos de uso
 
-- Auditoria de representaciones internas: cargar la variante de capa 2 con `layer_2/blocks_16k_size_4/l0_8` (FVU 0,163, 32 latentes activos) y buscar latentes asociados a conceptos concretos para auditar sesgos o memorizacion del modelo base.
-- Analisis de circuitos en capas intermedias: usar `layer_8/blocks_16k_size_8/l0_32` (FVU 0,162, 255,5 latentes activos) para estudiar como se transforma la representacion entre las capas 2 y 16 con una dispersion manejable.
-- Investigacion de mecanismos de razonamiento en capas profundas: emplear `layer_23/blocks_16k_size_4/l0_32` (dCE 0,110) para localizar direcciones asociadas a decisiones de salida antes del unembedding.
-- Comparativa metodologica de SAE frente a BSF: entrenar o evaluar un SAE clasico sobre el mismo hook punto y comparar FVU y dCE con las variantes publicadas, midiendo si la estructura por bloques reduce latentes muertos (por ejemplo, 36 muertos en `layer_2/blocks_16k_size_4/l0_32`).
-- Deteccion de caracteristicas raras y polisemanticas: las configuraciones con tamano de bloque 12 y 196.608-393.216 latentes ofrecen 384,7 latentes activos por token, utiles para separar conceptos poco frecuentes en analisis de corpus.
-- Monitorizacion de seguridad en produccion: aplicar el featurizer sobre activaciones de Qwen3.5-4B-Base en inferencia real para disparar alertas cuando se activan bloques concretos, a costa de una pasada extra del SAE por token.
-- Estudio de degradacion por profundidad: las metricas publicadas permiten cuantificar la caida de calidad (FVU de 0,067 en capa 2 frente a 0,175-0,347 en capa 16) y elegir la capa de compromiso para un presupuesto de memoria dado.
+- Análisis de circuitos en capa temprana: usar las variantes de capa 2 (`blocks.2.hook_resid_post`) para estudiar cómo se representan características sintácticas o de tokenización antes de que el modelo las componga en capas superiores, aprovechando sus bajos valores de FVU (0,067 en `layer_2/blocks_32k_size_12/l0_32`).
+- Detección de características interpretables para monitoreo: entrenar clasificadores ligeros sobre las activaciones dispersas de la capa 8 para identificar representaciones de conceptos específicos y construir sondas de seguridad.
+- Estudio de representaciones semánticas en capas medias: emplear capa 8 con bloques de tamaño 8 o 12 para analizar cómo se agrupan características semánticas relacionadas y comparar con SAEs de latentes individuales.
+- Investigación de la progresión capa a capa: comparar las métricas FVU y dCE entre las capas 2, 8 y 16 del mismo modelo base para cuantificar cómo cambia la estructura de características a lo largo de la red.
+- Auditoría de sesgos y conceptos: aislar bloques activados con alta frecuencia en prompts de dominios concretos (por ejemplo, género, nacionalidad o temas sensibles) y examinar si la activación es selectiva.
+- Desarrollo de metodologías de agrupación de características: utilizar el conjunto de variantes con distintos tamaños de bloque y L0 como benchmark para evaluar técnicas de agrupación, comparando curvas FVU-dCE frente a los valores publicados.
+- Reproducción de experimentos de interpretabilidad: cargar cualquiera de las 42 variantes publicadas mediante SAELens para replicar análisis existentes o actuar como línea base en estudios comparativos de block-sparse frente a SAE convencionales.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K u otros), pero si metricas de reconstruccion y dispersion por configuracion. La tabla siguiente resume las configuraciones destacadas:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Ruta | Capa | Bloques | Tamano de bloque | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) |
-|---|---|---|---|---|---|---|---|---|
-| `layer_2/blocks_32k_size_12/l0_32` | 2 | 32.768 | 12 | 393.216 | 31,76 | 381,1 | 0,067 | 0,004 |
-| `layer_2/blocks_32k_size_12/l0_8` | 2 | 32.768 | 12 | 393.216 | 7,96 | 95,6 | 0,097 | 0,012 |
-| `layer_2/blocks_65k_size_4/l0_32` | 2 | 65.536 | 4 | 262.144 | 31,93 | 127,7 | 0,095 | 0,010 |
-| `layer_8/blocks_32k_size_12/l0_32` | 8 | 32.768 | 12 | 393.216 | 31,94 | 383,3 | 0,128 | 0,011 |
-| `layer_16/blocks_32k_size_12/l0_32` | 16 | 32.768 | 12 | 393.216 | 32,06 | 384,7 | 0,167 | 0,029 |
-| `layer_23/blocks_16k_size_4/l0_32` | 23 | 16.384 | 4 | 65.536 | 31,95 | 127,8 | 0,175 | 0,110 |
+Las métricas de reconstrucción del featurizer sí están disponibles por variante; se muestran las más representativas:
 
-No se han publicado resultados de benchmarks de tareas generativas en la informacion disponible para este repositorio ni la model card incluye comparaciones con otros featurizers.
+| Variante | Capa | Bloques | Tamano bloque | Latentes | L0 bloques | FVU | dCE (nats) | Muertos | Inertes |
+|---|---|---|---|---|---|---|---|---|---|
+| `layer_2/blocks_16k_size_4/l0_8` | 2 | 16.384 | 4 | 65.536 | 7,99 | 0,163 | 0,033 | 50 | 116 |
+| `layer_2/blocks_16k_size_8/l0_32` | 2 | 16.384 | 8 | 131.072 | 32,00 | 0,106 | 0,012 | 11 | 23 |
+| `layer_2/blocks_32k_size_12/l0_32` | 2 | 32.768 | 12 | 393.216 | 31,76 | 0,067 | 0,004 | 60 | 229 |
+| `layer_8/blocks_16k_size_8/l0_16` | 8 | 16.384 | 8 | 131.072 | 15,95 | 0,196 | 0,038 | 6 | 9 |
+| `layer_8/blocks_65k_size_4/l0_96` | 8 | 65.536 | 4 | 262.144 | 95,78 | 0,128 | 0,012 | 62 | 83 |
+| `layer_16/blocks_16k_size_4/l0_32` | 16 | 16.384 | 4 | 65.536 | 31,93 | 0,245 | 0,078 | 3 | 6 |
 
 ## Requisitos de hardware
 
-- Tamanio total del repositorio: 268,5 GB; conviene descargar solo el subdirectorio de la variante deseada, no el snapshot completo.
-- Las variantes con 65.536 latentes (tamano de bloque 4) y las de 393.216 latentes son las mas ligeras y las mas pesadas respectivamente; la model card no detalla el peso por fichero.
-- Para variantes de 65.536 latentes cabe esperar requisitos de memoria del orden de decenas de GB en precision completa; no disponible la cifra exacta publicada.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por el volumen del repo (268,5 GB) la mayoria de configuraciones no encajan en GPU de consumo.
-- Cabe en GPU de consumo: no disponible; hay que verificar con el tamano del subdirectorio elegido.
-- Opciones de despliegue: carga mediante SAELens 6.61.0 o superior (`SAE.from_pretrained`), ejecutandose sobre activaciones producidas por Qwen/Qwen3.5-4B-Base en PyTorch; soporte de vLLM, llama.cpp, Ollama o TGI no disponible (no aplica a un featurizer).
-- Latencia y throughput estimados: no disponibles.
+- VRAM de inferencia: no disponible de forma explícita en la información proporcionada. A modo orientativo, el repo completo ocupa 343,7 GB, pero cada variante individual es mucho menor; el tamaño exacto de cada subcarpeta no está publicado.
+- GPU recomendadas: no especificadas. Dado que el featurizer se aplica sobre las activaciones del modelo base `Qwen/Qwen3.5-4B-Base`, la memoria necesaria la determina principalmente el modelo base (4B parámetros) más el tamaño de la variante folleto elegida.
+- GPU de consumo: no se indica compatibilidad con GPU de consumo; las variantes más grandes (393.216 latentes en FP16 o BF16) pueden superar los 24 GB si se almacenan sin comprimir.
+- Opciones de despliegue: SAELens 6.61.0 o superior como única vía documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no se trata de un modelo generativo.
+- Latencia y throughput: no disponibles. El coste computacional dominante sería el forward pass del modelo base para obtener las activaciones del hook point correspondiente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Latentes | L0 latentes | FVU (capa 2) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `chanind-goodfire/bsf-qwen3.5-4b-base` | Block-sparse featurizer (JumpReLU, activacion por bloques) | 65.536 - 393.216 | 31,9 - 384,7 | 0,067 - 0,163 | No disponible | Hugging Face, via SAELens |
-| `layer_2/blocks_16k_size_4/l0_8` del mismo repo | BSF, configuracion concreta | 65.536 | 32,0 | 0,163 | No disponible | Hugging Face, via SAELens |
-| `layer_2/blocks_32k_size_12/l0_32` del mismo repo | BSF, configuracion mas densa | 393.216 | 381,1 | 0,067 | No disponible | Hugging Face, via SAELens |
+No hay información sobre modelos comparables en la documentación proporcionada. Como referencia conceptual del mismo ecosistema, cabría comparar con colecciones de SAE estándar de `Qwen/Qwen3.5-4B-Base` publicadas por la comunidad, pero no se han aportado datos concretos de estas.
 
-No se proporcionan en la informacion disponible otros modelos comparables (SAE de Qwen u otros featurizers de tamano similar), por lo que la comparativa externa figura como no disponible.
+| Modelo | Tipo | Capas cubiertas | Tamaño de latentes | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `chanind-goodfire/bsf-qwen3.5-4b-base` | Block-sparse featurizer (jumpReLU) | 2, 8, 16 | 65.536 a 393.216 | No disponible | Hugging Face |
+| SAE estándar de Qwen3.5-4B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alternativas BSF | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para tareas de texto, codigo o razonamiento sin el modelo base Qwen/Qwen3.5-4B-Base, del que hereda cualquier sesgo o capacidad de alucinacion.
-- Licencia no disponible: no debe asumirse uso comercial permitido; la model card tampoco incluye terminos de uso.
-- Idiomas soportados no disponibles; el comportamiento del featurizer depende de la distribucion de Qwen3.5-4B-Base en cada idioma.
-- Los modelos de interpretabilidad no son fiables al 100 %: las latentes pueden ser polisemanticas y las conclusiones sobre circuitos requieren validacion con intervenciones controladas.
-- Riesgo de conclusiones espurias si se interpreta un unico featurizer como definitivo; conviene contrastar entre capas y tamanos de bloque.
-- Miles de latentes muertos o inertes en varias configuraciones (por ejemplo, 4.357 muertos y 6.609 inertes en `layer_16/blocks_65k_size_4/l0_8`), lo que reduce la cobertura efectiva.
-- Repositorio de 268,5 GB: el coste de almacenamiento y descarga es elevado si se clona completo.
-- Requiere SAELens 6.61.0 o superior; versiones anteriores no cargaran los subdirectorios correctamente.
-- La informacion de la capa 23 en la model card esta truncada a partir de `layer_23/blocks_16k_size_8/l0_32`, por lo que no se pueden enumerar todas sus configuraciones.
+- No es un modelo de generación: no debe usarse para responder preguntas, generar texto o código ni ejecutar agentes.
+- Solo se cubren las capas 2, 8 y 16 y únicamente el hook point `hook_resid_post`; no hay featurizers para otras capas ni para subcapas (atención o MLP).
+- La capa 16 muestra peor reconstrucción (FVU 0,17-0,35) que la capa 2 (FVU 0,067-0,163), lo que limita su uso para interpretación fina sin validación adicional.
+- Algunas variantes tienen un número elevado de latentes inertes (por ejemplo, `layer_8/blocks_32k_size_12/l0_8` con 980 inertes, o `layer_8/blocks_65k_size_4/l0_8` con 1.505 inertes), lo que reduce la cobertura efectiva del diccionario.
+- La licencia no está declarada en la información disponible: no se puede confirmar si el uso comercial está permitido, por lo que en producción debe verificarse con el autor antes de cualquier uso.
+- La colección depende de SAELens 6.61.0 o posterior; versiones previas no podrán cargar los pesos correctamente.
+- No se documentan sesgos, idiomas ni comportamientos del modelo base; cualquier auditoría deberá realizarse sobre `Qwen/Qwen3.5-4B-Base` directamente.
+- El tamaño total del repo (343,7 GB) puede hacer inviable la descarga completa en entornos con espacio limitado; conviene seleccionar variantes individuales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chanind-goodfire/bsf-qwen3.5-4b-base
-- Repositorio del modelo base (referenciado en la model card): https://huggingface.co/Qwen/Qwen3.5-4B-Base
-- Libreria de carga: https://github.com/sae-lens/sae-lens
-- Paper, blog, demo o repositorio adicionales: no disponibles en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base (referenciado en la model card)
+- Librería SAELens: no se proporciona URL en la información disponible (requerido: versión 6.61.0 o superior)
+- Paper, blog, repositorio o demo: no disponibles en la información proporcionada.

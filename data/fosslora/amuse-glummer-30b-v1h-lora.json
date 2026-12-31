@@ -21,8 +21,8 @@
     "base_model:adapter:BeaverAI/Amuse-Glummer-30B-v1h-GGUF",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 133,
+  "likes": 2,
+  "downloads_30d": 160,
   "trending_score": 0,
   "parameters": 412592128,
   "parameters_human": "412.6M",

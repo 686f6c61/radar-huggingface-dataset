@@ -5,7 +5,7 @@
   "author": "cstr",
   "url": "https://huggingface.co/cstr/ichkil-GGUF",
   "created_at": "2026-12-24T10:34:22.000Z",
-  "updated_at": "2026-12-24T20:05:41.000Z",
+  "updated_at": "2026-12-31T08:41:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 150,
+  "downloads_30d": 155,
   "trending_score": 0,
   "parameters": 5557296,
   "parameters_human": "5.6M",
@@ -47,5 +47,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Continuous stirred-tank reactor - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Continuous_stirred-tank_reactor",
+      "snippet": "The continuous stirred-tank reactor (CSTR), also known as vat- or backmix reactor, mixed flow reactor (MFR), or a continuous-flow …"
+    },
+    {
+      "title": "Continuous Stirred Tank Reactor - an overview - ScienceDirect",
+      "url": "https://www.sciencedirect.com/topics/engineering/continuous-stirred-tank-reactor",
+      "snippet": "CSTR means an agitated vessel in which continuous addition and removal of material take place. In CSTR, the continuous addition …"
+    },
+    {
+      "title": "Continuous Stirred Tank Reactors (CSTR) | Flow Technology",
+      "url": "https://www.mt.com/us/en/home/applications/L1_AutoChem_Applications/L2_ReactionAnalysis/continuous-stirred-tank-reactor-cstr.html",
+      "snippet": "CSTR is a well-mixed reactor that continuously stirs reactants in a tank or vessel. In a CSTR, the reaction conditions are uniform …"
+    },
+    {
+      "title": "CSTR – Visual Encyclopedia of Chemical Engineering Equipment",
+      "url": "https://encyclopedia.che.engin.umich.edu/CSTR/",
+      "snippet": "Continuous stirred tank reactors ( CSTR ) are the most basic of the continuous reactors used in chemical processes. The CSTR …"
+    }
+  ]
 }

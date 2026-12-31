@@ -2,114 +2,115 @@
 
 ## Resumen
 
-Bird Feeder Detector es un modelo de detección de objetos basado en YOLO11m, afinado por axe-homeautomation para identificar especies de aves (y la ardilla gris oriental) en una cámara doméstica de comedero. El modelo parte de los pesos COCO de Ultralytics y se entrena sobre un conjunto de 17.303 imágenes exportadas de 3.855 clips de vídeo grabados entre julio y octubre de 2026, con 24 clases específicas de especie y sin clase genérica de reserva.
+Bird Feeder Detector es un modelo de deteccion de objetos basado en Ultralytics YOLO11 (variante YOLO11m) y ajustado finamente por el usuario axe-homeautomation para identificar especies de aves y ardillas en camaras de comederos domesticos. Resuelve un problema muy concreto de vision por computador aplicada: clasificar y localizar en tiempo real que animal visita un comedero, con 14 clases especificas de aves norteamericanas (cardinal, arrendajo azul, carbonero, herrerillo, trepador, pajaros carpinteros, etc.) y la ardilla gris oriental como intrusa relevante.
 
-El interés del modelo es doble: por un lado, ejemplifica un flujo de trabajo de etiquetado automático (Grounding DINO + BioCLIP 2 + seguimiento temporal) con corrección humana mínima; por otro, documenta con transparencia sus métricas por clase y sus limitaciones, algo poco habitual en fine-tunes de detección. Está pensado para integraciones de domótica y análisis de biodiversidad en jardines, no como detector genérico de aves.
+El modelo parte de los pesos COCO preentrenados de yolo11m.pt (20,0 M de parametros, 67,8 GFLOPs) y se ajusta con 25.833 imagenes (22.107 de entrenamiento, 3.726 de validacion) procedentes de 5.257 videos fuente etiquetados automaticamente con Grounding DINO, BioCLIP y seguimiento temporal, con revision censal posterior. Es relevante porque muestra un caso real de despliegue de bajo coste (40,5 MB de checkpoint) orientado a domotica, con un diseno deliberado de precision sobre recall: se eliminan las detecciones ambiguas en lugar de forzar una etiqueta generica.
 
-Con 20,1 M de parámetros y 68,4 GFLOPs, es un modelo compacto que cabe en GPU de consumo y se ejecuta en tiempo real sobre vídeo 640x640. Su principal restricción es la calidad del etiquetado: solo 7 de los 3.855 vídeos fueron revisados manualmente.
+El rendimiento global es moderado (mAP50 de 0,575 sobre 3.726 imagenes de validacion), con clases muy solidas (pajaro carpintero de vientre rojo con mAP50 0,983) y clases debiles o insuficientes (`mourning_dove`, `sparrow_sp`, `chickadee_sp`, `nuthatch_sp`, `woodpecker_sp`), por lo que solo es recomendable como componente dentro de un sistema de monitorizacion cuando las especies de interes estan entre las clases mejor soportadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11m (detector de objetos de una etapa, CNN) |
-| Parámetros totales | 20,1 M (231 capas, fusión aplicada) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 640x640) |
-| Tipos de cuantización | no disponible (formato PyTorch; exportable a ONNX/TensorRT vía Ultralytics) |
-| Idiomas soportados | inglés (etiquetas de clase y documentación) |
-| Licencia | AGPL-3.0 (heredada de los pesos base YOLO11) |
-| Formato de pesos | PyTorch (.pt), 40,5 MB; repo de 0,3 GB |
+| Arquitectura | Ultralytics YOLO11m (detector de una etapa basado en CNN con bloques C3k2 y atencion; 125 capas fusionadas) |
+| Parametros totales | 20,0 M (pesos base YOLO11m) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplicable (modelo de vision; entrada RGB 640x640) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (formato PyTorch .pt) |
+| Idiomas soportados | en (etiquetas de clase en ingles) |
+| Licencia | agpl-3.0 |
+| Formato de pesos | PyTorch .pt (checkpoint `bird-yolo-finetuned.pt`, 40,5 MB) |
 | Entrada | imagen RGB redimensionada a 640x640 |
-| Salida | cajas delimitadoras con clase y confianza |
-| Clases | 24 (23 especies o agrupaciones taxonómicas + ardilla gris oriental) |
-| Cómputo | 68,4 GFLOPs |
+| Salida | cajas delimitadoras con nombre de clase y confianza |
+| Numero de clases | 14 |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | ultralytics |
+| Pipeline | object-detection |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un fine-tune completo (sin congelar capas) de yolo11m.pt preentrenado en COCO, con la receta estándar de Ultralytics: 150 épocas, imgsz=640, batch=16, sobre una NVIDIA GeForce RTX 4090 Laptop con Ultralytics 8.4.157. El entrenamiento completo duró 7,77 horas y el mejor checkpoint corresponde a la época 50, lo que sugiere sobreajuste o meseta temprana en el resto del presupuesto.
+Se trata de un ajuste fino completo (no congelado) de `yolo11m.pt` preentrenado en COCO. La arquitectura sigue el diseno YOLO11 de Ultralytics: backbone con bloques extraidos de recientes mejoras sobre YOLOv8 (C3k2, C2PSA), cuello PAN-FPN y cabeza de deteccion densa con asignacion de etiquetas dinamica. Con 20,0 M de parametros y 67,8 GFLOPs a 640x640 ofrece un equilibrio entre capacidad y coste de inferencia orientado a borde.
 
-El dataset consta de 17.303 imágenes (14.739 de entrenamiento y 2.564 de validación) con 17.238 cajas tras correcciones. El etiquetado es mayoritariamente automático, generado con Grounding DINO para localización, BioCLIP 2 para asignación taxonómica y seguimiento temporal para consolidar identidades entre fotogramas. Solo 7 vídeos fueron revisados y corregidos manualmente (renombrado de clases y eliminación de falsos positivos). El diseño prioriza precisión de etiqueta sobre exhaustividad: una detección que no resuelve a especie concreta se descarta en lugar de etiquetarse como `bird_sp`, de ahí que esa clase tenga cero cajas en todo el dataset.
+El entrenamiento se realizo con el comando `yolo detect train data=dataset-bird-feeder/yolo/dataset.yaml model=yolo11m.pt epochs=150 imgsz=640 batch=16 device=0` sobre una NVIDIA GeForce RTX 4090 Laptop con Ultralytics 8.4.157, durante 10,3 horas, con parada temprana en la epoca 131 y mejor checkpoint en la epoca 31. El dataset de origen publica 24 clases etiquetadas de manera automatica con Grounding DINO + BioCLIP y seguimiento temporal, seguidas de una revision censal humana con correcciones incorporadas; para este modelo se redujo a 14 clases tras fusionar y descartar clases con pocas instancias. No hay informacion de RLHF, DPO ni decodificacion especulativa (no aplican en un detector). La innovacion metodologica destacable es la decision explicita de no usar la clase generica "bird": cualquier trayectoria que no resuelva con confianza a una especie concreta se descarta, de modo que todas las cajas del conjunto de entrenamiento nombran una especie real o una ardilla.
 
 ## Capacidades
 
-- Detección de objetos con caja delimitadora, clase y puntuación de confianza en una sola pasada.
-- Identificación de 23 clases de ave (especie concreta o agrupación de género/familia) más la ardilla gris oriental.
-- Inferencia sobre imágenes sueltas y sobre directorios de clips vía CLI de Ultralytics.
-- Ejecución en tiempo real en GPU de consumo gracias a su tamaño (20,1 M de parámetros).
-- Exportación a otros runtimes (ONNX, TensorRT, OpenVINO) mediante las herramientas de Ultralytics; no confirmado en la model card pero soportado por la librería.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje: es exclusivamente un detector visual.
-- Capacidad multilingüe: no aplica; las etiquetas están en inglés.
+- Deteccion de objetos en imagenes RGB con cajas delimitadoras, clase y puntuacion de confianza.
+- Clasificacion de 14 clases: `northern_cardinal`, `eastern_gray_squirrel`, `tufted_titmouse`, `carolina_chickadee`, `blue_jay`, `mourning_dove`, `white_breasted_nuthatch`, `red_bellied_woodpecker`, `sparrow_sp`, `finch_sp`, `downy_hairy_woodpecker`, `chickadee_sp`, `nuthatch_sp`, `woodpecker_sp`.
+- Inferencia por imagen o por directorio de clips mediante la API de Python de Ultralytics o la CLI `yolo predict`.
+- Funcionamiento bajo umbral de confianza ajustable (por ejemplo 0,70), lo que permite priorizar precision sobre recall.
+- No dispone de tool calling, agentes, razonamiento multi-paso, OCR, generacion de texto ni capacidades de audio o video nativas (el procesado de video se hace a nivel de fotogramas).
+- Capacidades multilingues no aplicables: las etiquetas y el vocabulario de clases estan solo en ingles.
+- Ninguna capacidad especial de modo de pensamiento ni etiquetas think (no aplica).
 
 ## Casos de uso
 
-- Monitorización de comedero doméstico: el modelo procesa el flujo de una cámara fija a 640x640 y registra qué especie visita el comedero y cuándo, con la confianza asociada, para alimentar un registro de biodiversidad del jardín.
-- Domótica reactiva: integrado en Home Assistant o similar, puede disparar automatizaciones (encender una luz, activar una grabación o enviar una notificación) cuando detecta una especie concreta con confianza alta, como el cardenal norteño (mAP50 0,921).
-- Ciencia ciudadana y seguimiento fenológico: al acumular detecciones por fecha se pueden estudiar patrones de visita estacionales; el modelo es adecuado porque las clases más frecuentes (cardenal, ardilla, pájaro carpintero de vientre rojo) tienen métricas sólidas.
-- Filtrado y curación de archivos de vídeo: procesar por lotes horas de grabación y descartar segmentos sin aves o etiquetar automáticamente los clips relevantes antes de una revisión humana.
-- Distinción ave/ardilla en comederos: la clase `eastern_gray_squirrel` (mAP50 0,908) permite separar visitantes no deseados y, por ejemplo, activar un mecanismo disuasorio o contabilizar la competencia por el alimento.
-- Generación de datasets etiquetados: usar el modelo como preetiquetador en un pipeline de anotación asistida para nuevas grabaciones, revisando después las clases con peor rendimiento.
-- Prototipado de visión en el borde: su tamaño reducido permite desplegarlo en dispositivos con GPU modesta o en un mini-PC con aceleración, sin depender de la nube.
+- **Monitorizacion de biodiversidad en jardines domesticos:** el modelo detecta y registra visitas de aves y ardillas a un comedero con camara; con salida de cajas y confianza 0,70 se obtiene una precision global de 0,669 y permite construir un registro de especies a lo largo del dia sin intervencion humana.
+- **Domotica reactiva:** integrado en una camara IP o Raspberry Pi con Coral TPU o Jetson, dispara acciones cuando se detecta una ardilla (`eastern_gray_squirrel`, mAP50 0,915) o un pajaro carpintero, por ejemplo activar un disuasor o una grabacion clip.
+- **Censos ciudadanos y ciencia participativa:** procesado por lotes de 5.257 clips de 2026-07-25 a 2026-12-16 para generar inventarios de especies con confianza trazable; util para proyectos de seguimiento de aves con participacion publica.
+- **Filtrado de clips para revision humana:** alertas automaticas de "posible `mourning_dove`" o `sparrow_sp` que se envian a una cola de revision, aprovechando que el modelo evita etiquetas genericas y reduce falsas asignaciones de especie.
+- **Aplicacion movil de identificacion de aves en comederos:** el checkpoint de 40,5 MB se puede embarcar en aplicaciones de escritorio o web (ONNX/TFLite via Ultralytics) para clasificar fotogramas de usuario, con la cautela de que solo cubre 14 clases.
+- **Analisis de competencia entre ardillas y aves:** cuantificar tasas de visita y horarios relativos usando las dos clases mejor resueltas del modelo (`red_bellied_woodpecker` con mAP50 0,983 y `eastern_gray_squirrel` con 0,915) para estudiar el impacto de las ardillas en el acceso al comedero.
+- **Entrenamiento posterior en nuevos entornos:** el modelo sirve como base de transferencia (fine-tune desde `bird-yolo-finetuned.pt`) para comederos con otras especies o con diferentes condiciones de iluminacion.
 
 ## Benchmarks y rendimiento
 
-Validación sobre 2.564 imágenes y 2.546 instancias. Métricas globales: precisión 0,666, recall 0,519, mAP50 0,516, mAP50-95 0,427.
+Resultados sobre validacion: 3.726 imagenes, 3.383 instancias.
 
-| Clase | P | R | mAP50 | mAP50-95 | Instancias val |
+| Clase / agregado | Precision | Recall | mAP50 | mAP50-95 | Imagenes / instancias |
 |---|---|---|---|---|---|
-| red_bellied_woodpecker | 0,894 | 0,924 | 0,954 | 0,804 | 119 |
-| northern_cardinal | 0,893 | 0,878 | 0,921 | 0,785 | 390 |
-| eastern_gray_squirrel | 0,907 | 0,875 | 0,908 | 0,789 | 334 |
-| blue_jay | 0,795 | 0,706 | 0,785 | 0,713 | 262 |
-| finch_sp | 0,643 | 0,801 | 0,733 | 0,581 | 783 |
-| carolina_chickadee | 0,556 | 0,660 | 0,636 | 0,473 | 127 |
-| downy_hairy_woodpecker | 0,503 | 0,630 | 0,539 | 0,454 | 46 |
-| tufted_titmouse | 0,479 | 0,545 | 0,518 | 0,413 | 244 |
-| white_breasted_nuthatch | 0,468 | 0,525 | 0,491 | 0,381 | 80 |
-| sparrow_sp | 0,256 | 0,394 | 0,245 | 0,181 | 94 |
-| nuthatch_sp | 1,000 | 0,000 | 0,195 | 0,172 | 6 |
-| chickadee_sp | 0,622 | 0,108 | 0,161 | 0,124 | 16 |
-| mourning_dove | 0,314 | 0,220 | 0,126 | 0,104 | 41 |
-| woodpecker_sp | 1,000 | 0,000 | 0,004 | 0,004 | 4 |
+| all | 0,629 | 0,564 | 0,575 | 0,473 | 3.726 / 3.383 |
+| red_bellied_woodpecker | 0,895 | 0,978 | 0,983 | 0,852 | 222 / 223 |
+| eastern_gray_squirrel | 0,892 | 0,898 | 0,915 | 0,804 | 438 / 451 |
+| northern_cardinal | 0,877 | 0,868 | 0,909 | 0,768 | 445 / 470 |
+| blue_jay | 0,875 | 0,762 | 0,857 | 0,757 | 314 / 328 |
+| downy_hairy_woodpecker | 0,742 | 0,773 | 0,812 | 0,674 | 118 / 119 |
+| tufted_titmouse | 0,654 | 0,727 | 0,760 | 0,612 | 382 / 399 |
+| carolina_chickadee | 0,670 | 0,772 | 0,758 | 0,559 | 182 / 189 |
+| finch_sp | 0,657 | 0,826 | 0,724 | 0,573 | 755 / 892 |
+| white_breasted_nuthatch | 0,611 | 0,665 | 0,668 | 0,519 | 106 / 111 |
+| sparrow_sp | 0,346 | 0,429 | 0,294 | 0,222 | 117 / 126 |
+| mourning_dove | 0,351 | 0,152 | 0,176 | 0,148 | 39 / 39 |
+| chickadee_sp | 0,235 | 0,044 | 0,133 | 0,092 | 21 / 23 |
+| woodpecker_sp | 1,000 | 0,000 | 0,030 | 0,028 | 5 / 5 |
+| nuthatch_sp | 0,000 | 0,000 | 0,029 | 0,015 | 8 / 8 |
 
-No se han publicado resultados comparativos con otros detectores en la información disponible; las cifras anteriores son las del propio autor sobre su conjunto de validación.
+A umbral de confianza 0,70, la precision global es 0,669 y el recall 0,445 sobre el mismo conjunto de validacion; la mayoria de clases se situan entre 0,75 y 0,96 de precision en ese umbral. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, del orden de 1-2 GB en FP32 a 640x640; no se publica una cifra oficial.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM; el entrenamiento se realizó en una RTX 4090 Laptop, pero la inferencia no la requiere.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU o CPU con latencias mayores.
-- Opciones de despliegue: Ultralytics (Python y CLI), exportación a ONNX, TensorRT, OpenVINO o TFLite mediante `yolo export`; también es viable servir con FastAPI o integrarlo en Home Assistant.
-- Latencia y throughput: no disponibles en la información proporcionada; con 68,4 GFLOPs se espera tiempo real en GPU de consumo, pero no hay medición publicada.
+- **VRAM estimada:** no disponible en la informacion proporcionada; por arquitectura (20,0 M de parametros, 67,8 GFLOPs a 640x640) el checkpoint en FP32 ocupa unos 40,5 MB y la inferencia tipica se encuentra por debajo de 1 GB de memoria en GPU.
+- **GPU de entrenamiento documentada:** NVIDIA GeForce RTX 4090 Laptop GPU, 10,3 horas para 131 epocas con batch 16 a 640x640.
+- **GPU recomendadas para inferencia:** gama consumer (RTX 3060/4070/4090) o aceleradores embebidos (Jetson Orin, Coral TPU, Hailo) son suficientes por el tamano reducido; en CPU es viable a baja cadencia de fotogramas.
+- **Despliegue:** Ultralytics Python API, CLI `yolo predict`, y exportaciones soportadas por Ultralytics (ONNX, TensorRT, TFLite, OpenVINO) aunque los formatos no se detallan en la model card; tambien es factible usar `ultralytics` dentro de pipelines con GPU.
+- **Latencia y throughput:** no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | mAP50 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bird-feeder-birds (este) | 20,1 M | 640x640 | mAP50 0,516 global; hasta 0,954 en clases frecuentes | AGPL-3.0 | Hugging Face, 12 descargas |
-| YOLO11m COCO (base) | 20,1 M | 640x640 | COCO mAP50-95 ~0,51 (referencia de la librería) | AGPL-3.0 | Ultralytics |
-| YOLO11n COCO | ~2,6 M | 640x640 | Menor precisión, mayor velocidad | AGPL-3.0 | Ultralytics |
-| Detectores genéricos de aves (p. ej. modelos COCO con clase `bird`) | variable | variable | Detectan "ave" sin especie | variable | variable |
+| Bird Feeder Detector (YOLO11m fine-tune) | 20,0 M | Imagen 640x640 | 0,575 | AGPL-3.0 | Hugging Face, 372 descargas, 0 likes |
+| Ultralytics YOLO11m (COCO) | 20,0 M | Imagen 640x640 | no disponible | AGPL-3.0 | Oficial de Ultralytics |
+| Ultralytics YOLO11s | no disponible en la informacion proporcionada | Imagen 640x640 | no disponible | AGPL-3.0 | Oficial de Ultralytics |
+| Modelos de deteccion de fauna basados en Grounding DINO / BioCLIP | no disponible | no disponible | no disponible | no disponible | Usados como etiquetadores en el dataset de origen |
 
-La comparación directa con otros fine-tunes de especies de ave no está disponible en la información proporcionada. Frente a un detector COCO genérico, la ventaja es la granularidad de especie; la desventaja, un dominio de aplicación muy restringido a una cámara y un comedero concretos.
+La comparativa cuantitativa con alternativas de deteccion de fauna no esta disponible en la informacion proporcionada. Frente a un detector generico COCO, el valor diferencial es el vocabulario especifico de especies y la politica de no usar la clase "bird".
 
 ## Limitaciones y advertencias
 
-- Etiquetado mayoritariamente automático: solo 7 de 3.855 vídeos fueron revisados por humanos; el resto son etiquetas generadas por modelo y no verificadas, lo que introduce ruido sistemático.
-- Sesgo hacia precisión sobre recall por diseño: es más probable que un animal real pase sin detectar a que se le asigne una especie errónea.
-- La clase `bird_sp` no tiene ninguna caja etiquetada en el dataset; el modelo nunca la detectará.
-- Nueve clases (`house_sparrow`, `american_robin`, `american_goldfinch`, `brown_headed_cowbird`, `carolina_wren`, `chipping_sparrow`, `northern_flicker`, `red_breasted_nuthatch`, `dark_eyed_junco`) se entrenaron pero no aparecen en la partición de validación, por lo que su precisión no está medida.
-- Clases con datos escasos y predicciones poco fiables: `mourning_dove`, `downy_hairy_woodpecker`, `chickadee_sp`, `nuthatch_sp` y `woodpecker_sp` (menos de 50 instancias de validación); `nuthatch_sp` y `woodpecker_sp` tienen recall 0,00.
-- Dominio muy limitado: cámara fija, iluminación y fondo de un comedero concreto; el rendimiento caerá en otros emplazamientos, ángulos o condiciones meteorológicas.
-- Riesgo de falsos negativos en especies poco representadas y de confusión entre especies similares (por ejemplo, los pájaros carpinteros o los gorriones).
-- Licencia AGPL-3.0: el uso comercial o la distribución como servicio en red obliga a liberar el código derivado bajo la misma licencia; conviene revisarlo antes de integrarlo en un producto.
-- El mejor checkpoint es de la época 50 de 150, señal de que el entrenamiento adicional no aportó mejoras; no se documentan técnicas de regularización o aumento de datos específicas.
+- **Etiquetado automatico:** el dataset se construyo con autoetiquetado (Grounding DINO + BioCLIP + seguimiento temporal) y revision censal humana; pueden persistir errores residuales de etiqueta en clases con menos instancias.
+- **Precision sobre recall por diseno:** el modelo descarta trayectorias que no resuelven con confianza a una especie concreta, por lo que es mas probable que pase por alto animales reales a que asigne una especie erronea.
+- **Clases debiles:** `mourning_dove` y `sparrow_sp` tienen mAP50 por debajo de 0,30; `chickadee_sp`, `nuthatch_sp` y `woodpecker_sp` tienen menos de 25 instancias de validacion y no son fiables (mAP50 entre 0,029 y 0,133).
+- **Cobertura de taxones limitada:** el dataset publica 24 clases y el modelo entrena con 14; las especies fuera de esas 14 no se detectaran o se asignaran a la clase entrenada mas cercana.
+- **Sesgo de dominio:** entrenado exclusivamente con grabaciones de un comedero entre el 25-07-2026 y el 16-12-2026; se desconoce el comportamiento con otras camaras, angulos, iluminaciones o geografias.
+- **Idioma:** etiquetas solo en ingles; no hay vocabulario en castellano ni capacidad de generacion de texto.
+- **Riesgo de alucinacion:** no aplica como tal, pero si hay riesgo de falsas detecciones de especie en cajas de baja confianza; se recomienda umbral >= 0,70 para aplicaciones en produccion.
+- **Licencia AGPL-3.0:** heredada de los pesos base de YOLO11; implica obligaciones de copyleft en servicios en red, por lo que conviene revisar el uso comercial en productos cerrados.
+- **Aviso de veterinaria/ecologia:** no se ha validado como herramienta cientifica; cualquier uso en estudios de biodiversidad requiere validacion local con anotaciones humanas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/axe-homeautomation/bird-feeder-birds
-- Dataset: https://huggingface.co/datasets/axe-homeautomation/bird-feeder-birds
+- Dataset: https://huggingface.co/datasets/axe-homeautomation/dataset-bird-feeder
 - Modelo base: https://huggingface.co/Ultralytics/YOLO11
-- Documentación de Ultralytics: https://docs.ultralytics.com
-- Grounding DINO: https://github.com/IDEA-Research/GroundingDINO
-- BioCLIP 2: https://github.com/Imageomics/bioclip-2
+- Repositorio de Ultralytics (libreria): https://github.com/ultralytics/ultralytics

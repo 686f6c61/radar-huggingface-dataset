@@ -2,103 +2,86 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-1.5B-i1-GGUF es un paquete de archivos GGUF cuantizados del modelo DeepSeek-R1-Distill-Qwen-1.5B, publicado por el repositorio comunitario ggufvault. El modelo base, desarrollado por DeepSeek, es un Qwen2ForCausalLM de 1,78 mil millones de parametros destilado a partir del razonamiento del modelo DeepSeek-R1. Esta ficha se centra en la distribucion GGUF i1 (basada en iMatrix), que permite ejecutar el modelo en local con llama.cpp, Ollama, LM Studio o Jan sin requisitos de hardware elevados.
+DeepSeek-R1-Distill-Qwen-1.5B-i1-GGUF es un repositorio de pesos cuantizados en formato GGUF del modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B, un modelo de 1,78 mil millones de parametros derivado del proceso de destilacion de razonamiento de DeepSeek-R1 sobre la base Qwen2. La cuantizacion la publica ggufvault el 21 de diciembre de 2026, con actualizacion el 29 de diciembre de 2026, y se ofrece en tres variantes de cuantizacion no lineal con matriz de importancia (imatrix): IQ4_NL, IQ4_XS e IQ3_M.
 
-La relevancia de esta version reside en que ofrece el modelo de razonamiento destilado de DeepSeek en un formato optimizado para inferencia local en CPU o GPU de consumo, con diferentes niveles de cuantizacion no lineal (IQ4_NL, IQ4_XS, IQ3_M) y proteccion de tensores de embedding y salida en Q8_0. El contexto maximo publicado es de 131.072 tokens (128K), lo que lo convierte en una opcion interesante para tareas de razonamiento, codigo y matematicas en entornos con recursos limitados.
+El modelo resuelve el problema de ejecutar un modelo de razonamiento con cadena de pensamiento (chain-of-thought) en hardware local, incluidos equipos de consumo, usando llama.cpp, Ollama, LM Studio, Jan y Open WebUI. Su relevancia inmediata esta en que el modelo base tiene 1,78B de parametros, una ventana de contexto declarada de 131.072 tokens y una licencia MIT, lo que facilita su uso tanto en investigacion como en prototipos comerciales sin las restricciones habituales de los modelos de razonamiento de mayor escala.
+
+El repo ocupa 3,5 GB y acumula 4.770 descargas con 0 likes en el momento de redactar esta ficha. Los pesos usan la arquitectura Qwen2ForCausalLM y la plantilla de chat ChatML heredada del modelo original, preparada para las etiquetas think propias del modelo de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
+| Arquitectura | Qwen2ForCausalLM (decoder-only transformer) |
 | Parametros totales | 1.777.088.000 (1,78B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix / i1-GGUF); Q8_0/Q6_K/Q5_K_M/Q4_K_M en repositorio separado |
-| Idiomas soportados | No disponible (no declarado en la model card; el modelo base se asocia habitualmente a ingles y chino) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (imatrix, con proteccion Q8_0 en tensores de salida y embedding) |
+| Idiomas soportados | no disponible en los metadatos del repo (el modelo base se presenta como multilingue, con evaluaciones en ingles y chino) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
+| Formato de pesos | GGUF (quantized, compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only con arquitectura Qwen2ForCausalLM de 1,78B de parametros. Se trata de un modelo denso, no MoE, resultante del proceso de destilacion de DeepSeek-R1, donde el modelo grande de razonamiento actua como profesor para transferir capacidades de chain-of-thought a un modelo mas pequeño de la familia Qwen2. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el proceso de destilacion.
+El modelo cuantizado conserva la arquitectura Qwen2ForCausalLM del modelo base DeepSeek-R1-Distill-Qwen-1.5B: un transformer decoder-only de 1,78B de parametros, con una ventana de contexto declarada de 131.072 tokens y una plantilla de chat ChatML de 2.090 caracteres, lista para `--jinja` y compatible con plantillas de razonamiento (etiquetas think). La cuantizacion se ha realizado con llama.cpp en formato GGUF, aplicando cuantizacion no lineal de la familia IQ con matriz de importancia (imatrix) y proteccion en Q8_0 de los tensores de embedding y de salida, como recoge el perfil `sota_protect` del repositorio.
 
-La version cuantizada i1-GGUF se ha construido con llama.cpp usando cuantizacion no lineal IQ* con proteccion de tensores (perfil `sota_protect`) para embeddings y salida en Q8_0, calibrada sobre el corpus `bartowski_v6` (mezcla de chat multi-turno, tool calling, codigo y chain-of-thought, con datos de OpenHermes-2.5, GSM8K y python_code_instructions_18k_alpaca). El rol de esta calibracion es preservar la calidad en esos dominios al reducir precision de pesos.
+El calibrado de la imatrix se ha hecho con el corpus `bartowski_v6` (GGUFVault v6 Hybrid, con chat, tool, code y CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla estratificada cubre conversacion multiturno, function calling/tool calling, matematicas con cadena de pensamiento y fragmentos de codigo. No se han detallado en la informacion disponible el numero de tokens de entrenamiento del modelo base ni el detalle de si hubo RLHF o DPO en su destilacion. Los valores de muestreo por defecto del modelo original son temperature=0.6 y top_p=0.95, segun `generation_config.json`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato ChatML (plantilla copiada del modelo base, compatible con `--jinja`).
-- Razonamiento con modo thinking: el modelo base emplea etiquetas think para encapsular cadenas de razonamiento internas antes de la respuesta final.
-- Razonamiento matematico y resolucion de problemas, heredado del proceso de destilacion de DeepSeek-R1.
-- Generacion de codigo y resolución de problemas de programacion (capacidad reflejada en los benchmarks del modelo base).
-- Capacidad multilingue limitada: el modelo base se orienta a ingles y chino; no se declaran idiomas oficiales en la model card.
-- Compatible con parametros de muestreo recomendados del modelo base: temperatura 0.6, top_p 0.95.
-- No se declara soporte explicito de tool calling, agentes o vision en la model card; la calibracion incluye datos de tool calling, pero la capacidad funcional no esta garantizada.
+- Generacion de texto y razonamiento con cadena de pensamiento (las etiquetas think del modelo heredado permiten respuesta razonada y respuesta final diferenciadas).
+- Resolucion de matematicas y problemas que requieren multietapa de razonamiento, con datos de referencia del modelo base en AIME 2024, MATH-500 y CNMO 2024.
+- Generacion y explicacion de codigo, con datos de referencia en LiveCodeBench y Codeforces reportados para el modelo base.
+- Conversacion multiturno con plantilla ChatML, lista para usarse en herramientas de destino tipo Ollama, LM Studio y Open WebUI.
+- Capacidad multilingue: el modelo base tiene evaluaciones en ingles y chino (MMLU, CLUEWSC, C-Eval, C-SimpleQA), aunque la lista exacta de idiomas soportados no esta disponible en los metadatos del repo.
+- Uso en pipelines de inferencia locales con llama.cpp, que es el runtime de referencia de los ficheros GGUF publicados.
 
 ## Casos de uso
 
-- Asistente local de razonamiento: ejecutable en portatil con llama.cpp u Ollama para resolver problemas matematicos o logicos sin conexion a internet, gracias a su tamano de 1,78B en cuantizaciones de 1 a 3 GB.
-- Generacion de codigo en entornos sin GPU: con cuantizacion IQ4_XS o IQ3_M se puede usar en CPU para autocompletado, explicaciones de codigo o generacion de scripts en workflows de desarrollo personal.
-- Tutor educativo de matematicas: el modo thinking del modelo permite mostrar pasos intermedios de razonamiento en problemas de algebra, probabilidad o aritmetica, con la ventaja de no requerir servicios en la nube.
-- Prototipado rapido de chatbots conversacionales: la plantilla ChatML y el soporte en LM Studio, Open WebUI y Jan permiten levantar un asistente conversacional con interfaz web en minutos.
-- Investigacion sobre tecnicas de cuantizacion: util para comparar calidad de IQ4_NL frente a IQ4_XS o IQ3_M en tareas de razonamiento, dado que el repositorio publica tres niveles con el mismo pipeline de calibracion.
-- Evaluacion de rendimiento de modelos destilados en edge devices: por su tamano y contexto de 128K, permite probar estrategias de chain-of-thought en dispositivos con memoria limitada (Raspberry Pi, portatiles sin GPU).
-- Generacion de resumenes y procesamiento de documentos moderadamente largos: la ventana de 128K permite trabajar con documentos de decenas de miles de palabras, aunque la calidad con contextos extremos no esta documentada para la version cuantizada.
+- **Razonamiento local en portatil o mini-PC**: ejecutar el modelo con una cuantizacion IQ4_XS o IQ3_M para tareas de resolucion de problemas y matematicas paso a paso, aprovechando que un modelo de 1,78B en GGUF cabe en los 8-16 GB de RAM/VRAM de un equipo de consumo mediante llama.cpp u Ollama.
+- **Asistente de codigo de bajo coste en CI/CD**: usar el modelo como generador de explicaciones, revisiones o pruebas unitarias simples en un pipeline de integracion continua, porque la cuantizacion IQ4_NL protege los tensores de embedding y salida en Q8_0, lo que reduce el impacto de la cuantizacion en tareas de generacion de codigo.
+- **Prototipos de razonamiento sobre documentos largos**: emplear la ventana declarada de 131.072 tokens para resumir o hacer preguntas sobre ficheros tecnicos extensos, con el muestreo recomendado (temperature=0.6, top_p=0.95) para mantener la coherencia en cadenas de pensamiento largas.
+- **Chatbot de atencion al cliente o asistente personal en local**: desplegar la variante IQ3_M en Ollama o LM Studio con plantilla ChatML para conversaciones multiturno sin enviar datos a la nube, lo que resulta atractivo en entornos con requisitos de privacidad.
+- **Generacion de razonamiento sintetico para destilacion de otros modelos**: usar el modelo en modo chain-of-thought para producir trazas de razonamiento etiquetadas con las etiquetas think que luego se filtran para entrenar modelos mas pequenos o para evaluar la calidad de un dataset.
+- **Aprendizaje y pruebas de cuantizacion**: comparar el comportamiento de IQ4_NL, IQ4_XS e IQ3_M en un mismo caso de uso (por ejemplo, GSM8K o generacion de codigo) y medir la perdida de calidad frente al modelo original de 1,78B en fp16/bf16.
 
 ## Benchmarks y rendimiento
 
-La model card del repositorio cuantizado incluye tablas de benchmarks copiadas del modelo base y de DeepSeek-R1 original. Los datos de la tabla siguiente corresponden al modelo DeepSeek-R1 de 671B y no al modelo destilado de 1,5B; la model card no publica puntuaciones especificas del modelo 1.5B ni de las versiones cuantizadas.
-
-| Modelo | AIME 2024 pass@1 | MATH-500 pass@1 | GPQA Diamond pass@1 | LiveCodeBench pass@1 | CodeForces rating |
-|---|---|---|---|---|---|
-| DeepSeek-R1 (671B) | 79,8 | 97,3 | 71,5 | 65,9 | 2029 |
-| OpenAI o1-1217 | 79,2 | 96,4 | 75,7 | 63,4 | 2061 |
-| OpenAI o1-mini | 63,6 | 90,0 | 60,0 | 53,8 | 1820 |
-| DeepSeek V3 | 39,2 | 90,2 | 59,1 | - | 1134 |
-
-No se han publicado resultados de benchmarks especificos para el modelo DeepSeek-R1-Distill-Qwen-1.5B ni para sus cuantizaciones GGUF en la informacion disponible.
+No se han publicado resultados de benchmarks especificos de las cuantizaciones en la informacion disponible. La model card reproduce una tabla comparativa del modelo base (pre-cuantizacion) junto a Claude-3.5-Sonnet-1022, GPT-4o 0513, DeepSeek V3, o1-mini, o1-1217 y DeepSeek R1; esa tabla no incluye a DeepSeek-R1-Distill-Qwen-1.5B, por lo que no sirve para evaluar el modelo de 1,78B. La segunda tabla de la model card esta truncada y no contiene valores del modelo base. En consecuencia, los datos de referencia disponibles para el base model en la documentacion citada son los de la fila de DeepSeek R1 (MMLU 90,8, LiveCodeBench 65,9, AIME 2024 79,8, MATH-500 97,3, Codeforces 2029), que corresponden a un modelo MoE de 671B y no son comparables con esta destilacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1,2 GB (IQ3_M) y 2,5 GB (IQ4_NL) incluyendo overhead de contexto; con contexto de 128K completo, la KV cache puede anadir varios GB adicionales segun precision.
-- Cabe en cualquier GPU de consumo con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.), asi como en Mac con Apple Silicon mediante Metal.
-- Funciona en CPU unicamente con llama.cpp u Ollama, con velocidades de decenas de tokens por segundo en CPU modernas (estimacion, no confirmada por datos publicados).
-- GPU recomendadas para rendimiento alto: RTX 4090, A100 o H100 son sobredimensionadas para este modelo; es mas habitual desplegarlo en GPUs integradas o de gama baja.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma oficial en el repo. Como referencia orientativa por tamano, una cuantizacion de ~2 bits (IQ3_M en un modelo de 1,78B) ronda 1 GB de pesos, mientras que IQ4_NL puede rondar 1,1-1,2 GB y el repo total ocupa 3,5 GB con los tres ficheros; no se han publicado cifras verificadas de RAM/VRAM por variante.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano de pesos, cualquier GPU con 4 GB o mas deberia poder cargar IQ4_NL/IQ3_M en llama.cpp.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs tipo RTX 3060, RTX 4060, RTX 4090 o equipos Apple Silicon, al tratarse de un modelo de 1,78B cuantizado; no hay valores de rendimiento confirmados.
+- Opciones de despliegue: llama.cpp como runtime de referencia, Ollama, LM Studio, Jan, Open WebUI (mencionados en la model card) y endpoints compatibles, segun la etiqueta `endpoints_compatible`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-1.5B-i1-GGUF (este repo) | 1,78B | 128K | MIT | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Cuantizacion iMatrix para local |
-| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1,78B | 128K | MIT | safetensors | Pesos en precision original, requiere transformers |
-| ggufvault/DeepSeek-R1-Distill-Qwen-1.5B-GGUF | 1,78B | 128K | MIT | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Cuantizacion estandar K-quants, misma familia |
-| Otros modelos 1-2B con razonamiento (no disponible) | - | - | - | - | No se dispone de datos comparables en la informacion |
+| DeepSeek-R1-Distill-Qwen-1.5B-i1-GGUF (este repo) | 1,78B | 131.072 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | MIT | Hugging Face, llama.cpp, Ollama, LM Studio |
+| ggufvault/DeepSeek-R1-Distill-Qwen-1.5B-GGUF (mismo autor) | 1,78B | 131.072 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | MIT | Hugging Face |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B (modelo base) | 1,78B | 131.072 | safetensors / transformers | MIT | Hugging Face |
 
-El repositorio i1-GGUF se diferencia de la version estandar de ggufvault por emplear cuantizaciones no lineales con proteccion de tensores y una calibracion distinta; la comparativa de calidad real entre ambas no esta publicada.
+No se han incluido otros modelos comparables en la informacion proporcionada; las diferencias entre las dos variantes de cuantizacion de ggufvault son el conjunto de cuantizaciones (imatrix IQ frente a K-quants estandar) y el uso de imatrix con proteccion de tensores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados explicitamente; al derivar de Qwen2 y de DeepSeek-R1, es probable heredar sesgos de esos modelos en ingles y chino.
-- Riesgo de alucinacion: inherente a modelos de 1,78B destilados; menor fiabilidad factual que modelos mas grandes.
-- Idiomas: no se declaran idiomas oficiales en la model card; el modelo base suele rendir mejor en ingles y chino que en castellano u otros idiomas.
-- La cuantizacion IQ4_NL, IQ4_XS o IQ3_M introduce perdida de calidad respecto a los pesos originales, no cuantificada en benchmarks publicados.
-- La ventana de 128K declarada es la del modelo base; no se garantiza rendimiento optimo con contextos muy largos en versiones cuantizadas.
-- Licencia MIT permite uso comercial sin restricciones significativas, pero el usuario debe verificar los terminos del modelo base y de los datos de calibracion (OpenHermes-2.5, GSM8K, python_code_instructions_18k_alpaca).
-- El tag `endpoints_compatible` sugiere disponibilidad para inferencia gestionada, pero no hay informacion sobre SLA, tasa de error ni soporte.
-- No se ha verificado el soporte real de tool calling ni de agentes automaticos en esta cuantizacion, pese a la calibracion con datos de tool calling.
-- El repositorio tiene 4.362 descargas y 0 likes en el momento de la redaccion; puede haber actualizaciones sin historial de cambios documentado.
+- Los resultados de benchmarks de la model card corresponden al modelo DeepSeek R1 original de 671B y no al destilado de 1,78B; no deben extrapolarse.
+- El repo no publica evaluaciones de las cuantizaciones IQ4_NL, IQ4_XS e IQ3_M, por lo que no hay evidencia del impacto exacto de la cuantizacion en el razonamiento, el codigo o las matematicas.
+- La lista de idiomas soportados no esta disponible en los metadatos; el modelo base tiene evaluacion en ingles y chino, lo cual no garantiza un rendimiento adecuado en castellano.
+- Los modelos de razonamiento con etiquetas think pueden generar cadenas de pensamiento extensas que consumen tokens; el muestreo recomendado (temperature=0.6, top_p=0.95) es distinto del habitual en modelos de chat.
+- Es un modelo pequeno (1,78B): la probabilidad de alucinacion y de errores factuales es mayor que en los modelos grandes, especialmente en preguntas de conocimiento abierto (el modelo base no tiene evaluaciones detalladas en la tabla del repo).
+- La cuantizacion con `sota_protect` protege embedding y salida, pero las capas intermedias siguen cuantizadas de forma agresiva; las variantes IQ3_M son las que mas sacrifican precision.
+- Licencia MIT declarada en el repo y en el modelo base: no se recogen restricciones adicionales, aunque conviene revisar los terminos del modelo base deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B antes de un despliegue comercial.
+- La plantilla de chat es ChatML heredada de Qwen/DeepSeek; usar plantillas distintas puede degradar el formato de la respuesta y las etiquetas think.
 
 ## Enlaces
 
-- Hugging Face (repo cuantizado): https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-1.5B-i1-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Repositorio de cuantizaciones K-quants de la misma familia: https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-1.5B-GGUF
-- Perfil del autor en Hugging Face: https://huggingface.co/ggufvault
+- Repositorio GGUF (este modelo): https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-1.5B-i1-GGUF
+- Variante K-quants del mismo autor: https://huggingface.co/ggufvault/DeepSeek-R1-Distill-Qwen-1.5B-GGUF
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Pagina del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Pagina de DeepSeek R1 (referencia del modelo base): https://huggingface.co/deepseek-ai/DeepSeek-R1
-- Repositorio de datos de calibracion: https://huggingface.co/datasets/bartowski/calibration_datav5
-- OpenHermes-2.5 (dataset de calibracion): https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- GSM8K (dataset de calibracion): https://huggingface.co/datasets/openai/gsm8k
-- python_code_instructions_18k_alpaca (dataset de calibracion): https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

@@ -2,91 +2,95 @@
 
 ## Resumen
 
-AXERA-TECH/A256S-Community-Hub es un repositorio de Hugging Face que no contiene un modelo de IA, sino un archivador de documentación y recursos para el SoC A256S / A256S Kit de AXERA (爱芯元智). Incluye material de hardware (especificaciones, esquemáticos de la placa de desarrollo, definiciones de interfaces, estructura y disipación) y de software (imágenes de sistema, BSP, SDK, drivers y utilidades).
+AXERA-TECH/A256S-Community-Hub no es un modelo de lenguaje, sino un repositorio de documentación y recursos de hardware y software para la plataforma edge AI A256S / A256S Kit de la empresa china AXERA (爱芯元智). El repositorio archiva especificaciones de producto, diseños de referencia de la placa núcleo (SOM 3106B) y de la placa base (3108B), tablas de pines, footprints de PCB y guías de puesta en marcha y grabación de firmware.
 
-El propósito es facilitar a los desarrolladores el acceso en un único lugar a la documentación del SoC y a las herramientas necesarias para implantar modelos de IA en el borde (edge AI). No es un modelo entrenado ni generativo: no tiene pesos propios, arquitectura neural, parámetros, contexto ni capacidades lingüísticas. Tiene un tamaño de repositorio de 0,2 GB y 152 descargas en el momento de redactar esta ficha.
+Es relevante para desarrolladores de sistemas embebidos que integran aceleradores NPU en dispositivos de borde, ya que centraliza en un único punto los ficheros CAD, esquemáticos y manuales necesarios para diseñar una placa base compatible con el módulo A256S. El repositorio ocupa 0,2 GB y su contenido está publicado bajo licencia BSD-3-Clause, con 176 descargas y 2 likes en el momento de la consulta.
 
-Su relevancia radica en que actúa como punto de entrada oficial para el ecosistema de AXERA: enlaza la página del producto, la documentación online del kit, la cadena de compilación y cuantización Pulsar2 9.0, el repositorio de modelos adaptados (LLM, VLM, voz y visión) y los proyectos de GitHub. Como ficha de "modelo", la mayor parte de los campos técnicos queda "no disponible".
+Al tratarse de un hub de documentación y no de un modelo entrenado, los datos de arquitectura, parámetros, contexto, cuantización o benchmarks no aplican y se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: repositorio de documentación y recursos, no un modelo neural |
-| Parametros totales | No aplica / no disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible / no aplica |
-| Tipos de cuantizacion | No disponible (el repositorio enlaza la herramienta de cuantización Pulsar2 9.0 para A256S) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | no disponible (repositorio de documentacion de hardware, no es un modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio enlaza a la herramienta Pulsar2 9.0 para cuantizacion de modelos NPU) |
+| Idiomas soportados | no disponible |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | No aplica (no hay pesos); tamaño de repositorio 0,2 GB |
+| Formato de pesos | no disponible (el repositorio distribuye PDF, STEP, DXF, BRD, DSN, XLSX y MP4) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura ni proceso de entrenamiento asociado: el repositorio no aloja un modelo de IA. Su contenido previsto se divide en dos directorios, `hardware/` y `software/`, con documentación del chasis y esquemáticos, e imágenes de sistema, BSP/SDK, drivers y paquetes de utilidades para el SoC A256S y el kit A256S Kit.
+No aplica: el repositorio no contiene un modelo entrenado. Su estructura se divide en dos directorios: `hardware/`, con la especificación de producto A256S V1.2, el modelo estructural del soporte de disipador, los diseños 3D de la placa núcleo 3106B y de la placa base de referencia 3108B, un plano de ranuras C1-C4 de 11,00 × 5,00 mm con zona de evitado de DDR en PDF y DXF, el esquemático de la placa base 3108B, la lista de pines V1.1, el footprint del conector LPCAMM2 para Cadence Allegro 17.2 y la librería de símbolos de OrCAD Capture; y `software/`, con la guía de inicio rápido v1.2, la guía de transferencia de ficheros por USB NCM v6 y dos vídeos (desempaquetado y grabación de firmware).
 
-El elemento técnico relacionado que sí referencia es Pulsar2 9.0, la cadena de compilación y cuantización de modelos de AXERA, que se utiliza para preparar modelos (LLM, VLM, voz, visión) de modo que puedan ejecutarse en el NPU del A256S. Número de tokens, composición del dataset, RLHF/DPO e innovaciones de entrenamiento: no disponibles.
+Tampoco hay datos de entrenamiento, RLHF ni DPO, al no existir un componente de aprendizaje automático asociado al repositorio. La única relación con modelos es indirecta: el Hub enlaza a la herramienta Pulsar2 9.0 de AXERA para compilación y cuantización de modelos destinados a la NPU del A256S, y al espacio de Hugging Face de AXERA-TECH donde se publican LLM, VLM, voz y visión ya adaptados.
 
 ## Capacidades
 
-- Archivado y publicación de documentación de hardware del A256S / A256S Kit (especificaciones, esquemáticos, interfaces, estructura y disipación).
-- Distribución de imágenes de sistema, BSP/SDK, drivers y utilidades.
-- Punto de enlace a la documentación oficial de inicio rápido y configuración del sistema.
-- Acceso a la cadena de compilación y cuantización Pulsar2 9.0 para preparar modelos para el NPU.
-- Índice de modelos previamente adaptados a AXERA (LLM, VLM, voz y visión).
-- Enlaces a repositorios de GitHub con frameworks de inferencia, herramientas de gestión y proyectos de ejemplo.
-- Instrucción de descarga mediante Hugging Face CLI (`hf download AXERA-TECH/<repo-name> --local-dir ...`).
-- No incluye capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión ni audio: no es un modelo.
+- Almacenamiento y distribución de documentación técnica de hardware: especificación de producto, esquemáticos, listas de pines y footprints de PCB.
+- Entrega de modelos CAD 3D en formato STEP para la placa núcleo 3106B (59,4 MB), la placa base de referencia 3108B (94,9 MB) y el soporte de disipador (69 KB).
+- Ficheros de diseño de PCB y esquemático en formatos de Cadence (Allegro 17.2 y OrCAD Capture) con el footprint del conector LPCAMM2 ya definido.
+- Guías de puesta en marcha: conexión, cableado, acceso al sistema, transferencia de ficheros por USB NCM (interfaz de red virtual) y grabación de firmware.
+- Vídeos de desempaquetado e inventario de interfaces, y de flujo completo de grabación de firmware.
+- Descarga selectiva por directorio mediante la CLI de Hugging Face (`--include "hardware/*"` o `--include "software/*"`).
+- Punto de entrada a la cadena de herramientas NPU (Pulsar2 9.0) y a los modelos adaptados publicados por AXERA-TECH.
+- No ofrece inferencia, generación de texto ni capacidades de modelo: no es un modelo.
 
 ## Casos de uso
 
-- Puesta en marcha del kit A256S: un desarrollador accede al directorio `hardware/` y a la documentación online para localizar los esquemáticos, las definiciones de interfaces y la guía de configuración del sistema, evitando la búsqueda dispersa de documentación.
-- Preparación del entorno de inferencia en el NPU: tras descargar el BSP/SDK y las imágenes de sistema del directorio `software/`, el usuario enlaza con Pulsar2 9.0 para compilar y cuantizar modelos destinados a Edge AI.
-- Selección de modelos adaptados: el repositorio apunta a huggingface.co/AXERA-TECH, donde pueden localizarse LLM, VLM, modelos de voz y visión ya portados al hardware, lo que ahorra trabajo de portabilidad.
-- Evaluación de requisitos térmicos y de espacio: el material de estructura y disipación del directorio `hardware/` sirve para estimar el consumo y el diseño mecánico en integraciones empotradas.
-- Integración en pipelines de construcción de firmware: las herramientas y ejemplos de github.com/AXERA-TECH pueden incorporarse como referencia para automatizar la generación de imágenes de sistema y la compilación de drivers.
-- Referencia de licencia y cumplimiento: al declarar BSD-3-Clause, el repositorio simplifica la auditoría legal de la documentación y los ejemplos redistribuidos en productos derivados.
+- Diseño de placa base personalizada: el equipo de hardware parte del esquemático 3108B y del footprint LPCAMM2 para derivar una placa propia compatible con el módulo 3106B, evitando rehacer el diseño de alimentación y del conector de memoria.
+- Integración mecánica en un chasis: los STEP de la placa núcleo y de la placa base, junto con el plano de ranuras de 11,00 × 5,00 mm y la zona de evitado de DDR, permiten comprobar interferencias y definir el soporte del disipador antes de fabricar.
+- Definición de conectividad en producción: la lista de pines V1.1 y el esquemático se usan como referencia para asignar E/S, depurar señales y documentar el arnés de cables.
+- Puesta en marcha de unidades de evaluación: la guía de inicio rápido v1.2 y los dos vídeos guían el cableado, la conexión al host y la grabación del firmware en lotes piloto.
+- Transferencia de ficheros a la placa sin adaptador externo: la guía de USB NCM v6 describe la configuración de la interfaz de red virtual para copiar binarios, modelos compilados y logs desde el host.
+- Preparación de la cadena de despliegue de modelos: el enlace a Pulsar2 9.0 y al espacio de AXERA-TECH permite compilar y cuantizar modelos para la NPU y desplegarlos en la placa una vez integrada.
+- Documentación de cumplimiento y soporte interno: al estar bajo BSD-3-Clause, el material puede redistribuirse y adaptarse dentro de la documentación de producto de un tercero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable; cualquier rendimiento del NPU del A256S debe consultarse en la documentación oficial enlazada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: no hay inferencia de modelo propio en el repositorio.
-- Para la lectura y el almacenamiento: 0,2 GB de espacio en disco para los recursos descargados.
-- Para la cadena de compilación y cuantización Pulsar2 9.0: no disponible.
-- Para ejecución de los modelos adaptados en el dispositivo: hardware AXERA A256S / A256S Kit con su NPU.
-- Opciones de despliegue del repositorio: descarga con Hugging Face CLI (`hf download`); para los modelos enlazados, las instrucciones y formatos corresponden a los repositorios de AXERA, no disponibles en la información proporcionada.
+- No aplica VRAM de inferencia: el repositorio no contiene pesos ni modelo ejecutable.
+- Espacio en disco para el repositorio completo: aproximadamente 0,2 GB, repartidos entre PDF, STEP, DXF, BRD, DSN, XLSX y MP4.
+- Herramientas recomendadas para abrir los ficheros: visor de PDF y de vídeo, CAD 3D para STEP, navegador de PDF o CAD para DXF y Cadence Allegro 17.2 / OrCAD Capture para los ficheros `.brd` y `.DSN`.
+- Requisito de clonado: CLI de Hugging Face (`hf download`) o git con Git LFS para los ficheros de mayor tamaño.
+- El hardware de destino es el propio módulo A256S / A256S Kit; los requisitos concretos de alimentación, memoria y periféricos no están detallados en la información disponible y figuran en la especificación de producto V1.2 enlazada en el repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Criterio | A256S-Community-Hub | Modelos / repositorios comparables |
-|---|---|---|
-| Tipo | Repositorio de documentación y BSP para SoC | No disponible |
-| Parametros | No aplica | No disponible |
-| Contexto | No disponible | No disponible |
-| Rendimiento | No aplica | No disponible |
-| Licencia | BSD-3-Clause | No disponible |
-| Disponibilidad | Hugging Face, 152 descargas, 0,2 GB | No disponible |
+| Criterio | AXERA-TECH/A256S-Community-Hub | Repositorios de modelos en Axera (p. ej. AXERA-TECH/Pulsar2 9.0) | Hubs de documentación de otras plataformas edge |
+|---|---|---|---|
+| Tipo de contenido | Documentación, CAD y guías de hardware/software | Herramienta de compilación y cuantización de modelos para NPU | Documentación y SDK de plataforma |
+| Parametros | no aplica | no disponible | no aplica |
+| Longitud de contexto | no disponible | no disponible | no disponible |
+| Licencia | BSD-3-Clause | no disponible | no disponible |
+| Tamano del repo | 0,2 GB | no disponible | no disponible |
+| Disponibilidad | Público en Hugging Face, 176 descargas | Público en Hugging Face | no disponible |
 
-No hay modelos comparables identificados en la información proporcionada: la categoría de este artefacto es la de repositorio de recursos de hardware, no la de modelo de IA.
+No se dispone de datos comparativos de rendimiento, ya que ninguno de los elementos comparados es un modelo ejecutable con benchmarks publicados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA; no debe citarse como modelo, arquitectura, parámetro o benchmark.
-- La model card está en chino y no ofrece especificaciones técnicas del contenido más allá de la estructura de directorios.
-- Los campos de parámetros, contexto, idiomas, cuantización y capacidades quedan como no disponibles.
-- La licencia BSD-3-Clause afecta al repositorio; las licencias de los modelos y binarios enlazados (Pulsar2, BSP/SDK, modelos de AXERA) deben verificarse por separado antes de un uso comercial.
-- Los contenidos son referencias enlazadas; la sincronización y la vigencia de los directorios `hardware/` y `software/` no están garantizadas en la información disponible.
-- Repositorio recién creado (25 de diciembre de 2026) con 2 likes y 152 descargas: su cobertura documental puede estar todavía incompleta.
+- El repositorio no es un modelo: no debe evaluarse ni desplegarse como tal, y las specs de arquitectura, parámetros y benchmarks no existen.
+- Gran parte del contenido está en chino (especificaciones, guías y README de directorios), lo que puede dificultar su uso a equipos que no trabajen en ese idioma.
+- Los ficheros de diseño de PCB están en formatos propietarios de Cadence (Allegro 17.2 y OrCAD Capture), por lo que requieren licencia de esas herramientas para su edición.
+- Varios documentos llevan versión y fecha explícitas (especificación V1.2, lista de pines V1.1, guía de inicio rápido v1.2, USB NCM v6, referencia 3106B/3108B); conviene verificar que se usa la revisión vigente antes de fabricar.
+- Los diseños son referencias de evaluación, no diseños certificados: no se indica conformidad electromagnética, térmica ni de seguridad para producto final.
+- El repositorio no detalla la licencia de la herramienta Pulsar2 ni de los modelos del espacio de AXERA-TECH, que pueden tener condiciones distintas a la BSD-3-Clause del hub.
+- Antes de uso comercial conviene revisar las condiciones de la licencia BSD-3-Clause aplicada a los ficheros de diseño y las condiciones de acceso de la documentación oficial de AXERA.
+- Riesgo de alucinación no aplicable, al no existir componente generativo; el riesgo se traslada a la interpretación de planos y esquemáticos sin verificación contra la especificación oficial.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/AXERA-TECH/A256S-Community-Hub
+- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/A256S-Community-Hub
 - Página oficial del producto A256S: https://www.axera-tech.com/zh-hans/product/3296.html
 - Documentación online del A256S Kit: https://a256s.readthedocs.io/zh-cn/latest/01_overview/overview.html
-- Cadena de herramientas NPU Pulsar2 9.0: https://huggingface.co/AXERA-TECH/Pulsar2/tree/main/9.0
-- Biblioteca de modelos de AXERA en Hugging Face: https://huggingface.co/AXERA-TECH
-- Organización en GitHub: https://github.com/AXERA-TECH
+- Herramienta NPU Pulsar2 9.0 en Hugging Face: https://huggingface.co/AXERA-TECH/Pulsar2/tree/main/9.0
+- Espacio de modelos adaptados en Hugging Face: https://huggingface.co/AXERA-TECH
+- Proyectos en GitHub: https://github.com/AXERA-TECH
+- Clonado del repositorio: `hf download AXERA-TECH/A256S-Community-Hub --local-dir ./A256S-Community-Hub`

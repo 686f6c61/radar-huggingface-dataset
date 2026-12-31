@@ -2,92 +2,82 @@
 
 ## Resumen
 
-Solstice Ciri LoRA es un adaptador de bajo rango (LoRA) desarrollado por ThalisAI para el modelo de generacion de imagenes Solstice 62M en su variante de pixel art. Su funcion es incorporar a un personaje concreto, Ciri (procedente de la saga *The Witcher*), en sprites de 32x32 pixeles y retratos, con varias combinaciones de vestuario, vistas y proporciones. El adaptador se publica como un unico fichero de pesos en formato safetensors, sin fusionar con el modelo base.
+Solstice Ciri LoRA es un adaptador LoRA para generacion de imagenes de pixel art en resolucion 32×32, entrenado por ThalisAI sobre el modelo base Solstice 62M (ThalisAI/solstice-62m-pixel-art). Su proposito es incorporar el personaje de Ciri (cabello blanco, espada y capa de invierno) en el modelo de difusion, permitiendo generar sprites de cuerpo completo y retratos en seis aturaciones distintas y en proporciones de videojuego o de pelicula.
 
-El modelo resuelve el problema de fijar la identidad visual de un personaje (cabello blanco, cicatriz, atuendos caracteristicos) en un generador de pixel art muy pequeno, de 62 millones de parametros, sin necesidad de reentrenar el modelo base. Es relevante porque demuestra que una tecnica de ajuste parametrizado eficiente (LoRA con reduccion posterior de rango) puede aplicarse a modelos de generacion de imagen de escala reducida y con licencia Apache 2.0, lo que facilita su despliegue en entornos con recursos limitados.
-
-El adaptador se entrena a partir de sprites sinteticos generados con Krea 2 y adaptadores de personaje de la comunidad, y funciona tanto con el modo Regular como con el modo Turbo del modelo base. La version publicada como 1.0 corresponde al checkpoint d62-1224, entrenado a rango y alpha 16 y reducido despues a rango 6.
+El adaptador es relevante para la comunidad de pixel art generativo porque demuestra que un LoRA de rango 16 puede transferir un personaje concreto a un modelo de difusion de solo 62 millones de parametros, compatible con variantes Regular y Turbo del modelo base y con tres codificadores de texto distintos (Prism 60M, Prism 140M y T5Gemma 2B). El repo ocupa 0,1 GB y los pesos se distribuyen en safetensors, con licencia Apache 2.0. El modelo no dispone de datos de idiomas ni de benchmarks publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image de 62M de parametros |
-| Parametros totales | No disponible (el adaptador se reduce a rango 6; no se indica el numero de parametros del adaptador) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de generacion de imagen; no hay ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible; se ofrecen pesos en fp32 y bf16 |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion de pixel art; rank y alpha 16 en capas de atencion y MLP |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62M de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image) |
+| Tipos de cuantizacion | Pesos publicados en fp32 y bf16 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (solo para los pesos del adaptador) |
-| Formato de pesos | safetensors (ciri.safetensors en fp32 y ciri.bf16.safetensors en bf16) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`ciri.safetensors` en fp32 y `ciri.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado sobre las capas de atencion y MLP del modelo base Solstice 62M de pixel art. Se entrena con rango y alpha 16, con un 50% de preservacion previa (sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje), optimizador AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y despues constante), tamano de lote 16 y aumento por espejo. Tras el entrenamiento se reduce el rango a 6 mediante el comando `reduce` del entrenador de la release.
+El adaptador sigue la tecnica LoRA con rango y alpha 16 aplicada a las capas de atencion y MLP del modelo base Solstice 62M. El repo contiene dos ficheros de pesos: `ciri.safetensors` en fp32 y `ciri.bf16.safetensors` en bf16 (la mitad de tamano). Segun la model card, el adaptador funciona tanto con la variante Regular (normal) como con la Turbo del modelo base, asi como con los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
 
-Los datos de entrenamiento son sprites sinteticos de Krea 2 (cuerpo completo y retratos), con aproximadamente un octavo reservado para validacion. El entrenamiento alcanza el paso 5.000 de 5.000; la perdida de validacion pasa de 0.1536 a 0.1073 (minimo de 0.0991 en el paso 1.500). Sobre 156 sprites ordinarios retenidos generados por el modelo base 1.0, la perdida cambia un +0.6% respecto al base, una medida de deriva y no de parecido facial. Existe tambien una version beta (d62-1211) en el paso 750 de 2.000.
+El entrenamiento de la version 1.0 (identificador d62-1224) uso sprites sinteticos generados con Krea 2, tanto de cuerpo completo como retratos, reservando aproximadamente un octavo del conjunto para validacion. Se empleo preservacion de conocimiento previo al 50% (sprites ordinarios generados por el modelo base sin el nombre del personaje), AdamW con learning rate 2e-4 (100 pasos de warmup y luego constante), batch 16 y mirroring activado. Cada pie de imagen de entrenamiento se codifico con uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para un cuarto y Prism 140M para un cuarto. El entrenamiento alcanzo el paso 5.000 de 5.000 y se publico con el rango completo entrenado.
 
 ## Capacidades
 
-- Generacion de sprites de pixel art de 32x32 pixeles en cuerpo completo y retratos del personaje Ciri.
-- Control de vestuario mediante prompts: seis conjuntos definidos (blusa crema con correas de cuero, armadura oscura con hombreras plateadas, capa de invierno con ribete de piel, vestido esmeralda, vestido negro con hombros descubiertos y top marfil).
-- Control de proporciones mediante las etiquetas `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) o ninguna de las dos para retratos.
-- Control de vista y pose: vista frontal, vista lateral, vista de tres cuartos, cuerpo completo en pie, retrato de cabeza y hombros.
-- Compatibilidad con los modos Regular y Turbo del modelo base con la misma LoRA y fuerza recomendada de 1.0.
-- Consistencia del cabello blanco, las correas marrones y el vestido esmeralda entre semillas; la cicatriz se aprecia en retratos pero no en sprites de cuerpo completo.
-- No dispone de tool calling, agentes, razonamiento multiturno ni capacidades de audio.
+- Generacion de sprites de pixel art 32×32 de cuerpo completo y retratos del personaje Ciri, con seis aturaciones distintas (armadura de cuero oscuro, capa de invierno con ribete de piel, vestido esmeralda, vestido negro con hombros descubiertos, top marfil y blusa crema).
+- Control de proporciones: etiquetas `game proportions` (cabeza mas grande y cuerpo mas corto) y `film proportions` (figura mas alta), utiles para sprites de videojuego frente a retratos.
+- Vistas del personaje: frontal, trasera, de perfil y retrato de tres cuartos, con control de direccion de la vista.
+- Compatibilidad con multiples codificadores de texto (Prism 60M, Prism 140M, T5Gemma 2B) y con las variantes Regular y Turbo del modelo base.
+- Integracion con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
+- Preservacion de rasgos en distintos seeds: el cabello blanco, las correas marrones y el vestido esmeralda se mantienen entre semillas.
+- No dispone de capacidades de tool calling, agentes, vision, audio ni texto generativo: es exclusivamente text-to-image.
 
 ## Casos de uso
 
-- Prototipado de sprites para videojuegos indie: generar hojas de personaje en 32x32 con distintas vistas y poses para iterar rapidamente el diseno antes de encargar arte final.
-- Creacion de retratos de personaje para fichas de juego de rol o interfaces de dialogo, usando el modo retrato con vista de tres cuartos.
-- Generacion de variantes de vestuario de un mismo personaje manteniendo la identidad (cabello blanco) entre semillas, util para sistemas de equipo o skins.
-- Pruebas de concept art de bajo coste en un modelo de 62M de parametros que puede ejecutarse en hardware modesto.
-- Composicion de escenas comparativas para evaluar la deriva del adaptador sobre prompts ajenos al personaje (el propio autor publica comparativas con y sin el nombre).
-- Integracion en flujos de ComfyUI mediante el nodo LoRA de Pixel Art Nodes para generar lotes de sprites con semillas fijas.
-- Uso educativo para estudiar tecnicas LoRA de rango reducido y preservacion previa en modelos de difusion pequenos.
+- Produccion de sprites para videojuegos indie: el adaptador permite generar al personaje en 32×32 con vistas frontal, trasera y de perfil y con proporciones de videojuego (`game proportions`), listo para integrar en hojas de sprites mediante seeds reproducibles y los ficheros de prompts de referencia.
+- Generacion de retratos para dialogue boxes o avatares: encadenar el prompt de retrato a tres cuartos con el de cuerpo completo de la misma aturacion produce coherencia de vestuario entre sprite y retrato, util para RPG con sistema de conversacion.
+- Ilustracion de aturaciones alternativas en un pipeline de personajes: las seis aturaciones documentadas (armadura, capa de invierno, vestido esmeralda, etc.) permiten generar variantes de un mismo personaje sin reentrenar, cambiando solo la descripcion textual.
+- Prototipado rapido de direccion de arte: al entrenar sobre un modelo base de solo 62M de parametros, la inferencia es ligera y permite iterar sobre paletas y vestuario en minutos antes de comprometerse a un diseño final.
+- Integracion en ComfyUI mediante Pixel Art Nodes: los ficheros `ciri.safetensors` y `ciri.bf16.safetensors` se cargan directamente en el nodo LoRA, permitiendo construir grafos de generacion por lotes con distintos seeds y aturaciones.
+- Investigacion sobre adaptadores de bajo rango: el repo publica configuracion de entrenamiento (`train-config.json`), prompts y comparativas con el modelo base, siendo util para estudiar transferencia de personajes con rango 16 y preservacion de conocimiento previo al 50%.
+- Pruebas de coherencia entre codificadores de texto: el mismo LoRA se puede evaluar con Prism 60M, Prism 140M y T5Gemma 2B, lo que permite comparar la calidad de la condicion textual en un caso real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, etc.) en la informacion disponible. Los unicos datos cuantitativos son de entrenamiento: perdida de validacion 0.1536 → 0.1073, minimo 0.0991 en el paso 1.500, y un cambio de perdida de +0.6% sobre 156 sprites retenidos del modelo base, que mide deriva y no parecido.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye imagenes comparativas cualitativas (showcase, base-model y untriggered) con prompts y seeds concretos, pero no cifras de FID, CLIP score ni metricas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base tiene 62M de parametros y el adaptador se ofrece en fp32 y bf16 (bf16 ocupa la mitad), por lo que la huella es muy reducida.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano del modelo base (62M de parametros), aunque no se especifican modelos concretos.
-- Opciones de despliegue: script `generate.py` del repositorio del modelo base con el flag `--lora`; nodo LoRA de Pixel Art Nodes en ComfyUI; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Dado que el modelo base tiene 62M de parametros y el adaptador LoRA es de rango 16, la huella deberia ser muy reducida y compatible con GPU consumer; se recomienda consultar la ficha del modelo base para cifras exactas.
+- GPU recomendadas: no especificadas en la informacion disponible. El modelo base es lo bastante pequeno para ejecutarse en GPUs consumer (RTX 4090 y gama inferior), segun el tamano de 62M de parametros.
+- Opciones de despliegue: script `generate.py` del modelo base (con soporte de `--lora` y `--text-encoder`), nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp ni Ollama, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles. La model card menciona que la variante Turbo con 20 pasos y codificador Prism 60M es la configuracion por defecto y mas rapida, frente a Regular con T5Gemma 2B que es mas lento.
+- Almacenamiento: el repo del adaptador ocupa 0,1 GB; el modelo base debe descargarse por separado y T5Gemma 2B es una descarga con gating.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Ciri LoRA (este adaptador) | Adaptador LoRA sobre base de 62M; rango 6 | No aplica | Sin benchmarks publicados | Apache 2.0 (solo pesos del adaptador) | Hugging Face, repo ThalisAI/solstice-ciri-lora |
-| Solstice 62M pixel art (modelo base) | 62M | No aplica | Sin benchmarks publicados | No disponible en esta ficha | Hugging Face, repo ThalisAI/solstice-62m-pixel-art |
-| Krea 2 Pixel Art LoRAs (ThalisAI) | No disponible | No aplica | Sin benchmarks publicados | No disponible en esta ficha | Hugging Face |
-| Krea 2 (herramienta de generacion usada para los datos) | No disponible | No aplica | Sin benchmarks publicados | Licencia propia de Krea 2 (no detallada) | No disponible en esta ficha |
-
-No se dispone de datos de rendimiento ni de parametros detallados de las alternativas en la informacion proporcionada, por lo que la comparativa se limita a disponibilidad y licencia conocidas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria en el catalogo de ThalisAI ni referencias a otros LoRA de pixel art para comparar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- La licencia Apache 2.0 cubre unicamente los pesos del adaptador; no otorga derechos sobre el personaje Ciri, su nombre ni su semejanza, propiedad de CD PROJEKT RED y del autor de las novelas de *The Witcher*. El repositorio no esta afiliado ni respaldado por CD PROJEKT RED.
-- El uso comercial requiere revisar las normas aplicables al personaje y las licencias separadas de Krea 2 y del pixel-art LoRA.
-- Los pesos del adaptador no incluyen ni fusionan los adaptadores de Krea 2 ni el pixel-art LoRA; sus avisos de licencia se aplican por separado.
-- Dependencia del modelo base exacto: el adaptador esta entrenado sobre ThalisAI/solstice-62m-pixel-art (version 1.0, d62-1224) y su comportamiento con otras versiones no esta documentado.
-- Deriva sobre prompts ajenos al personaje: el autor documenta cambios en prompts no relacionados (un luchador pierde el escudo y un caballero gana armadura mas completa).
-- La cicatriz del personaje no es legible en sprites de cuerpo completo por la resolucion de 32x32.
-- La perdida de validacion publicada mide deriva respecto al modelo base, no parecido con el personaje.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion en la model card.
-- El repositorio no incluye fotogramas de juego, stills de pelicula ni imagenes fuente; los datos de entrenamiento son sinteticos.
-- Existe una version beta (d62-1211) con menos pasos de entrenamiento; no debe confundirse con la version estable 1.0.
+- El adaptador esta entrenado para un personaje concreto (Ciri de The Witcher); la calidad fuera de ese dominio depende del modelo base y de la preservacion de conocimiento previo al 50%, que puede filtrar rasgos del personaje en prompts no relacionados (la model card muestra que la blusa crema se transforma en Ciri, incluso con el cabello blanco).
+- El pelo blanco marca correctamente al personaje, pero la cicatriz solo se aprecia en retratos y es demasiado pequena en sprites de cuerpo completo.
+- En el vestido esmeralda el cabello puede adquirir una tonalidad verdosa, segun advierte la model card.
+- Resolucion fija 32×32: no apto para generacion de mayor resolucion sin modelos complementarios.
+- La calidad del resultado depende del codificador de texto; T5Gemma 2B es gated y mas lento, mientras que el por defecto (Prism 60M con Turbo 20 pasos) es una aproximacion de menor fidelidad.
+- La licencia Apache 2.0 permite uso comercial, pero el personaje Ciri esta asociado a una franquicia de terceros; el uso del personaje puede estar sujeto a restricciones ajenas a la licencia del adaptador.
+- El modelo no tiene benchmarks numericos publicados, por lo que la evaluacion debe hacerse de forma cualitativa con los prompts de referencia.
+- Riesgo de alucinacion visual: como todo modelo text-to-image, puede generar detalles de vestuario o anatomia incorrectos; se recomienda revision manual antes de publicar.
+- No disponible informacion sobre sesgos demograficos o de idioma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ThalisAI/solstice-ciri-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=ciri
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Krea 2 Pixel Art LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Codificador Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=ciri
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes

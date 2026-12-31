@@ -1,79 +1,88 @@
 # reaperdoesntknow/Qwen3.5-4B-Opus-Distil
 
 ## Resumen
-Qwen3.5-4B-Opus-Distil es un ajuste fino (finetune) del modelo Qwen3.5-4B de Qwen, publicado por el usuario reaperdoesntknow en Hugging Face y convertido a formato GGUF con Unsloth. Se trata de una variante destilada ("Opus-Distil") del modelo base, aunque la model card no detalla el procedimiento de destilación ni el profesor empleado. La arquitectura subyacente es un transformer de tipo vision-language model, conforme a la etiqueta "vision-language-model" del repositorio.
 
-El modelo resuelve la necesidad de ejecutar un model rolingüe multimodal de aproximadamente 4,2 mil millones de parámetros en entornos locales mediante llama.cpp, con un fichero cuantizado Q4_K_M y un proyector multimodal BF16. Su relevancia actual radica en que combina una ventana de contexto amplia del linaje Qwen3.5 con un formato GGUF ligero (3,4 GB de repositorio), lo que permite inferencia en GPU de gama consumer y CPU. La model card no aporta información sobre contexto, licencia ni idiomas.
+Qwen3.5-4B-Opus-Distil es un modelo derivado de Qwen3.5-4B publicado por el usuario reaperdoesntknow en Hugging Face. El autor describe el artefacto como un fine-tuning de un modelo de 4.205.751.296 parámetros convertido a formato GGUF mediante Unsloth, con etiquetas que indican que se trata de un modelo audiovisual (vision-language-model) y compatible con llama.cpp.
+
+El repo ocupa 3,4 GB y contiene dos ficheros GGUF: una cuantización Q4_K_M del modelo y un proyector multimodal en BF16 (`BF16-mmproj.gguf`), lo que confirma que el modelo conserva la torre de visión del modelo base y puede usarse con `llama-mtmd-cli` para entrada de imagen además de texto.
+
+Su relevancia práctica radica en que ofrece un checkpoint de 4.200 millones de parámetros en cuantización Q4_K_M ejecutable localmente con llama.cpp, con un total de 6912 descargas registradas en el Hub y actualización del 30 de diciembre de 2026. Los datos de licencia, idiomas, contexto y benchmarks no están documentados ni por el autor ni en la información disponible, por lo que deben verificarse antes de cualquier uso en producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-language model (según etiquetas del repositorio); detalles internos no disponibles |
-| Parámetros totales | 4.205.751.296 (~4,2 B) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Arquitectura | No disponible (modelo base Qwen3.5; el autor lo etiqueta como vision-language-model, sin detallar la arquitectura interna) |
+| Parámetros totales | 4.205.751.296 (≈ 4,21 B) |
+| Parámetros activos | No disponible (no consta que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M y BF16 (proyector multimodal mmproj) |
+| Tipos de cuantización | Q4_K_M (fichero de modelo) y BF16 para el proyector multimodal (`BF16-mmproj.gguf`) |
 | Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF |
+| Tamaño del repo | 3,4 GB |
+| Ficheros publicados | `unsloth_Qwen3.5-4B__project-opus-distil_1783098194.Q4_K_M.gguf`, `unsloth_Qwen3.5-4B__project-opus-distil_1783098194.BF16-mmproj.gguf` |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3.5-4B, un transformer multimodal del linaje Qwen3.5, y se presenta como un ajuste fino "Opus-Distil". La model card indica únicamente que el ajuste fino y la conversión a GGUF se realizaron con Unsloth, que aceleró el entrenamiento "2x". No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o RL de algún tipo.
 
-Los artefactos publicados son dos ficheros GGUF: uno principal cuantizado en Q4_K_M (`unsloth_Qwen3.5-4B__project-opus-distil_1783098194.Q4_K_M.gguf`) y un proyector multimodal `BF16-mmproj.gguf` que habilita el procesamiento de imágenes mediante `llama-mtmd-cli`. No hay más detalle arquitectónico en la información disponible.
+La model card no aporta detalles sobre la arquitectura interna del modelo base ni del proceso de ajuste. La única información técnica disponible es que el checkpoint fue afinado y convertido a GGUF con Unsloth, y que las etiquetas del repo lo identifican como `vision-language-model` y `qwen3_5`, lo que sugiere que el proyector multimodal del modelo base se ha conservado y se distribuye por separado en `BF16-mmproj.gguf`.
+
+No se documenta el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si hubo fases de RLHF, DPO o destilación del que sugiere el nombre «Opus-Distil». No hay información sobre innovaciones técnicas, decodificación especulativa ni mecanismos de atención. La referencia a Unsloth en la model card apunta únicamente a la herramienta de fine-tuning y conversión, no a una innovación arquitectónica del modelo.
 
 ## Capacidades
-- Generación de texto conversacional (etiqueta "conversational").
-- Procesamiento multimodal de imágenes mediante el proyector mmproj y `llama-mtmd-cli` (etiqueta "vision-language-model").
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere despliegue vía API compatible con OpenAI.
-- Uso con plantilla Jinja mediante `--jinja` en `llama-cli` y `llama-mtmd-cli`.
-- Capacidades de razonamiento, código y matemáticas del modelo base Qwen3.5-4B: no documentadas explícitamente en la model card.
-- Etiquetas think del modelo base: no se mencionan en la información disponible.
-- Tool calling / function calling: no documentado.
-- Idiomas: no disponibles.
+
+- Generación de texto conversacional (la etiqueta `conversational` figura en los metadatos del Hub).
+- Entrada multimodal de imagen: el repo incluye un proyector `mmproj` en BF16, usado por `llama-mtmd-cli` junto al fichero Q4_K_M.
+- Ejecución con llama.cpp: los comandos de uso proporcionados invocan `llama-cli --jinja` para texto y `llama-mtmd-cli --jinja` para multimodal.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que apunta a despliegue mediante la infraestructura de endpoints del Hub.
+- Soporte de tool calling, agentes, razonamiento multi-paso, matemáticas, código y capacidades multilingües: no disponible en la información proporcionada.
+- No se documenta ningún modo especial (thinking mode, audio, etc.).
 
 ## Casos de uso
-- Asistente conversacional local: desplegable con `llama-cli` o `llama-server` con `--jinja` sobre GGUF Q4_K_M de ~2,5 GB efectivos, adecuado para equipos con 8-12 GB de VRAM.
-- Análisis de imágenes en local: mediante `llama-mtmd-cli` y el proyector BF16, útil para descripción de capturas, extracción de texto de capturas de pantalla o clasificación visual sin servicios en la nube.
-- Prototipado de agentes con tool calling (si el base lo soporta; no documentado): la etiqueta "endpoints_compatible" permite conectar el modelo a frameworks de orquestación mediante API compatible con OpenAI.
-- Generación de código asistida en IDE: el linaje Qwen3.5-4B está orientado a tareas de programación; el GGUF Q4_K_M ofrece latencia baja para autocompletado y revisión en local.
-- Evaluación de destilaciones: útil como referencia comparativa para investigadores que quieran medir el efecto de la destilación "Opus" frente a Qwen3.5-4B original.
-- Despliegue en entornos sin GPU: al ser GGUF cuantizado (~3 GB), permite inferencia en CPU en portátiles o servidores de bajo presupuesto.
-- Chatbot multilingüe (si el base lo soporta; no documentado): no hay confirmación de idiomas en la ficha del autor.
+
+- Asistente conversacional local en portátil: con una cuantización Q4_K_M de un modelo de 4,21 B, el checkpoint cabe en GPUs de consumo y se puede ejecutar con llama.cpp sin conexión, lo que encaja en aplicaciones de escritorio o entornos con requisitos de privacidad.
+- Descripción de imágenes en pipelines de documentación: el proyector `BF16-mmproj.gguf` permite alimentar imágenes con `llama-mtmd-cli` para generar alt-text o descripciones de capturas, siempre que se valide la calidad del modelo base.
+- Experimentación en investigación sobre destilación: el nombre «Opus-Distil» indica un experimento de ajuste o destilación de Qwen3.5-4B, útil como punto de partida reproducible en estudios de destilación de modelos pequeños.
+- Prototipado de productos con endpoints: la etiqueta `endpoints_compatible` permite desplegar el modelo con la infraestructura gestionada del Hub para validar ideas sin montar servidores propios.
+- Integración en herramientas con llama.cpp: los comandos `llama-cli` y `llama-mtmd-cli` con `--jinja` simplifican la incorporación a scripts o aplicaciones de línea de comandos que ya usan el formato GGUF.
+- Evaluación comparativa de cuantizaciones: disponer de Q4_K_M y BF16 (del proyector) permite medir la degradación de calidad frente al modelo sin cuantizar en pruebas de perplejidad y evaluación de tareas.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada en inferencia: ~3 GB para el fichero Q4_K_M en texto; añadir ~200-400 MB adicionales para el proyector mmproj BF16 en modo multimodal (estimación basada en el tamaño del repositorio y el número de parámetros; no publicada por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 para margen amplio; A100/H100 innecesarias para este tamaño.
-- GPU consumer: sí cabe en GPUs de 6 GB o superiores (Q4_K_M); también en CPU con llama.cpp.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`, `llama-mtmd-cli`), y presumiblemente LM Studio, Ollama u otros wrappers GGUF; Unsloth para reentrenamiento o cuantización adicional.
-- Latencia y throughput: no publicados.
+
+- VRAM estimada para el fichero Q4_K_M: aproximadamente 2,5–2,7 GB de pesos para 4,21 B parámetros a ~4,5 bits por parámetro, más overhead de contexto; el proyector multimodal en BF16 añade cientos de MB.
+- GPU recomendadas: el tamaño permite ejecución en GPUs de consumo como RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 o RTX 4090; en GPUs de centro de datos como A100 u H100 el modelo quedaría muy sobredimensionado en VRAM pero permitiría alta concurrencia.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más, y en CPU con llama.cpp (el autor documenta ejecución con `llama-cli` y `llama-mtmd-cli`).
+- Opciones de despliegue: llama.cpp (comandos `llama-cli --jinja` y `llama-mtmd-cli --jinja` documentados), y endpoints gestionados del Hub; no se mencionan vLLM, TGI, Ollama ni LM Studio, aunque al ser GGUF son compatibles con el ecosistema llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Opus-Distil | ~4,2 B | No disponible | No disponible | GGUF | Destilación comunitaria en GGUF |
-| Qwen3.5-4B (base) | ~4,2 B | No disponible en esta ficha | No disponible en esta ficha | Safetensors / varias | Modelo origen del finetune |
-| Qwen3-VL-4B (tamaño similar) | ~4 B | No disponible en esta ficha | No disponible en esta ficha | Safetensors / GGUF | Alternativa multimodal comparable por tamaño |
-| Gemma 3 4B IT | ~4 B | No disponible en esta ficha | No disponible en esta ficha | Safetensors / GGUF | Alternativa multimodal de 4 B |
+| Qwen3.5-4B-Opus-Distil (este) | 4,21 B | No disponible | No disponible | GGUF | Fine-tuning multimodal de Qwen3.5-4B; 6912 descargas; 1 like |
+| Qwen3.5-4B (base) | 4,21 B (según este repo) | No disponible | No disponible en la información | No disponible | Modelo de referencia sobre el que se aplica el ajuste |
+| Alternativas de ~4 B en GGUF | No disponible | No disponible | No disponible | No disponible | No se han proporcionado datos de modelos comparables |
 
-Los datos de los modelos comparativos no proceden de la información proporcionada en esta búsqueda; se incluyen como referencias de categoría. Solo Qwen3.5-4B-Opus-Distil tiene cifras verificadas en esta ficha (parámetros y formato).
+No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
-- La licencia no está indicada en la model card; antes de uso comercial hay que consultar los términos heredados de Qwen3.5-4B en Hugging Face.
-- No hay información sobre idiomas, por lo que el rendimiento multilingüe no está garantizado.
-- No hay información sobre longitud de contexto; asumir un límite estándar del linaje Qwen3.5 sin verificación puede provocar truncamientos inesperados.
-- Al ser un finetune comunitario con 1 like y ~7.000 descargas, no existe validación externa de calidad; el riesgo de alucinación y de deriva respecto al base es notable en dominios técnicos.
-- La cuantización Q4_K_M introduce pérdida de precisión frente al base en tareas de razonamiento complejo o matemáticas. Solo se publica Q4_K_M, sin variantes Q5/Q6/Q8.
-- El proyector multimodal BF16 añade dependencia del fichero mmproj; no se documentan pruebas de calidad de alineación visual.
-- El autor no confirma explícitamente soporte de tool calling ni agentes; usar la etiqueta "endpoints_compatible" como pista, no como garantía.
-- No se describen técnicas de seguridad (moderación, jailbreak resistance); no apto para producción en dominios regulados sin evaluación adicional.
+
+- Licencia no especificada: no consta la licencia del modelo ni la del modelo base, lo que impide confirmar si se permite uso comercial.
+- Idiomas no documentados: no se puede asumir multilingüismo sin evaluación previa.
+- Sin benchmarks publicados: no hay evidencia objetiva de la calidad del ajuste ni de la degradación respecto al modelo base.
+- Etiquetas think: la model card no menciona etiquetas de razonamiento; el adaptador de plantilla debe verificarse en el uso con `--jinja`.
+- Riesgo de alucinación y sesgos: inherente a modelos de este tamaño y no evaluado por el autor; sin datos de mitigación.
+- Repositorio con 1 like y un único autor: conviene validar el origen y reproducibilidad del ajuste antes de integrarlo en producción.
+- Contexto desconocido: al no declararse la longitud de contexto, la gestión de conversaciones largas puede comportarse de forma imprevisible.
+- El proyector multimodal va en un fichero separado: omitir `mmproj` desactiva la visión y puede confundirse con un fallo del modelo.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3.5-4B-Opus-Distil
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- llama.cpp (implícito por formato GGUF): https://github.com/ggml-org/llama.cpp
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Model card del repo: https://huggingface.co/reaperdoesntknow/Qwen3.5-4B-Opus-Distil/blob/main/README.md
+- No se han encontrado papers, blogs, demos ni otros repositorios en la información disponible.

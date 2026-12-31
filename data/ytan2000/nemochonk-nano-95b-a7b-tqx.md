@@ -1,83 +1,109 @@
 # YTan2000/NemoChonk-Nano-95B-A7B-TQX
 
 ## Resumen
-NemoChonk-Nano-95B-A7B-TQX es una cuantizacion de tercera generacion (denominada TQX, formato propietario TQC/B) del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, desarrollada por el usuario de Hugging Face YTan2000. El modelo original es un transformer Mixture-of-Experts (MoE) de Mistral AI con 95.000 millones de parametros totales y 7.000 millones activos por token, pero esta version cuantizada viene empaquetada en un unico archivo GGUF compatible con el motor tqLLM, no con llama.cpp, Ollama ni LM Studio.
+NemoChonk-Nano-95B-A7B-TQX es una cuantización del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario YTan2000 el 28 de diciembre de 2026 y actualizada el 29 de diciembre de 2026. Se distribuye en formato GGUF con un esquema de cuantización propio, denominado TQX, diseñado para el runtime tqLLM 3.9.0 o superior y con soporte únicamente para tarjetas gráficas NVIDIA. El modelo original declara 95.192.468.111 parámetros en los metadatos del Hub y una arquitectura MoE, si bien el número de parámetros activos no está disponible en la información proporcionada.
 
-La cuantizacion TQX_M (cadena de compresion TQX, niveles de precision mixta) reduce el peso del modelo a 30,6 GB (28,5 GiB) con 2,57 bits por peso (bpw), lo que permite caber el modelo en una unica GPU de 32-48 GB de VRAM. El modelo resuelve el mismo caso de uso que el base: generacion de texto en decodificacion autoregresiva con foco en eficiencia de despliegue en produccion, adaptado a un motor de inferencia emergente.
+El objetivo de esta ficha es reducir el peso del modelo original (59,0 GiB) a versiones que quepan en configuraciones de consumo: TQX_M ocupa 30,6 GB (28,5 GiB) y cabe en una tarjeta de 24 GB con desbordamiento a RAM del sistema, mientras que TQX_XL ocupa 45,1 GB (42,0 GiB) y se reparte entre dos tarjetas de 24 GB. La propuesta es relevante porque permite ejecutar un MoE de casi 95.000 millones de parámetros en hardware de gama alta para consumidor con velocidades de generación de entorno a 92-145 tokens por segundo.
 
-La relevancia actual radica en que este archivo se publica con una dependencia tecnicamente bloqueante: segun la propia model card, ninguna version publicada de tqLLM es capaz de abrirlo todavia ("Engine support is pending"). Es, por tanto, una release "cabeza de serie" que solo sera utilizable cuando el autor publique la version del motor.
+Limitación importante de disponibilidad: esta cuantización no funciona en macOS ni en llama.cpp, Ollama ni LM Studio, y depende del runtime tqLLM. La licencia declarada es mistral-5-ecosystem-open-weight-license, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), derivada de mistralai/NemoChonk-Nano-95B-A7B-Preview |
-| Parametros totales | ~95B (95.000 millones) |
-| Parametros activos | ~7B (7.000 millones) segun el sufijo A7B; el dato exacto no esta confirmado en la documentacion proporcionada |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TQX_M, 2,57 bpw (un unico archivo, 30,6 GB / 28,5 GiB) |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (ver LICENSE.md) |
-| Formato de pesos | GGUF (variante TQX propietaria para tqLLM); SHA-256: 2740bf7100d05b2b3bb9929c1fc735e847bb77a5f49d5c163b6f9fb0a71f9a79 |
+| Arquitectura | MoE (mixture of experts), según etiquetas del repositorio; detalles internos no disponibles |
+| Parámetros totales | 95.192.468.111 (metadatos del Hub) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | 32.768 tokens (valor usado en los comandos de ejemplo de la model card) |
+| Tipos de cuantización | TQX: TQX_M a 2,57 bpw y TQX_XL a 3,79 bpw; asignación de bits por experto |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (campo license: other) |
+| Formato de pesos | GGUF (librería tqllm) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de tipo Mixture-of-Experts (MoE) de Mistral AI según los metadatos del repositorio, del que existen dos cifras de referencia: 95B parametros totales y 7B activos por token. La cuantizacion TQX_M ha sido aplicada por YTan2000 y reduce la representacion numerica de los pesos a una media de 2,57 bpw, lo que supone un ratio de compresion aproximado de 12,5 veces respecto a una cuantizacion en FP16 (190-200 GB), dejando el archivo en 30,6 GB.
+El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo de mezcla de expertos (MoE) con 95.192.468.111 parámetros totales según los metadatos del Hub. No se dispone de información sobre el número de expertos, el número de parámetros activos por token, la disposición de capas ni innovaciones de atención. Tampoco se detalla el proceso de entrenamiento del modelo base: no hay datos sobre volumen de tokens, composición del corpus, uso de RLHF o DPO, ni sobre técnicas como decodificación especulativa nativa o atención lineal.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens procesados, ni sobre si hubo fases de RLHF, DPO o aprendizaje por refuerzo verificado en la model card. Tampoco se documentan innovaciones tecnicas destacables mas alla de la propia cadena de compresion TQX. Una advertencia recogida en la model card es que, al tratarse de una cuantizacion agresiva (2,57 bpw), las respuestas pueden diferir respecto al modelo original.
+La aportación técnica de esta ficha es la cuantización TQX, que asigna a cada experto un número de bits distinto en lugar de aplicar un ancho de bits uniforme a toda la red. El autor reporta que TQX_M (2,57 bpw, 28,5 GiB) obtiene una divergencia KL de 0,0803 y un 91,90 % de coincidencia de siguiente token con el modelo original, medida sobre 32 textos reservados y 65.504 tokens. TQX_XL (3,79 bpw, 42,0 GiB) alcanza una KLD de 0,0337 y un 95,71 % de coincidencia en la misma evaluación. Además, existe un archivo de drafting de 1,87 GB (NemoChonk-Nano-95B-A7B-TQ-MXFP4-MTP.gguf) que se carga con la opción `-md` de tqserve para acelerar la generación mediante decodificación especulativa.
 
 ## Capacidades
-- Generacion de texto autorregresiva (pipeline `text-generation`).
-- Entrada exclusivamente de texto: la tabla de la model card indica "Text only" para TQX_M.
-- Inferencia sobre motores tqLLM (la unica compatibilidad declarada; llama.cpp, Ollama y LM Studio no son compatibles).
-- Capacidad de razonamiento, codigo, matematicas, tool calling, agentes y multi-step reasoning: no documentadas en la informacion disponible; presumiblemente heredadas del base pero no verificadas.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo de razonamiento explicito (etiquetas think): no documentado en la model card.
-- Idiomas: no disponibles.
+- Generación de texto conversacional: el repositorio está etiquetado como conversational y pipeline text-generation.
+- Modo de razonamiento (thinking): la model card menciona las etiquetas think y las desactiva explícitamente en sus mediciones de velocidad.
+- Generación de código y JSON: los benchmarks de velocidad del autor miden generación de explicaciones, relatos y JSON, lo que indica uso previsto en tareas estructuradas.
+- Procesamiento de contexto largo: la evaluación de "lectura" usa 16.296 tokens de entrada y el servidor de ejemplo se lanza con contexto de 32.768.
+- Servidor compatible con la API de chat de OpenAI en `http://localhost:8080/v1`, lo que facilita la integración con clientes existentes.
+- Capacidades de tool calling, function calling, agentes y multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
-- **Despliegue de un MoE de 95B en una unica GPU**: la cuantizacion a 2,57 bpw permite cargar el modelo completo en 30,6 GB, lo que posibilita su ejecucion en un servidor con una RTX 5090 o una L40S (48 GB) cuando el motivo diario es exclusivamente inferencia en produccion.
-- **Servicios de generacion de texto de baja latencia en el motor tqLLM**: un MoE con solo 7B parametros activos reduce el coste de computo por token en comparacion con un dense de 95B, y el archivo comprimido reduce las necesidades de memoria y ancho de banda.
-- **Prototipado en entornos de pruebas del ecosistema tqLLM**: un archivo pre-cuantizado de 30,6 GB simplifica la matriz de pruebas de la cadena de herramientas TQC/TQX del autor, aunque hoy esta bloqueado ante la falta de soporte del motor.
-- **Punto de partida para investigaciones de cuantizacion extrema en MoE**: el archivo ejemplifica cuantizacion a ~2,5 bpw sobre un modelo de 95B y sirve como referencia cuantitativa (tamano, bpw, hash) para comparar tecnicas de compresion posteriores.
-- **Pipeline de generacion de texto por lotes (batch) en un unico servidor**: el tamano de 30,6 GB permite coexistir con otros servicios de inferencia en una GPU de 80 GB (A100/H100) reservando el espacio restante para otros modelos o para el propio overhead de KV-cache.
-- **Evaluacion cualitativa de la degradacion por cuantizacion**: util para medir cuanto se desvia un modelo base de 95B cuando se comprime a 2,57 bpw frente a cuantizaciones TQ_Compact del mismo autor.
-- **Uso condicionado: solo tras publicacion del motor**: todos estos casos de uso estan subordinados a la llegada de una version de tqLLM compatible con el archivo. Hasta entonces, la model card recomienda usar la alternativa TQ_Compact (https://huggingface.co/YTan2000/NemoChonk-Nano-95B-A7B-TQ).
+- Asistencia conversacional con contexto largo: el modelo puede mantener conversaciones multi-turno con hasta 32.768 tokens de contexto, suficiente para incluir documentación de producto o historial extenso de cliente en una misma ventana.
+- Generación de salida estructurada (JSON): los benchmarks del autor incluyen generación de JSON a 92-145 tokens por segundo, por lo que es adecuado para pipelines que extraen campos de texto libre y devuelven objetos JSON validados.
+- Servicio local de chat sobre API OpenAI: tqserve expone el endpoint `/v1`, de modo que una aplicación que ya use la API de OpenAI puede apuntar a `http://localhost:8080/v1` sin cambios de cliente.
+- Despliegue en una única tarjeta de 24 GB: TQX_M permite ejecutar el modelo en una RTX 3090 con parte de los expertos en RAM del sistema, útil para prototipado y evaluación individual.
+- Despliegue en dos tarjetas de 24 GB para mayor rendimiento: TQX_XL se reparte con `--split layer` y alcanza hasta 145 tokens por segundo en generación y 5.819 en lectura de 16.296 tokens, lo que sirve para cargas de trabajo concurrentes moderadas.
+- Redacción y resumen de textos largos: la combinación de contexto de 32.768 tokens y velocidades de lectura superiores a 2.000 tokens por segundo reduce el tiempo de preprocesado de documentos extensos.
+- Aceleración mediante drafting especulativo: añadir el archivo de drafting con `-md` eleva la generación de TQX_XL a 140-186 tokens por segundo en los casos medidos, útil cuando la latencia percibida es crítica.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que "los numeros de calidad y velocidad se publicaran junto con el motor".
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica métricas de fidelidad de la cuantización frente al modelo original y de velocidad de inferencia:
+
+| Archivo | Tamaño (GiB) | Coincidencia de siguiente token (%) | KLD |
+|---|---:|---:|---:|
+| TQX_M | 28,50 | 91,90 | 0,0803 |
+| GSQ-RCO IQ2_XS | 28,95 | 85,54 | 0,1809 |
+| KFC-2.63 | 29,12 | 91,15 | 0,1115 |
+| GSQ-RCO IQ3_XXS | 34,47 | 90,29 | 0,0917 |
+| TQ_Compact | 35,40 | 88,78 | 0,1336 |
+| KFC-3.27 | 36,25 | 93,70 | 0,0657 |
+| GSQ-RCO IQ3_S | 37,22 | 91,49 | 0,0750 |
+| TQX_XL | 42,00 | 95,71 | 0,0337 |
+
+Medido sobre 32 textos reservados y 65.504 tokens; una KLD menor indica mayor proximidad al original. El autor indica que UD-Q3_K_XL es 4,5 GiB más grande que TQX_XL y más cercano al original.
+
+Velocidad con tqLLM 3.9.0, un usuario y modo thinking desactivado:
+
+| Archivo | Tarjetas | Escritura: explicación / relato / JSON (tok/s) | Lectura de 16.296 tokens (tok/s) |
+|---|---|---:|---:|
+| TQX_M | una RTX 3090 | 92 / 93 / 92 | 2.083 |
+| TQX_XL | dos RTX 3090 | 106 / 105 / 145 | 5.819 |
+| TQX_XL con archivo de drafting | dos RTX 3090 | 140 / 118 / 186 | 5.578 |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: ~30,6 GB solo para los pesos; con KV-cache y overhead de ejecucion, el consumo real es mayor, pero el valor del KV-cache no se ha publicado.
-- GPU recomendadas: una GPU con al menos 32 GB de VRAM (p. ej., RTX 5090 de 32 GB o L40S de 48 GB, en el limite inferior); con holgura, A100 40/80 GB, H100 80 GB o H200.
-- Caber en GPU de consumo: si cabe en RTX 5090 (32 GB) solo para pesos, aunque el KV-cache y overhead podrian situar el requisito efectivo en 48 GB o mas. No cabe en RTX 4090 (24 GB) ni en GPUs con 16 GB o menos.
-- Opciones de despliegue: exclusivamente tqLLM (version todavia no publicada). Se descarta explicitamente llama.cpp, Ollama, LM Studio, vLLM, TGI y cualquier otro runtime basado en GGUF estandar, porque el formato es propietario (cadena de compresion TQC/TQX).
-- Latencia y throughput estimados: no disponibles; la model card afirma que los numeros de velocidad se publicaran con el motor.
+- GPU NVIDIA obligatoria: la model card indica explícitamente que requiere tarjeta gráfica NVIDIA y que no se ejecuta en macOS.
+- TQX_M: 30,6 GB (28,5 GiB), pensado para una tarjeta de 24 GB; como el archivo supera la memoria de la tarjeta, tqLLM mantiene parte de los expertos en RAM del sistema.
+- TQX_XL: 45,1 GB (42,0 GiB), para dos tarjetas de 24 GB; cabe completamente en las dos GPU con `--split layer`.
+- Archivo de drafting opcional: 1,87 GB adicionales (NemoChonk-Nano-95B-A7B-TQ-MXFP4-MTP.gguf) para decodificación especulativa.
+- Runtime: tqLLM 3.9.0 o superior, instalado mediante `curl -fsSL https://tqllm.com/install.sh | bash`. No es compatible con llama.cpp, Ollama ni LM Studio.
+- GPU recomendadas: el autor aporta mediciones sobre RTX 3090 (24 GB). Otras GPU NVIDIA de 24 GB o superiores no están validadas en la información disponible.
+- Latencia y throughput: 92-93 tok/s en generación con TQX_M en una RTX 3090; 105-145 tok/s con TQX_XL en dos RTX 3090; hasta 186 tok/s añadiendo el archivo de drafting.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-TQX (esta ficha) | ~95B / ~7B | no disponible | TQX y TQX_M, 2,57 bpw, 30,6 GB | mistral-5-ecosystem-open-weight-license | Publicado en HF, pero sin motor compatible todavia |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B / 7B | no disponible | Originales (presumiblemente BF16) | misma licencia | Publicado en HF |
-| NemoChonk-Nano-95B-A7B-TQ (TQ_Compact) | 95B / 7B | no disponible | TQ_Compact | misma licencia | Publicado en HF y utilizable hoy segun la model card |
+| Modelo / archivo | Tamaño (GiB) | Contexto | Fidelidad al original | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview (original) | 59,0 | No disponible | Referencia | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| TQX_M (este modelo) | 28,50 | 32.768 | 91,90 % coincidencia, KLD 0,0803 | mistral-5-ecosystem-open-weight-license | Hugging Face, solo tqLLM |
+| TQX_XL (este modelo) | 42,00 | 32.768 | 95,71 % coincidencia, KLD 0,0337 | mistral-5-ecosystem-open-weight-license | Hugging Face, solo tqLLM |
+| GSQ-RCO IQ3_S | 37,22 | No disponible | 91,49 % coincidencia, KLD 0,0750 | No disponible | No disponible en la información |
+| KFC-3.27 | 36,25 | No disponible | 93,70 % coincidencia, KLD 0,0657 | No disponible | No disponible en la información |
+| UD-Q3_K_XL | 46,5 (4,5 GiB más que TQX_XL) | No disponible | Más cercano que TQX_XL según el autor | No disponible | No disponible en la información |
 
-Como no hay modelos comparables de referencia proporcionados en la busqueda, se indica "no disponible" para benchmarks comparativos frente a alternativas de la misma categoria (otras arquitecturas MoE de rango 90-100B publicadas por otros laboratorios como Qwen, DeepSeek o Mixtral).
+La comparación se limita a versiones cuantizadas del mismo modelo base, porque no hay datos sobre alternativas de otros desarrolladores con arquitectura y tamaño comparables.
 
 ## Limitaciones y advertencias
-- **Bloqueante de produccion**: ninguna version publicada de tqLLM puede abrir el archivo; no ejecute esta release esperando un despliegue funcional. Use TQ_Compact mientras tanto.
-- **Formato incompatible con el ecosistema GGUF estandar**: no se puede cargar con llama.cpp, Ollama, LM Studio, vLLM ni TGI. Solo con tqLLM.
-- **Degradacion por cuantizacion**: con 2,57 bpw, las respuestas pueden diferir del modelo base. La model card lo advierte de forma explicita.
-- **Sesgos**: no documentados; no hay informacion sobre evaluaciones de sesgo del modelo base ni de la cuantizacion.
-- **Riesgo de alucinacion**: previsiblemente elevado por la agresividad de la compresion, pero no se han publicado datos de evaluacion.
-- **Idiomas y contexto**: no disponibles; no se puede asumir soporte multiidioma ni ninguna longitud de contexto concreta.
-- **Licencia**: mistral-5-ecosystem-open-weight-license, gestionada por el titular del modelo base. Restricciones de uso comercial contempladas en LICENSE.md (no publicadas en la model card); conviene revisar el fichero antes de cualquier uso comercial.
-- **Cifras de parametros**: los 95B/A7B provienen del nombre y de la model card; no se ha publicado un desglose detallado de capas expertas ni de cabezas de atencion.
-- **Cero adopcion**: 0 descargas y 0 likes en el momento de la ficha; no existe evidencia de uso en produccion.
+- Es un modelo comprimido: el propio autor advierte de que las respuestas pueden diferir del original. TQX_M pierde aproximadamente un 8 % de coincidencia de siguiente token frente al modelo sin cuantizar.
+- Dependencia estricta de runtime: solo funciona con tqLLM 3.9.0 o superior sobre GPU NVIDIA; no es compatible con macOS, llama.cpp, Ollama ni LM Studio, lo que condiciona cualquier despliegue.
+- TQX_M excede la VRAM de una tarjeta de 24 GB y recurre a RAM del sistema, con el impacto de latencia que ello implica.
+- Sesgos conocidos: no disponibles; se heredan del modelo base.
+- Riesgo de alucinación: no cuantificado en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingüe.
+- Longitud de contexto: los 32.768 tokens proceden de los comandos de ejemplo; no se documenta el máximo del modelo base ni el comportamiento más allá de ese valor.
+- Licencia: mistral-5-ecosystem-open-weight-license con campo `license: other`. Las condiciones de uso comercial no están detalladas en la información disponible y deben consultarse en el archivo LICENSE.md del repositorio.
+- La ficha no incluye evaluación de calidad en tareas de razonamiento, código o matemáticas, por lo que no conviene asumir capacidades concretas sin validación propia.
+- Verificación de integridad: los checksums SHA-256 de los archivos publicados son `2740bf7100d05b2b3bb9929c1fc735e847bb77a5f49d5c163b6f9fb0a71f9a79` (TQX_M) y `dd3ead88fac82ae50769c893f79b6d92adddc305367132eed34a4151412bd99e` (TQX_XL).
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/YTan2000/NemoChonk-Nano-95B-A7B-TQX
+- Repositorio Hugging Face: https://huggingface.co/YTan2000/NemoChonk-Nano-95B-A7B-TQX
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Alternativa ejecutable hoy (TQ_Compact): https://huggingface.co/YTan2000/NemoChonk-Nano-95B-A7B-TQ
-- Motor tqLLM: https://tqllm.com
-- Licencia: LICENSE.md dentro del repositorio (no se ha proporcionado URL directa)
-- Papers, blogs o repositorios adicionales: no disponible en la busqueda web
+- Versión TQ con el archivo de drafting: https://huggingface.co/YTan2000/NemoChonk-Nano-95B-A7B-TQ
+- Runtime tqLLM: https://tqllm.com
+- Script de instalación: https://tqllm.com/install.sh
+- Licencia: LICENSE.md en el repositorio de Hugging Face (https://huggingface.co/YTan2000/NemoChonk-Nano-95B-A7B-TQX/blob/main/LICENSE.md)

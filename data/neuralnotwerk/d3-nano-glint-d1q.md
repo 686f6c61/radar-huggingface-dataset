@@ -2,110 +2,102 @@
 
 ## Resumen
 
-d3-nano-Glint-d1q es una version cuantizada en formato entero de 8 bits (`d1q`) del modelo vllm-sr/d3-nano, publicada por NeuralNotwerk el 28 de diciembre de 2026. No es un modelo generativo al uso: es un modelo de decision y clasificacion que responde preguntas tipadas (`noul`, `choice` y `score`) sobre un estado dado, y se ejecuta exclusivamente dentro de Glint Decision Server (`gds`), un servidor Rust que usa las matrices enteras de tarjetas Intel, AMD y NVIDIA o la CPU.
+d3-nano-Glint-d1q es una conversión cuantizada del modelo base vllm-sr/d3-nano realizada por NeuralNotwerk para su uso exclusivo en Glint Decision Server (`gds`), un servidor ligero que responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. El modelo no es un LLM generativo de propósito general: es un modelo de decisión/clasificación que devuelve respuestas estructuradas y solo se ejecuta dentro del ecosistema Glint.
 
-La relevancia de esta publicacion esta en la metodologia de cuantizacion: las 150 matrices del modelo original se re-codificaron con GPTQ contra estadisticas de activacion de 160 peticiones reales (486 preguntas, 329.989 tokens), sin redondeo directo de pesos. El autor publica una comparativa detallada frente al original en float32, incluidos los casos en los que su propia build queda fuera de los limites de tolerancia que fija.
+El repositorio ofrece múltiples formatos numéricos derivados del original mediante GPTQ con calibración sobre estadísticas de activaciones reales: matrices del modelo de lenguaje re-codificadas en enteros de 8 y 4 bits o floats de precisión reducida, mientras que el tower de visión y su projector se copian sin cuantizar. El artefacto principal `d3-nano-w8a8.d1q.safetensors` ocupa 3,42 GB y es el único formato que el autor marca como dentro de sus límites de fidelidad (3 de 180 respuestas cambiadas en el peor caso, 1,7 %).
 
-El repositorio ocupa 4,1 GB, incluye un safetensors de pesos int8 (3,4 GB), el torre de vision original sin cuantizar y los ficheros auxiliares del servidor. El modelo base no dispone de datos publicos de arquitectura ni de parametros totales en la informacion disponible.
+Es relevante ahora porque demuestra un enfoque de despliegue en hardware de matrices enteras (Intel, AMD, NVIDIA y CPU, además de NPU Rockchip RK3588) con calibración por matriz y métricas de fidelidad explícitas frente al modelo float32, algo poco habitual en cuantizaciones publicadas. El repositorio tiene 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo base usa proyecciones de atencion, gated-delta-net y feed-forward; arquitectura global no detallada) |
-| Parametros totales | No disponible (156 lineares cuantizados en 150 matrices; sin cifra publica de parametros) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (la calibracion uso las peticiones reales tal cual, sin cifra de maximo) |
-| Tipos de cuantizacion | W8A8 con GPTQ (8 bits en pesos y 8 bits en activaciones) en atencion, gated-delta-net y feed-forward; embeddings, normas, compuertas, matriz de codigos de respuesta y vision en float |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | d1q safetensors (`d3-nano-w8a8.d1q.safetensors`, 3,4 GB) + `d3-nano.vision.safetensors` sin cuantizar |
+| Arquitectura | no disponible (modelo de decisión/clasificación derivado de vllm-sr/d3-nano; incluye tower de visión con projector y capas con módulos gdn_in/gdn_out, feed-forward y atención) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 x int8 (w8a8), int4 x int8 (w4a8), int4 x int4 con secciones críticas int8, int4 x int4 completo (int4-all), FP8 E4M3, MXFP8 (E4M3 con escala de potencia de dos cada 32); visión sin cuantizar |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors con extensión `.d1q` (formatos propios de Glint Decision Server); incluye directorio `release/` con los ficheros del original que lee `gds` |
+
+Tamaños de los ficheros publicados:
+
+| Fichero | Formato | Tamano |
+|---|---|---|
+| d3-nano-w8a8.d1q.safetensors | 8 bits pesos x 8 bits activaciones | 3,42 GB |
+| d3-nano-w4a8.d1q.safetensors | 4 bits pesos x 8 bits activaciones | 2,73 GB |
+| d3-nano-int4.d1q.safetensors | 4x4 bits con secciones críticas en 8x8 | 3,35 GB |
+| d3-nano-int4-all.d1q.safetensors | 4x4 bits en todas las matrices | 2,73 GB |
+| d3-nano-fp8.d1q.safetensors | FP8 E4M3 | 3,42 GB |
+| d3-nano-mxfp8.d1q.safetensors | MXFP8 | 3,46 GB |
+| d3-nano.vision.safetensors | visión y projector, sin cuantizar | no disponible |
+
+El tamaño total del repositorio es de 32,2 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base vllm-sr/d3-nano combina atencion con gated-delta-net (una variante de redes de estado recurrente) y proyecciones feed-forward. La conversion a `d1q` se aplico a 150 matrices del modelo de lenguaje, almacenadas como 156 lineares enteras; todo lo que rodea a esas lineares (embeddings, matriz de codigos de respuesta, normas, convolucion, compuertas de decaimiento y escritura del gated-delta-net, productos de atencion y la totalidad del modulo de vision) permanece en float. La copia de vision del repositorio son los tensores exactos del original, sin cuantizar.
+No se dispone de detalles de entrenamiento del modelo base vllm-sr/d3-nano en la información proporcionada (datos, número de tokens, composición del dataset, RLHF/DPO). La información describe el proceso de conversión: de las 150 matrices del modelo de lenguaje, almacenadas como 156 lineales enteras, se re-codificaron en códigos de 8 y 4 bits, enteros o float. La cuantización emplea GPTQ, que resuelve cada código de peso frente a estadísticas de activación de peticiones reales, y las escalas de peso se obtienen mediante una búsqueda sobre esas mismas estadísticas, de modo que ningún peso se redondea directamente.
 
-El proceso de cuantizacion no redondeo pesos: cada codigo se resolvio con GPTQ usando estadisticas de activacion de 160 peticiones reales de decision (486 preguntas, 329.989 tokens). La revision de origen es `vllm-sr/d3-nano@8198c9f763b046605b2f4827b4999971fa2c92c4`, ejecutada bajo transformers 5.17.0. El autor documenta que las sumas enteras coinciden bit a bit con la simulacion en Python (156 de 156 productos de una peticion dorada, en todos los backends y tarjetas): las diferencias respecto al original provienen de los bits bajos flotantes que alteran los codigos de activacion, no de la aritmetica entera.
+En los ficheros enteros, los pasos de entrada usan un factor de paso calibrado por matriz. En los ficheros float, el paso de cada fila se toma de su valor máximo en tiempo de ejecución y los pesos se resuelven contabilizando el ruido que esto introduce. En el formato `int4`, el 9 % del trabajo de multiplicación y el 2 % del fichero se ejecutan en int4 x int4 (salida feed-forward L19-L22, entrada feed-forward L20-L22), mientras que el 91 % restante y el 37 % del fichero permanecen en int8 x int8 (incluyendo los módulos gdn_in y gdn_out, la entrada y salida feed-forward restantes y la entrada y salida de atención). El tower de visión se copia tal cual del original, sin cuantizar.
 
 ## Capacidades
 
-- Clasificacion y decision con tres tipos de pregunta: `noul` (umbral binario, 0,5), `choice` (hasta 255 opciones) y `score` (niveles, 2 o mas).
-- Respuesta sobre estados que incluyen texto y, si se carga el fichero de vision, imagenes y video.
-- No es un modelo de generacion libre: solo responde preguntas tipadas; no produce texto abierto ni codigo.
-- Soporte experimental de vision: el modulo no esta cuantizado y se suma con `--vision`; sin el, las peticiones con imagenes se rechazan.
-- Sin tool calling, sin modo think y sin soporte de agentes multi-paso en la informacion disponible.
-- Multilingue: no disponible.
+- Respuesta a preguntas tipadas sobre un estado: `noul`, `choice` y `score`, según la definición de Glint Decision Server.
+- Clasificación de texto (pipeline `text-classification` en Hugging Face).
+- Procesamiento de imágenes y vídeo mediante el tower de visión y su projector, requeridos solo para entradas visuales.
+- Ejecución en hardware de matrices enteras de Intel (SYCL), AMD (HIP), NVIDIA (CUDA, hasta Ada; Blackwell solo para formatos nativos como NVFP4, nunca probado por el autor), CPU, Vulkan (Intel, AMD, NVIDIA), Metal en Apple y NPU Rockchip RK3588.
+- No se documentan tool calling, agentes, razonamiento multi-paso, modo thinking ni capacidades multilingües.
 
 ## Casos de uso
 
-- Enrutado y clasificacion de peticiones en produccion: con `choice` de hasta 255 opciones, el modelo elige la categoria correcta sobre el estado de una transaccion o conversacion, en un servidor minimo que responde por `POST /v1/systemone`.
-- Filtros binarios de aprobacion: `noul` con umbral 0,5 permite servir decisiones si/no dentro de un pipeline, siempre que se acepte hasta un 1,7 % de decisiones distintas frente al modelo en float32.
-- Puntuacion de candidatos: `score` actua como evaluador ordinal de alternativas, util en ranking de respuestas o de contenidos, con la advertencia de que en las pruebas con peticiones `score` sinteticas el modelo queda fuera de los limites del autor.
-- Clasificacion de imagenes en triaje: cargando el fichero de vision, el servidor puede elegir opcion o nivel a partir de imagenes, por ejemplo en moderacion de contenido; el autor advierte de hasta un 4,3 % de decisiones cambiadas en este caso.
-- Despliegue en CPU en entornos sin GPU: con el backend CPU y 12 hilos de un EPYC 7532 sostenia 194 tokens/s, suficiente para tareas de decision con baja concurrencia.
-- Inferencia en GPU de consumo y profesional: el RTX 4090 alcanza 18.774 tokens/s en CUDA y la Radeon R9700 12.410 tokens/s en HIP, lo que permite servir muchas peticiones de clasificacion por segundo.
-- Rutas de retirada degradadas: conbacks Vulkan para tarjetas Intel (Arc Pro B70 a 5.780 tokens/s), lo que permite desplegar sobre hardware sin SYCL o HIP.
-- Validacion de cuantizacion en CI: la herramienta de simulacion entera del autor (coincidencia bit a bit con las sumas) sirve para comprobar que una build reproduce una peticion dorada antes de subirla.
+- Servidor de decisión integrado en pipelines propios: el modelo se usa dentro de Glint Decision Server para responder preguntas tipadas (`choice`, `score`, `noul`) sobre el estado de una aplicación, con formatos optimizados para el hardware disponible.
+- Clasificación de texto en producción con presupuesto de memoria ajustado: con `d3-nano-w8a8.d1q` (3,42 GB) o `d3-nano-int4.d1q` (3,35 GB) y fidelidad de 3 respuestas cambiadas de 180, se puede desplegar clasificación de baja latencia en tarjetas de gama media.
+- Inferencia acelerada en GPU de consumo o servidor NVIDIA: el formato w8a8 reporta 18.774 tokens/s en CUDA hasta Ada y 12.410 tokens/s en HIP (AMD), lo que permite atender volúmenes altos de peticiones por segundo.
+- Despliegue en CPU sin GPU: aunque el autor indica "runs, not judged", el formato w8a8 está soportado en CPU, útil para entornos sin acelerador dedicado (siempre que se acepte la fidelidad no evaluada).
+- Servicio de decisión multimodal: con `d3-nano.vision.safetensors` se pueden alimentar imágenes o vídeo, y el modelo responde preguntas de decisión o puntuación sobre el contenido visual.
+- Análisis en dispositivo embebido: la FP32/FP16 y los formatos int4 están contemplados para Vulkan y NPU Rockchip RK3588; el w8a8 tiene soporte nativo declarado en RK3588 (sin probar), lo que abre escenarios de inferencia local en borde.
+- Evaluación de cuantizaciones para investigación: el repositorio publica métricas de deriva frente al modelo float32 (media, percentil 99 y máximo de respuestas cambiadas sobre 180 ejecuciones), lo que sirve para estudiar el compromiso entre tamaño y fidelidad de cuantización por matriz.
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks academicos (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. El autor publica una comparativa de fidelidad frente al original en float32 (diferencia media, percentil 99, maximo y decisiones cambiadas):
+No se publican benchmarks clásicos (MMLU, HumanEval, GSM8K). Se publican métricas de fidelidad y throughput frente al modelo float32 en el peor caso de 180 ejecuciones:
 
-| Run | Respuestas | Diferencia media | P99 | Maximo | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint CPU (muestra held-out) | 58 | 0,0076 | 0,061 | 0,061 | 0 (0,0 %) |
-| Arc Pro B70, SYCL (todas) | 180 | 0,0083 | 0,056 | 0,080 | 3 (1,7 %) |
-| Arc Pro B70, Vulkan (todas) | 180 | 0,0077 | 0,054 | 0,066 | 1 (0,6 %) |
-| Radeon R9700, HIP (todas) | 180 | 0,0069 | 0,049 | 0,066 | 2 (1,1 %) |
-| Radeon R9700, Vulkan (todas) | 180 | 0,0067 | 0,045 | 0,047 | 1 (0,6 %) |
-| RTX 4090, CUDA (todas) | 180 | 0,0080 | 0,062 | 0,083 | 3 (1,7 %) |
-| RTX 4090, Vulkan (todas) | 180 | 0,0081 | 0,082 | 0,083 | 2 (1,1 %) |
-| Simulacion entera exacta (muestra CPU) | 58 | 0,0056 | 0,042 | 0,042 | 0 (0,0 %) |
-| Tarjetas (6 runs), `score`, 40 sinteticas | 120 | 0,0114 a 0,0136 | 0,050 a 0,063 | 0,054 a 0,092 | 1 a 5 |
-| Tarjetas (6 runs), `choice` 11-23 opciones, 30 sinteticas | 60 | 0,0087 a 0,0108 | 0,040 a 0,069 | 0,040 a 0,069 | 0 a 0 |
-| Tarjetas (6 runs), 23 con imagenes | 117 | 0,0077 a 0,0096 | 0,057 a 0,072 | 0,066 a 0,080 | 3 a 5 |
-| Tarjetas (6 runs), 3 con video | 9 | 0,0059 a 0,0103 | 0,022 a 0,051 | 0,022 a 0,051 | 0 a 1 |
-
-Limites declarados por el autor: en tarjeta, media 0,012, P99 0,07, maximo 0,20 y 2 % de decisiones; en CPU, media 0,01, P99 0,06, maximo 0,15 y 1,5 %. Queda fuera de limites en 2 de 7 runs de peticiones reales held-out (Vulkan en RTX 4090, P99 0,082; CPU, P99 0,061), en los 6 de 6 runs de `score` sinteticas (media hasta 0,0136; 5 de 120 decisiones cambiadas, 4,2 %) y en los 6 de 6 con imagenes (P99 hasta 0,072; 5 de 117, 4,3 %).
-
-Throughput declarado (una peticion a la vez, tokens/s): RTX 4090 CUDA 18.774, R9700 HIP 12.410, Arc Pro B70 SYCL 11.561, RTX 4090 Vulkan 6.423, Arc Pro B70 Vulkan 5.780, R9700 Vulkan 5.267, CPU 12 hilos 194.
+| Fichero | Deriva media / P99 / max (respuestas cambiadas de 180) | Estado del autor | Throughput declarado |
+|---|---|---|---|
+| d3-nano-w8a8.d1q | 0,0083 / 0,082 / 0,083 (3; 1,7 %) | Dentro de límites | SYCL 194 tokens/s; HIP 11.561; CUDA 12.410; CUDA Ada 18.774; Vulkan Intel 5.780; Vulkan AMD 5.267; Vulkan NVIDIA 6.423 |
+| d3-nano-w4a8.d1q | 0,0332 / 0,194 / 0,210 (12; 6,7 %) | Fuera de límites | SYCL 12 respuestas cambiadas; resto sin probar |
+| d3-nano-int4.d1q | 0,0083 / 0,058 / 0,061 (3; 1,7 %) | Dentro de límites | SYCL 3 respuestas cambiadas; resto sin probar |
+| d3-nano-int4-all.d1q | 0,0835 / 0,570 / 0,576 (21; 11,7 %) | Fuera de límites, no recomendado | SYCL 21 respuestas cambiadas; resto sin probar |
+| d3-nano-fp8.d1q | 0,0154 / 0,101 / 0,169 (4; 2,2 %) | Fuera de límites | SYCL 4 respuestas cambiadas; resto sin probar |
+| d3-nano-mxfp8.d1q | 0,0173 / 0,118 / 0,120 (4; 2,2 %) | Fuera de límites | SYCL 4 respuestas cambiadas; resto sin probar |
 
 ## Requisitos de hardware
 
-- Peso del fichero principal: 3,4 GB; el repositorio completo ocupa 4,1 GB. La memoria de trabajo debe cubrir ademas las activaciones (no publicadas).
-- GPU probadas por el autor: NVIDIA RTX 4090 (CUDA y Vulkan), AMD Radeon R9700 (HIP y Vulkan), Intel Arc Pro B70 (SYCL y Vulkan).
-- CPU: el backend CPU funciona en un EPYC 7532 con 12 hilos, a 194 tokens/s; no se documentan requisitos minimos de memoria RAM.
-- Backends disponibles: `sycl`, `hip`, `cuda`, `vulkan` y `cpu`, cada uno con su README en `kernels/<nombre>/`.
-- Despliegue: exclusivamente con Glint Decision Server (`gds`, Rust). API: `POST /v1/systemone`. No se menciona integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Vision: opcional mediante `--vision d3-nano.vision.safetensors`; no se detalla su consumo de memoria.
-- Latencia: no se publica latencia por peticion; solo throughput en tokens/s.
+- VRAM estimada: al menos 2,73 GB para los ficheros int4 y 3,42 GB para w8a8, fp8 y mxfp8, más el tower de visión sin cuantizar (tamaño no disponible) si se procesan imágenes o vídeo.
+- GPU recomendadas: NVIDIA desde Ada por soporte nativo de int8 (el autor indica CUDA hasta Ada; Blackwell solo para formatos nativos como NVFP4, quien avisa de que nunca lo ha ejecutado allí); AMD con HIP; Intel con SYCL; Vulkan en Intel, AMD y NVIDIA; Metal en Apple desde macOS 27 para FP8 y MX.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta con al menos 3,5-4 GB libres para ejecutar los formatos int8 y float8 con el tower de visión, siempre que el backend soporte el formato (CUDA de Ada en adelante es el camino nativo más seguro).
+- Opciones de despliegue: únicamente Glint Decision Server (`gds`); no hay soporte de llama.cpp, Ollama, vLLM ni TGI según la información disponible.
+- Latencia y throughput: no se publican latencias; en throughput el w8a8 alcanza 18.774 tokens/s en CUDA Ada, 12.410 en HIP, 11.561 en SYCL/CUDA y descarga a 194 tokens/s en SYCL; en Vulkan entre 5.267 y 6.423 tokens/s. El resto de formatos no tiene cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cuantizacion | Hardware | Licencia | Ejecucion |
-|---|---|---|---|---|---|
-| d3-nano-Glint-d1q | Decision/clasificacion tipada | W8A8 GPTQ (`d1q`) | Intel, AMD, NVIDIA, CPU | Apache 2.0 | Solo Glint Decision Server |
-| vllm-sr/d3-nano (original) | Decision/clasificacion tipada | float32 | No detallado | No disponible | transformers 5.17.0 |
-| Otros modelos de clasificacion | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-Unico comparable identificado en la informacion disponible es el modelo base vllm-sr/d3-nano, que actua como referencia de fidelidad en todas las tablas del autor. No se dispone de datos de otros modelos de la misma categoria.
+No se dispone de información sobre modelos comparables de la misma categoría. La comparativa interna entre los formatos del propio repositorio se resume en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El modelo solo se ejecuta dentro de Glint Decision Server; los safetensors no se pueden cargar con transformers, vLLM ni llama.cpp.
-- No es un modelo generativo: solo responde `noul`, `choice` y `score`; no produce texto abierto ni margen para razonamiento.
-- Fidelidad insuficiente en `score` sinteticas y en peticiones con imagenes: el autor reconoce que queda fuera de sus propios limites en el 100 % de los runs de ambos casos, con hasta un 4,3 % de decisiones cambiadas.
-- La calibracion GPTQ se hizo solo con peticiones de texto; las peticiones con imagen y video se evaluaron con imagenes sinteticas y una unica fotografia, sin medir la calidad del original.
-- El autor no evaluo la calidad de las respuestas del modelo base, solo la distancia respecto a el; un error del original se hereda.
-- El fichero de vision debe cargarse aparte: sin `--vision` las peticiones con imagenes se rechazan.
-- Licencia Apache 2.0: sin restricciones de uso comercial declaradas, pero el software de inferencia (Glint Decision Server) tiene su propia licencia en el repositorio.
-- Sesgos y comportamiento en idiomas distintos del usado en calibracion: no disponibles.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin adopcion publica verificable.
+- El modelo solo se ejecuta en Glint Decision Server; los pesos `.d1q` no son compatibles con otros runtimes.
+- El formato `int4-all` está explícitamente no recomendado por el autor: 21 de 180 respuestas cambiadas (11,7 %).
+- Los formatos `w4a8`, `fp8` y `mxfp8` quedan fuera de los límites de fidelidad del autor (4 o 12 respuestas cambiadas de 180), aunque se publican para quien acepte esa deriva.
+- La mayoría de combinaciones hardware/formato están sin probar ("untested"); el autor solo ha medido de forma real CUDA hasta Ada, HIP, SYCL y Vulkan, y avisa de que NVFP4 (nativo en Blackwell) nunca se ha ejecutado en esa GPU.
+- En CPU el formato w8a8 aparece como "runs, not judged": funciona pero no se ha evaluado la fidelidad.
+- No se documentan idiomas soportados, datos de entrenamiento, contexto máximo ni sesgos conocidos del modelo base; no hay evidencia disponible sobre riesgo de alucinación en este formato de decisión.
+- Licencia apache-2.0, sin restricciones comerciales indicadas, pero dependiente de la licencia y condiciones de Glint Decision Server y del modelo base vllm-sr/d3-nano.
+- El repositorio es de diciembre de 2026 y tiene 0 descargas; no hay señales de comunidad ni mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NeuralNotwerk/d3-nano-Glint-d1q
+- Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/d3-nano-Glint-d1q
 - Modelo base: https://huggingface.co/vllm-sr/d3-nano
-- Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
-- Revision de origen: `vllm-sr/d3-nano@8198c9f763b046605b2f4827b4999971fa2c92c4`
-- Otros enlaces (papers, blogs, demos): no disponible
+- Repositorio Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Receta de construcción: `RECIPE.md` dentro del repositorio del modelo (https://huggingface.co/NeuralNotwerk/d3-nano-Glint-d1q/blob/main/RECIPE.md)

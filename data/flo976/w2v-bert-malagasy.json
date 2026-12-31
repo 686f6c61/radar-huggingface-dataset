@@ -81,50 +81,62 @@
     {
       "task": "Speech Recognition",
       "dataset": "Malagasy Speech Full — test, short utterances (2–8 s)",
-      "metric": "WER (KenLM 4-gram v2 + apostrophe rule)",
-      "value": 11.48
+      "metric": "WER (KenLM 4-gram v3 + apostrophe rule)",
+      "value": 10.2
     },
     {
       "task": "Speech Recognition",
       "dataset": "Malagasy Speech Full — test, short utterances (2–8 s)",
       "metric": "WER (greedy)",
-      "value": 12.34
+      "value": 12.22
     },
     {
       "task": "Speech Recognition",
       "dataset": "Malagasy Speech Full — test, short utterances (2–8 s)",
       "metric": "CER (greedy)",
-      "value": 3.24
+      "value": 3.19
     },
     {
       "task": "Speech Recognition",
       "dataset": "Malagasy Speech Full — test, full-length clips",
-      "metric": "WER (KenLM 4-gram v2 + apostrophe rule)",
-      "value": 8.93
+      "metric": "WER (KenLM 4-gram v3 + apostrophe rule)",
+      "value": 8.87
     },
     {
       "task": "Speech Recognition",
       "dataset": "Malagasy Speech Full — test, full-length clips",
       "metric": "WER (greedy)",
-      "value": 10.7
+      "value": 10.67
     },
     {
       "task": "Speech Recognition",
       "dataset": "Malagasy Speech Full — test, full-length clips",
       "metric": "CER (greedy)",
-      "value": 2.57
+      "value": 2.55
     },
     {
       "task": "Speech Recognition",
       "dataset": "Omnilingual ASR Corpus — ten regional Malagasy varieties, held-out speakers",
       "metric": "WER (greedy)",
-      "value": 53.66
+      "value": 50.67
     },
     {
       "task": "Speech Recognition",
       "dataset": "Omnilingual ASR Corpus — ten regional Malagasy varieties, held-out speakers",
       "metric": "CER (greedy)",
-      "value": 16.74
+      "value": 15.68
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "MAIDI read speech, held-out collector",
+      "metric": "WER (KenLM 4-gram v3 + apostrophe rule)",
+      "value": 8.42
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "MAIDI read speech, held-out collector",
+      "metric": "WER (greedy)",
+      "value": 12.67
     }
   ],
   "sources": []

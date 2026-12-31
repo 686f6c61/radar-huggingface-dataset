@@ -5,7 +5,7 @@
   "author": "Shokou1",
   "url": "https://huggingface.co/Shokou1/FugueQuant-MNIST-MLP",
   "created_at": "2026-12-30T06:58:30.000Z",
-  "updated_at": "2026-12-30T06:58:36.000Z",
+  "updated_at": "2026-12-30T08:30:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -21,7 +21,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

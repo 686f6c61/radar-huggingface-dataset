@@ -2,95 +2,101 @@
 
 ## Resumen
 
-`tysirai/ViT-L-IN21k-NIH-CXR` es un clasificador multilabel de radiografías de tórax publicado por TysirAI sobre el esqueleto de un Vision Transformer Large (ViT-L/16, parches de 16x16 y resolución de 224x224) preentrenado en ImageNet-21k y ajustado después en ImageNet-1k. Sobre ese encoder congelado, el autor ha ajustado una cabeza lineal con 14 salidas, una por cada hallazgo del conjunto NIH ChestX-ray14.
+ViT-L-IN21k-NIH-CXR es un modelo de clasificación de imagen radiológica de tórax publicado por TysirAI (versión v1, creado el 28 de diciembre de 2026) que predice de forma simultánea la presencia de los 14 hallazgos clínicos anotados en el dataset NIH ChestX-ray14. No es un modelo entrenado de extremo a extremo: se compone de un codificador ViT-Largo/patch16 preentrenado en ImageNet-21k y ajustado en ImageNet-1k (los pesos originales de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k`, cargados en un commit fijado y verificados por SHA-256) congelado, más una cabeza lineal de regresión logística multietiqueta por cada hallazgo, ajustada sobre 86.524 imágenes del split oficial `train_val`.
 
-El modelo no entrena el encoder: la inferencia carga los pesos originales de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` desde su repositorio (con verificación SHA-256 en un commit fijado) y aplica una regresión logística por hallazgo, con estandarización de características plegada dentro de la cabeza y regularización C = 0.001. El repositorio propio solo contiene la cabeza lineal.
+La relevancia del modelo es metodológica y de trazabilidad: la ficha documenta la receta de entrenamiento (`probe/1`, fichero YAML exacto, rejilla de C, semilla, hardware), fija los pesos externos a un commit concreto y publica un intervalo de confianza para su rendimiento en el split de test oficial (AUROC medio de 0,746 para los 14 hallazgos). Es un ejemplo de sonda lineal reproducible sobre un ViT grande, útil para investigadores que quieren un punto de partida verificable en clasificación multietiqueta de radiografías de tórax antes de invertir en ajuste fino completo.
 
-Su relevancia es acotada pero útil: sirve como referencia reproducible de bajo coste para clasificación multilabel de patologías torácicas (atelectasia, cardiomegalia, efusión, neumonía, neumotórax, etc.) en investigación, con una métrica publicada (AUROC medio 0.746 en el split de test oficial) y una licencia permisiva Apache-2.0. No está pensado para uso clínico ni diagnóstico.
+El modelo se distribuye como repositorio de tipo "hosted" (0,0 GB: solo contiene la cabeza lineal, no el codificador) con licencias Apache-2.0 para código y pesos, y restricciones derivadas de los términos de acceso de ImageNet y del NIH Clinical Center. Está etiquetado explícitamente como uso exclusivamente de investigación y no apto para diagnóstico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-L/16, parches de 16x16, 224x224) con cabeza lineal multilabel de 14 salidas |
-| Parametros totales | no disponible (el recuento del repositorio no está verificado; el encoder se carga desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de una imagen de 224x224) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de texto) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento sujetos a términos de ImageNet y del NIH Clinical Center |
-| Formato de pesos | safetensors (cabeza lineal en el repo; encoder cargado desde timm en un commit fijado) |
+| Arquitectura | ViT-Large (patch 16, resolución 224) congelado más cabeza lineal multietiqueta (regresión logística, una por hallazgo) |
+| Parámetros totales | No disponible en la información proporcionada (el recuento de parámetros del repo no está verificado; además el repo no aloja el codificador) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, entrada de imagen 224×224 con patch 16) |
+| Tipos de cuantización | No disponible (pesos del codificador en safetensors de `timm`; la cabeza lineal adicional no detalla formatos de cuantización) |
+| Idiomas soportados | No disponible (modelo de imagen, sin componente textual) |
+| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento sujetos a términos de acceso de ImageNet y del NIH Clinical Center |
+| Formato de pesos | Safetensors para el codificador externo (`timm` en commit `0930ab3…`); la carpeta del modelo contiene únicamente la cabeza lineal |
 
 ## Arquitectura y entrenamiento
 
-El encoder es un ViT-L/16 de la familia "How to train your ViT?" (Steiner et al., TMLR 2022), con preentrenamiento en ImageNet-21k y ajuste posterior en ImageNet-1k mediante la receta augreg. El modelo resultante se congela y se utiliza como extractor de características para imágenes de radiografía de tórax.
+El modelo es una sonda lineal (linear probe) sobre un Vision Transformer grande con parches de 16 píxeles a 224×224, siguiendo el estudio de Steiner et al. "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers" (TMLR 2022). El codificador proviene de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k`, preentrenado en ImageNet-21k y ajustado posteriormente en ImageNet-1k con augmentación y regularización (augreg); esos pesos se cargan desde su repositorio original a un commit fijado (`0930ab3308b84cb2ae091a4a80703c459412a4c7`) y se verifican por SHA-256, sin copiarse al repositorio de TysirAI. Sobre las características congeladas del codificador (`enc:features`) se ajusta una regresión logística independiente por cada uno de los 14 hallazgos, con estandarización absorbida en la cabeza, `C = 0.001` (seleccionado de una rejilla de 1e-05 a 10 por AUROC medio), `max_iter = 1000`, `seed = 0` y `batch_size = 32`.
 
-La cabeza se entrena con el conjunto `tysirai/NIH-ChestXray14-Cls@v1`, sobre el split oficial `train_val` de NIH ChestX-ray14 (86.524 imágenes). Para cada uno de los 14 hallazgos se ajusta una regresión logística de scikit-learn sobre características estandarizadas (la estandarización queda plegada en la cabeza), con C = 0.001 seleccionado por AUROC medio en un holdout del 10 % del `train_val` extraído por paciente completo. El encoder permanece congelado durante todo el ajuste, por lo que no hay fine-tuning de la torre visual ni datos de aumento más allá del preprocesamiento de la receta `probe/1` (`src/tysirai/packs/cxr/recipes/vitl-in21k-nih14-v1.yaml`).
+El entrenamiento se realizó sobre el dataset `tysirai/NIH-ChestXray14-Cls@v1` (split `train_val`, 86.524 filas), con una retención del 10 % de las filas (8.652) agrupada por paciente para elegir el hiperparámetro C (AUROC medio de 0,7719 en ese holdout). Se ejecutó en una NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16. No hay RLHF/DPO ni ajuste del codificador: la innovación del modelo es de proceso, no arquitectónica, destacando la receta reproducible publicada, el anclaje de pesos externos a commit y la medición con intervalo de confianza sobre el protocolo oficial `cxr/nih14@v1`.
 
 ## Capacidades
 
-- Clasificación multilabel de imágenes de radiografía de tórax en los 14 hallazgos de NIH ChestX-ray14.
-- Salida de logits (`multilabel:logits`, tensor BxK) y, opcionalmente, probabilidades (`multilabel:probs`).
-- Extracción de características visuales mediante el encoder ViT-L/16 subyacente (reutilizable para otras tareas de visión si se accede a los pesos de timm).
-- Procesamiento por lotes (`B`) de imágenes de entrada.
-- Sin soporte de texto, tool calling, agentes, razonamiento multi-paso, audio ni modo "thinking".
-- Sin capacidades multilingües: el modelo no procesa lenguaje.
+- Clasificación multietiqueta de radiografías de tórax (proyección PA) en los 14 hallazgos del NIH ChestX-ray14.
+- Devuelve logits y probabilidades por imagen y por hallazgo (`multilabel:logits`, `multilabel:probs` con forma `Tensor(B, K)`).
+- Procesa lotes de imágenes (`B`) en una sola llamada.
+- No incluye generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling, function calling ni agentes.
+- No tiene capacidades multilingües: no hay componente de lenguaje natural.
+- No dispone de modo de razonamiento ("thinking") ni de entrada de audio o vídeo.
+- Verificación de fidelidad declarada: los logits deben coincidir con `atol = 0.001` y las probabilidades con `atol = 0.0001`.
 
 ## Casos de uso
 
-- Investigación en clasificación multilabel de patologías torácicas: permite reproducir la línea base del protocolo `cxr/nih14@v1` con un encoder estándar de timm y una cabeza logística ligera, útil para comparar métodos de probing.
-- Extracción de características para modelos posteriores: el encoder ViT-L/16 congelado puede alimentar clasificadores lineales o no lineales sobre otros conjuntos de radiografías, reutilizando la misma tubería de carga.
-- Evaluación de técnicas de probing: al ser una cabeza lineal con hiperparámetro fijo (C = 0.001) y métrica publicada, sirve como punto de comparación frente a fine-tuning completo o adaptadores.
-- Docencia y formación en visión médica: ejemplo reproducible y de coste moderado para ilustrar el pipeline completo (encoder preentrenado en imágenes naturales + cabeza multilabel sobre datos clínicos).
-- Prototipado de sistemas de triaje interno: en entornos de investigación, generar probabilidades por hallazgo para priorizar revisiones humanas, siempre con supervisión y sin uso diagnóstico.
-- Validación de infraestructura de despliegue: modelo con entrada de imagen y salida tensorial sencilla, adecuado para probar cargas desde Hugging Face con verificación de integridad (SHA-256) y commits fijados.
-- Análisis de sesgo y calibración: las 14 salidas permiten estudiar el comportamiento diferencial por patología y por subgrupos demográficos del conjunto NIH.
+- Investigación en clasificación multietiqueta de radiografía de tórax: usar el modelo como línea base reproducible con AUROC documentado (0,746 en test oficial) para comparar nuevas cabezas, métodos de ajuste fino o arquitecturas alternativas sobre el mismo protocolo.
+- Extracción de características para modelos de segunda etapa: consumir las características del codificador congelado (`enc:features`) y entrenar cabezas propias (por ejemplo, modelos con atención sobre hallazgos o arquitecturas más ligeras) sin tocar la parte más costosa del cómputo.
+- Construcción de corpus etiquetados de forma débil: aplicar el modelo a grandes volúmenes de radiografías para proponer etiquetas preliminares que luego sean revisadas por radiólogos, acelerando la creación de conjuntos propios.
+- Detección automática de hallazgos urgentes en cribado: usar las probabilidades por hallazgo como señal de priorización de la cola de lectura radiológica, siempre con revisión humana obligatoria y sin valor diagnóstico.
+- Evaluación de robustez y sesgos de modelos médicos: al ser una sonda lineal simple sobre un codificador de imágenes naturales, sirve como punto de referencia para medir cuánto explica la representación visual genérica frente al dominio médico.
+- Demostración de buenas prácticas de trazabilidad en MLOps sanitario: el modelo ejemplifica el bloqueo de versiones de pesos externos por SHA-256, la recogida exacta de hiperparámetros y la medición con intervalo de confianza, útil como plantilla en entornos regulados.
+- Prototipos y docencia: ejemplo mínimo de extremo a extremo (imagen de entrada, logits y probabilidades de salida) para enseñar clasificación multietiqueta en imagen médica con una llamada a la librería `tysirai`.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| AUROC medio (14 hallazgos), test oficial NIH ChestX-ray14, protocolo `cxr/nih14@v1` | 0.746 (intervalo del 95 %: 0.742 a 0.751) |
-| Fidelidad de salida `multilabel:logits` | atol 0.001, rtol 0 |
-| Fidelidad de salida `multilabel:probs` | atol 0.0001, rtol 0 |
+| Conjunto / protocolo | Métrica | Valor |
+|---|---|---|
+| NIH ChestX-ray14, split de test oficial (`cxr/nih14@v1`) | AUROC medio de los 14 hallazgos | 0,746 (IC 95 %: 0,742 – 0,751) |
+| Holdout del 10 % de `train_val` (agrupado por paciente, 8.652 filas) | AUROC medio (selección de C) | 0,7719 |
+| Fidelidad de salida (`fidelity`) | `multilabel:logits` | `atol = 0.001`, `rtol = 0` |
+| Fidelidad de salida (`fidelity`) | `multilabel:probs` | `atol = 0.0001`, `rtol = 0` |
 
-El intervalo publicado resamplea imágenes; según el autor, un intervalo por paciente (board) sería más ancho. No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+No se han publicado resultados desglosados por hallazgo, ni comparativas con otros modelos en la información disponible. El autor advierte que el intervalo resamplea imágenes, mientras que una comprobación por paciente produciría un intervalo más ancho.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el recuento de parámetros del repositorio no está verificado y el tamaño del repo es 0.0 GB; el encoder se carga desde timm, por lo que el consumo real debe medirse en ejecución).
-- GPU recomendadas: no disponible en la documentación del modelo; por la arquitectura ViT-L/16, cabría esperar requisitos de una GPU de gama alta para lotes grandes y de una GPU de consumo para inferencia con lotes pequeños, pero no hay cifras publicadas.
-- Cabe en GPU de consumo: no confirmado con datos.
-- Opciones de despliegue: carga mediante la librería `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-NIH-CXR@v1")`); el encoder se obtiene de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` con commit fijado y comprobación SHA-256. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (son herramientas para modelos de lenguaje).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita. El repositorio de TysirAI no contiene el codificador (0,0 GB), que se carga desde `timm`, por lo que la huella de memoria depende por completo de los pesos externos y no puede calcularse a partir de los datos proporcionados.
+- GPU de entrenamiento declarada: NVIDIA L4 con CUDA 13.0 (PyTorch 2.14.1+cu130), lo que indica que el ajuste de la cabeza lineal es ligero una vez extraídas las características.
+- GPU recomendadas para inferencia: no disponible. Por tipo de entrada (imágenes 224×224 en lotes) es una carga moderada de visión que puede ejecutarse en GPU de consola, pero la información no concreta el umbral de VRAM.
+- Despliegue: la interfaz documentada es la librería `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-NIH-CXR@v1")`), con tensores de entrada `images` y salidas `multilabel:logits` / `multilabel:probs`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| `tysirai/ViT-L-IN21k-NIH-CXR` | Clasificación multilabel CXR (14 hallazgos) | ViT-L/16 + cabeza logística | no disponible | no aplica | AUROC medio 0.746 en test NIH | Apache-2.0 (datos con términos ImageNet y NIH) | Hugging Face (encoder desde timm) |
-| `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` | Clasificación ImageNet-1k | ViT-L/16 | no disponible en la información | no aplica | no disponible (no es CXR) | Apache-2.0 | Hugging Face |
-| Otros modelos de NIH ChestX-ray14 | Clasificación multilabel CXR | diversas | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/ViT-L-IN21k-NIH-CXR | ViT-Large congelado + cabeza logística lineal (14 hallazgos) | Imagen 224×224 | AUROC medio 0,746 en test oficial de NIH ChestX-ray14 | Apache-2.0 (código y pesos); datos con términos de ImageNet y NIH | Hosted en Hugging Face (190 descargas, 1 like en la fecha de la consulta) |
+| timm/vit_large_patch16_224.augreg_in21k_ft_in1k | ViT-Large | Imagen 224×224 | No clasifica hallazgos clínicos (clasificación ImageNet) | Apache-2.0 | Hugging Face, pesos safetensors |
+| Otras variantes de ViT sobre NIH ChestX-ray14 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de resultados de otros modelos en el mismo protocolo `cxr/nih14@v1`, por lo que la comparación cuantitativa con alternativas no está disponible.
+La información disponible no incluye comparativas con otros modelos de clasificación multietiqueta de radiografía de tórax (por ejemplo, CNN clásicas tipo DenseNet sobre el mismo dataset), por lo que no se pueden emitir cifras comparadas. El único punto de referencia verificable es el propio codificador `timm`, que no resuelve la tarea de los 14 hallazgos.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo en investigación: el autor indica explícitamente "not for diagnosis"; no debe emplearse en decisiones clínicas.
-- Sesgos conocidos: el entrenamiento usa NIH ChestX-ray14 sin estrategias de mitigación documentadas; el diagnóstico y la prevalencia del conjunto condicionan las predicciones.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y negativos por hallazgo (no se publican precisiones, recalls ni umbrales por patología).
-- Limitación de contexto: el encoder espera imágenes de 224x224 con el preprocesamiento estándar de timm; no se documenta comportamiento con otras resoluciones.
-- Licencias: código y pesos Apache-2.0, pero los datos de entrenamiento están sujetos a los términos de acceso de ImageNet y del NIH Clinical Center, lo que puede condicionar el uso derivado.
-- El modelo depende de un repositorio externo (timm) en un commit concreto: un cambio de disponibilidad del repositorio o de la red durante la carga puede afectar al despliegue.
-- El intervalo de confianza publicado está calculado resampleando imágenes, no pacientes, por lo que la incertidumbre real por paciente es mayor.
-- No se documentan umbrales de decisión, calibración ni métricas a nivel de paciente.
+- Uso exclusivamente de investigación: la ficha indica explícitamente "Research use only; not for diagnosis". No debe emplearse para decisiones clínicas ni como dispositivo médico.
+- No es una red entrenada de extremo a extremo: el codificador proviene de ImageNet (imágenes naturales) y está congelado; el único componente ajustado es una regresión logística por hallazgo, con el límite de representación que eso implica.
+- Riesgo de calibración y falsos positivos/negativos: las salidas son probabilidades de una sonda lineal; el AUROC medio de 0,746 indica un rendimiento moderado, con variabilidad entre hallazgos no documentada.
+- Sensibilidad al dominio y sesgo de datos: el dataset NIH ChestX-ray14 tiene etiquetas extraídas automáticamente de informes y sesgos conocidos por subpoblaciones que no se han analizado en esta ficha. El modelo no incluye evaluación por subgrupos.
+- Dependencia de pesos externos: el modelo no contiene el codificador; si el commit fijado en `timm` deja de ser accesible o cambia, la carga falla (mitigado parcialmente por la verificación SHA-256).
+- Licencias de datos: los términos de acceso de ImageNet y del NIH Clinical Center se aplican a los datos de entrenamiento y pueden imponer condiciones adicionales al uso comercial aunque código y pesos sean Apache-2.0; conviene revisarlos antes de cualquier explotación.
+- Sin soporte multilingüe ni textual: no puede procesar informes clínicos ni texto libre; la única entrada válida es imagen.
+- El intervalo de confianza publicado resamplea imágenes y no pacientes, por lo que es más estrecho que el que se obtendría agrupando por paciente.
+- La cabeza lineal y la estandarización están plegadas en la salida; no hay documentación sobre cuantización o reducción de precisión para despliegue.
+- Tamaño y madurez del proyecto: 190 descargas y 1 like en la fecha de consulta; sin resultados de benchmarks desglosados ni integraciones en entornos estándar como vLLM o Ollama.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k-NIH-CXR
-- Encoder externo (timm): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
-- Pesos originales del encoder: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k/resolve/0930ab3308b84cb2ae091a4a80703c459412a4c7/model.safetensors
-- Código original de ViT: https://github.com/google-research/vision_transformer
-- Paper de referencia: Steiner et al., How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers, TMLR 2022
-- Conjunto de datos de ajuste: `tysirai/NIH-ChestXray14-Cls@v1`
-- Receta de entrenamiento (citada por el autor): `src/tysirai/packs/cxr/recipes/vitl-in21k-nih14-v1.yaml`
+- Pesos del codificador en `timm`: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
+- Pesos exactos referenciados (commit `0930ab3308b84cb2ae091a4a80703c459412a4c7`): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k/resolve/0930ab3308b84cb2ae091a4a80703c459412a4c7/model.safetensors
+- Código original del ViT: https://github.com/google-research/vision_transformer
+- Receta de entrenamiento (`vitl-in21k-nih14-v1.yaml`): https://github.com/tysirai/tysirai/blob/4e05803b3758284c565d0bf5515e4b18cd9daec6/src/tysirai/packs/cxr/recipes/vitl-in21k-nih14-v1.yaml
+- Ejemplo de entrada (radiografía PA): https://github.com/tysirai/examples/blob/samples-v1/samples/cxr/chest-pa.jpg
+- Fuente y licencia del ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Paper citado: Steiner et al., "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022 (referenciado sin URL explícita en la información disponible)

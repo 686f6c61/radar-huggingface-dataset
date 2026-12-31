@@ -2,118 +2,112 @@
 
 ## Resumen
 
-brain2text-t15-p150 es un port a hardware Tenstorrent del decodificador fonético GRU de línea base publicado por Card et al. (N Engl J Med, 2024) en el proyecto Brain-to-Text '25. El modelo original, de 44,3 millones de parámetros, convierte rasgos neuronales registrados de un único participante de investigación (T15) en una secuencia de fonemas en formato ARPAbet. El autor de este repositorio (1c99) lo ha portado para ejecutarse íntegramente en una sola tarjeta Tenstorrent Blackhole p150a con la pila tt-metal.
+`brain2text-t15-p150` es un decodificador de fonemas en formato ARPAbet (no de palabras) derivado del baseline GRU de Brain-to-Text '25, con 44,3 millones de parámetros. Lo publica el usuario `1c99` como port del baseline de PyTorch de Card et al. (N Engl J Med, 2024) para ejecutarse sobre una sola tarjeta Tenstorrent Blackhole p150a mediante tt-metal. El modelo procesa características neuronales grabadas de un único participante de investigación (T15) y produce secuencias de fonemas a partir de ventanas de 14 canales por 512 bins.
 
-La relevancia de esta ficha no reside en un modelo nuevo, sino en la evidencia de fidelidad numérica y latencia del port. El repositorio no distribuye pesos, datos, contenedor ni servidor: solo código, scripts de evaluación y resultados. Los pesos y los datos neuronales originales están publicados por los autores en Dryad con licencia CC0 1.0 y deben descargarse aparte.
+El problema que aborda es de neuroprótesis del habla: convertir la actividad neuronal registrada en fonemas decodificables sin depender de GPU convencionales. Su relevancia ahora es doble: por un lado, valida la viabilidad de ejecutar inferencia de decodificación neuronal en hardware alternativo (Tenstorrent Blackhole) con una fidelidad numérica frente a fp32 superior a la de CPU en bf16; por otro, publica un conjunto de evidencias y mediciones de error y latencia comparables contra un límite definido antes de la ejecución.
 
-Es un artefacto de investigación con alcance muy acotado: una persona, una sesión preentrenada por sesión, decodificación offline de fonemas (no palabras) y sin ninguna validación clínica.
+El repositorio distribuye exclusivamente código y evidencias: no incluye pesos, datos, contenedor ni servidor. Los pesos y los datos neuronales (CC0 1.0) deben descargarse del repositorio Dryad del dataset original y verificarse por hash SHA256. El modelo es de uso exclusivamente en investigación y no es un dispositivo médico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GRU (red recurrente con compuertas), línea base Brain-to-Text '25 |
-| Parametros totales | 44,3 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; procesa ventanas de 14 bins x 512 y cubre 80 ms de señal por paso |
-| Tipos de cuantizacion | bf16 (pesos) con activaciones y estados en fp32; perfil `accurate` |
-| Idiomas soportados | no disponible (salida en fonemas ARPAbet, no en texto) |
-| Licencia | Apache-2.0 para el código del repositorio; pesos y datos CC0 1.0 (publicados aparte en Dryad) |
-| Formato de pesos | no disponible en el repositorio; los pesos originales se descargan como `t15_pretrained_rnn_baseline.zip` |
+| Arquitectura | GRU (red recurrente), baseline Brain-to-Text '25; ejecución con trace único en metal, perfil `accurate` (pesos bf16, activaciones y estados fp32) |
+| Parámetros totales | 44,3 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 14 bins × 512 de entrada; 41 clases de salida; número de pasos variable por ensayo (un paso cubre 80 ms de señal) |
+| Tipos de cuantización | bf16 (pesos) con activaciones y estados en fp32; no se documentan cuantizaciones de menor precisión |
+| Idiomas soportados | no disponible (salida limitada a fonemas ARPAbet; no genera palabras) |
+| Licencia | Apache-2.0 para el código; pesos y datos neuronales en CC0 1.0 |
+| Formato de pesos | checkpoint PyTorch del baseline de Brain-to-Text '25 (`t15_pretrained_rnn_baseline.zip`, publicado por los autores en Dryad); el repositorio no redistribuye pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una GRU de 44,3 millones de parámetros, es decir, una red recurrente clásica y no un transformer. La entrada son rasgos neuronales agregados en bins de 512 dimensiones; el modelo consume 14 bins por paso y emite 41 clases de salida (fonemas ARPAbet más clases auxiliares). Cada paso cubre 80 ms de señal. La inferencia se ejecuta en batch 1, con un perfil fijo llamado `accurate` que mantiene los pesos en bf16 y las activaciones y los estados recurrentes en fp32.
+El modelo es un decodificador GRU recurrente de 44,3 M de parámetros, correspondiente al baseline que los autores de Card et al. (N Engl J Med, 2024) publicaron junto con su dataset como referencia en PyTorch. Según la documentación del autor, se trata de una variante con cambios respecto al modelo del artículo, no del modelo que generó los resultados publicados. La entrada es una capa específica de cada sesión (45 sesiones distintas en el dataset) seguida de ventanas de 14 bins × 512 y una salida de 41 clases de fonemas ARPAbet; la ejecución de referencia se fija con perfil `accurate` (bf16 en pesos, fp32 en activaciones y estados), batch 1 y un único trace en metal.
 
-El entrenamiento no forma parte de este repositorio: el checkpoint proviene del código de los autores de Card et al. y, según la model card, es su línea base en PyTorch, con cambios respecto al modelo del artículo. No es el modelo que produjo los resultados publicados. No se detalla en la información disponible el número de tokens ni la composición del dataset, ni si hubo RLHF o DPO. La capa de entrada es específica por sesión: el repositorio fija 45 sesiones como capa de entrada seleccionable por ensayo.
+No se documenta en la información disponible el volumen de tokens, la composición del dataset de entrenamiento, ni si se aplicó RLHF o DPO; el modelo es un decodificador sobre características neuronales, por lo que esas técnicas de alineación no aparecen en la descripción. La innovación técnica destacada del repositorio es el port a tt-metal (commit de tt-metal `18b718f8`) que permite ejecutar el trace completo en una p150a con coste mediano de 0,621 ms por paso (test, 325.182 pasos; p99 2,01 ms). Se documenta también una corrección de latencia de cola mediante `gc.freeze()` tras la captura del trace, que reduce el máximo de paso de 49,8-54,5 ms a 0,87-4,27 ms en la comparativa A/B, sin cambios en los logits.
 
 ## Capacidades
 
-- Decodificación de fonemas ARPAbet a partir de rasgos neuronales registrados (offline replay).
-- Inferencia sobre ventanas de 14 bins de 512 dimensiones, con 41 clases de salida.
-- Ejecución nativa en una sola tarjeta Tenstorrent Blackhole p150a mediante tt-metal en Python (`--backend tt`).
-- Ejecución de referencia en CPU con bf16 o fp32 para comparación numérica.
-- Selección de capa de entrada por sesión (45 sesiones soportadas).
-- No produce palabras: las etapas de modelo de lenguaje del artículo no están portadas.
-- No soporta tool calling, ni agentes, ni razonamiento multi-paso, ni visión, ni audio.
-- No hay extracción de rasgos en tiempo real, ni bucle cerrado, ni señal en vivo.
+- Decodificación de fonemas ARPAbet a partir de características neuronales grabadas (offline replay).
+- Generación de una secuencia de fonemas por ensayo, con número de pasos variable según la sesión.
+- Consistencia numérica con fp32: 0,83 % de los ensayos de test difieren en la cadena de fonemas frente a la referencia fp32.
+- Ejecución en hardware Tenstorrent Blackhole p150a a través de tt-metal (backend `tt`).
+- Operación por lotes de un ensayo (batch 1 fijo), con una capa de entrada por sesión (45 sesiones del dataset).
+- No soporta tool calling, function calling, agentes, visión, audio ni razonamiento multi-paso: es un modelo de decodificación dedicado.
+- No soporta multilingüismo: la salida se restringe a 41 clases de fonemas ARPAbet, sin etapa de lenguaje que produzca palabras.
+- No hay modo thinking ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación en neuroprótesis del habla: reproducción de resultados del decodificador base de Brain-to-Text '25 sobre rasgos neuronales ya registrados, sin necesidad de GPU.
-- Validación de equivalencia numérica de portes: el repositorio aporta una metodología reproducible (NRMSE de logits, PCC por ensayo, coincidencia de clase top-1) que sirve para aceptar o rechazar un port a aceleradores.
-- Benchmarking de aceleradores Tenstorrent: medición de latencia de un paso trazado (0,621 ms de mediana en test) para comparar frente a CPU y frente a futuras versiones de tt-metal.
-- Estudio de reproducibilidad en pipelines científicos: verificación bit a bit de logits entre versiones de código y de firmware metal.
-- Formación en arquitecturas neuronales: ejemplo de red recurrente de 44,3 M de parámetros con requisitos de memoria mínimos.
-- Prototipado de sistemas de decodificación offline para uso estrictamente de investigación, con datos de un único participante.
+- Reproducibilidad de resultados de neuroprótesis del habla: usar el modelo con el dataset de T15 (Dryad) y el quickstart para verificar la consistencia del baseline GRU frente a la ejecución de referencia en CPU bf16 y fp32, comparando errores de fonemas sobre los splits de validación y test.
+- Evaluación de hardware alternativo en IA médica de investigación: medir fidelidad numérica (logits NRMSE, PCC por ensayo, coincidencia de clase top) y latencia de paso de un decodificador real en una Tenstorrent p150a frente a CPU, para decidir si el hardware es apto para pipelines de inferencia de investigación.
+- Desarrollo de pipelines offline de análisis de señal neural: integrar el decoder en scripts que leen `data_val.hdf5` y `data_test.hdf5` y producen cadenas de fonemas etiquetadas por ensayo para análisis posteriores (sin etapa de lenguaje).
+- Base para investigaciones de decodificación fonémica: partir del baseline GRU para estudiar arquitecturas recurrentes en decodificación de habla a partir de actividad cortical, sirviendo como control comparativo frente a modelos temporales o transformers.
+- Validación de operadores en tt-metal: emplear el modelo como carga de trabajo real de 44,3 M de parámetros para probar trazas, precisión mixta bf16/fp32 y gestión de memoria en Blackhole p150a.
+- Docencia y divulgación en interfaces cerebro-computadora: ilustrar de extremo a extremo un pipeline de neuroprótesis del habla con datos y pesos públicos (CC0), desde la capa de entrada por sesión hasta la salida de fonemas.
 
 ## Benchmarks y rendimiento
 
-**Fidelidad numérica frente a fp32 (split de test, 1450 ensayos; menor es mejor):**
+Fidelidad numérica frente a fp32 (split test, 1450 ensayos; umbral definido antes de la ejecución medida):
 
-| Distancia a fp32 | p150a | CPU bf16 | Límite fijado |
+| Métrica (distancia a fp32, menor es mejor) | p150a | CPU bf16 | Límite |
 |---|---|---|---|
 | NRMSE de logits, mediana por ensayo | 0,00111 | 0,00313 | 0,00670 |
 | NRMSE de logits, percentil 95 | 0,00171 | 0,00549 | 0,01023 |
-| 1 - PCC mínimo por ensayo | 6,95e-6 | 1,10e-4 | 1,75e-4 |
-| Fracción de pasos con otra clase top-1 | 0,000228 | 0,000803 | 0,002204 |
+| 1 − PCC mínimo por ensayo | 6,95e-6 | 1,10e-4 | 1,75e-4 |
+| Fracción de pasos con otra clase top | 0,000228 | 0,000803 | 0,002204 |
 | Fracción de ensayos con otra cadena de fonemas | 0,0083 | 0,0317 | 0,0486 |
 
-Las cinco filas pasan el criterio: la p150a está como máximo a 1,5 veces la distancia a fp32 de la ejecución en CPU bf16, más un margen.
+Las cinco filas resultan en PASS frente al límite predefinido (regla: p150a ≤ 1,5 × distancia de CPU bf16 más un margen). Tasa de error de fonemas en validación: fp32 10,19 %, CPU bf16 10,20 %, p150a 10,18 %. El README del repositorio original indica que su baseline «should achieve an aggregate phoneme error rate of 10.1% on the validation partition»; ese 10,1 % es la cifra del README upstream, no una medición del autor del port. No son puntuaciones held-out, ya que upstream eligió el checkpoint por su error de validación.
 
-**Tasa de error de fonemas (split de validación):** fp32 10,19 %; CPU bf16 10,20 %; p150a 10,18 %. El README del repositorio original de Card et al. indica que su línea base obtiene un 10,1 % agregado en la partición de validación; esa cifra es del README, no de una ejecución propia. No son puntuaciones sobre conjunto retenido, ya que el autor original eligió el checkpoint por su error de validación.
+Latencia y rendimiento en p150a (mediciones del 2026-12-24, commit de port `eb13fce`, un paso trazado que cubre 80 ms de señal):
 
-**Latencia en una p150a (medición del 2026-12-24, host compartido, paso trazado completo):**
-
-| Split | Pasos | Mediana | p99 | Máximo |
+| Split (`accurate`) | Pasos | Mediana | p99 | Máximo |
 |---|---|---|---|---|
 | test | 325.182 | 0,621 ms | 2,01 ms | 101,7 ms |
 | val | 321.773 | 0,619 ms | 2,00 ms | 99,8 ms |
 
-El máximo se atribuye a una pasada del recolector de basura de Python dentro de un paso. Con `gc.freeze()` tras la captura del trace se midió un máximo entre 0,87 y 4,27 ms frente a 49,8-54,5 ms en las ejecuciones sin el cambio; medianas y p99 permanecen iguales.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Tampoco hay medición en host silencioso ni se ha ejecutado el simulador ttsim.
+El máximo se atribuye a una pasada de recolección de basura de Python dentro de un paso; con `gc.freeze()` tras la captura del trace (código final `9cbb8f1`), en 7 ejecuciones alternas sobre el split test completo el paso máximo bajó de 49,8-54,5 ms a 0,87-4,27 ms, con logits bit-idénticos. No se midió en un host en silencio y no se reclama aceleración frente a CPU. No hay tablas de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU o acelerador objetivo: una Tenstorrent Blackhole p150a, con tt-metal en el commit `18b718f8` y entorno Python de tt-metal.
-- Inferencia de referencia: CPU con bf16 o fp32; con 44,3 M de parámetros el modelo cabe en cualquier equipo moderno.
-- VRAM estimada: no disponible de forma explícita; por tamaño (44,3 M de parámetros, bf16 para pesos y fp32 para estados y activaciones, batch 1) el requisito es del orden de cientos de MB.
-- No hay soporte publicado para GPU NVIDIA o AMD en este repositorio; no se necesitan.
-- Opciones de despliegue: el repositorio usa un backend propio (`--backend tt`) sobre tt-metal y un backend de referencia en CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: mediana de 0,621 ms por paso trazado (80 ms de señal) en el split de test; p99 de 2,01 ms; máximo de 0,87-4,27 ms con la corrección de garbage collection.
-- Throughput: no disponible; no se mide ni se reclama mejora de velocidad frente a CPU.
-- No se mide el tiempo de host smoothing, la decodificación CTC ni el intercambio de capa de entrada.
+- VRAM/HBM estimada: no se documenta cifra explícita; el modelo tiene 44,3 M de parámetros, por lo que el peso en bf16 es de aproximadamente 88,6 MB y el checkpoint completo debe caber ampliamente en la memoria HBM de la p150a. No se publica el uso de memoria del trace.
+- GPU/acelerador recomendado: una sola Tenstorrent Blackhole p150a con tt-metal en el commit `18b718f8` para el backend `tt`; para referencia numérica, CPU con bf16 y fp32.
+- ¿Cabe en GPU de consumo? El modelo es pequeño, pero este repositorio solo documenta el backend `tt` y una ruta CPU bf16 de comparación; no se documenta ejecución en GPU de consumo ni en GPU NVIDIA.
+- Opciones de despliegue: tt-metal como backend principal (`--backend tt`); no se documentan vLLM, llama.cpp, Ollama ni TGI. El quickstart usa Python y el entorno tt-metal.
+- Latencia/throughput: 0,621 ms de mediana y 2,01 ms de p99 por paso en test; el paso cubre 80 ms de señal, por lo que 1 paso equivale a 80 ms de audio neural. Máximos de cola reducidos a 0,87-4,27 ms con la corrección de GC. No se documenta throughput agregado ni simulador ttsim ejecutado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Salida | Contexto | Licencia | Acelerador | Disponibilidad |
-|---|---|---|---|---|---|---|
-| brain2text-t15-p150 | 44,3 M | Fonemas ARPAbet | Ventanas de 14 x 512 (80 ms) | Apache-2.0 (código); CC0 1.0 (pesos y datos) | Tenstorrent Blackhole p150a | Repositorio con código y evidencia; pesos en Dryad |
-| Línea base Brain-to-Text '25 (Card et al.) | 44,3 M | Fonemas ARPAbet | Igual (ventanas de 14 x 512) | Código de entrenamiento sin archivo de licencia | PyTorch, GPU o CPU | Checkpoint y datos en Dryad; código en GitHub |
-| Pipeline completo de Card et al. (modelo y LM) | No disponible | Palabras | No disponible | No disponible | No disponible | Artículo y repositorio |
+| Modelo | Parámetros | Contexto/entrada | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| brain2text-t15-p150 (este) | 44,3 M | 14 bins × 512; 41 clases | PER val 10,18 % (p150a); mediana de paso 0,621 ms | Apache-2.0 (código), CC0 1.0 (pesos y datos) | Código en GitHub; pesos vía Dryad |
+| Baseline GRU de Card et al. (N Engl J Med 2024) | 44,3 M | mismo diseño | PER val 10,1 % según README upstream | Sin archivo de licencia en el código upstream; pesos y datos CC0 1.0 | Repositorio de los autores (PyTorch) |
+| Modelo completo del artículo (con etapas de lenguaje) | no disponible | no disponible | no disponible en la información proporcionada | no disponible | no disponible |
+| Otros decodificadores de fonemas de neuroprótesis | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El tercer elemento no es comparable de forma directa porque incluye etapas de modelo de lenguaje ausentes en este port.
+No se dispone de modelos comparables adicionales en la misma categoría (decodificadores fonémicos para Brain-to-Text) en la información proporcionada; solo se conoce la referencia del propio baseline del que deriva.
 
 ## Limitaciones y advertencias
 
-- Uso solo de investigación. No es un dispositivo médico y no debe usarse para diagnóstico ni tratamiento.
-- Solo emite fonemas. Las etapas de modelo de lenguaje del artículo no están portadas, por lo que no hay palabras ni tasa de error de palabras; no se deben comparar estos números con la precisión en palabras del artículo.
-- Funciona para una sola persona (T15). No generaliza a otro participante ni a una sesión nueva sin entrenamiento, y el repositorio no incluye código de entrenamiento.
-- Decodificación offline únicamente: sin señal en vivo, sin extracción de rasgos y sin bucle cerrado.
-- La concordancia con fp32 no equivale a calidad de decodificación: la cadena de fonemas en p150a difiere de fp32 en el 0,83 % de los ensayos de test.
-- Las puntuaciones de validación no son sobre conjunto retenido, porque el checkpoint original se eligió por su error de validación.
-- La mediana de tiempo por paso no es una garantía de tiempo real. El cambio de garbage collection no desactiva el recolector; un proceso de larga duración puede sufrir una pasada completa. Un llamador no debe usar `gc.freeze()` mientras un decodificador mantiene su trace.
-- No se reclama mejora de velocidad frente a CPU.
-- Resultados obtenidos en un solo host y una sola tarjeta con tt-metal `18b718f8`; el simulador ttsim no se ha ejecutado.
-- El registro de criterios indica que se fijó antes de descargar el checkpoint, pero la cronología es inexacta en unos 4 minutos: se registró antes de la primera ejecución registrada con los pesos reales.
-- El código original de entrenamiento no tiene archivo de licencia y no se incluye en este repositorio.
-- El proyecto no está afiliado ni respaldado por los autores, UC Davis, BrainGate ni Tenstorrent.
+- Uso exclusivamente de investigación: no es un dispositivo médico y no debe emplearse para diagnóstico ni tratamiento ni en decisiones clínicas.
+- Solo produce fonemas: no hay etapas de modelo de lenguaje portadas, por lo que no hay palabras ni tasa de error sobre palabras; no debe compararse con la precisión en palabras del artículo.
+- Entrenado para una sola persona (T15): no funciona para otro participante ni para una sesión nueva sin reentrenamiento, y no se incluye código de entrenamiento.
+- Solo replay offline: no hay señal en vivo, ni extracción de características, ni bucle cerrado.
+- La concordancia con fp32 no equivale a calidad de decodificación: en el 0,83 % de los ensayos de test la cadena de fonemas de la p150a difiere de fp32.
+- La mediana de tiempo por paso no garantiza tiempo real: un proceso de larga duración aún puede sufrir una pasada completa de GC, y un llamador no debe invocar `gc.freeze()` mientras un decodificador mantiene su trace.
+- No se reclama aceleración frente a CPU; una sola placa, un solo host y un único commit de tt-metal (`18b718f8`); el simulador ttsim no se ejecutó.
+- Licencia: código Apache-2.0; pesos y datos neuronales CC0 1.0; el código de entrenamiento upstream no tiene archivo de licencia y no se incluye. Puede haber consideraciones adicionales derivadas de la licencia del dataset de Dryad (no detalladas en la información disponible).
+- Riesgo de alucinación: no aplica en sentido generativo; el riesgo relevante es el error de fonema (~10 % en validación) y la dependencia del checkpoint elegido por error de validación, lo que infla la bondad aparente de las métricas de validación.
+- Idiomas: no disponible; la salida es un inventario limitado de fonemas ARPAbet.
+- Sesgos conocidos: no se documentan; al ser un modelo para un único participante, el sesgo de persona es intrínseco al diseño.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/1c99/brain2text-t15-p150
-- Repositorio de código: https://github.com/1c99/brain2text-t15-p150
-- README del repositorio original: https://github.com/Neuroprosthetics-Lab/nejm-brain-to-text/blob/980a5b7e96392210edf976d76bdb5d15d2e0e62b/model_training/README.md
-- Artículo: N. S. Card et al., "An Accurate and Rapidly Calibrating Speech Neuroprosthesis", N Engl J Med, 2024: https://doi.org/10.1056/NEJMoa2314132
+- Repositorio de código y evidencias: https://github.com/1c99/brain2text-t15-p150
+- README original del baseline (Brain-to-Text): https://github.com/Neuroprosthetics-Lab/nejm-brain-to-text/blob/980a5b7e96392210edf976d76bdb5d15d2e0e62b/model_training/README.md
+- Artículo de referencia: https://doi.org/10.1056/NEJMoa2314132 (Card et al., N Engl J Med, 2024)
 - Dataset y pesos en Dryad: https://doi.org/10.5061/dryad.dncjsxm85
+- tt-metal (dependencia Apache-2.0, commit `18b718f8`): no disponible enlace directo en la información proporcionada.

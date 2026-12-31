@@ -2,94 +2,91 @@
 
 ## Resumen
 
-El modelo `drbrentallenjensen-emt-first-responder` es un especialista de dominio compacto para conceptos de asistencia sanitaria de emergencia (EMT, *emergency medical technician*), publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research. Se distribuye como cuantización GGUF Q4_K_M (aproximadamente 1,1 GB) derivada de SmolLM2-1.7B con un adaptador especializado fusionado en los pesos. El objetivo es cubrir el orden real de trabajo de un primer interventor: valoración primaria, apertura de vía aérea, control de hemorragias, reconocimiento de shock y seguridad de escena.
+`drbrentallenjensen-emt-first-responder` es un modelo especialista de generacion de texto en ingles orientado a procedimientos de primera respuesta EMT: evaluacion primaria del paciente, manejo de la via aerea, control de hemorragias y reconocimiento de shock. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo licencia Apache-2.0 y se distribuye unicamente en formato GGUF cuantizado Q4_K_M (alrededor de 1,1 GB), listo para ejecutarse con llama.cpp u Ollama en hardware convencional.
 
-Su relevancia práctica no está en el rendimiento general, sino en el formato de despliegue: un fichero GGUF que se ejecuta íntegramente en local, sin red ni cuenta, sobre hardware modesto (portátil, miniPC o Raspberry Pi). El autor lo presenta como una serie de especialistas de "un tema por modelo", pensados como ayuda de estudio más que como asistente clínico.
+El modelo parte de SmolLM2-1.7B de HuggingFaceTB (1.711.376.384 parametros) y se obtiene fusionando un adaptador especialista sobre esa base y cuantizando el resultado. Su propuesta es deliberadamente acotada: un modelo por tema, ejecutable completamente en local sin nube ni cuenta, con el objetivo de servir como apoyo de estudio y consulta rapida en escenarios de primeros auxilios.
 
-El contexto no está documentado en la tracta proporcionada (SmolLM2-1.7B se entrenó originalmente con ventanas de 8.192 tokens, pero el autor no lo declara). El idioma declarado es únicamente inglés.
+La relevancia de esta ficha radica en su transparencia metodologica: el autor publica una "sealed exam receipt" con una mejora de F1 medio por conjuntos de tokens de 0,2350 (base) a 0,7424 (ajustado), un delta de +0,5074 sobre un examen EMT congelado antes del entrenamiento. El propio autor advierte que el entrenamiento procede de datos sinteticos con plantillas, por lo que esa mejora demuestra aprendizaje sobre esa distribucion, no dominio clinico del mundo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (base: SmolLM2-1.7B) |
+| Arquitectura | Transformer decoder-only (base: SmolLM2-1.7B) |
 | Parametros totales | 1.711.376.384 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el autor no lo declara) |
-| Tipos de cuantizacion | GGUF Q4_K_M (única versión publicada) |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cuantización) |
+| Formato de pesos | GGUF (llama.cpp); entorno compatible con Ollama y endpoints |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-1.7B, un transformer causal denso de 1.711 millones de parámetros. Sobre esa base se entrenó un adaptador específico de dominio que posteriormente se fusionó (*merged in*) con los pesos del modelo base y se cuantizó a GGUF Q4_K_M para su distribución. El resultado es un único fichero de aproximadamente 1,1 GB.
+El modelo hereda la arquitectura transformer decoder-only de SmolLM2-1.7B. Sobre esa base se fusiono un adaptador especialista ("EMT First Responder specialist adapter") en el proceso descrito por el autor, y el resultado se convirtio a GGUF con cuantizacion Q4_K_M. No se detallan en la informacion disponible hiperparametros de entrenamiento, numero de tokens, composicion exacta del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO.
 
-No se documenta en la model card el número de tokens de entrenamiento, la composición del dataset, ni el uso de etapas de RLHF/DPO o técnicas de optimización como decodificación especulativa. El autor sí ofrece una evidencia interna declarada: sobre un examen sintético "sellado" (fijado antes del entrenamiento) de EMT First Responder, la métrica de F1 media por *token-set* pasa de **0,2350** en el modelo base a **0,7424** en el modelo ajustado, un delta de **+0,5074** frente a un umbral mínimo establecido de +0,05. Esa misma card advierte explícitamente la limitación clave: el entrenamiento fue **sintético y de plantilla**, por lo que el delta demuestra aprendizaje sobre esa distribución sintética, no dominio real de la materia.
+La unica metrica de entrenamiento publicada es una evaluacion en un examen EMT congelado y sellado antes del entrenamiento: el F1 medio por conjunto de tokens pasa de 0,2350 en el modelo base a 0,7424 en el modelo ajustado (delta +0,5074; umbral de aceptacion delta >= +0,05). El autor indica explicitamente que el entrenamiento es sintetico con plantillas ("templated synthetic training") y que el delta prueba aprendizaje sobre esa distribucion sintetica, no maestria real en la materia.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a conceptos de primer interventor: valoración primaria, vía aérea, control de sangrado (presión directa hasta torniquete), shock y seguridad de escena.
-- Respuesta a preguntas procedimentales concretas del tipo "¿cuándo es el torniquete el primer paso correcto?" o "¿cómo se abre una vía aérea en un paciente traumático?".
-- Ejecución completamente offline en hardware convencional mediante llama.cpp o Ollama.
-- Formato GGUF compatible con runtimes llama.cpp y con la etiqueta `endpoints_compatible` del Hub.
-- No se documentan capacidades de tool calling, razonamiento agéntico, visión, audio, matemáticas avanzadas ni programación. Tampoco se menciona un modo de razonamiento explícito (etiquetas think).
+- Generacion de texto y respuesta a preguntas en ingles sobre primeros auxilios y procedimientos EMT.
+- Evaluacion primaria del paciente con enfasis en detectar condiciones graves ("without missing the killer").
+- Control de hemorragias: progresion desde presion directa hasta torniquete.
+- Reconocimiento de shock, incluida la deteccion temprana antes de que caiga la presion arterial.
+- Manejo de la via aerea en pacientes traumatizados.
+- Conceptos de seguridad de escena y situacion.
+- Ejecucion completamente offline en hardware comun, sin conexion a la nube ni registro.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multietapa, vision o audio en la informacion disponible.
 
 ## Casos de uso
 
-- **Estudio y repaso de protocolos EMT**: como entrenamiento de preguntas y respuestas sobre evaluación primaria, control de hemorragias y manejo de shock, con la ventaja de funcionar sin conexión en un aula o en un centro de formación rural.
-- **Apoyo a formadores y evaluadores**: generación de preguntas y explicaciones del orden de actuación (vía aérea, respiración, circulación) para construir guiones de clase o exámenes de repaso, dados los ejemplos de consulta que propone el autor.
-- **Despliegue en portátiles en campo o entornos sin red**: al ser GGUF de ~1,1 GB, puede ejecutarse en un portátil modesto o miniPC donde no se permite enviar datos a servicios en la nube, útil en simulacros y ejercicios de capacitación.
-- **Simulacros de conversación procedimental**: el modelo puede sostener un diálogo de tipo *why/when* sobre decisiones como torniquete frente a presión directa, útil para que el alumno verbalice la justificación de cada paso.
-- **Punto de partida para especialistas de dominio**: la metodología del autor (un tema por modelo, adaptador fusionado + GGUF Q4_K_M) sirve de plantilla para crear especialistas ligeros de otros procedimientos operativos.
-- **Integración en pipelines offline de procesamiento de texto**: al exponer formato GGUF y pipeline `text-generation`, puede cargarse desde código con Python mediante llama-cpp-python para generar resúmenes o fichas de estudio sobre material de primeros auxilios.
+- Apoyo de estudio para candidatos a EMT: el modelo responde preguntas formativas como "What does SAMPLE history actually change?" o "When is a tourniquet the right first move?", lo que permite repasar conceptos de evaluacion y tratamiento en el orden en que se aplican en el campo.
+- Simulacros de evaluacion primaria: un instructor puede generar escenarios de pacientes simulados y obtener del modelo el razonamiento paso a paso sobre via aerea, respiracion y cirulacion, usando el resultado como borrador a validar contra protocolos oficiales.
+- Consulta offline en entornos sin conectividad: al ejecutarse con Ollama o llama.cpp sin nube, puede desplegarse en dispositivos de campo o portatiles sin acceso a red, util para entrenamiento en escenarios remotos.
+- Material de formacion para primera repuesta en ONG o brigadas voluntarias: se usa como generador de borradores de preguntas y respuestas sobre hemorragias, shock y seguridad de escena, siempre con revision de personal sanitario cualificado.
+- Integracion en aplicaciones de e-learning: el GGUF Q4_K_M (1,1 GB) puede embeberse en una app duplicada para practicar preguntas tipo examen sin coste de inferencia en servidor, gracias a su licencia Apache-2.0.
+- Prototipado de asistentes conversacionales de triaje educativo: el modelo sirve como base para una demo de asistente que explica decisiones de primera intervencion, con la advertencia visible de que no sustituye a servicios de emergencia ni a formacion certificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La única métrica reportada por el autor es la de su propio examen sintético sellado (no un benchmark estándar):
-
-| Metrica | Base | Especialista | Delta |
+| Metrica | Base (SmolLM2-1.7B) | Ajustado | Delta |
 |---|---|---|---|
-| Mean token-set F1 (examen EMT First Responder sintetico, sellado) | 0,2350 | 0,7424 | +0,5074 |
+| F1 medio por conjunto de tokens, examen EMT sellado | 0,2350 | 0,7424 | +0,5074 |
 
-Como advierte la propia card, el entrenamiento fue de plantilla y sintético; este resultado no equivale a dominio real de la materia ni es comparable con benchmarks públicos como MMLU o HumanEval, que no se han publicado para este modelo.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor subraya que esta metrica corresponde a un examen sintetico congelado antes del entrenamiento y que no demuestra dominio sobre datos reales.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma oficial; el fichero GGUF Q4_K_M ocupa unos 1,1 GB, por lo que la inferencia cabe holgadamente en GPU *consumer* de gama media y también en CPU.
-- **GPU recomendadas**: no especificadas; por tamaño de pesos y cuantización, cualquier GPU con 2-4 GB de VRAM libres es suficiente (RTX 3050, RTX 4060, RTX 4090 sobrada). A100/H100 innecesarias.
-- **¿Cabe en consumer GPU?**: sí, en cualquier GPU *consumer* reciente con ≥4 GB de VRAM libres; también en iGPU/macOS mediante llama.cpp.
-- **Opciones de despliegue**: `ollama run ambitionmagician/drbrentallenjensen-emt-first-responder`, o carga manual del GGUF en cualquier runtime compatible con llama.cpp.
-- **Latencia y throughput estimados**: no disponibles; no publicados por el autor.
+- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa aproximadamente 1,1 GB, por lo que se requiere alrededor de 1,5-2 GB de VRAM o RAM libre para el modelo y la ventana de contexto.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU consumer con 4 GB o mas (por ejemplo GTX 1650, RTX 3050, RTX 4060) deberia ser suficiente.
+- Cabe en GPU consumer: si; el autor afirma que funciona en "ordinary hardware".
+- Opciones de despliegue: llama.cpp (cualquier runner compatible con GGUF), Ollama (`ollama run ambitionmagician/drbrentallenjensen-emt-first-responder`) y endpoints compatibles segun los tags del Hub.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay benchmarks comparables publicados, por lo que la comparación se limita a la información estructural conocida.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| drbrentallenjensen-emt-first-responder | 1,71B | No disponible | Apache-2.0 | Especialista EMT en ingle, GGUF Q4_K_M, offline |
+| HuggingFaceTB/SmolLM2-1.7B (base) | 1,71B | No disponible | Apache-2.0 | Modelo generalista; F1 0,2350 en el examen EMT sellado del autor |
+| Modelos medicos de proposito general de 1-3B | No disponible | No disponible | Variable | No se dispone de datos comparables en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Nota |
-|---|---|---|---|---|---|
-| drbrentallenjensen-emt-first-responder | 1,7B denso | No disponible | Apache-2.0 | GGUF Q4_K_M | Especialista EMT en inglés |
-| HuggingFaceTB/SmolLM2-1.7B (base) | 1,7B | 8.192 tokens* | Apache-2.0 | Safetensors/GGUF | Modelo generalista de referencia |
-| Otros especialistas de dominio comparables | No disponible | No disponible | No disponible | No disponible | No constan alternativas públicas identificables en la información disponible |
-
-\* Contexto del modelo base según el autor de referencia; la card del especialista no confirma explícitamente el contexto efectivo tras el ajuste.
+No hay datos suficientes en la informacion disponible para comparar rendimiento con otros especialistas EMT o con modelos medicos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- **Alucinaciones**: la propia card advierte que el modelo "puede ser fluido y equivocado"; cualquier dato crítico debe verificarse contra fuentes primarias.
-- **No es consejo médico**: se presenta como auxiliar de estudio/educación. Ante una emergencia real, hay que llamar a los servicios de emergencia locales y actuar dentro del alcance y la formación de cada uno.
-- **Origen sintético**: el entrenamiento y su métrica proceden de datos sintéticos de plantilla, por lo que el rendimiento en casos reales y no vistos no está validado.
-- **Idioma**: soporta únicamente inglés; no hay evaluación en español ni en otros idiomas.
-- **Contexto**: no documentado por el autor; conviene no asumir ventanas mayores que las del modelo base sin verificar el fichero.
-- **Adopción y mantenimiento**: 0 descargas y 0 *likes* en el momento de la consulta, con fecha de publicación del 2026-12-25; el proyecto parecía recién creado y sin tracción.
-- **Licencia**: Apache-2.0 permite uso comercial, pero no hay garantías de precisión clínica; si se integra en producción, se recomienda añadir capas de validación humana y avisos legales.
-- **Sin soporte de tool calling ni agentes**: no hay evidencia de ello en la información disponible; no apto para flujos automatizados que requieran herramientas.
+- Entrenamiento con datos sinteticos y plantillas: la mejora medida se refiere a esa distribucion sintetica y puede no generalizar a consultas clinicas reales ni a redacciones mas libres.
+- Riesgo de alucinacion: el autor avisa de que el modelo "puede ser fluido y equivocado"; cualquier informacion critica debe verificarse con fuentes primarias.
+- Uso educativo unicamente: no es consejo medico. En una emergencia real hay que llamar a los servicios de emergencia locales y actuar dentro de la formacion y el ambito de competencia de cada uno.
+- Idioma: solo ingles; no se documenta soporte de castellano ni de otros idiomas.
+- Ambito restringido: un tema por modelo; no cubre otros dominios clinicos ni razonamiento general.
+- Licencia Apache-2.0: permite uso comercial sin restricciones especificas, pero las advertencias de responsabilidad medica siguen aplicando.
+- No se documentan contexto maximo, regimen de evaluacion adversaria, sesgos ni comportamiento seguro frente a consultas fuera de dominio.
+- El repositorio lleva 200 descargas y 0 likes en el momento de la consulta; la model card incluye direcciones de criptomonedas para donaciones, algo ajeno al contenido tecnico del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-emt-first-responder
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-emt-first-responder
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B
-- Pro kits del autor: https://drbrentallenjensen.gumroad.com
+- Kit del autor: https://drbrentallenjensen.gumroad.com

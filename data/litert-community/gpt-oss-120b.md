@@ -2,94 +2,104 @@
 
 ## Resumen
 
-gpt-oss-120b en formato LiteRT-LM es una conversion del modelo de razonamiento de pesos abiertos de OpenAI (openai/gpt-oss-120b) realizada por litert-community para ejecutarse con la libreria LiteRT-LM 0.19.1. El modelo original es un transformer MoE de 36 capas con atencion alterna por ventana deslizante (128 tokens) y atencion completa, 128 expertos por capa con 4 activos por token, 117B de parametros totales y 5.1B activos. Esta conversion reempaqueta los pesos a int4 por bloques y genera dos artefactos, uno para CPU y otro para GPU, ambos con 77.26 GB y contexto de 4096 tokens.
+litert-community/gpt-oss-120b es una conversión del modelo de pesos abiertos gpt-oss-120b de OpenAI (117 000 millones de parámetros, arquitectura MoE) al formato LiteRT-LM de Google, pensada para ejecutarse con aceleración GPU en un Mac con 128 GB de memoria unificada. El objetivo es llevar un modelo de razonamiento de gran tamaño a hardware de consumo Apple sin necesidad de infraestructura de servidor, mediante cuantización mixta a int4 y un runtime específico (LiteRT-LM 0.21.0).
 
-Su relevancia radica en que permite ejecutar un modelo de razonamiento de 117B de parametros en un Mac con 128 GB de memoria unificada, sin depender de un stack CUDA ni de GPUs de datacenter. La model card reporta 66.72 tokens/s de decodificacion en GPU (WebGPU) y 4.82 tokens/s en CPU sobre un Apple M4 Max, con un pico de memoria de 85.83 GB en GPU. La conversion no es un simple reempaquetado: sustituye la SwiGLU con clamp del modelo original por GELU tanh sin clamp y reescala el grafo para evitar desbordamientos en fp16.
+La relevancia de esta ficha radica en que demuestra la viabilidad práctica de ejecutar un MoE de ~117B en un Apple M4 Max a 90,54 tokens/s de generación y 772,1 tokens/s de preprocesado de prompt, con un archivo de pesos de 64,8 GB. Es una alternativa de despliegue local para entornos macOS, aunque con limitaciones importantes: contexto reducido a 4096 tokens frente a los 131 072 del modelo original, soporte exclusivamente textual, idioma declarado únicamente inglés y problemas documentados en copias exactas y en texto en japonés.
 
-Conviene senalar que la model card documenta un problema conocido: con el paquete Python de LiteRT-LM 0.19.1, en conversaciones de varios turnos por GPU las respuestas segunda y tercera degeneran en caracteres "!". El repositorio esta orientado a ejecucion local en Apple Silicon, no a despliegue en servidor GPU convencional.
+La conversión la mantiene la comunidad litert-community (no OpenAI), se distribuye bajo licencia Apache 2.0 heredada del modelo base y se publicó en noviembre de 2026, con una actualización del archivo GPU el 31 de diciembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE; 36 capas con atencion alterna de ventana deslizante (128 tokens) y atencion completa; 128 expertos por capa, 4 activos por token |
-| Parametros totales | 117B |
-| Parametros activos | 5.1B |
-| Longitud de contexto | 4096 tokens (en esta conversion; denominacion `ekv4096` de los artefactos) |
-| Tipos de cuantizacion | Expertos: int4 blockwise con bloque de 32 (escalas fp32 en CPU); atencion q/k/v/o y lm_head: int8 por canal; router, sesgos, sinks, normas y tabla de tokens en fp32; KV cache en fp32 en la variante CPU |
-| Idiomas soportados | Ingles (`en`) segun los metadatos del repositorio |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (formato propio de LiteRT-LM; un archivo por backend) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), según etiquetas del repositorio; detalles de capas y número de expertos: no disponible |
+| Parametros totales | 117 000 millones (117B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens (prompt, razonamiento y respuesta comparten la ventana); el modelo original admite hasta 131 072 |
+| Tipos de cuantizacion | Mixta int4 (archivo GPU: `mixed_int4_gpu_composite_v0210_ekv4096.litertlm`); el archivo CPU también es `mixed_int4_ekv4096` |
+| Idiomas soportados | Inglés (declarado en la model card y en los tags); el autor documenta pruebas con texto en japonés con errores |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM), dos ficheros: uno para GPU (64,8 GB) y otro para CPU (77,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura descrita en la model card de openai/gpt-oss-120b: 36 capas que alternan atencion por ventana deslizante de 128 tokens con atencion completa, y un bloque MoE con 128 expertos por capa en el que solo 4 expertos se calculan por token. El total es de 117B de parametros con 5.1B activos, lo que explica que un archivo de 77.26 GB pueda decodificar a decenas de tokens por segundo en un chip de consumo. El modelo genera su razonamiento en un canal `analysis` antes de la respuesta final, siguiendo el formato harmony. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+El modelo base es openai/gpt-oss-120b, un modelo de lenguaje de pesos abiertos con arquitectura de mezcla de expertos (MoE) y 117B de parámetros totales. La ficha no aporta el número de parámetros activos por token, el número de capas ni la composición del dataset de entrenamiento. Tampoco se documenta si hubo RLHF, DPO u otras fases de alineamiento en el modelo original. Lo que sí se indica es que el modelo tiene un modo de razonamiento: imprime su cadena de pensamiento entre las etiquetas `[analysis]` y `[/analysis]` antes de la respuesta final, y admite niveles de esfuerzo de razonamiento (la conversión pide "medium" por defecto; se mencionan pruebas con esfuerzo bajo y alto, aunque el alto no se verificó).
 
-La conversion a LiteRT-LM introduce cambios numericos explicitos que conviene conocer: los 128 expertos de cada capa se empaquetan en un op custom `moe` de TFLite; los pesos MXFP4 originales se recuantizan a int4; y la activacion pasa de SwiGLU con clamp a `(up + 1) · GELU_tanh(gate)` sin clamp, porque el op `moe` de LiteRT-LM 0.19.1 no soporta clamp ni SiLU. Segun las mediciones del autor, comparando esa activacion con la SwiGLU original manteniendo los pesos MXFP4 sin cambios, el modelo elige el siguiente token del modelo fuente en 399 de 413 posiciones (96.6 %, teacher-forced). El archivo GPU ademas divide cada entrada de RMSNorm por su valor absoluto maximo, transporta el residuo a 1/8, escala q antes de q·k y usa 1/64 como unidad de sesgo de los expertos, para evitar desbordamientos en un grafo fp16. El script de reproduccion esta en el repositorio `john-rocky/hf-to-litertlm` (carpeta `gpt_oss_120b_work`).
+La conversión a LiteRT-LM introduce cambios técnicos relevantes respecto al original. En el archivo para CPU, los expertos se ejecutan sin el límite duro del modelo original (un clamp en 7); en el nuevo archivo GPU se sustituye por límites suaves. La cuantización es mixta int4 y la ventana de contexto se recorta a 4096 tokens (el sufijo `ekv4096` del nombre del fichero hace referencia a esta configuración). El runtime empleado es LiteRT-LM 0.21.0, distribuido vía `uv` o `pip`, con backend GPU (`--backend=gpu`). El autor advierte de un comportamiento del runtime: si se pasa `--temperature`, `--top-p` o `--seed` sin `--top-k`, LiteRT-LM 0.21.0 selecciona siempre el token más probable (leído en el código, no ejecutado); la recomendación es añadir `--top-k 50`.
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento explicito: el modelo escribe su cadena de razonamiento en el canal `analysis` y la respuesta final en el canal `final` del formato harmony.
-- Razonamiento multi-paso y resolucion de problemas, al ser un modelo de razonamiento de pesos abiertos.
-- Generacion de codigo y matematicas: capacidades heredadas del modelo base, aunque no se aportan benchmarks en esta conversion.
-- Tool calling: las llamadas a herramientas se devuelven como texto con metadato de tipo `generic_model`, es decir, sin un parser estructurado nativo en esta implementacion.
-- Ejecucion local en Apple Silicon con WebGPU (artefacto GPU) o CPU de 8 hilos (artefacto CPU).
-- Muestreo configurado con sampler `TOP_P` (top_k 50, top_p 1.0, temperature 1.0) y tokens de parada 200002, 199999 y 200012.
-- Soporte multilingue limitado: los metadatos del repositorio declaran unicamente ingles.
+- Generación de texto en inglés con modo de razonamiento explícito (etiquetas think representadas en este formato como `[analysis]` y `[/analysis]`).
+- Razonamiento aritmético y de sentido común en prompts cortos (el ejemplo de la model card resuelve "17 + 25" con respuesta "42").
+- Niveles de esfuerzo de razonamiento configurables (bajo, medio, alto); la conversión solicita medio por defecto.
+- Ejecución local en GPU de Apple Silicon mediante LiteRT-LM, sin conexión a red tras la descarga inicial.
+- Modo chat interactivo en terminal cuando se omite `--prompt`.
+- Soporte de tool calling: no verificado en esta conversión (el autor lo lista explícitamente como "not checked").
+- Capacidades de agente y razonamiento multi-paso: no verificadas (el autor indica que un programa de agente no se probó).
+- Multilingüismo: limitado; el modelo declara solo inglés y las pruebas en japonés muestran errores de caracteres y palabras (por ejemplo, 凍京 en lugar de 東京).
+- Visión y audio: no soportados (el autor indica "takes text only").
 
 ## Casos de uso
 
-- Razonamiento local en estaciones de trabajo Apple Silicon: el artefacto GPU permite ejecutar un MoE de 117B en un Mac con 128 GB de memoria a 66.72 tokens/s de decodificacion, util para analisis tecnicos y revision de codigo sin salida a la nube.
-- Prototipado de agentes con razonamiento visible: el canal `analysis` separado del `final` permite registrar y auditar la cadena de razonamiento en investigacion sobre agentes multi-paso.
-- Evaluacion offline en entornos sin GPU dedicada: el artefacto CPU, con 82.1 GB de memoria residente maxima, sirve para procesos por lotes y pruebas comparativas de baja frecuencia.
-- Generacion de codigo asistida en local: el modelo base esta orientado a tareas de codigo y el formato de tool calls como texto permite integrarlo en scripts que parseen esas llamadas.
-- Investigacion sobre cuantizacion: el repositorio documenta el proceso de recuantizacion de MXFP4 a int4 y la validacion teacher-forced (96.6 % de coincidencia de siguiente token), lo que lo convierte en material de referencia para tecnicas de conversion.
-- Docencia y demostraciones: la posibilidad de levantar un modelo de 117B en un portatil permite demostraciones de MoE y razonamiento en formato harmony sin infraestructura.
-- Comparacion de backends: los dos artefactos permiten medir el impacto del backend (WebGPU frente a CPU) sobre el mismo modelo con 1.012,98 frente a 55,00 tokens/s de prefill.
+- Asistente de razonamiento local en Mac de gama alta: un desarrollador con un M4 Max de 128 GB puede ejecutar un MoE de 117B en local para resolver problemas de lógica, matemáticas y análisis de texto sin enviar datos a la nube, con 90,54 tokens/s de generación.
+- Prototipado de aplicaciones de chat en terminal: el comando `litert-lm run` sin `--prompt` abre un chat interactivo, útil para evaluar la calidad de respuestas y el modo de razonamiento antes de integrar el modelo en una aplicación mayor.
+- Evaluación de viabilidad de despliegue en Apple Silicon: el repositorio sirve como referencia de rendimiento (772,1 tokens/s de prompt, 90,54 tokens/s de generación con contexto de 4096) para decidir si un caso de uso cabe en hardware de consumo frente a servidores con A100/H100.
+- Procesamiento de documentos cortos con razonamiento: tareas de clasificación, extracción o resumen de textos de hasta ~3000 tokens (dejando margen para el razonamiento dentro de la ventana de 4096) en entornos aislados sin conexión.
+- Generación y revisión de código en fragmentos cortos: el autor documenta que las copias de un fragmento de código fueron exactas en dos ejecuciones, lo que permite usarlo para autocompletado o revisión de funciones pequeñas en local.
+- Investigación sobre cuantización mixta int4 en MoE: el repositorio documenta el efecto de la cuantización en copias exactas de números de 48 dígitos (29 de 33 correctos) y en texto multilingüe, lo que lo convierte en material de estudio para quienes investigan pérdidas de precisión en conversiones de modelos grandes.
+- Benchmarking de runtimes LiteRT-LM: el autor compara dos archivos (GPU de diciembre frente a GPU de noviembre y CPU) con el mismo prompt, lo que permite reproducir metodologías de evaluación de throughput y calidad en macOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta mediciones de sistema y una validacion de exactitud interna: en 12 preguntas sueltas con decodificacion greedy, los archivos CPU y GPU obtuvieron el mismo veredicto que el modelo fuente en las 12.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son mediciones de velocidad del autor en un Apple M4 Max (40 núcleos GPU, 128 GB, macOS 27.0), con prompt de 1024 tokens, respuesta de 256 tokens y contexto de 4096:
 
-Mediciones de rendimiento reportadas (Apple M4 Max de 128 GB, macOS 27.0, LiteRT-LM 0.19.1, 1.024 tokens de prefill y 256 de decode, 2026-11-12):
+| Archivo | Backend | Tamano | Generacion (tokens/s) | Prompt (tokens/s) | Notas |
+|---|---|---:|---:|---:|---|
+| `gpt_oss_120b_mixed_int4_gpu_composite_v0210_ekv4096.litertlm` (diciembre 2026) | GPU | 64,8 GB | 90,54 | 772,1 | LiteRT-LM 0.21.0, 2026-12-31, prompt de texto |
+| `gpt_oss_120b_mixed_int4_ekv4096.litertlm` (noviembre 2026) | GPU | no indicado | 89,61 | no indicado | Mismo test que el anterior; frente a 56,00 tokens/s de la versión de noviembre |
+| `gpt_oss_120b_mixed_int4_ekv4096.litertlm` (noviembre 2026) | CPU | 77,3 GB | 4,82 | 55,00 | LiteRT-LM 0.19.1, una ejecución, prompt autogenerado por el benchmark |
 
-| Archivo | Backend | Prefill (tok/s) | Decode (tok/s) | Time to first token | Pico de footprint | Memoria residente pico |
-|---|---|---:|---:|---:|---:|---:|
-| `gpt_oss_120b_mixed_int4_gpu_ekv4096.litertlm` | GPU (WebGPU) | 1.012,98 | 66,72 | 1,03 s | 85,83 GB | 55,5 GB |
-| `gpt_oss_120b_mixed_int4_ekv4096.litertlm` | CPU, 8 hilos | 55,00 | 4,82 | 18,8 s | 6,98 GB | 82,1 GB |
+Además, el autor reporta pruebas cualitativas: de 33 números de 48 dígitos, el archivo nuevo reprodujo 29 sin errores; dos prompts largos no produjeron ningún número en 400 tokens; las copias de texto en japonés, prosa inglesa y código fueron exactas en dos ejecuciones cada una.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: ambos artefactos pesan 77,26 GB. La model card indica un Mac con 128 GB de memoria unificada como plataforma de referencia. En GPU el pico de footprint reportado es de 85,83 GB; en CPU el archivo se mapea completo en memoria y el pico residente fue de 82,1 GB en el benchmark y de 80,6 GB en el ejemplo Python.
-- GPU recomendadas: el unico backend GPU descrito es WebGPU sobre Apple Silicon con 128 GB (medido en Apple M4 Max). No se documenta soporte para A100, H100 ni RTX 4090 en esta conversion.
-- Cabe en GPU de consumo: si, en un Mac con 128 GB de memoria unificada; no hay datos para GPUs de consumo con 24 GB o menos.
-- Opciones de despliegue: paquete `litert-lm` 0.19.1 desde PyPI (API Python) y CLI en C++ compilada desde el tag v0.19.1. Para el CLI se requiere `--sampler_handles_input=false`. Requisito minimo de runtime: LiteRT-LM 0.19.0, porque el op `moe` declara `activation='gelu_tanh'` y el kernel GPU de 0.18 solo soporta `activation='gelu'`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: con 1.024 tokens de prefill, time to first token de 1,03 s en GPU y 18,8 s en CPU; decodificacion de 66,72 tokens/s en GPU y 4,82 tokens/s en CPU.
+- Memoria: 128 GB de memoria unificada para el archivo GPU (pesos más pico del programa ≈ 69 GB; el autor recomienda cerrar otras aplicaciones grandes, que en sus pruebas ocupaban hasta 49 GB al inicio).
+- Disco: 129 GB libres (64,8 GB del fichero más 63,3 GB de caché que se escriben en el primer arranque). La caché se guarda en `~/.litert-lm/cache/huggingface/litert-community/gpt-oss-120b/` y puede redirigirse con `export LITERT_LM_DIR`.
+- GPU recomendadas: Apple M4 Max (40 núcleos GPU) con 128 GB es el único hardware verificado por el autor. No se han probado otras GPU (A100, H100, RTX 4090) con este formato `.litertlm`, por lo que no hay datos de compatibilidad con CUDA.
+- Cabe en GPU de consumo: sí, pero solo en configuraciones Apple Silicon de 128 GB de memoria unificada. No cabe en RTX 4090 (24 GB) ni en GPUs con menos de ~70 GB de VRAM.
+- Opciones de despliegue: LiteRT-LM 0.21.0 (comando `litert-lm run` vía `uvx --from litert-lm==0.21.0` o `pip install litert-lm==0.21.0`), backend GPU o CPU. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 90,54 tokens/s de generación y 772,1 tokens/s de prompt en M4 Max con el archivo GPU; 4,82 tokens/s de generación y 55,00 tokens/s de prompt con el archivo CPU en el mismo equipo.
+- Tiempo de arranque: unos 1,5 minutos en la primera ejecución (con el fichero ya en un SSD externo) y unos 6 segundos en las posteriores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Rendimiento conocido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt-oss-120b (LiteRT-LM, este repo) | 117B totales, 5.1B activos | 4096 en esta conversion | Apache-2.0 | `.litertlm`, LiteRT-LM 0.19.1 | Orientado a Mac de 128 GB; activacion GELU tanh sin clamp; expertos int4 |
-| openai/gpt-oss-120b (modelo fuente) | 117B totales, 5.1B activos | no disponible en la informacion | Apache-2.0 | Pesos originales (safetensors, no confirmado en la informacion) | Modelo fuente en MXFP4 con SwiGLU con clamp; referencia de exactitud de esta conversion |
-| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de alternativas comparables en la informacion |
+| litert-community/gpt-oss-120b (esta ficha) | 117B MoE | 4096 tokens | 90,54 tokens/s en M4 Max 128 GB | Apache 2.0 | LiteRT-LM, formato `.litertlm` |
+| openai/gpt-oss-120b (modelo base) | 117B MoE | 131 072 tokens | No indicado en la información disponible | Apache 2.0 | Hugging Face; formato y runtimes: no disponible |
+| Versión CPU de esta conversión | 117B MoE | 4096 tokens | 4,82 tokens/s en M4 Max | Apache 2.0 | LiteRT-LM, 77,3 GB |
+
+No se dispone de datos de benchmarks ni de comparativas con otros modelos de la misma categoría (por ejemplo, otros MoE de ~100B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Problema conocido en conversaciones multi-turno por GPU: con el paquete Python de LiteRT-LM 0.19.1, las respuestas segunda y tercera de un chat en GPU fueron solo caracteres "!" en una ejecucion; la causa no se identifico. La recomendacion de la model card es iniciar una conversacion nueva por pregunta, usar el archivo de CPU o emplear el CLI en C++ con `--sampler_handles_input=false`. Un archivo corregido estaba en verificacion.
-- Contexto recortado: los artefactos estan construidos con 4096 tokens de contexto (`ekv4096`), muy por debajo de lo que puede ofrecer el modelo fuente; no se documenta el contexto original del modelo fuente.
-- Numeros ligeramente distintos del modelo original: la activacion es GELU tanh sin clamp en lugar de SwiGLU con clamp y los expertos pasan de MXFP4 a int4; la coincidencia de siguiente token reportada es del 96,6 % (399 de 413, teacher-forced), no del 100 %.
-- Tool calling sin esquema estructurado: las llamadas a herramientas vuelven como texto con metadato `generic_model`, por lo que hay que parsearlas en la aplicacion.
-- Idioma: los metadatos declaran solo ingles; no hay evidencia de rendimiento en castellano.
-- Riesgo de alucinacion: inherente a los modelos de razonamiento generativos; el canal `analysis` puede contener razonamiento incorrecto aunque la respuesta final sea plausible. No se publican evaluaciones de fiabilidad.
-- Licencia: Apache-2.0 permite uso comercial, pero la licencia del modelo fuente debe consultarse en el enlace indicado por el autor.
-- Rendimiento sin optimizar: la model card indica que la velocidad sigue en ajuste y que las actualizaciones se publicaran.
-- Plataforma: la validacion se limita a macOS 27.0 sobre Apple M4 Max; no hay datos de rendimiento en Linux, Windows ni GPUs CUDA.
+- Contexto muy recortado: la ventana es de 4096 tokens compartidos entre prompt, razonamiento y respuesta, frente a 131 072 del modelo original. Prompts o razonamientos largos no caben; con un límite de 1800 tokens en las pruebas en japonés, una respuesta quedó vacía y otra se cortó a mitad de frase.
+- Pérdida de exactitud en copias: en números de 48 dígitos se perdieron o añadieron cifras en 4 de 33 casos; en listas de nombres, números y habitaciones se perdieron fragmentos (por ejemplo, `, room 873` o las dos últimas letras de un nombre). En una prueba con esfuerzo de razonamiento bajo y sin razonamiento previo, el modelo se detuvo en la línea 39.
+- Multilingüismo deficiente: seis de ocho respuestas en japonés contuvieron caracteres o palabras erróneas (por ejemplo, 凍京 por 東京) y una incluyó un `<` suelto en una tabla. El modelo declara solo inglés.
+- Riesgo de alucinación: no se han publicado evaluaciones de tasas de alucinación; el modo de razonamiento y la cuantización int4 pueden aumentar el riesgo en tareas factuales.
+- Sesgos: no disponible; no se documentan evaluaciones de sesgo en la información proporcionada.
+- Funcionalidades no verificadas: tool calling, programas de agente, `litert-lm serve`, esfuerzo de razonamiento alto, `clone()` de conversaciones, uso en otros equipos, otras versiones de LiteRT-LM y macOS, y el fichero GPU ejecutado en CPU. Cualquiera de estas funciones debe considerarse no validada en producción.
+- Restricciones de licencia: Apache 2.0, que permite uso comercial con atribución y sin garantías. La licencia está enlazada en el repositorio del modelo base de OpenAI.
+- Advertencia del runtime: en LiteRT-LM 0.21.0, usar `--temperature`, `--top-p` o `--seed` sin `--top-k` hace que el runtime elija siempre el token más probable; añadir `--top-k 50`.
+- Requisitos de disco y memoria muy altos (129 GB de disco y 128 GB de RAM); la descarga interrumpida se reinicia desde cero y los restos quedan en `~/.litert-lm/downloading/`.
+- La conversión la mantiene una comunidad (litert-community), no OpenAI; no hay garantía de soporte ni de actualizaciones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/gpt-oss-120b
-- Modelo fuente: https://huggingface.co/openai/gpt-oss-120b
-- Licencia del modelo fuente: https://huggingface.co/openai/gpt-oss-120b/blob/main/LICENSE
-- Mediciones de la conversion: https://huggingface.co/litert-community/gpt-oss-120b/blob/main/MEASUREMENTS.md
-- Repositorio de reproduccion de la conversion: https://github.com/john-rocky/hf-to-litertlm/tree/main/gpt_oss_120b_work
+- Modelo base: https://huggingface.co/openai/gpt-oss-120b
+- Licencia: https://huggingface.co/openai/gpt-oss-120b/blob/main/LICENSE
+- Detalles técnicos de la conversión: https://huggingface.co/litert-community/gpt-oss-120b/blob/main/DETAILS.md
+- Archivo GPU: https://huggingface.co/litert-community/gpt-oss-120b/blob/main/gpt_oss_120b_mixed_int4_gpu_composite_v0210_ekv4096.litertlm
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Gestor de paquetes uv: https://github.com/astral-sh/uv

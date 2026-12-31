@@ -1,83 +1,92 @@
 # Sapiensinteticos/Krea-2-Tinta-Bestiary-LoRA
 
 ## Resumen
-Krea 2 Tinta Bestiary LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes texto-a-imagen, desarrollado por Sapiensinteticos. Dibuja criaturas que son objetos animados ("bestiario de objetos que caminan"): una farola con patas de garza, una maquina de escribir que repta sobre patas de laton, una tetera sobre zancos de ciguena, con un estilo consistente de linea fina de tinta, aguada hueso y crema, detalles de laton y oxido y fondo verde salvia plano.
 
-El adaptador se ha entrenado sobre la base Krea 2 Turbo (variante de Krea 1.0) y tambien se distribuye en una version para MOSS Image 1.0. No es un modelo independiente: se aplica encima del modelo base mediante la libreria diffusers o en ComfyUI, y se activa con la palabra de disparo `tintasint` al inicio del prompt. Su relevancia actual es practica: permite mantener un estilo de ilustracion muy definido, tipo libro de bestiario o cuento oscuro, sin prompts de estilo largos, con dos ficheros de pesos de 138 MB y 218 MB respectivamente.
+Krea 2 Tinta Bestiary LoRA es un adaptador de bajo rango (LoRA) de estilo para generacion de texto a imagen, publicado por el usuario Sapiensinteticos en Hugging Face. Se monta sobre el modelo base Krea 2 Turbo (identificador `krea/Krea-2-Turbo`) y reproduce un estilo de ilustracion de fantasia oscura: linea de tinta fina, lavado de hueso y crema, toques de laton y oxido, y un fondo plano de verde salvia. El motivo recurrente son "objetos que han crecido un cuerpo": criaturas hibridas entre objeto y animal con un oficio reconocible.
 
-El repositorio suma 917 descargas y 1 like, con 0,4 GB de tamano total y actualizacion el 28 de diciembre de 2026.
+Tecnicamente el repositorio es ligero (0,4 GB) y contiene dos variantes de pesos en formato safetensors de 138 MB (MOSS 1.0) y 218 MB (Krea 1.0). La licencia es propietaria, `sint-fyi-model-license`, no compatible con los modelos abiertos habituales. Aunque usa la etiqueta `text-to-image`, en la practica no genera texto ni soporta instrucciones conversacionales: es un adaptador estetico con una unica palabra disparadora, `tintasint`, que se aplica como comportamiento de estilo.
+
+Es relevante ahora porque los LoRA de estilo especializados permiten fijar una direccion visual muy concreta sin reentrenar el modelo base, y este caso ofrece recetas verificadas de generacion, dos puntos de ejecucion en linea sin GPU y un flujo de trabajo documentado para ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto-a-imagen |
-| Parametros totales | No disponible (el adaptador pesa 138 MB en version MOSS y 218 MB en version Krea) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de generacion de imagenes; longitud de prompt no documentada) |
-| Tipos de cuantizacion | No disponible; se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | No disponible (prompts en ingles en los ejemplos de la model card) |
-| Licencia | otra: sint-fyi-model-license (enlace a LICENSE.md en el repositorio) |
-| Formato de pesos | safetensors (dos variantes: `krea-2-tinta-bestiary_moss-1-0.safetensors` y `krea-2-tinta-bestiary_krea-1-0.safetensors`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image |
+| Parametros totales | No aplica como modelo independiente; pesos del adaptador de 138 MB (MOSS 1.0) y 218 MB (Krea 1.0) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelo de generacion de imagen, no de lenguaje) |
+| Tipos de cuantizacion | No disponible; se distribuyen pesos safetensors en precision nativa |
+| Idiomas soportados | No disponible (prompts de ejemplo en ingles) |
+| Licencia | `sint-fyi-model-license` (propietaria, `license: other`) |
+| Formato de pesos | safetensors (`krea-2-tinta-bestiary_moss-1-0.safetensors`, `krea-2-tinta-bestiary_krea-1-0.safetensors`) |
+
+Otros datos del repositorio: biblioteca `diffusers`, pipeline `text-to-image`, modelo base `krea/Krea-2-Turbo` con relacion `adapter`, 1.039 descargas, 2 likes, creado el 7 de diciembre de 2026 y actualizado el 28 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
-Se trata de un LoRA, es decir, un conjunto de pesos de bajo rango que se inyecta sobre el modelo base Krea 2 Turbo (relacion `adapter` respecto a `krea/Krea-2-Turbo`). El pipeline declarado es `text-to-image` y la libreria es `diffusers`. La model card no detalla el numero de imagenes de entrenamiento, la composicion del dataset, el rango del LoRA, la tasa de aprendizaje ni si hubo tecnicas como ajuste de texto inverso o regularizacion con imagenes del modelo base; todos esos datos son no disponibles.
 
-La model card si documenta la identidad estetica que el adaptador impone: linea de tinta fina, lavado hueso y crema, acentos de laton y oxido y fondo verde salvia plano. La receta recomendada varia segun el modelo base: sobre Krea 1.0 (Krea 2 Turbo), 10 pasos, CFG 1, muestreador euler con planificador simple y resolucion 1248 x 832; sobre MOSS Image (SFT), 30 pasos, CFG 3, euler / simple y 1216 x 832. La fuerza recomendada del LoRA es 1.0.
+El adaptador es un LoRA de estilo aplicado sobre un modelo de difusion text-to-image (Krea 2 Turbo en la variante principal, y tambien compatible con MOSS Image). No se publica informacion sobre el numero de imagenes de entrenamiento, la composicion del conjunto de datos, el rango o el modulo al que se aplica el adaptador, ni si hubo etapas de ajuste adicionales.
+
+El comportamiento documentado por el autor indica que el LoRA fija la linea de tinta, la paleta (hueso, crema, laton, oxido, verde salvia plano) y el marco compositivo, de modo que el prompt solo debe describir la criatura: primero la palabra disparadora `tintasint`, despues el nombre y a continuacion el objeto, el tipo de cuerpo y la accion. El autor advierte de que el nombre por si solo no aporta nada: sin descripcion se obtienen personas corrientes dibujadas con el mismo trazo. Tambien recomienda omitir palabras de estilo y de fondo, porque el adaptador ya los incorpora, y senala que el estilo se mantiene fuera del bestiario (faros, barcos pesqueros, un hombre remendando una red).
 
 ## Capacidades
-- Generacion de imagenes texto-a-imagen de criaturas-objeto ("objetos que crecieron un cuerpo") en estilo de ilustracion de libro de bestiario.
-- Palabra de disparo `tintasint`, que debe colocarse como primera palabra del prompt.
-- Estructura de prompt recomendada: disparador, nombre de la criatura, materiales de construccion y accion que realiza; la descripcion material es lo que realmente guia la generacion.
-- Consistencia estetica automatica: linea de tinta, paleta hueso/crema, laton oxidado y fondo verde salvia sin necesidad de palabras de estilo.
-- Extension fuera del bestiario: la model card indica que el estilo se mantiene en otros sujetos como faros, barcos de pesca o un hombre remendando una red; sobre MOSS la escena completa (mar y cielo) se pinta alrededor del sujeto.
-- No soporta tool calling, razonamiento multi-paso ni modos de pensamiento: es un adaptador exclusivamente de imagen.
-- Capacidades multilingues: no documentadas; los ejemplos de la model card estan en ingles.
-- Ejecucion en navegador sin GPU mediante AItag Connect (0,05 USD por imagen) y sin instalacion en Civitai.
+
+- Generacion de imagem a partir de texto con un estilo de tinta coherente (linea fina, lavado claro, verde salvia plano).
+- Representacion de criaturas-objeto hibridas: lamparas con patas de garza, maquinas de escribir con patas articuladas de laton, teteras sobre patas de ciguena.
+- Consistencia de estilo entre generaciones mediante la palabra disparadora `tintasint` en primera posicion del prompt.
+- Extrapolacion del estilo fuera del bestiario a escenas ilustradas (faros, embarcaciones, figuras humanas).
+- Doble compatibilidad: una variante de pesos para Krea 2 Turbo y otra para MOSS Image.
+- No soporta tool calling, function calling, agentes, razonamiento multietapa ni conversacion: no es un modelo de lenguaje.
+- No hay capacidades de vision de entrada, audio ni modo de pensamiento.
 
 ## Casos de uso
-- Ilustracion de libros de cuentos y bestiarios: generar una ficha visual por criatura a partir de una descripcion de materiales y accion (por ejemplo, "Lampwick, farola con patas de garza que enciende una vela"), manteniendo el mismo trazo y paleta en toda la serie.
-- Prototipado de conceptos para videojuegos de fantasia oscura: crear en pocas pasadas un catalogo de enemigos o PNJ no humanos con un lenguaje visual comun, antes de encargar arte final al equipo humano.
-- Material para juegos de rol de mesa: ilustrar manuales de criaturas con prompts de una sola linea y semillas fijas, reutilizando las recetas publicadas en la model card.
-- Diseno de productos impresos y merchandising: portadas de cuadernos, tarjetas y posters con criaturas sin rostro humano, donde la ausencia de personas del bestiario evita problemas de diversidad o semblanza.
-- Generacion de fondos y elementos narrativos coherentes: la model card confirma que el estilo se traslada a faros, barcos o escenas costeras, util para ambientar un relato con la misma mano grafica.
-- Produccion sin infraestructura propia: mediante AItag Connect en navegador o Civitai, un ilustrador sin GPU puede generar a 0,05 USD por imagen y decidir cuales escalar.
-- Integracion en ComfyUI: colocar el safetensors en `models/loras` y cargarlo sobre Krea 2 Turbo (10 pasos, CFG 1, 1248x832) o sobre MOSS Image (30 pasos, CFG 3, 1216x832) para lotes automatizados con seeds controladas.
+
+- **Ilustracion de bestiarios y libros de juego de rol**: el LoRA produce fichas visuales de criaturas-objeto coherentes con un mismo estilo, usando prompts del tipo `tintasint, <nombre>, <objeto> con <cuerpo> <accion>`, tal como muestran las recetas publicadas con semillas concretas (por ejemplo, semilla 101 a 1248x832 para Lampwick y semilla 202 a 1216x832 para Inkjaw).
+- **Direccion de arte rapida en proyectos de fantasia oscura**: al fijar paleta y trazo, permite generar un lote amplio de conceptos en una misma linea visual sin reentrenar y con recetas reproducibles (pasos, CFG y muestreador documentados para cada base).
+- **Generacion de mascotas y personajes de marca con motivo de objeto animado**: el flujo de prompt recomendado (un objeto, un tipo de cuerpo, un oficio) encaja con encargos de personajes recurrentes para merchandising o narrativa transmedia.
+- **Prototipado visual en ComfyUI**: la integracion es directa (colocar el archivo en `models/loras` y cargarlo sobre Krea 2 o MOSS Image), lo que permite encadenar el LoRA en grafos existentes con control de fuerza a 1.0.
+- **Pruebas de generacion sin GPU**: el servicio AItag Connect permite lanzar prompts en el navegador a 0,05 USD por imagen, util para validar ideas de direccion artistica antes de montar infraestructura propia.
+- **Exploracion creativa con Civitai**: la pagina del modelo publica recetas completas (prompt, semilla y pesos) que se pueden pegar y modificar cambiando solo el sujeto, lo que reduce el coste de iteracion en encargos de ilustracion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. Al ser un LoRA estetico, no aplican metricas estandar como MMLU, HumanEval o GSM8K; la model card solo aporta ejemplos visuales con prompts, seeds y parametros de muestreo.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- El adaptador en si ocupa 138 MB (MOSS) o 218 MB (Krea), pero la VRAM efectiva depende del modelo base Krea 2 Turbo o MOSS Image, no del LoRA; no se especifican requisitos de VRAM en la informacion disponible.
-- No se indican GPU recomendadas (A100, H100, RTX 4090 u otras) para el modelo base; dato no disponible.
-- Ejecucion en consumer GPU: no confirmada en la informacion disponible; la model card si ofrece una via alternativa de ejecucion en navegador sin GPU (AItag Connect).
-- Despliegue: `diffusers` como libreria declarada; ComfyUI (carpeta `models/loras`) y generacion online en AItag Connect y Civitai.
-- Latencia y throughput: no disponibles. Los parametros de muestreo sugeridos son 10 pasos (Krea 1.0) y 30 pasos (MOSS 1.0), ambos con euler / simple.
+
+- El adaptador ocupa 138 MB (variante MOSS 1.0) y 218 MB (variante Krea 1.0); el requisito real de memoria depende del modelo base de difusion sobre el que se monta, cuyo tamano no se detalla en la informacion disponible.
+- GPU recomendadas concretas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible como dato explicito; el uso en ComfyUI y en servicios en linea sugiere ejecucion local viable, pero no se especifica el modelo de tarjeta.
+- Opciones de despliegue documentadas: ComfyUI (cargando el archivo en `models/loras`), el servicio en navegador AItag Connect (sin GPU local, 0,05 USD por imagen) y la generacion en linea en Civitai.
+- Latencia y throughput estimados: no disponible.
+- Ajustes recomendados de inferencia: Krea 2 Turbo a 10 pasos, CFG 1, muestreador euler/simple y resolucion 1248x832; MOSS Image (SFT) a 30 pasos, CFG 3, euler/simple y 1216x832; fuerza del LoRA 1.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Krea 2 Tinta Bestiary LoRA | LoRA sobre Krea 2 Turbo / MOSS Image | Adaptador de 138 MB (MOSS) y 218 MB (Krea); base no especificada | No disponible | Sin benchmarks; ejemplos visuais en la model card | sint-fyi-model-license ("other") | Hugging Face (917 descargas), Civitai, AItag Connect, ComfyUI |
-| Krea 2 Turbo (`krea/Krea-2-Turbo`) | Modelo base texto-a-imagen | No disponible | No disponible | No disponible | No disponible en la informacion | Modelo base referenciado; datos no disponibles |
-| MOSS Image 1.0 (SFT) | Modelo base texto-a-imagen | No disponible | No disponible | No disponible | No disponible en la informacion | Modelo base compatible referenciado; datos no disponibles |
+| Modelo | Tipo | Parametros / tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Krea 2 Tinta Bestiary LoRA | LoRA de estilo sobre Krea 2 Turbo | 138 MB (MOSS) y 218 MB (Krea) | No aplica | `sint-fyi-model-license` | Hugging Face, ComfyUI, AItag Connect, Civitai |
+| Krea 2 Turbo | Modelo base de difusion | No disponible | No aplica | No disponible en la informacion proporcionada | Hugging Face |
+| MOSS Image (SFT) | Modelo base de difusion alternativo | No disponible | No aplica | No disponible en la informacion proporcionada | Hugging Face |
+| Otros LoRA de estilo para difusion | Adaptadores de bajo rango | No disponible | No aplica | Variable | Hugging Face, Civitai |
 
-Otros LoRA de estilos alternativos no estan documentados en la informacion proporcionada, por lo que no se incluyen en la comparativa.
+No se dispone de datos de modelos comparables con parametros, contexto ni rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
-- El nombre de la criatura por si solo no aporta nada: si solo se escribe un nombre y una accion, el resultado son personas ordinarias dibujadas con el mismo trazo. La descripcion material del objeto es obligatoria.
-- Requiere seguir la receta indicada (fuerza 1.0; 10 pasos y CFG 1 sobre Krea 1.0; 30 pasos y CFG 3 sobre MOSS 1.0); desviarse de paso, CFG o resolucion puede degradar el estilo.
-- No conviene anadir palabras de estilo ni describir el fondo: el LoRA ya impone linea y verde salvia; sobre MOSS, ademas, pinta la escena completa (mar, cielo) alrededor del sujeto.
-- Sesgos conocidos: no documentados. Al no generar figuras humanas por defecto, los riesgos de semblanza del bestiario son menores, pero la model card no aporta analisis de sesgos.
-- Riesgo de alucinacion: no aplica en el sentido de texto; no obstante, la composicion anatomica de criaturas puede fallar y la model card no reporta tasas de exito.
-- Idiomas: no disponibles; todos los ejemplos y recetas estan en ingles y no hay evidencia de buen funcionamiento con prompts en castellano.
-- Licencia: `sint-fyi-model-license` (categoria "other"); las condiciones de uso comercial, redistribucion y atribucion no estan descritas en la informacion disponible y deben consultarse en `LICENSE.md` antes de utilizarlo en produccion. La licencia del modelo base Krea 2 Turbo tambien puede imponer condiciones adicionales.
-- Al ser un adaptador acoplado a dos bases concretas, los ficheros no son intercambiables: el de MOSS solo corre sobre MOSS Image 1.0 y el de Krea solo sobre Krea 1.0.
-- Repositorio con muy poca traccion (1 like), por lo que no hay validacion comunitaria ni informes de fallos disponibles.
+
+- La licencia `sint-fyi-model-license` no es de codigo abierto; el uso comercial, la redistribucion y la generacion de derivados estan sujetos a los terminos de `LICENSE.md`, que no se detallan en la informacion disponible.
+- El estilo del LoRA es su rasgo principal y practicamente no se puede desactivar; el propio autor recomienda no usar palabras de estilo ni de fondo en el prompt.
+- Depende de un modelo base concreto: las recetas y resultados varian entre Krea 2 Turbo y MOSS Image (distinto numero de pasos, CFG y resolucion).
+- El nombre de la criatura no aporta contenido: sin descripcion detallada del objeto, cuerpo y accion, el modelo devuelve figuras humanas con el mismo trazo.
+- Riesgo de deriva de estilo y consistencia limitada entre generaciones; las recetas publicadas dependen de semillas especificas, por lo que la reproducibilidad exacta exige fijar la semilla.
+- Sesgos, riesgo de alucinacion y limitaciones idiomaticas: no disponible; no obstante, los prompts documentados estan en ingles y el comportamiento con otros idiomas no esta verificado.
+- Al ser un adaptador solo de imagen, no debe emplearse para tareas de texto, codigo, agentes ni razonamiento.
+- Los resultados de calidad no se han cuantificado con benchmarks, por lo que no hay una evaluacion objetiva publicada.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Tinta-Bestiary-LoRA
-- Pagina en Civitai: https://civitai.com/models/3047205
-- Ejecucion en navegador (AItag Connect): https://www.aitag.app/connect/krea-2-tinta?utm_source=huggingface&utm_medium=card&utm_campaign=krea-2-tinta
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+
+- Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Tinta-Bestiary-LoRA
+- Licencia: https://huggingface.co/Sapiensinteticos/Krea-2-Tinta-Bestiary-LoRA/blob/main/LICENSE.md
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Generacion en navegador (AItag Connect): https://www.aitag.app/connect/krea-2-tinta?utm_source=huggingface&utm_medium=card&utm_campaign=krea-2-tinta
+- Pagina en Civitai con recetas: https://civitai.com/models/3047205

@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Solstice Frozen LoRA es un adaptador de bajo rango (LoRA) para el modelo de generacion text-to-image Solstice 62M, especializado en pixel art de 32x32. Desarrollado por ThalisAI (thalismind), permite activar dos identidades de personaje independientes mediante las palabras clave `Elsa` y `Anna` en el prompt, manteniendo sus rasgos distintivos (cabello rubio palido y trenzas pelirrojas respectivamente) mientras el usuario controla vestuario, pose, encuadre y direccion.
+Solstice Frozen LoRA es un adaptador LoRA de bajo rango para el modelo de generación de imágenes pixel art Solstice 62M, desarrollado por ThalisAI. Su función es añadir al modelo base dos disparadores de personaje independientes —`Elsa` y `Anna`— de modo que introducir cualquiera de esos nombres en el prompt genere un sprite de 32×32 con los rasgos característicos de cada personaje (cabello rubio pálido en Elsa, trenzas pelirrojas en Anna), mientras el resto del prompt controla vestuario, pose, encuadre y vista.
 
-El adaptador se ha entrenado sobre 112 sprites sinteticos (64 por personaje) generados con Krea 2 Turbo y un LoRA de pixel art propio, con un rango de 16 y 2,41M de parametros en fp32. Es relevante porque demuestra que un unico adaptador de rango bajo puede alojar dos identidades independientes sin sustitucion cruzada, algo poco habitual en LoRA de personajes donde lo normal es un adaptador por personaje.
+El adaptador ocupa un lugar relevante dentro del ecosistema Solstice porque demuestra control de personaje desacoplado del vestuario: los tests controlados del autor indican que ambos personajes se mantienen distintos sin sustitución cruzada consistente, y que prendas arbitrarias (abrigo rojo de invierno, impermeable amarillo) aparecen sin que los vestidos de entrenamiento se impongan. Es un LoRA pequeño (2,41 M de parámetros, rank 16, repo de 0,1 GB) compatible con tres codificadores de texto distintos, lo que facilita su integración en pipelines existentes.
 
-Su publicacion (diciembre de 2026) coincide con la version d62-1211 del modelo base Solstice 62M, y esta pensado para integrarse en flujos de generacion de sprites pixel art en ComfyUI mediante los Pixel Art Nodes del mismo autor.
+La versión publicada es d62-1224 (30 de diciembre de 2026) para Solstice 62M 1.0, con licencia Apache 2.0 sobre los pesos; los derechos sobre los personajes se tratan por separado en la sección de fuentes del propio repositorio. El pipeline declarado es `text-to-image` y el formato de pesos es safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base text-to-image Solstice 62M |
-| Parametros totales | 2,41M (rango 16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (archivo principal), bf16 (archivo `frozen.bf16.safetensors`) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos); ver seccion de derechos de personajes en el repositorio |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (adaptador de bajo rango, rank 16) sobre el modelo base Solstice 62M (text-to-image pixel art) |
+| Parametros totales | 2,41 M (solo el adaptador LoRA); el modelo base tiene 62 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; pesos en fp32 (`frozen.safetensors`) y bf16 (`frozen.bf16.safetensors`) |
+| Idiomas soportados | No disponible (el prompt del ejemplo y los prompts de la model card estan en ingles) |
+| Licencia | Apache 2.0 para los pesos (derechos de personaje tratados aparte en el repositorio) |
+| Formato de pesos | safetensors (fp32 y bf16), misma convencion que los LoRA propios del release del modelo base |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 que se aplica sobre los pesos del modelo base Solstice 62M (release d62-1211). El archivo principal `frozen.safetensors` esta en fp32 con 2,41M de parametros; se ofrece tambien una version en bf16 de la mitad de tamano. El LoRA solo encaja con los pesos de la release d62-1211 del modelo base.
+El adaptador es un LoRA de rank 16 con 2,41 M de parámetros, aplicado sobre Solstice 62M, un modelo de difusión para generación de imágenes en formato pixel art. El LoRA se entrenó sobre sprites sintéticos que cubren a ambos personajes, y funciona con tres codificadores de texto distintos: Prism 60M, Prism 140M y T5Gemma 2B, lo que indica que el entrenamiento contempló los tres espacios de embeddings. La versión actual es d62-1224 (2026-12-30) y va asociada a las versiones d62-1224 (1.0) del modelo base; los archivos de la beta anterior (d62-1211) están en el subdirectorio `d62-1211/` y no son intercambiables.
 
-Los datos de entrenamiento consisten en 128 sprites RGBA de 32x32 generados localmente con Krea 2 Turbo text-to-image y el LoRA de pixel art del mismo autor: 64 de Elsa y 64 de Anna, balanceados en cuatro grupos de vestuario, ocho direcciones y numeros iguales de sprites de cuerpo entero y retratos. Se reservaron 16 sprites (8 por personaje) para validacion, cubriendo todas las direcciones, ambos encuadres y todos los vestuarios. El entrenamiento seleccionado fue el de learning rate 2e-4, que mostro mejor validacion y una ligera ventaja visual frente al run de 1e-4.
+El diseño técnico destaca por separar nombre y atributos: `Elsa` y `Anna` actúan como disparadores independientes que fijan identidad, mientras el prompt condiciona vestuario, acción, encuadre y dirección. El autor indica que el adaptador también funciona sobre los modelos Turbo del base, donde el efecto puede ser más intenso y conviene bajar la fuerza. El script `generate.py` del modelo base antecede automáticamente el prefijo `pixel art, 32px, ` al prompt.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 con dos identidades de personaje activables por nombre (`Elsa` o `Anna`).
-- Control independiente de vestuario, accion, encuadre (cuerpo entero o retrato de hombros para arriba) y direccion (frontal, tres cuartos, lateral y trasera).
-- Vestuarios de entrenamiento: Elsa con vestido azul hielo, blanco, viaje verde azulado oscuro y coronacion verde azulado; Anna con capa magenta de viaje, traje verde de coronacion, blusa crema/chaleco verde/falda marron y camison azul palido.
-- Control de vestuario bajo demanda: el prompt puede pedir prendas no vistas en entrenamiento (por ejemplo, abrigo rojo de invierno para Elsa o impermeable amarillo para Anna) sin que los vestuarios de entrenamiento se impongan.
-- Compatibilidad con modelos Turbo del base, donde el efecto puede ser mas fuerte y conviene bajar la fuerza del LoRA.
-- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No dispone de tool calling, agentes, vision ni capacidades multilingues documentadas (es un adaptador de generacion de imagen).
+- Generación de sprites pixel art de 32×32 a partir de texto, con control de dos personajes mediante los disparadores `Elsa` y `Anna`.
+- Disparadores independientes por personaje: se puede incluir uno o ambos; la model card indica hasta tres bloques de personaje por imagen.
+- Control de vestuario, pose, encuadre y dirección mediante el prompt (vistas game front, game rear, film front, film rear, retrato y perfiles laterales en el showcase).
+- Consistencia de identidad en tests controlados, sin sustitución cruzada consistente entre Elsa y Anna.
+- Compatibilidad con tres codificadores de texto (Prism 60M, Prism 140M, T5Gemma 2B).
+- Funcionamiento sobre los modelos Regular y Turbo del base, con sensibilidad a la fuerza del adaptador en Turbo.
+- Integración en ComfyUI mediante el nodo LoRA del paquete Pixel Art Nodes.
+- No dispone de soporte documentado de tool calling, agentes, visión de entrada, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos pixel art: el LoRA produce sprites de 32x32 con identidad consistente de personaje en ocho direcciones y dos encuadres, listos para integrarse en hojas de sprites de un juego 2D.
-- Creacion de variantes de vestuario sin reentrenar: pidiendo prendas nuevas en el prompt (abrigo rojo, impermeable amarillo) se obtienen outfits no presentes en el entrenamiento, util para contenido estacional o DLC.
-- Prototipado rapido de personajes en ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador con el modelo base en un grafo de ComfyUI para iterar prompts y semillas sin salir del entorno.
-- Generacion de retratos y vistas traseras: el conjunto de entrenamiento cubre retratos de hombros para arriba y vistas traseras, adecuado para dialogos con retrato o animaciones de espalda.
-- Control de direccion y pose en prompts: con vistas frontales, tres cuartos, laterales y traseras cubiertas, se pueden generar poses direccionales para animaciones de caminar o estar de pie.
-- Evaluacion comparativa de adaptadores de personaje: el LoRA sirve como referencia para estudiar si un adaptador compartido de rango 16 mantiene dos identidades sin sustitucion cruzada, con tests de semilla fija documentados.
-- Generacion de assets con control de deriva: para prompts sin los nombres activadores, el autor documenta un aumento de loss del 4,46% en 256 sprites ordinarios retenidos, dato util para decidir cuando usar el adaptador en pipelines mixtos.
+- Generación de sprites para un juego 2D: con prompts del tipo `Elsa, wearing a red winter coat and brown boots, walking, side view facing right` se obtienen hojas de personaje en vistas frontal, trasera y retrato, listas para usar como assets de 32×32 sin trabajo de pixel art manual.
+- Prototipado rápido de vestuario: el adaptador permite sustituir el vestuario de entrenamiento por prendas arbitrarias (abrigo rojo, impermeable amarillo) sin reentrenar, útil para iterar looks de personaje en fase de preproducción.
+- Pipelines de contenido fan o de cosplay con estilo retro: los dos disparadores en un mismo adaptador permiten generar escenas con ambos personajes manteniendo su identidad, algo relevante cuando se quiere coherencia visual en series de imágenes.
+- Automatización de hojas de assets en ComfyUI: el adaptador se carga con el nodo LoRA de Pixel Art Nodes, por lo que puede insertarse en flujos batch que generan variantes con seeds fijas (la model card usa seed 0 y seed 1 para distintas vistas).
+- Comparativa y estudio de control de identidad en LoRA: al ser un adaptador de 2,41 M de parámetros con disparadores documentados y tests reportados, sirve como caso de referencia para investigar desacoplamiento de nombre y atributos en modelos pequeños.
+- Integración en aplicaciones de generación de avatares o emojis pixelados: el tamaño de 32×32 y la vista de retrato documentada permiten producir iconos de personaje con prompts breves y un coste de inferencia bajo propio de un modelo de 62 M.
+- Evaluación de transferencia entre codificadores: al funcionar con Prism 60M, Prism 140M y T5Gemma 2B, permite comprobar el mismo adaptador en configuraciones de rapidez y calidad distintas sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor reporta metricas internas de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Sprites de entrenamiento | 128 (64 Elsa, 64 Anna) |
-| Sprites de validacion | 16 (8 por personaje) |
-| Deriva de loss en 256 sprites ordinarios retenidos (sin trigger) | +4,46% (run 2e-4 seleccionado) |
-| Deriva de loss en el run 1e-4 equivalente | +3,64% |
-| Rango del LoRA | 16 |
-| Parametros del adaptador | 2,41M |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del adaptador solo reporta evaluaciones cualitativas (tests controlados de separación de personajes y de control de vestuario) ilustradas con una hoja de showcase, sin métricas numéricas de FID, CLIP score ni comparativas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1,0 y 1,4 GB de GPU si se usa el encoder de texto Solstice Prism 60M (`--text-encoder prism-60m`) en lugar del encoder por defecto, que esta restringido (gated).
-- GPU recomendadas: no se especifican modelos concretos; por el rango de VRAM (1,0-1,4 GB) cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU consumer: si, con el encoder Prism 60M.
-- Opciones de despliegue: script `generate.py` del modelo base; ComfyUI mediante Pixel Art Nodes; el modelo base incluye `model.py`, `config.json`, `configs/` y `pytorch/d62-1211/teacher.safetensors`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el marco es el de Solstice 62M, un modelo de texto-imagen de 62 M de parámetros, y el adaptador añade solo 2,41 M de parámetros (unos 9,6 MB en fp32 y la mitad en bf16), por lo que el impacto de VRAM del LoRA es despreciable frente al modelo base.
+- GPU recomendadas: no disponible en la información proporcionada. Dado el tamaño del modelo base, la configuración de referencia del autor es CPU/GPU de gama baja o media, pero la model card no especifica modelos de GPU.
+- Cabe en GPU de consumo: previsiblemente sí por el tamaño del base (62 M) y del adaptador (0,1 GB de repo), aunque no hay confirmación explícita de modelos concretos.
+- Opciones de despliegue: script propio `generate.py` del repositorio Solstice 62M con los checkpoints `pytorch/d62-1224/student-20-step.safetensors` (Turbo 20 pasos) o `pytorch/d62-1224/teacher.safetensors` (Regular, mayor calidad y más lento); integración en ComfyUI mediante Pixel Art Nodes; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de pipeline.
+- Latencia y throughput estimados: no disponibles. La única referencia de coste es cualitativa: el modo Regular con T5Gemma 2B es más lento que Turbo 20 pasos con Prism 60M.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Frozen LoRA | LoRA de personaje (2 identidades) | 2,41M (rango 16) | no disponible | Apache 2.0 | Hugging Face |
-| LoRA de personaje individual para Solstice 62M | LoRA de un personaje | no disponible | no disponible | no disponible | Hugging Face (catalogo del autor) |
-| Krea 2 Pixel Art LoRAs | LoRA de estilo pixel art | no disponible | no disponible | no disponible | Hugging Face |
+| Solstice Frozen LoRA (este) | LoRA de personaje sobre Solstice 62M | 2,41 M (adaptador) sobre base de 62 M | No disponible | Apache 2.0 (pesos) | Hugging Face, ComfyUI |
+| Beta d62-1211 de este LoRA | LoRA previo | No disponible | No disponible | Apache 2.0 | Subdirectorio `d62-1211/` del mismo repo |
+| Otros LoRA de Solstice 62M | Adaptadores del mismo base | No disponible | No disponible | No disponible | Indice de modelos con `base_model:adapter:ThalisAI/solstice-62m-pixel-art` |
+| Solstice 62M (modelo base) | Text-to-image pixel art | 62 M | No disponible | No disponible en la informacion | Hugging Face |
 
-La comparativa se limita al ecosistema del propio autor, ya que no se dispone de datos de adaptadores equivalentes de otros desarrolladores en la informacion proporcionada. Frente a LoRA de personaje individuales, el autor documenta que el adaptador compartido de rango 16 mantuvo ambas identidades y ambos controles de vestuario nuevo en tests de semilla fija, con resultados comparables a LoRA separados.
+No se dispone de datos públicos en la información proporcionada sobre modelos comparables de terceros en la misma categoría (LoRA de personaje para modelos de difusión de 62 M orientados a pixel art), ni de métricas que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Deriva en prompts sin trigger: en 256 sprites ordinarios retenidos, el LoRA aumenta la loss del modelo base un 4,46%. Prompts de princesas sin los nombres activadores son vecinos cercanos a los personajes entrenados y pueden adquirir rasgos de ellos; no deben tratarse como controles libres de fuga.
-- Adherencia variable a direccion y pose segun la semilla: aunque el entrenamiento cubre ocho direcciones y ambos encuadres, los resultados no son identicos entre semillas.
-- Fuerza recomendada: 1,0 es lo que muestran las imagenes y da la separacion de identidad mas limpia; a 0,5 algunos retratos de Elsa derivan hacia cabello pelirrojo.
-- En modelos Turbo del base el efecto puede ser mas fuerte y conviene reducir la fuerza del LoRA.
-- Compatibilidad restringida: el LoRA solo encaja con los pesos d62-1211 del modelo base Solstice 62M.
-- Licencia: los pesos son Apache 2.0, pero los personajes Elsa y Anna tienen derechos asociados; la model card remite a la seccion "Sources and rights" del repositorio para su uso.
-- Encoder de texto por defecto restringido (gated); es necesario usar Solstice Prism 60M o solicitar acceso.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos al ser un adaptador de generacion de imagen.
+- Los pesos del LoRA son Apache 2.0, pero los derechos sobre los personajes (Elsa y Anna) se rigen por la sección Sources and rights del repositorio; es necesario revisarla antes de cualquier uso comercial o publicación.
+- Riesgo de alucinación y de deriva de vestuario: la model card advierte de que, si no se especifica ropa, Elsa aparece con un vestido azul marino oscuro (no azul hielo) y Anna con su vestido de coronación verde; el control de vestuario depende de describirlo explícitamente.
+- Compatibilidad de versión estricta: los archivos d62-1224 solo encajan con los pesos 1.0 del base; los archivos de la beta no son intercambiables.
+- Sobre el modelo Turbo el efecto del adaptador puede intensificarse y sobrepasar el resultado esperado; hay que reducir la fuerza si ocurre.
+- El LoRA está entrenado para prompts en inglés; no hay datos de idiomas soportados ni de rendimiento en otros idiomas.
+- La ventana de contexto del modelo base no está documentada, lo que limita predecir el comportamiento con prompts largos.
+- El codificador T5Gemma 2B es una descarga con acceso restringido (gated) y más lenta que Prism 60M, según indica la model card.
+- El repositorio tiene 0 descargas en el momento de la consulta y 11 likes, por lo que la validación comunitaria es muy reducida.
+- No hay benchmarks cuantitativos publicados; las afirmaciones de calidad y consistencia provienen de tests cualitativos del propio autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-frozen-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Encoder de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=frozen
-- Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor en GitHub: https://github.com/thalismind
-- Catalogo de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Codificador de texto Solstice Prism 60M / T5Gemma 2B: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas (explorador de pesos): https://thalismind.github.io/solstice-lora-atlas/#lora=frozen
+- Embedding Atlas (explorador de embeddings de prompt): https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio GitHub del autor: https://github.com/thalismind
+- Nodos ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Archivo de prompts del showcase: `prompts.txt` dentro del repositorio
+- Imagen de showcase: `images/showcase.png` dentro del repositorio

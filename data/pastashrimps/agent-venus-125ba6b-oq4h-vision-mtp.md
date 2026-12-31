@@ -2,111 +2,122 @@
 
 ## Resumen
 
-Agent-Venus-125BA6B (oQ4h) es una cuantización de 4 bits del modelo inclusionAI/Agent-Venus-125BA6B, publicada por el usuario pastashrimps. Se trata de un modelo de mezcla de expertos (MoE) de 125.000 millones de parámetros totales con 6.000 millones de parámetros activos por token, orientado a casos de uso de tipo agente, uso de herramientas (tool calling) y entrada de imagen y texto.
+Agent-Venus-125BA6B-oQ4h-Vision-MTP es una conversion cuantizada del modelo Agent-Venus-125BA6B de inclusionAI, realizada por el usuario pastashrimps para su uso con oMLX sobre Apple Silicon. Se trata de un modelo de mezcla de expertos (MoE) con 125.000 millones de parametros totales y 6.000 millones activos por token, que procesa entradas de imagen y texto y cuenta con capacidades de uso de herramientas (tool calling) y prediccion multi-token (MTP) nativa.
 
-La publicación está pensada específicamente para Apple Silicon mediante la librería MLX (formato oMLX / oQ4h Trellis V2). La conversión reduce los pesos de 360,00 GB en BF16 a 107,58 GB en 20 ficheros safetensors, manteniendo la torre de visión en BF16 y la capa de borrador nativa de predicción multi-token (MTP). El contexto configurado alcanza las 262.144 posiciones.
+El problema que resuelve esta conversion es permitir ejecutar un modelo de razonamiento y vision de 125B en memoria unificada de equipos con Apple Silicon, sin recurrir a GPUs dedicadas y sin perder capas, expertos ni la torre de vision del modelo original. El repositorio ocupa 107,6 GB en disco, con pesos convertidos de BF16 a formatos oQ4h y Trellis V2 en 20 shards de safetensors.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de 125B en memoria unificada de un Mac de gama alta (probado en un M5 Ultra con 256 GiB), algo inviable en BF16. Es un repositorio recién creado (28 de diciembre de 2026) con escasas descargas, por lo que conviene tratarlo como un paquete experimental de nicho.
+Es relevante ahora porque la cuantizacion a 4 bits de un MoE de este tamano, combinada con decodificacion especulativa mediante una capa draft propia, permite obtener tasas de decodificacion de 136,8 tokens por segundo en un M5 Ultra con 256 GiB de memoria unificada, manteniendo un rendimiento competitivo en tareas de razonamiento matematico (95,91% en GSM8K) y de uso de herramientas. Su contexto configurado alcanza las 262.144 posiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) de tipo transformer, con 48 capas principales, 36 capas de atención lineal y 12 capas de atención completa; torre de visión de 27 bloques; capa híbrida MTP |
-| Parametros totales | 125B (etiqueta del modelo; el recuento no está verificado) |
-| Parametros activos | 6B por token |
-| Longitud de contexto | 262.144 posiciones (según configuración) |
-| Tipos de cuantizacion | 4 bits (oQ4h Trellis V2); expertos en T5/T4, tabla PLE en 4 bits afinado por grupos de 32, proyecciones de siete bloques de atención completa en 8 bits, embeddings y cabeza de salida en 8 bits; torre de visión en BF16 |
-| Idiomas soportados | en, zh |
-| Licencia | qwen-community-1.0 (licencia "other") |
-| Formato de pesos | safetensors (20 shards; 30 ficheros totales para carga, 107.607.948.697 bytes / 100,22 GiB) |
+| Arquitectura | MoE (mezcla de expertos) con torre de vision y capa draft para prediccion multi-token |
+| Parametros totales | 125.000 millones (125BA6B) |
+| Parametros activos | 6.000 millones por token |
+| Longitud de contexto | 262.144 posiciones configuradas; probado hasta 65.014 tokens de prompt |
+| Tipos de cuantizacion | 4 bits (oQ4h, formato Trellis V2); torre de vision en BF16; cabeza draft cuantizada (opcional BF16) |
+| Idiomas soportados | Ingles y chino (segun la model card); el tag de idiomas solo lista en y zh |
+| Licencia | qwen-community-1.0 (registrada como "other") |
+| Formato de pesos | safetensors (20 shards); libreria mlx (oMLX) |
+| Tamano del repositorio | 107,6 GB en disco; 30 archivos de carga suman 107.607.948.697 bytes (100,22 GiB) |
+| Modelo base | inclusionAI/Agent-Venus-125BA6B |
+| Pipeline | image-text-to-text |
+| Descargas y likes | 91 descargas, 1 like |
+| Fecha de creacion | 2026-12-28 |
+
+Nota: los parametros se indican segun la model card; el recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE con 48 bancos principales de 512 expertos cada uno, del que se seleccionan 10 expertos por token (T5 en 25 capas y T4 en 23). Incluye expertos compartidos (T6 en las 48 capas principales) y una tabla PLE de n-gramas con 51.200 millones de valores repartidos en 128 particiones. La atención combina 36 capas lineales y 12 de atención completa. La torre de visión tiene 27 bloques más un merger (333 tensores en BF16), y la predicción multi-token se apoya en una capa híbrida de borrador con su propio banco de expertos.
+El modelo base es un transformer de mezcla de expertos con 125.000 millones de parametros totales y 6.000 millones activos por token. Incluye una torre de vision que procesa imagenes (pipeline image-text-to-text) y una capa draft propia para prediccion multi-token (MTP), que permite decodificacion especulativa nativa. La conversion para oMLX conserva todas las capas y expertos, la torre de vision, la plantilla de chat original y la capa draft del modelo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. La model card del repositorio cuantizado detalla el proceso de conversión (paso de 163 shards BF16 a 20 shards safetensors, reducción del 70,1 %), pero no el entrenamiento del modelo base. El equipo original de Venus publica sus propios resultados en el paper arXiv 2612.39625.
+La cuantizacion transforma los 163 shards originales en BF16 a 20 shards de safetensors, con una reduccion de almacenamiento del 70,1% (de 360,00 GB a 107,58 GB). Los expertos enrutados y el bloque PLE (embedding por posicion) permanecen en memoria unificada. La model card no detalla la composicion del dataset de entrenamiento seguro ni si hubo RLHF o DPO; esos datos corresponden al informe tecnico del equipo Venus (arXiv:2612.39625), que describe sus propios checkpoints y no se ha verificado para esta conversion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento activable (por defecto nivel `xhigh` en la plantilla; el autor recomienda `medium` para respuestas más cortas).
-- Comprensión de imágenes (pipeline image-text-to-text): lectura de gráficos y texto en imagen, con la torre de visión habilitada.
-- Tool calling y function calling; el autor verificó una secuencia de 8 llamadas con acierto en 10 de 10 ejecuciones con la cabeza MTP por defecto.
-- Uso como agente con razonamiento multi-paso (el autor probó corrección de expresiones Python en varios archivos).
-- Decodificación especulativa mediante MTP (predicción multi-token) nativa, con profundidad adaptativa recomendada de 3.
-- Capacidades multilingües limitadas a inglés y chino.
-- Procesamiento de prompts largos: el autor probó hasta 65.014 tokens de prompt, con el límite configurado en 262.144.
-- No se probó vídeo ni control de escritorio (descubrimiento explícito del autor).
+- Generacion de texto y razonamiento: verificada en GSM8K con 1.265 aciertos de 1.319 preguntas (95,91%) sin ejemplos, con thinking desactivado y MTP activado.
+- Vision: procesamiento de imagen y texto (image-text-to-text). Verificada lectura de cabeceras en grafico; no se probo video ni control de escritorio.
+- Tool calling y function calling: seguimiento de una secuencia de ocho llamadas con recibo correcto en 10 de 10 ejecuciones con la cabeza incluida y profundidad por defecto.
+- Agentes y razonamiento multi-paso: admite plantilla de chat con modo thinking y nivel configurable (por defecto `xhigh`, con opcion `medium`).
+- Decodificacion especulativa: capa draft nativa (Lightning MTP) con maximo adaptativo recomendado de 3.
+- Capacidades multilingues: ingles y chino segun los metadatos; no se documentan otras lenguas.
+- Reparacion de codigo: en tareas de correccion de dos archivos Python evaluadas sobre 162 entradas enteras, resolvio consistentemente 4 de 5 tareas con thinking desactivado; la restante (calculo de impuestos) se resolvio con `xhigh`.
+- Prompt largo: contexto de 262.144 posiciones; probado hasta 65.014 tokens.
 
 ## Casos de uso
 
-- Agentes de automatización de herramientas: el modelo mantiene secuencias de tool calls (verificado con 8 llamadas encadenadas) y puede orquestar flujos multi-paso en un entorno local de Apple Silicon.
-- Asistente de programación con razonamiento: corrección y refactorización de ficheros de código con pensamiento activado en nivel `xhigh`, útil para tareas que requieren planificación antes de escribir.
-- Análisis de documentos técnicos en imagen: extracción de encabezados, gráficos y tablas de capturas o PDFs renderizados, aprovechando la torre de visión en BF16.
-- Atención al cliente en inglés o chino: conversaciones multi-turno con ventana de 262.144 tokens que permiten incluir historiales extensos y bases de conocimiento largas.
-- Procesamiento de prompts masivos en local: tareas de recuperación y resumen sobre entradas de hasta ~65.000 tokens (límite probado) sin salir del equipo.
-- Despliegue de un MoE grande en estación de trabajo Mac: prototipado y evaluación de modelos de 125B en memoria unificada de 256 GiB cuando no se dispone de GPU de centro de datos.
-- Investigación sobre decodificación especulativa: evaluación de MTP con y sin cabeza BF16 en entorno MLX.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 262.144 posiciones de contexto, aunque las pruebas del autor se limitaron a 65.014 tokens; su ventana amplia permite mantener historial extenso y documentacion adjunta en una misma sesion.
+- Agentes de uso de herramientas: la verificacion de una secuencia de ocho llamadas con recibo correcto en 10 de 10 ejecuciones indica que es adecuado para pipelines de agentes que encadenan function calling y deben conservar el estado de la transaccion.
+- Automatizacion de reparacion de codigo en CI/CD: la prueba de correccion de expresiones Python en dos archivos con 162 entradas y MTP activado muestra utilidad para tareas acotadas de arreglo de codigo, con la precaucion de revisar aritmetica de porcentajes dado el fallo en la tarea de impuestos.
+- Razonamiento matematico asistido: el 95,91% en GSM8K sin ejemplos lo hace apto para resolucion de problemas aritmeticos de nivel escolar en entornos locales con Apple Silicon.
+- Analisis de imagenes y documentos visuales: con la torre de vision activa y Trust Remote Code desactivado, puede leer textos en imagenes; las pruebas del autor son basicas (lectura de dos cabeceras en un grafico) y no cubren OCR complejo ni video.
+- Asistente local en Apple Silicon: presupuesto de memoria de 102,58 GiB pico ejecutando Venus solo en un M5 Ultra de 256 GiB, con 136,8 tokens/s de decodificacion y 215 ms de mediana hasta el primer token, lo que permite uso interactivo en estacion de trabajo Mac.
+- Extraccion de datos de inventarios largos: el config admite prompts largos; el autor realizo pruebas de recuperacion hasta 65.014 tokens, con la advertencia de que un fallo de split de filas provoco un numero erroneo (792351 en lugar de 792), lo que obliga a validar los resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sólo reporta pruebas propias:
+| Benchmark / prueba | Resultado | Condiciones |
+|---|---|---|
+| GSM8K (split test completo, 1.319 preguntas) | 1.265/1.319 correctas (95,91%) | Un intento por pregunta, sin ejemplos, thinking desactivado, MTP activado; 52 enteros erroneos y 2 respuestas decimales contadas como fallos |
+| Reparacion de dos archivos Python (5 tareas, 162 entradas enteras) | 4/5 consistentes | Thinking desactivado; la tarea fallida (impuestos, 75% en lugar de 7,5%) se resolvio con `xhigh`, 4 de 4 repeticiones correctas con profundidad por defecto |
+| Secuencia de 8 llamadas a herramientas | 10/10 ejecuciones con recibo correcto | Cabeza incluida, profundidad por defecto |
+| Lectura de imagen (grafico Agent-Venus) | Lee ambas cabeceras | Prueba basica; no se probo video ni control de escritorio |
+| Recuperacion en prompt largo | Probado hasta 65.014 tokens | Un fallo por corte accidental de fila en la entrada, corregido y repetido |
+| Velocidad (Victoria sola, 30 tareas, M5 Ultra 256 GiB) | 29,28 s de tiempo total; mediana 215 ms al primer token; 136,8 tok/s de decodificacion; 1.013/1.082 drafts aceptados; 102,58 GiB pico de Metal | Ejecuciones en caliente sobre prompts cortos y repetitivos |
+| Velocidad (Victoria con 5 workers Nano 95B en paralelo) | 106,73 s; mediana 320 ms; 58,7 tok/s; 1.012/1.083 drafts aceptados; 158,22 GiB pico | Los workers compartian un modelo Nano 95B; la memoria incluye todo lo cargado |
+| GSM8K (ejecucion separada) | Mediana de 4,14 s por respuesta; 18,6 tokens/s de salida extremo a extremo | Incluye prefill y overhead HTTP local, con la Mac realizando otras tareas |
+| Cabeza draft BF16 frente a cuantizada | 27 aciertos en 32 lotes con workers activos en ambas; 123,88 s frente a 123,25 s | Diferencia insuficiente para considerarla victoria de velocidad; BF16 cuesta 3,45 GiB adicionales |
 
-| Prueba | Resultado |
-|---|---|
-| Corrección de dos expresiones Python por tarea (162 entradas enteras) | 4 de 5 tareas resueltas con pensamiento desactivado; la tarea fiscal falló con `xhigh` y se resolvió en 4 de 4 repeticiones |
-| Secuencia de 8 llamadas a herramientas | Acierto en 10 de 10 ejecuciones (cabeza MTP por defecto) |
-| Lectura de encabezados en imagen | Correcta en el gráfico de referencia de Venus (comprobación básica) |
-| Recuperación con prompts largos | Hasta 65.014 tokens de prompt; error detectado con fila de inventario partida (corregido) |
-
-Rendimiento medido por el autor en un M5 Ultra con 256 GiB (ejecuciones en caliente, 30 tareas):
-
-| Escenario | Aciertos | Tiempo total | Mediana primer token | Decodificación | Borradores aceptados | Pico Metal |
-|---|---:|---:|---:|---:|---:|---:|
-| Venus solo | 25/30 | 29,28 s | 215 ms | 136,8 tok/s | 1.013/1.082 | 102,58 GiB |
-| Venus con 5 workers Nano 95B | 25/30 | 106,73 s | 320 ms | 58,7 tok/s | 1.012/1.083 | 158,22 GiB |
+No se realizaron comparaciones de calidad frente al modelo base BF16 completo: el autor indica que no puede dar delta de calidad frente al original y que los resultados del equipo Venus corresponden a sus propios checkpoints. No se han publicado resultados completos de MMLU, HumanEval u otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el repositorio ocupa 107,6 GB en disco; el pico medido en Metal es de 102,58 GiB con Venus solo y 158,22 GiB con cinco workers adicionales cargados. El autor advierte que la memoria unificada debe dejar margen para el sistema operativo, aplicaciones, caché KV y prefill.
-- Plataforma: Apple Silicon exclusivamente (MLX / oMLX). Requiere un loader con soporte de `qwen4_exp` y oQh Trellis V2; el autor usó una compilación parcheada localmente de oMLX 0.8.9 con motor MLX VLM.
-- GPU: no aplica CUDA. El hardware probado es un Mac M5 Ultra con 256 GiB de memoria unificada.
-- Consumidor: no cabe en GPUs de consumo convencionales (ni VRAM de 24-48 GB); encaja en Mac de gama alta con 128-256 GiB.
-- Despliegue: oMLX (0.8.9 parcheado); no se ha probado con loaders MLX genéricos ni compilaciones sin modificar. No hay conversión GGUF ni soporte vLLM/TGI indicado.
-- Ajustes recomendados: visión activada, "Trust Remote Code" desactivado, Lightning MTP activado con profundidad adaptativa máxima de 3. Parámetros de muestreo: temperatura 1.0, top-p 0.95, top-k 20.
-- Latencia y throughput: mediana de primer token de 215 ms y 136,8 tokens/s en decodificación en solitario; 320 ms y 58,7 tokens/s con carga concurrente. Sustituir la cabeza de borrador por BF16 cuesta 3,45 GiB adicionales sin ganancia medible de velocidad (123,88 s frente a 123,25 s).
+- Memoria unificada estimada: 102,58 GiB pico de Metal con Venus solo; 158,22 GiB pico con Venus y cinco workers Nano 95B. El presupuesto debe incluir sistema operativo, aplicaciones, KV cache y prefill; el tamano de archivo (100,22 GiB en 30 archivos) no determina por si solo si la carga cabe.
+- Equipo de referencia: Apple M5 Ultra con 256 GiB de memoria unificada. No se han probado otros equipos ni GPUs.
+- No hay datos de VRAM para GPU CUDA (A100, H100, RTX 4090) ni de adaptacion a consumidor en ese ecosistema; esta version esta pensada para Apple Silicon con MLX.
+- Entorno de despliegue: oMLX 0.8.9 con parche local y motor MLX VLM; el cargador necesita soporte de `qwen4_exp` y oQ4h Trellis V2. No se ha probado con cargadores MLX genericos ni con builds sin modificar. El repositorio no contiene codigo Python propio.
+- Configuracion de carga: vision activada, Trust Remote Code desactivado, Lightning MTP activado con maximo adaptativo en 3.
+- Latencia y throughput: 136,8 tok/s de decodificacion y 215 ms de mediana al primer token en Venus solo; 58,7 tok/s y 320 ms con cinco workers compitiendo; 18,6 tokens/s extremo a extremo en la ejecucion de GSM8K.
+- Otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Cuantización | Licencia | Plataforma |
-|---|---|---|---|---|---|---|
-| Agent-Venus-125BA6B oQ4h (este) | 125B | 6B | 262.144 | 4 bits (oQ4h) | qwen-community-1.0 | Apple Silicon / MLX |
-| inclusionAI/Agent-Venus-125BA6B | 125B | 6B | no disponible | BF16 | no disponible en esta ficha | múltiple (modelo base) |
-| Nano 95B (citado por el autor) | 95B | no disponible | no disponible | no disponible | no disponible | MLX (usado como carga concurrente) |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato / Plataforma | Rendimiento conocido |
+|---|---|---|---|---|---|
+| Agent-Venus-125BA6B-oQ4h-Vision-MTP (esta version) | 125B / 6B | 262.144 configurado; probado hasta 65.014 | qwen-community-1.0 | safetensors, MLX Apple Silicon, 4 bits | GSM8K 95,91% (sin ejemplos, thinking desactivado); 136,8 tok/s en M5 Ultra |
+| inclusionAI/Agent-Venus-125BA6B (base) | 125B / 6B | No disponible en esta ficha | No disponible en esta ficha | BF16, 163 shards, 360,00 GB | Resultados del equipo Venus en arXiv:2612.39625; no se ejecuto el BF16 por el autor |
+| Nano 95B (usado como worker paralelo en las pruebas) | 95B | No disponible | No disponible | No disponible | No disponible |
+| Otras alternativas de 125B MoE | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento del modelo base BF16 frente a esta cuantización; el autor no ejecutó el BF16 completo en sus pruebas y no puede aportar la diferencia de calidad.
+Solo se dispone del modelo base y del modelo Nano 95B citado en las pruebas de velocidad; no hay datos comparativos de rendimiento entre ellos ni de otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Cuantización agresiva de 4 bits: puede degradar precisión en tareas numéricas y de cálculo; el propio autor observó un error de cálculo fiscal (75 % en lugar de 7,5 %) con pensamiento desactivado.
-- Riesgo de alucinación inherente a modelos de razonamiento de gran tamaño; no se han publicado evaluaciones de seguridad o de fidelidad factual.
-- Idiomas limitados a inglés y chino; no hay soporte declarado de castellano.
-- Licencia qwen-community-1.0: revisar sus condiciones para uso comercial antes de desplegar en producto.
-- Dependencia de un loader específico: exige soporte de `qwen4_exp` y oQh Trellis V2 en MLX; no se ha validado en otras herramientas (llama.cpp, vLLM, Ollama, TGI).
-- Repositorio reciente y de terceros: 0 descargas y 0 likes en el momento de la ficha; conviene verificar los SHA256 y reproducir las pruebas antes de producción.
-- El contexto máximo configurado (262.144) no equivale al contexto probado (65.014 tokens de prompt); por encima de ese umbral la calidad no está validada.
-- La tabla PLE ocupa 32 GB en disco en 4 bits, parte importante del código comprimido dependiente de n-gramas; su comportamiento en dominios nuevos no está evaluado.
+- No se ha realizado una comparacion de calidad frente al modelo base BF16: el autor no puede dar un delta de calidad frente al original, y los resultados publicados en arXiv:2612.39625 corresponden a los checkpoints del equipo Venus, no a esta conversion.
+- Riesgo de alucinacion en entradas mal formadas: en una prueba de recuperacion con una fila de inventario partida, el modelo concatено digitos de la linea siguiente y devolvio 792351 en lugar de 792; es necesario validar entradas y salidas en tareas de extraccion.
+- Precaucion aritmetica en porcentajes: con thinking desactivado, fallo en un calculo de impuestos (uso 75% en lugar de 7,5%); se recomienda activar thinking (`xhigh` o `medium`) para tareas numericas delicadas.
+- Cobertura de vision no verificada: las pruebas de imagen son basicas (lectura de dos cabeceras); no se ha probado video, control de escritorio, OCR complejo ni imagenes adversas.
+- Cobertura multilingue limitada: solo ingles y chino segun los metadatos; no se documenta soporte de castellano ni de otras lenguas.
+- Dependencia de un entorno concreto: requiere oMLX 0.8.9 con parche local y soporte de `qwen4_exp` y oQ4h Trellis V2; no se ha probado con cargadores MLX genericos ni con builds sin modificar.
+- Restricciones de licencia: licencia qwen-community-1.0 (registrada como "other"); deben revisarse las condiciones del archivo LICENSE vinculado antes de uso comercial.
+- Recuento de parametros no verificado: los 125B/6B provienen de la model card y no deben usarse para inferir el tamano de los pesos ni la memoria.
+- Requisitos de memoria elevados: el pico medido es de 102,58 GiB con Venus solo y de 158,22 GiB con workers paralelos; el archivo de 100,22 GiB de carga no basta para decidir si una carga cabe.
+- Rendimiento dependiente de la carga concurrente: la decodificacion cae de 136,8 tok/s a 58,7 tok/s con cinco workers paralelos.
+- Cabeza draft cuantizada elegida por defecto: la version BF16 cuesta 3,45 GiB mas y no mostro ganancia de velocidad apreciable (123,88 s frente a 123,25 s en 32 lotes).
+- La cuantizacion a 4 bits de un MoE puede degradar el comportamiento en tareas no cubiertas por las pruebas del autor; no hay evaluacion exhaustiva publicada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP
-- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
-- Revisión del modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/tree/9a2d2b8b7ced6bb795341d32ec644393eb913ff1
+- Repositorio en Hugging Face: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP
+- Modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/tree/9a2d2b8b7ced6bb795341d32ec644393eb913ff1
 - README del modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/blob/9a2d2b8b7ced6bb795341d32ec644393eb913ff1/README.md
-- Paper: https://arxiv.org/abs/2612.39625
 - Licencia: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP/blob/main/LICENSE
-- Checksums: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP/blob/main/SHA256SUMS
-- Detalles de evaluación: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP/blob/main/EVALUATION.md
-- Datos de pruebas: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP/blob/main/details/trials.csv
+- Checksums SHA256: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP/blob/main/SHA256SUMS
+- Detalles de evaluacion: https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP/blob/main/EVALUATION.md
+- Datos de pruebas (trials.csv): https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP/blob/main/details/trials.csv
+- Grafico de vision del modelo base: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/blob/9a2d2b8b7ced6bb795341d32ec644393eb913ff1/assets/agent-venus-overview.png
+- Informe arXiv: https://arxiv.org/abs/2612.39625
 - oMLX 0.8.9: https://github.com/jundot/omlx/releases/tag/v0.8.9
-- Gráfico de referencia de Venus: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/blob/9a2d2b8b7ced6bb795341d32ec644393eb913ff1/assets/agent-venus-overview.png
+- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli
+- Conjunto GSM8K: https://github.com/openai/grade-school-math/tree/3101c7d5072418e28b9008a6636bde82a006892c

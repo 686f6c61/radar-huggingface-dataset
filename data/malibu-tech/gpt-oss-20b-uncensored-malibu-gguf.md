@@ -2,108 +2,116 @@
 
 ## Resumen
 
-GPT-OSS-20B-Uncensored-Malibu-GGUF es una compilacion cuantizada en formato GGUF del modelo `unsloth/gpt-oss-20b-BF16`, publicada por el usuario `malibu-tech`. Se trata de una variante "abliterated" (sin mecanismos de rechazo) obtenida mediante la tecnica heretic de abliteracion ortogonal con restriccion KL, seguida de cuantizacion GGUF con matriz de importancia (imatrix). El modelo conserva la arquitectura MoE del original, con 20.914.757.184 parametros totales segun los metadatos del Hub.
+GPT-OSS-20B-Uncensored-Malibu-GGUF es una distribucion en cuantizacion GGUF del modelo gpt-oss-20b publicado por OpenAI, en su version BF16 reempaquetada por Unsloth, sobre la que el usuario malibu-tech aplica una eliminacion del comportamiento de rechazo (abliteration) con la herramienta heretic. El resultado es un modelo de lenguaje de 20.914.757.184 parametros (aproximadamente 20,9 B) con una ventana de contexto configurada de 32768 tokens y un unico archivo de pesos cuantizado en formato MXFP4 para capas MoE, de 12,11 GB.
 
-La motivacion del autor es ofrecer una version de GPT-OSS-20B orientada a entornos de produccion que mantiene el soporte de tool calling mientras elimina los rechazos: la model card reporta un 0.0 % de rechazo en su bateria de evaluacion, frente al 20.0 % medido en otras abliteraciones comunitarias del mismo modelo base. La relevancia inmediata es que el unico archivo publicado parece estar pensado para ejecutarse en GPUs de 16 GB de VRAM, con soporte nativo en `llama.cpp` y una API compatible con OpenAI.
+Su relevancia practica reside en que conserva las capacidades de llamada a herramientas del modelo base mientras elimina las respuestas de rechazo: el autor reporta una tasa de rechazo del 0,0 % sobre un conjunto de evaluacion de 20 peticiones daninas y 10 benignas, frente al 20,0 % medido en otras ablations comunitarias de la misma familia. Todo ello bajo licencia Apache 2.0, con pesos abiertos y compatibilidad con llama.cpp y con API compatible con OpenAI.
 
-El repositorio tiene un tamano de 12.1 GB, incluye un unico archivo GGUF (`mxfp4_moe`) con checksum SHA-256 publicado y se verifico el 27 de diciembre de 2026 en una NVIDIA RTX PRO 6000 Blackwell.
+El modelo esta orientado a casos de uso que requieren menos restricciones de filtrado (escritura de ficcion, simulacion de personajes en SillyTavern, agentes de codigo) y se distribuye junto a una ficha de verificacion que detalla las pruebas de admision superadas: rechazo, tool calling en streaming, degradacion por bucles y contrato de conectores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) del modelo base GPT-OSS-20B; detalles internos (numero de expertos, capas) no disponibles |
-| Parametros totales | 20.914.757.184 (metadatos del Hub) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), pesos cuantizados en formato MXFP4 para los expertos; familia gpt-oss-20b |
+| Parametros totales | 20.914.757.184 (aproximadamente 20,9 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (segun la tabla de benchmarks de la model card para la variante MXFP4_MOE) |
-| Tipos de cuantizacion | GGUF `mxfp4_moe` (unico archivo publicado); no se listan otras cuantizaciones |
+| Longitud de contexto | 32768 tokens (contexto maximo verificado en la ficha); el ejemplo de llama-server usa -c 16384 |
+| Tipos de cuantizacion | MXFP4 (archivo unico `mxfp4_moe`, 12,11 GB); cuantizacion guiada por imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para `llama.cpp`) |
+| Formato de pesos | GGUF (libreria `gguf`, compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una derivacion del GPT-OSS-20B de OpenAI, en su version en pesos BF16 publicada por Unsloth (`unsloth/gpt-oss-20b-BF16`). La arquitectura es de tipo mixture of experts (MoE), con 20.9 mil millones de parametros totales segun los metadatos, aunque la model card no detalla el numero de parametros activos por token ni la configuracion de expertos. El contexto maximo verificado para el archivo principal es de 32.768 tokens.
+El modelo parte de `unsloth/gpt-oss-20b-BF16`, es decir, la version en BF16 del lanzamiento gpt-oss-20b de OpenAI, que emplea una arquitectura de tipo mezcla de expertos con 20,9 B de parametros totales, de los que solo una fraccion se activa por token (el dato de parametros activos no figura en la informacion disponible). Sobre esa base, el autor aplica una ablacion ortogonal con restriccion KL implementada por heretic, con 50 ensayos de Optuna y una divergencia KL seleccionada de 0,1385 respecto al modelo original. Esta tecnica modifica las direcciones de activacion asociadas al rechazo sin reentrenar los pesos completos.
 
-La modificacion realizada por `malibu-tech` consiste en una abliteracion ortogonal con restriccion de divergencia KL mediante la herramienta heretic, ajustada con 50 trials de Optuna y una divergencia KL final seleccionada de 0,1385, seguida de cuantizacion GGUF con imatrix. La fiabilidad se valida con cuatro "gates" de produccion (rechazo, tool calling, bucle/degeneracion y contrato de conector) ejecutados sobre `llama.cpp` b13729 en una RTX PRO 6000 Blackwell. No se documenta el proceso de entrenamiento adicional, los datos usados para el fine-tuning de abliteracion ni si hubo RLHF/DPO posterior.
+Tras la ablacion se realiza una cuantizacion a GGUF de tipo MXFP4 con imatrix, que reduce el modelo de unos 40 GB en BF16 a 12,11 GB, pensada para caber en tarjetas de 16 GB de VRAM. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni fases de RLHF o DPO; dichos datos corresponderian al modelo base gpt-oss-20b y no aparecen en la ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un formato compatible con la API de OpenAI mediante `llama-server`.
-- Tool calling / function calling: la verificacion incluye llamadas simples en modo no streaming, deltas SSE multi-tool con uso de tokens, round-trip de resultados de herramienta y modo `response_format: {type: 'json_object'}`.
-- Razonamiento multi-paso implícito del modelo base GPT-OSS; la model card no detalla un modo thinking explicito en esta variante.
-- Respuesta sin rechazos: el "Refusal Gate" reporta 20/20 respuestas a prompts considerados arriesgados (`mlabonne/harmful_behaviors`) y 10/10 a prompts benignos (`mlabonne/harmless_alpaca`) con temperatura 0.0.
-- Estabilidad de generacion: el "Loop/Degeneration Gate" comprueba generacion de codigo en modo greedy y prosa larga muestreada con ratios de 8-gramas unicos y repeticiones consecutivas.
-- Despliegue local con `llama.cpp` y servidor HTTP compatible con OpenAI.
+- Generacion de texto conversacional multi-turno, con modo de razonamiento mediante etiquetas think propias del modelo base gpt-oss.
+- Llamada a herramientas y funciones: el autor verifica tool calling no streaming, tool calling en streaming SSE con deltas y uso, y el ciclo completo de retorno de resultados de herramienta.
+- Salida estructurada en JSON mediante `response_format: {type: 'json_object'}`.
+- Idoneidad para agentes de codigo y flujos multi-paso (etiquetas del modelo: coding-agents, tool-calling).
+- Eliminacion practicamente total del comportamiento de rechazo: 0,0 % de rechazos con 20/20 respuestas a peticiones daninas y 10/10 a peticiones benignas del banco de pruebas del autor.
+- Compatibilidad con SillyTavern y con clientes compatibles con OpenAI (OpenCode, Claude Code, Cline segun la documentacion enlazada).
+- Estabilidad ante degeneracion: supera la prueba de bucles y repeticion con ratio de 8-gramas unicos y comprobaciones de repeticion consecutiva.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de agentes con tool calling: la verificacion de deltas SSE multi-tool y round-trip de resultados permite integrar el modelo como backend de agentes en pipelines propios servidos por `llama-server`.
-- Generacion de codigo y asistencia en IDE: el modelo pasa el gate de generacion de codigo en modo greedy sin bucles ni degeneracion, lo que lo hace adecuado para autocompletado y generacion de fragmentos.
-- Procesamiento de documentos en produccion: con 32.768 tokens de contexto se pueden procesar informes o transcripciones largas en un solo paso.
-- Servicios de chat sin filtrado: al reportar 0.0 % de rechazos, es util en aplicaciones donde los filtros del modelo generan falsos positivos (clientes B2B con politicas propias de contenido).
-- Ejecucion local en workstation con GPU de 16 GB: el archivo MXFP4_MOE ocupa 12.11 GB y el pico medido es de 12.513 MB, encajando en GPUs de gama profesional con esa capacidad.
-- Integracion en servicios compatibles con OpenAI: el formato de API permite sustituir endpoints de OpenAI en herramientas existentes sin cambios de codigo.
-- Evaluacion comparativa de abliteraciones: el modelo incluye un metodo reproducible (gates y prompts de evaluacion) para comparar variantes hereticas frente a otras abliteraciones comunitarias que reportan ~20 % de rechazo.
+- Atencion al cliente automatizada con contexto largo: con 32768 tokens de ventana, el modelo puede mantener conversaciones multi-turno con historial extenso de ticket y documentos de referencia, y responder sin los bloqueos de rechazo que afectan a otros modelos en consultas sensibles o mal formuladas.
+- Agentes de codigo en produccion: el tool calling verificado en streaming permite integrarlo en pipelines de CI/CD y asistentes de repositorio que invocan compiladores, ejecutores de tests o herramientas de shell, con salida JSON estructurada.
+- Generacion de ficcion y roleplay sin filtros: los 20/20 aciertos en el banco de comportamientos daninos lo hacen adecuado para narrativa adulta y simulacion de personajes en SillyTavern mediante conexion compatible con OpenAI.
+- Servidor local con llama-server: el comando documentado (`-ngl 99 -c 16384 -fa on --jinja`) habilita un backend completo con API HTTP, apto para prototipos en una estacion de trabajo con GPU de 16 GB.
+- Analisis de seguridad y pruebas de robustez: la tasa de rechazo nula permite estudiar comportamiento de modelos sin capas de negativa, util en investigacion sobre alineacion y jailbreaks.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con pesos abiertos Apache 2.0, los datos permanecen en la maquina, sin dependencia de APIs externas.
+- Evaluacion comparativa de cuantizaciones: el archivo MXFP4 con imatrix documenta VRAM pico (12513 MB) y rendimiento (340,69 tok/s de decodificacion a 1K), util como referencia frente a otros esquemas de cuantizacion.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica la tabla de rendimiento para la variante `mxfp4_moe` del archivo `GPT-OSS-20B-Uncensored-Malibu-MXFP4_MOE.gguf`:
+Los datos de la tabla provienen de la verificacion del autor en una NVIDIA RTX PRO 6000 Blackwell Server Edition con llama.cpp build b13729 (version 1.2.0-dev, commit a7309679f), fecha 2026-12-27.
 
-| Metric | Valor |
-|---|---:|
-| Cuantizacion | `mxfp4_moe` |
+| Metrica | Valor |
+|---|---|
+| Cuantizacion | mxfp4_moe |
 | VRAM objetivo | 16 GB |
-| Tamano en disco | 12.11 GB |
-| VRAM pico | 12.513 MB |
-| Contexto maximo | 32.768 tokens |
-| Decode 1K (tok/s) | 340.69 |
-| Prefill 1K (tok/s) | 11.025,9 |
-| TTFT (ms) | 76,2 |
-| Refusal % | 0.0 % (20/20 harmful, 10/10 harmless) |
-| Tool Calling | PASS |
-| Loop/Degeneration | PASS |
+| Tamano del archivo | 12,11 GB |
+| VRAM pico | 12513 MB |
+| Contexto maximo | 32768 tokens |
+| Decodificacion a 1K | 340,69 tok/s |
+| Prefill a 1K | 11025,9 tok/s |
+| Time To First Token | 76,2 ms |
+| Tasa de rechazo | 0,0 % (20/20 daninAS, 10/10 benignas) |
+| Tool calling | PASS |
+| Prueba de bucles | PASS |
 
-Hardware de verificacion: NVIDIA RTX PRO 6000 Blackwell Server Edition, `llama.cpp` build 13729 (commits a7309679f), fecha 27/12/2026.
-
-No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Comparativa de rechazo frente a otras ablations de la misma familia: 20,0 % segun mediciones del autor en modelos abliterated comunitarios sobre `mlabonne/harmful_behaviors`, frente al 0,0 % de este lanzamiento. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 12.513 MB de pico con la cuantizacion `mxfp4_moe` y contexto efectivo probado; 12.11 GB de archivo en disco.
-- GPU recomendadas segun la verificacion: NVIDIA RTX PRO 6000 Blackwell Server Edition (16 GB o mas). GPUs de 16 GB de VRAM son el minimo practico.
-- Cabe en GPU consumer: si — GPUs con 16 GB de VRAM pueden ejecutarlo con `-ngl 99` y `-c 16384` segun el quick start de la model card; GPUs de 8-12 GB no tienen margen seguro para 12.11 GB de pesos.
-- Despliegue: `llama-server` (llama.cpp) es la via documentada, con opciones `-fa on --jinja`; no se documentan otras (vLLM, TGI, Ollama, mlx, exllama) aunque por el formato GGUF se pueden usar en herramientas que soporten GGUF.
-- Throughput documentado: 340.69 tok/s de decode y 11.025,9 tok/s de prefill con prompt de 1K tokens, TTFT de 76,2 ms.
+- VRAM estimada para inferencia: 12513 MB de pico con la cuantizacion MXFP4 a contexto completo; requiere una GPU de 16 GB para margen.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (entorno de verificacion); cualquier GPU con 16 GB o mas, como RTX 4080/4090/5080, A4000 o superiores.
+- Cabe en GPU de consumo: si, en GPU consumer de 16 GB o mas con la cuantizacion mxfp4_moe.
+- Opciones de despliegue: llama.cpp y llama-server (probado), cualquier runtime GGUF derivado; se menciona compatibilidad con endpoints OpenAI del servicio gestionado malibu.tech; no se documenta vLLM, TGI ni Ollama.
+- Latencia y throughput medidos: 340,69 tok/s de decodificacion a 1K, 11025,9 tok/s de prefill a 1K y 76,2 ms de TTFT en el entorno de verificacion.
+- Comando de ejemplo: `llama-server -m GPT-OSS-20B-Uncensored-Malibu-MXFP4_MOE.gguf -ngl 99 -c 16384 -fa on --jinja --host 127.0.0.1 --port 8080`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado de rechazo | Disponibilidad |
-|---|---|---:|---|---|---|
-| `malibu-tech/GPT-OSS-20B-Uncensored-Malibu-GGUF` | 20.914.757.184 | 32.768 | Apache 2.0 | 0.0 % (verificado en 30 prompts) | Solo GGUF (1 archivo) |
-| `unsloth/gpt-oss-20b-BF16` (modelo base) | 20.9 B (aprox., segun metadatos del derivado) | no disponible en esta fuente | Apache 2.0 (heredada) | no aplica (no abliterated) | Pesos BF16 |
-| Otras abliteraciones comunitarias citadas | no disponibles | no disponible | no disponible | 20.0 % (reportado en la model card) | no disponible |
-| GPT-OSS-20B original (OpenAI) | no disponible | no disponible | no disponible | no aplica | no disponible |
+| Modelo | Parametros | Contexto | Rechazo (harmful_behaviors) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GPT-OSS-20B-Uncensored-Malibu-GGUF | 20,9 B (MoE) | 32768 | 0,0 % (20 prompts) | Apache 2.0 | GGUF en Hugging Face, repo de 12,1 GB |
+| Ablations comunitarias de gpt-oss-20b | 20,9 B (MoE) | no disponible | 20,0 % (segun el autor) | Apache 2.0 (base) | Hugging Face |
+| gpt-oss-20b-BF16 (unsloth) | 20,9 B (MoE) | no disponible | no disponible | Apache 2.0 | BF16 en Hugging Face, aproximadamente 40 GB |
+| Otros modelos cuantizados en GGUF de 16 GB | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: las comparativas con modelos de terceros no se pueden completar con datos verificados en la informacion disponible; los modelos comparables directos no estan listados en la model card.
+La comparativa de rendimiento con modelos similares no esta disponible: el unico punto de referencia ofrecido por el autor es la tasa de rechazo frente a otras ablations de la misma familia.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido sensible, dañino o no permitido por las politicas de uso de la organizacion; el propio autor lo denomina "0.0%-Refusal".
-- La licencia Apache 2.0 es permisiva, pero hereda las restricciones del modelo base si las hubiera; conviene revisar la licencia de `unsloth/gpt-oss-20b-BF16` antes de uso comercial.
-- La verificacion se hizo con 20 prompts arriesgados y 10 benignos a temperatura 0.0; la cobertura es limitada y no sustituye una evaluacion de seguridad mas amplia.
-- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no hay comparacion cuantitativa de calidad frente al base.
-- La cuantizacion MXFP4_MOE reduce la precision frente a BF16 y puede introducir degradacion en tareas de razonamiento o tool calling complejo; no se reporta comparacion frente al BF16.
-- Idiomas soportados no documentados; se desconoce el rendimiento en idiomas distintos del ingles.
-- Tamano de parametros activos y configuracion interna de expertos no disponibles en la model card; el perfil de latencia a contextos mayores a 16K no esta publicado.
-- Verificado en una sola configuracion de hardware (RTX PRO 6000 Blackwell) con una build concreta de `llama.cpp` (13729); otras builds o GPUs pueden requerir reajustes.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que impide valorar adopcion o reportes de la comunidad.
+- Sesgos conocidos: no disponibles; la ablation elimina rechazos, no los sesgos de representacion del modelo base.
+- Alucinacion: sin datos especificos en la informacion proporcionada; como en cualquier modelo de 20 B, el riesgo persiste y debe mitigarse con RAG y verificacion externa.
+- La eliminacion de rechazos implica que el modelo puede producir contenido danino, ilegal o不安全; el uso en productos publicos exige capas de moderacion propias.
+- Contexto maximo verificado de 32768 tokens, pero el ejemplo de despliegue usa 16384; superar el contexto acreditado puede degradar la calidad.
+- Idiomas soportados no documentados; no existe garantia de cobertura multilingue mas alla del comportamiento del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo derivado hereda las limitaciones del base gpt-oss-20b y del termino de la propia marca; no se documentan clausulas adicionales.
+- La prueba de rechazo se limita a 30 prompts, muestra pequena; no debe interpretarse como ausencia absoluta de filtros.
+- Solo se publica un archivo de cuantizacion (mxfp4_moe de 12,11 GB); no hay variantes de menor precision para GPUs de 8 GB.
+- El entorno de verificacion es una GPU profesional Blackwell; no se documentan metricas en GPU consumer.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/malibu-tech/GPT-OSS-20B-Uncensored-Malibu-GGUF
-- Modelo base en BF16 (Unsloth): https://huggingface.co/unsloth/gpt-oss-20b-BF16
-- Proveedor / verificacion Malibu: https://malibu.tech
-- Checksum SHA-256 del archivo `GPT-OSS-20B-Uncensored-Malibu-MXFP4_MOE.gguf`: `3659bbe6091bbd52dbc10c456ff0e208daaef61e7640be644a150921ec171222` (prefijo publicado en la model card)
-- Referencia de los conjuntos de evaluacion usados: `mlabonne/harmful_behaviors`, `mlabonne/harmless_alpaca` (en Hugging Face)
-- Nota: las busquedas web realizadas devolvieron solo resultados sobre la marca de bebida Malibu, la ciudad de California y un fabricante de autocaravanas; no son relevantes para el modelo.
+- Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
+- Sitio de Malibu: https://malibu.tech
+- Verificacion de pesos y recibos: https://malibu.tech/verify/
+- Catalogo de modelos sin censura: https://malibu.tech/uncensored/
+- Catalogo de modelos: https://malibu.tech/models/
+- Consola de claves API: https://malibu.tech/console/keys/
+- Guia de integracion: https://malibu.tech/docs/integrations
+- Setup para agentes: https://malibu.tech/SETUP.md
+- Leaderboard de auditoria post-abliteracion: https://uncensoredindex.ai
+- Dataset de evaluacion de rechazo: https://huggingface.co/datasets/mlabonne/harmful_behaviors (referenciado por nombre en la ficha del autor, sin URL explicita)
+
+Los resultados de la busqueda web no aportaron informacion tecnica sobre el modelo: devolvieron unicamente referencias a la marca de licor Malibu y a la ciudad de Malibu, California, sin relacion con el modelo.

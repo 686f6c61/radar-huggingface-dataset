@@ -1,110 +1,109 @@
 # Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF
 
 ## Resumen
+NemoChonk-Flash-422B-A24B-Preview-GGUF es la version cuantizada en formato GGUF del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview (tambien conocido como Mistral 5 Flash Preview), publicada por Xylolabs para su uso con llama.cpp. Se trata de un modelo de lenguaje de arquitectura mixture-of-experts con 422,1 mil millones de parametros totales y 24,1 mil millones activos por token, entrenado conjuntamente por Mistral AI y NVIDIA en el marco de la Nemotron Coalition. El problema que resuelve es ofrecer capacidades de nivel frontera en tareas agneticas y de programacion con un coste computacional por token reducido gracias a su diseno MoE, y la version GGUF permite ejecutarlo en hardware mas modico que el requerido por los pesos nativos.
 
-NemoChonk-Flash-422B-A24B-Preview-GGUF es la coleccion de cuantizaciones GGUF calibradas del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por Xylolabs para su uso en llama.cpp. El modelo base es un transformer de tipo mixture-of-experts con 422,1 mil millones de parametros totales y 24,1 mil millones activos por token, entrenado conjuntamente por Mistral AI y NVIDIA dentro de la Nemotron Coalition, con una ventana de contexto de 1 millon de tokens y entrada multimodal de texto e imagen.
+La relevancia de esta publicacion radica en que Xylolabs ofrece cuantizaciones calibradas con metodo imatrix que permiten bajar el modelo original (que exige configuraciones como 8xH100, 4xH200, 2xB200 o 2xB300) hasta ficheros de 91,7 GB en IQ1_S, con lo que puede ejecutarse en plataformas de 128 GB como DGX Spark o Apple Mac Studio de 256 GB. El modelo base soporta entrada multimodal de texto e imagen, una ventana de contexto de hasta 1 millon de tokens y tres niveles de esfuerzo de razonamiento (low, high y max).
 
-El problema que resuelve esta publicacion concreta es el de ejecutar un modelo fronterizo de 422B en hardware de inferencia local o de gama alta sin depender de la version oficial en BF16. Xylolabs ofrece siete niveles de cuantizacion calibrados con tecnicas de imatrix, desde IQ1_S (91,7 GB) hasta MXFP4_MOE (233,3 GB), cada uno acompanado de metricas de divergencia KL y acuerdo top-1 frente a la referencia nativa MXFP4 + BF16.
-
-Es relevante ahora porque Mistral 5 Flash Preview esta orientado a cargas de trabajo agenticas y de programacion, con multiples niveles de esfuerzo de razonamiento (low, high y max), y esta publicacion pone ese modelo al alcance de despliegues en equipos como DGX Spark de 128 GB, H200, B200 o Mac Studio de 256 GB, con el repositorio actualizado el 28 de diciembre de 2026 para anadir plantilla de chat a seis de las siete variantes.
+Con 99.673 descargas y actualizacion el 29 de diciembre de 2026, esta ficha recoge las especificaciones del modelo cuantizado, las metricas de fidelidad frente a la referencia nativa MXFP4+BF16 y los requisitos de hardware recomendados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) |
-| Parametros totales | 422,1B (422.234.747.987 segun metadatos del Hub) |
-| Parametros activos | 24,1B |
-| Longitud de contexto | 1M tokens en el modelo base; 32K, 64K, 128K o 256K segun la cuantizacion y la memoria disponible |
-| Tipos de cuantizacion | MXFP4_MOE, Q3_K_XL, IQ3_XXS, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
+| Arquitectura | Mixture-of-experts (MoE), tipo transformer, diseno Mistral 5 / NemoChonk |
+| Parametros totales | 422.234.747.987 (422,1 B) |
+| Parametros activos | 24,1 B |
+| Longitud de contexto | Hasta 1M tokens en el modelo base; en GGUF varia segun cuantizacion (64K a 256K segun la tabla del autor) |
+| Tipos de cuantizacion | MXFP4_MOE, Q3_K_XL, IQ3_XXS, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S (imatrix) |
 | Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | GGUF (llama.cpp); tokenizer n4-v6 de ~262k de vocabulario |
-| Modalidades | Texto e imagen como entrada, texto como salida (en el modelo base) |
-| Esfuerzo de razonamiento | low, high (por defecto) y max |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (mistral-5-ecosystem-open-weight-license) |
+| Formato de pesos | GGUF (multiples ficheros por cuantizacion, formato de 4 partes por ejemplo en IQ3_XXS) |
 
 ## Arquitectura y entrenamiento
+El modelo base emplea una arquitectura mixture-of-experts con 422,1 mil millones de parametros totales y 24,1 mil millones activos por token. Segun la model card del modelo original incluida en esta ficha, fue preentrenado conjuntamente con NVIDIA a traves de la Nemotron Coalition. El tokenizer es n4-v6 con un vocabulario de aproximadamente 262.000 tokens. El modelo acepta entrada multimodal (texto e imagen) y produce texto, con un mecanismo de esfuerzo de razonamiento en tres niveles (low, high, max, siendo high el valor por defecto).
 
-El modelo base emplea una arquitectura mixture-of-experts que concentra 422,1B de parametros totales con solo 24,1B activos por token, una relacion de activacion aproximada del 5,7% que reduce el coste computacional por inferencia frente a un modelo denso del mismo tamano. El tokenizer es n4-v6, con un vocabulario de aproximadamente 262.000 entradas, lo que condiciona el tamano del embedding y de la cabeza de salida en los formatos cuantizados. Mistral 5 Flash Preview fue preentrenado conjuntamente con NVIDIA a traves de la Nemotron Coalition.
-
-Las cuantizaciones de Xylolabs se han calibrado con imatrix y evaluadas con llama-perplexity sobre 160x512 tokens procedentes de WikiText-2, Mistral v15 chat y texto reservado, comparando cada nivel frente a la referencia nativa MXFP4 + BF16 del GGUF. No se dispone de informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de ajuste posterior (RLHF, DPO u otras). Los niveles de esfuerzo de razonamiento (low, high, max) se controlan mediante el parametro `reasoning_effort` en llama-server; no existe un modo sin razonamiento y el valor `none` se resuelve como `low`.
+Xylolabs publica cuantizaciones calibradas con imatrix del checkpoint `9f04c09b04` del modelo base. Las metricas de fidelidad frente a la referencia nativa MXFP4 + BF16 GGUF se calculan con `llama-perplexity` sobre 160x512 tokens de WikiText-2, Mistral v15 chat y texto reservado. Los resultados publicados por el autor son: MXFP4_MOE con 0,00255 de KL media y 98,20% de top-1; Q3_K_XL con 0,07063 y 91,50%; IQ3_XXS con 0,12602 y 88,16%; IQ2_XS con 0,47461 y 75,97%; IQ2_XXS con 0,69238 y 70,43%; IQ1_M con 0,84132 y 67,83%; e IQ1_S con 1,13488 y 62,11%. No se dispone de informacion sobre composicion exacta del dataset de entrenamiento, datos de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en modo conversacional, con niveles de esfuerzo de razonamiento low, high y max.
-- Entrada multimodal de texto e imagen con salida de texto, en el modelo base.
-- Uso de herramientas y function calling, con enfasis declarado en uso multi-paso de herramientas y tareas de horizonte largo.
-- Flujos agenticos y razonamiento multi-paso, orientados a copilotos de programacion y automatizacion.
-- Generacion de codigo y asistencia en tareas de programacion.
-- Ventana de contexto de hasta 1M tokens en el modelo base, para documentos largos y sesiones agenticas extendidas.
-- Capacidades multilingues: no disponible (el Hub no declara lista de idiomas).
-- Formato GGUF compatible con llama.cpp y con endpoints compatibles; las etiquetas incluyen `imatrix` y `endpoints_compatible`.
+- Generacion de texto y razonamiento con tres niveles configurables de esfuerzo (`reasoning_effort` en low, high, max; por defecto high).
+- Programacion y tareas agneticas, con enfasis declarado por el autor en uso de herramientas multi-paso y tareas de horizonte largo.
+- Soporte de tool calling / function calling en el modelo base, si bien la model card cuantizada no documenta detalles adicionales de la plantilla.
+- Entrada multimodal (texto e imagen) en el modelo base; las cuantizaciones GGUF publicadas son de pesos de texto, no se detalla el soporte de vision en el formato cuantizado.
+- Ventana de contexto de hasta 1 millon de tokens en el modelo base, reducida en las cuantizaciones GGUF a 64K, 128K o 256K segun la tabla de hardware del autor.
+- Plantilla de chat incluida en todos los ficheros GGUF (corregida el 28 y 29 de diciembre de 2026), con soporte de `--jinja` y fichero `chat_template.jinja`.
+- No dispone de modo sin thinking: pasar `none` como `reasoning_effort` equivale a `low`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Copiloto de programacion en el IDE: el modelo puede sostener sesiones de edicion con contexto de 32K a 256K segun la cuantizacion desplegada, y su enfasis en cargas de trabajo de codigo y agenticas lo hace adecuado para tareas de refactorizacion y correccion sobre multiples archivos.
-- Agente de razonamiento multi-paso con uso de herramientas: con function calling y niveles de esfuerzo configurables por peticion, se puede fijar `reasoning_effort=low` para consultas simples y `high` o `max` para tareas de planificacion, ajustando latencia y precision.
-- Analisis de documentos extensos: la ventana de 1M tokens del modelo base permite cargar contratos, informes o repositorios completos; en despliegue GGUF la ventana efectiva queda limitada por el nivel de cuantizacion elegido (por ejemplo, 256K con IQ1_M en 128 GB).
-- Automatizacion de tareas de desarrollo en flujos agenticos: la combinacion de tool calling y horizonte largo permite tareas como ejecutar pruebas, leer resultados y aplicar correcciones de forma iterativa dentro de un bucle de asistencia.
-- Asistencia enterprise sobre conocimiento interno: al ejecutarse en infraestructura propia con llama.cpp, se puede desplegar sobre documentacion interna con entrada de imagenes (capturas, diagramas) y salida de texto.
-- Evaluacion comparativa de cuantizaciones para seleccion de hardware: el repositorio publica divergencia KL media y acuerdo top-1 por variante, lo que permite elegir el nivel con mejor compromiso calidad/memoria antes de un despliegue en produccion.
-- Inferencia en equipos de un solo nodo o workstation: con IQ1_M (104,6 GB) cabe en un DGX Spark de 128 GB y con IQ3_XXS (175,2 GB) en un Mac Studio de 256 GB, habilitando uso local sin versiones BF16.
+- Copiloto de programacion en IDE: el modelo base esta optimizado para cargas de codigo y agentes, con 24,1B activos por token, lo que reduce latencia frente a densos de 400B. Su ventana de hasta 1M tokens en el original permite indexar repositorios completos; en GGUF se limita a 64K-256K segun la cuantizacion elegida.
+- Agentes multi-paso con uso de herramientas: la combinacion de tool calling y `reasoning_effort=max` encaja en tareas de largo horizonte, con la salvedad de que no existe modo sin thinking y cada respuesta consume presupuesto de razonamiento.
+- Analisis de documentos extensos: los 256K de contexto del firmware IQ1_M o MXFP4_MOE permiten ingerir informes largos o contratos enteros en una sola pasada, evitando troceado y recuperacion.
+- Asistentes conversacionales empresariales: la plantilla de chat Mistral v15 incluida y los modos low/high permiten ajustar tiempo de respuesta frente a precision por peticion.
+- Evaluacion comparativa de cuantizaciones en I+D: el autor publica KL media y top-1 por cuantizacion (de 0,00255 a 1,13488), lo que permite a investigadores medir el compromiso calidad/tamano antes de desplegar.
+- Despliegue en hardware de borde con gran capacidad: la cuantizacion IQ1_M de 104,6 GB cabe en DGX Spark de 128 GB con contexto de 256K, adecuada para prototipos en laboratorio o entornos con restricciones de red.
+- Tareas multimodales sobre el modelo base (no sobre la cuantizacion GGUF): clasificacion o respuesta a preguntas sobre imagenes junto con texto, siempre en servidores con los requisitos del modelo original.
 
 ## Benchmarks y rendimiento
+El autor no reporta benchmarks estandar (MMLU, HumanEval, GSM8K u otros). Publica, en su lugar, metricas de fidelidad de cada cuantizacion frente a la referencia MXFP4 + BF16 GGUF:
 
-Los datos publicados corresponden a metricas de cuantizacion (divergencia KL media y acuerdo top-1 frente a la referencia nativa MXFP4 + BF16, medidas con llama-perplexity sobre 160x512 tokens con WikiText-2, Mistral v15 chat y texto reservado). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
-
-| Cuantizacion | Tamano | Pesos en la card | KL media | Top-1 |
+| Cuantizacion | Tamano total | Pesos | KL media | Top-1 |
 |---|---:|---:|---:|---:|
-| Xylolabs MXFP4_MOE | 233,34 GB | 231,8 GB | 0,00255 | 98,20% |
-| Xylolabs Q3_K_XL | 196,70 GB | 195,1 GB | 0,07063 | 91,50% |
-| Xylolabs IQ3_XXS | 175,21 GB | 173,6 GB | 0,12602 | 88,16% |
-| Xylolabs IQ2_XS | 138,22 GB | 136,6 GB | 0,47461 | 75,97% |
-| Xylolabs IQ2_XXS | 120,30 GB | 118,7 GB | 0,69238 | 70,43% |
-| Xylolabs IQ1_M | 104,62 GB | 103,0 GB | 0,84132 | 67,83% |
-| Xylolabs IQ1_S | 91,70 GB | 90,5 GB | 1,13488 | 62,11% |
+| MXFP4_MOE | 233,34 GB | 231,8 GB | 0,00255 | 98,20% |
+| Q3_K_XL | 196,70 GB | 195,1 GB | 0,07063 | 91,50% |
+| IQ3_XXS | 175,21 GB | 173,6 GB | 0,12602 | 88,16% |
+| IQ2_XS | 138,22 GB | 136,6 GB | 0,47461 | 75,97% |
+| IQ2_XXS | 120,30 GB | 118,7 GB | 0,69238 | 70,43% |
+| IQ1_M | 104,62 GB | 103,0 GB | 0,84132 | 67,83% |
+| IQ1_S | 91,70 GB | 90,5 GB | 1,13488 | 62,11% |
+
+Medicion con `llama-perplexity`, 160x512 tokens, sobre WikiText-2, Mistral v15 chat y texto reservado. El detalle por corpus esta en BENCHMARKS.md y accuracy-by-size.csv.
 
 ## Requisitos de hardware
+- Configuracion recomendada por el autor segun memoria disponible:
 
-- Recomendaciones por memoria segun la model card: 128 GB (DGX Spark) con `IQ1_M` (104,6 GB) y contexto de 256K; 141 GB (H200) con `IQ2_XS` (138,2 GB) y contexto de 64K; 180 GB (B200) o 256 GB en Mac Studio con `IQ3_XXS` (175,2 GB) y contexto de 128K; 288 GB (B300) o superior con `MXFP4_MOE` (233,3 GB) y contexto de 256K.
-- Cada archivo recomendado es el de menor KL media que cabe junto con su cache KV y 1 GB de buffers.
-- Hardware del modelo base sin cuantizar: 8xH100, 4xH200, 2xB200 o 2xB300.
-- Opciones de despliegue: llama-server de llama.cpp (version b13445 o posterior), con flags `-ngl 99 -fa on -fit off -c 32768` en el ejemplo de arranque y descarga mediante `hf download --include` del subdirectorio de la cuantizacion.
-- No se indica que quepa en GPUs de consumo convencionales (por ejemplo, RTX 4090); los requisitos minimos publicados parten de 128 GB de memoria combinada.
-- Latencia y throughput estimados: no disponible.
+| Memoria | Fichero | Contexto |
+|---|---|---:|
+| 128 GB (DGX Spark) | IQ1_M (104,6 GB) | 256K |
+| 141 GB (H200) | IQ2_XS (138,2 GB) | 64K |
+| 180 GB (B200) o Mac Studio de 256 GB | IQ3_XXS (175,2 GB) | 128K |
+| 288 GB (B300) o superior | MXFP4_MOE (233,3 GB) | 256K |
+
+- El modelo original requiere 8xH100, 4xH200, 2xB200 o 2xB300; las cuantizaciones GGUF permiten ejecutarlo en una unica maquina con capacidad de memoria unificada o VRAM suficiente.
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en configuraciones de 48-96 GB; las opciones minimas pasan por DGX Spark (128 GB), Mac Studio con 256 GB o GPUs de centro de datos con 141 GB o mas.
+- Despliegue: llama.cpp b13445 o superior con `llama-server`, `-ngl 99 -fa on -fit off`. Ejemplo del autor: `llama-server -m IQ3_XXS/NemoChonk-Flash-422B-A24B-Preview-IQ3_XXS-00001-of-00004.gguf -ngl 99 -fa on -fit off -c 32768`.
+- Descarga con `hf download` incluyendo el patron de la cuantizacion deseada, p. ej. `--include 'IQ3_XXS/*'`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requisito de espacio en disco: repo total de 1061,4 GB; conviene descargar solo la cuantizacion objetivo.
 
 ## Comparativa con modelos similares
+No se dispone de informacion detallada sobre modelos comparables publicada junto a esta ficha. El autor solo declara que el modelo base "iguala el rendimiento frontera de otros modelos abiertos de nivel frontera" y destaca que su numero total de parametros (422,1B) es menor que el de alternativas de la misma categoria, sin nombrarlas ni aportar cifras.
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. La unica comparacion documentada es interna entre cuantizaciones del propio modelo (ver tabla de benchmarks).
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-GGUF (esta publicacion) | 422,1B totales, 24,1B activos | 1M en el base; 32K a 256K segun cuantizacion | Mistral 5 Ecosystem Open-Weight License | Hugging Face, 76.112 descargas |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422,1B totales, 24,1B activos | 1M | Mistral 5 Ecosystem Open-Weight License | Hugging Face (modelo base) |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| NemoChonk-Flash-422B-A24B-Preview (Mistral 5 Flash Preview) | 422,1 B | 24,1 B | 1M (nativo) | Mistral 5 Ecosystem Open-Weight License | no disponible para terceros en esta ficha |
+| Alternativas de nivel frontera abiertas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La licencia Mistral 5 Ecosystem Open-Weight License impone condiciones de uso que deben revisarse en LICENSE.md y NOTICE antes de cualquier despliegue comercial.
-- La perdida de calidad es apreciable en cuantizaciones bajas: IQ1_S presenta una KL media de 1,13488 y un acuerdo top-1 del 62,11%, frente a 0,00255 y 98,20% de MXFP4_MOE; IQ2_XS e inferiores degradan notablemente la fidelidad respecto a la referencia.
-- La ventana de contexto efectiva depende del nivel de cuantizacion y la memoria disponible; no se alcanzan los 1M tokens del modelo base en ninguno de los escenarios de memoria listados (maximo 256K).
-- `reasoning_effort=none` no desactiva el razonamiento: se comporta como `low`, por lo que todas las respuestas consumen tokens adicionales de razonamiento.
-- El fichero `IQ1_S` no lleva plantilla de chat incrustada y requiere `--jinja --chat-template-file chat_template.jinja`; sin plantilla, las respuestas no se detienen correctamente, segun el changelog del 28-12-2026.
-- El modelo base no esta disenado para diagnostico medico, asesoramiento legal ni otras decisiones de alto riesgo sin revision humana.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de alucinacion.
-- El repositorio ocupa 1061,4 GB en total, lo que exige seleccionar y descargar unicamente el subdirectorio de la cuantizacion deseada.
-- La ficha solo dispone de 4 likes y 76.112 descargas; las metricas publicadas miden fidelidad de cuantizacion (perplexity/KL), no capacidades de la tarea.
+- El modelo no esta disenado para diagnostico medico, asesoramiento legal ni decisiones de alto riesgo sin revision humana, segun indica la model card.
+- No existe modo sin razonamiento: pasar `none` a `reasoning_effort` equivale a `low`, por lo que todas las respuestas consumen tokens de thinking.
+- Los tokens de thinking pueden agotar presupuesto en tareas simples; conviene ajustar `reasoning_effort` segun el caso.
+- Alucinaciones y sesgos: no se publican metrics de seguridad, sesgo ni evaluaciones de alucinacion en la informacion disponible.
+- Idiomas soportados no documentados en esta ficha.
+- Licencia Mistral 5 Ecosystem Open-Weight License: requiere revisar LICENSE.md y NOTICE para condiciones de uso comercial y redistribucion antes de produccion.
+- Las cuantizaciones de baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la fidelidad: top-1 cae por debajo del 68% en IQ1_M y al 62,11% en IQ1_S; no recomendables para tareas sensibles a precision.
+- La model card reporta que los ficheros carecian de plantilla de chat hasta el 28-29 de diciembre de 2026, lo que causaba respuestas sin terminacion; si se descargo antes de esas fechas, conviene volver a bajar la primera parte o usar `--jinja --chat-template-file chat_template.jinja`.
+- El soporte multimodal (entrada de imagen) no esta documentado en esta version GGUF; asumir solo texto.
+- Contexto reducido en la practica: aunque el modelo base llega a 1M tokens, las cuantizaciones GGUF solo verifican 64K-256K segun la memoria disponible.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-gguf/
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/accuracy-by-size.csv
-- Licencia: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/LICENSE.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/accuracy-by-size.csv
+- chat_template.jinja: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/chat_template.jinja
+- LICENSE.md: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/LICENSE.md
 - NOTICE: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/NOTICE
-- MANIFEST: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/MANIFEST
-- Plantilla de chat: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/chat_template.jinja

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "XDcobra/CATT-EO-ONNX",
+  "slug": "xdcobra-catt-eo-onnx",
+  "author": "XDcobra",
+  "url": "https://huggingface.co/XDcobra/CATT-EO-ONNX",
+  "created_at": "2026-12-31T08:39:08.000Z",
+  "updated_at": "2026-12-31T08:39:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "arabic",
+    "diacritization",
+    "tashkeel",
+    "int8",
+    "react-native",
+    "token-classification",
+    "ar",
+    "arxiv:2407.03236",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 99327132,
+  "storage_human": "99 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

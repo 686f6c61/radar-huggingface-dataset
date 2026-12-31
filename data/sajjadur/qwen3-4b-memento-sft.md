@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Qwen3-4B-Memento-SFT es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario Sajjadur para la competición White Circle Halo (pista de post-entrenamiento ft-hf). Su objetivo es dotar a un modelo de 4B parámetros de una memoria a largo plazo gestionable mediante cinco herramientas: `memory_save`, `memory_update`, `memory_forget`, `memory_search` y `profile_write`. Es la etapa supervisada de Qwen3-4B-Memento, que añade 75 pasos de GRPO sobre este checkpoint.
+Qwen3-4B-Memento-SFT es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario Sajjadur para la White Circle Halo Competition (pista de post-entrenamiento ft-hf). El objetivo concreto del modelo es dotar a un LLM de 4B parametros de memoria a largo plazo persistente mediante cinco herramientas: `memory_save`, `memory_update`, `memory_forget`, `memory_search` y `profile_write`.
 
-El modelo se entrenó con LoRA SFT sobre 12.860 filas del dataset Sajjadur/memento-train, combinando trayectorias de profesores (gpt-oss-120b y Mistral Large 3) con filas de autodestilación para preservar capacidades generales. Sobre el conjunto de test de Sajjadur/convomem-memops, mejora el MemScore juzgado de 39,6 (base) a 71,4, con una corrección de acciones del 84,4 %.
+Se trata de la primera etapa (SFT) del proyecto Qwen3-4B-Memento: sobre este checkpoint se aplicaron posteriormente 75 pasos de GRPO. El entrenamiento consistio en un LoRA SFT fusionado con los pesos base, usando 12.860 filas de datos derivadas de trayectorias de profesores (gpt-oss-120b y Mistral Large 3) y datos de auto-destilacion general.
 
-Es relevante porque demuestra que un modelo pequeño (4B) puede gestionar memoria persistente mediante tool calling de forma estructurada, aunque depende fuertemente del harness y del prompt de sistema con los que fue entrenado.
+Su relevancia reside en que demuestra que un modelo de tan solo 4.000 millones de parametros puede gestionar operaciones de memoria a largo plazo con una precision de acciones del 84,4 %, frente al 60,7 % del modelo base. El contexto de servicio recomendado por el autor es de 32.768 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4B (según el nombre del modelo base; recuento no verificado) |
+| Arquitectura | Transformer (familia Qwen3), ajuste LoRA SFT fusionado sobre Qwen3-4B-Instruct-2507 |
+| Parametros totales | 4B (modelo base Qwen3-4B); recuento no verificado en el repo |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuración de servicio recomendada con vLLM) |
+| Longitud de contexto | 32.768 tokens (via `--max-model-len 32768` en vLLM) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B-Instruct-2507 y se ajusta mediante LoRA SFT con el toolkit Halo (White Circle). El entrenamiento usa 12.860 filas del dataset Sajjadur/memento-train (configuración `sft-v3`), distribuidas en 8.104 filas de trayectorias generadas por gpt-oss-120b (Nebius Token Factory), 2.934 filas de trayectorias de Mistral Large 3 (Mistral API) y 1.822 filas de autodestilación general (instrucciones estilo IFEval y entrenamiento de GSM8K) para preservar las capacidades del modelo base. Los adaptadores LoRA se fusionaron en los pesos base.
+El modelo parte de Qwen3-4B-Instruct-2507 y aplica un LoRA SFT fusionado posteriormente en los pesos base. El entrenamiento se realizo con Halo, el toolkit de post-entrenamiento abierto de White Circle, siguiendo la configuracion `memory-agent/sft/sft-memory-v3.yaml` sobre 12.860 filas de Sajjadur/memento-train (config `sft-v3`). La composicion del dataset es: 8.104 filas de trayectorias del profesor gpt-oss-120b (via Nebius Token Factory), 2.934 filas de trayectorias de Mistral Large 3 (via Mistral API) y 1.822 filas auto-destiladas de proposito general (instrucciones estilo IFEval y GSM8K train) para preservar las capacidades base del modelo.
 
-La especialización consiste en aprender a invocar las cinco herramientas de memoria (`memory_save`, `memory_update`, `memory_forget`, `memory_search`, `profile_write`) dentro de episodios conversacionales. El modelo requiere el harness, la búsqueda de memoria y el prompt de sistema con los que fue entrenado, disponibles en la carpeta `memory-agent/` de la entrega de la competición. No se documenta una innovación arquitectónica propia más allá del ajuste por SFT sobre el modelo base.
+La especializacion tecnica consistente en ensenar al modelo a invocar de forma fiable las cinco herramientas de memoria dentro de un sistema de prompt y busqueda concretos, que se incluyen en la carpeta `memory-agent/` de la submission de la competicion. El modelo depende de ese harness (prompt de sistema y busqueda de memoria); el autor advierte que otros prompts o herramientas de memoria no han sido probados.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Gestión de memoria a largo plazo mediante cinco herramientas: guardar, actualizar, olvidar, buscar y escribir perfil.
-- Tool calling / function calling compatible con el parser `hermes` de vLLM.
-- Razonamiento multi-paso dentro de episodios de memoria (búsqueda, recuperación y actualización).
-- Capacidades generales preservadas parcialmente del modelo base (IFEval baja 1,3 puntos respecto al base).
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Gestion de memoria a largo plazo mediante cinco herramientas: guardar, actualizar, olvidar, buscar y escribir perfil de usuario.
+- Uso de herramientas (tool calling) en formato Hermes, compatible con el parser de vLLM.
+- Razonamiento multi-paso orientado a agentes con estado persistente entre turnos.
+- Generacion de texto conversacional y seguimiento de instrucciones (IFEval se degrada 1,3 puntos respecto al base).
+- Preservacion parcial de habilidades generales del modelo base mediante datos auto-destilados (IMEval-style y GSM8K).
+- Soporte solo en ingles.
 
 ## Casos de uso
 
-- Asistentes conversacionales con memoria persistente: el modelo puede guardar y recuperar preferencias del usuario entre sesiones mediante `memory_save` y `memory_search`, usando la ventana de 32.768 tokens para mantener el contexto del episodio.
-- Agentes de atención al cliente con historial: permite registrar incidencias y datos de perfil con `profile_write` y consultarlos en turnos posteriores, aunque las actualizaciones y olvidos son sus acciones más débiles.
-- Sistemas de recomendación personalizada: el perfil de usuario acumulado mediante `profile_write` sirve como contexto para sugerencias en conversaciones sucesivas.
-- Investigación sobre memoria en LLM: el modelo y sus datasets (convomem-memops, memento-external-evals) permiten reproducir experimentos de MemScore y comparar con el modelo base.
-- Pipelines de agentes con tool calling en vLLM: se despliega con `--enable-auto-tool-choice --tool-call-parser hermes` para integrarse en flujos de agentes que requieran memoria estructurada.
-- Evaluación de estrategias de actualización y olvido: útil para estudiar por qué el 39 % de las actualizaciones dejan valores antiguos en notas secundarias y el 28 % de los olvidos no eliminan el valor de todas las notas.
-- Prototipos de asistente personal en inglés: con la demo en vivo (memento-agent.lovable.app) como referencia de integración.
+- Asistentes conversacionales con memoria de usuario persistente: el modelo registra preferencias y datos del usuario con `profile_write` y los recupera con `memory_search` entre sesiones, evitando repetir preguntas.
+- Agentes de atencion al cliente multi-sesion: permite recordar incidencias anteriores con `memory_save` y actualizarlas con `memory_update`, aunque el autor advierte que las actualizaciones son la accion mas debil.
+- Sistemas de recomendacion personalizada: el perfil de usuario persistente alimenta recomendaciones coherentes a lo largo del tiempo en un contexto de 32K tokens.
+- Automatizacion de flujos de trabajo con estado: en pipelines donde el agente debe recordar decisiones previas entre ejecuciones, usando la memoria como almacen externo consultable.
+- Prototipos de investigacion en memoria a largo plazo: base reproducible para evaluar tecnicas de memoria de agentes sobre el benchmark ConvoMem (Sajjadur/convomem-memops).
+- Integracion en entornos de desarrollo local: al ser un modelo de 4B con licencia Apache-2.0, puede desplegarse en estaciones de trabajo para experimentar con agentes con memoria sin coste de API.
+- Evaluacion comparativa de SFT frente a RL: sirve como referencia del efecto de 75 pasos de GRPO dentro del proyecto Memento.
 
 ## Benchmarks y rendimiento
 
-Test split de Sajjadur/convomem-memops: 300 episodios, herramientas de memoria finales y prompt de sistema, temperatura 0, media ± desviación estándar sobre 3 semillas.
+Test split de Sajjadur/convomem-memops (300 episodios, herramientas y prompt finales, temperatura 0, media ± sd sobre 3 semillas):
 
-| Modelo | MemScore juzgado | MemScore solo código | Corrección de acciones |
+| Modelo | MemScore judged | MemScore code-only | Action correctness |
 |---|---:|---:|---:|
-| Qwen3-4B-Memento (este modelo + GRPO) | 72,4 ± 0,2 | 78,3 ± 0,3 | 84,7 ± 0,5 |
-| Qwen3-4B-Memento-SFT | 71,4 ± 0,4 | 77,6 ± 0,3 | 84,4 ± 0,2 |
+| Qwen3-4B-Memento (este modelo + 75 pasos GRPO) | 72,4 ± 0,2 | 78,3 ± 0,3 | 84,7 ± 0,5 |
+| Qwen3-4B-Memento-SFT (este modelo) | 71,4 ± 0,4 | 77,6 ± 0,3 | 84,4 ± 0,2 |
 | Qwen3-4B-Instruct-2507 (base) | 39,6 ± 0,4 | 42,6 ± 0,3 | 60,7 ± 0,5 |
 
-IFEval empeora 1,3 puntos respecto al modelo base. En conjuntos externos las ganancias son menores: en Qwen3-4B-Memento, LongMemEval-100 obtiene 38,0 frente a 22,0 del base.
+Dato adicional del autor: IFEval baja 1,3 puntos respecto al modelo base. En evaluaciones externas (LongMemEval-100) se reporta 38,0 para Qwen3-4B-Memento frente a 22,0 del base, aunque este dato corresponde al modelo con GRPO, no al SFT.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. El repositorio ocupa 8,1 GB; el recuento de parámetros no está verificado y no se debe inferir VRAM a partir de él.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: vLLM con el chat template del repositorio (`vllm serve Sajjadur/Qwen3-4B-Memento-SFT --enable-auto-tool-choice --tool-call-parser hermes --max-model-len 32768`). También es compatible con text-generation-inference y endpoints según los tags.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma verificada (el alcance del recuento de parametros no esta verificado; el repo ocupa 8,1 GB, lo que sugiere pesos en precision alta; en BF16, un 4B requiere en torno a 8-10 GB incluyendo KV cache para contextos largos, estimacion orientativa no confirmada por el autor).
+- GPU recomendadas: no indicadas por el autor; el despliegue documentado usa vLLM, que aprovecha GPUs como A100, H100 o L40S.
+- Encaje en GPU consumer: no confirmado; por tamano (4B), cabria en GPUs de 24 GB como RTX 4090 en cuantizaciones de 8 o 16 bits, aunque no se publican cuantizaciones.
+- Opciones de despliegue: vLLM con `--enable-auto-tool-choice --tool-call-parser hermes --max-model-len 32768`. Otras opciones (llama.cpp, Ollama, TGI) no estan documentadas; el repo es de transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MemScore juzgado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-4B-Memento-SFT | 4B (no verificado) | 32.768 (config. vLLM) | 71,4 ± 0,4 | Apache-2.0 | Hugging Face |
-| Qwen3-4B-Memento (SFT + GRPO) | 4B (no verificado) | 32.768 (config. vLLM) | 72,4 ± 0,2 | Apache-2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4B (no verificado) | no disponible | 39,6 ± 0,4 | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | MemScore (judged) | Licencia |
+|---|---:|---:|---:|---|
+| Qwen3-4B-Memento-SFT | 4B | 32.768 | 71,4 | Apache-2.0 |
+| Qwen3-4B-Memento (con GRPO) | 4B | 32.768 | 72,4 | Apache-2.0 |
+| Qwen3-4B-Instruct-2507 (base) | 4B | no indicado en la info | 39,6 | Apache-2.0 |
 
-No se dispone de datos de otros modelos comparables de memoria a largo plazo en la información proporcionada.
+No se dispone de comparativas frente a otros modelos de memoria de agentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El harness importa: fue entrenado y evaluado con una búsqueda de memoria y un prompt de sistema concretos (carpeta `memory-agent/`); otras herramientas o prompts no están probadas.
-- Las actualizaciones y olvidos son sus acciones más débiles: aproximadamente el 61 % de las actualizaciones dejan un único valor vigente (el resto conserva el valor antiguo en una segunda nota) y el 72 % de los olvidos eliminan el valor de todas las notas.
-- Los datos de test son basados en plantillas: los episodios son conversaciones de ConvoMem con turnos insertados; frases como "next Friday" pueden ser ambiguas entre fechas de sesión.
-- En conjuntos externos las ganancias son menores (LongMemEval-100: 38,0 frente a 22,0 del base en Qwen3-4B-Memento).
-- Solo inglés; es un modelo de 4B y comete errores. No debe usarse para memoria en contextos médicos, legales o de seguridad crítica.
-- La licencia del modelo es Apache-2.0, pero los datos de entrenamiento se publican bajo CC-BY-NC-4.0 (derivados de ConvoMem), lo que restringe su uso comercial.
-- El modelo base Qwen3-4B-Instruct-2507 tiene sus propias limitaciones y sesgos no detallados en esta ficha.
+- Dependencia critica del harness: el modelo fue entrenado y puntuado con un prompt de sistema y una busqueda de memoria concretos (carpeta `memory-agent/`). Otros prompts o herramientas de memoria no han sido probados.
+- Actualizaciones y olvidos son las acciones mas debiles: solo el 61 % de las actualizaciones dejan un unico valor vigente (el resto mantiene el valor antiguo en una segunda nota) y el 72 % de los olvidos eliminan el valor de todas las notas. Un modelo que responde correctamente puede conservar valores obsoletos o supuestamente olvidados en su almacen.
+- Datos de test basados en plantillas: los episodios combinan conversaciones ConvoMem con turnos de plantilla insertados; frases como "next Friday" pueden ser ambiguas entre fechas de sesion. En conjuntos externos las ganancias son menores.
+- Solo ingles: el modelo no esta entrenado para otros idiomas.
+- Riesgo de errores propio de un modelo de 4B; el autor desaconseja usarlo para memoria en contextos medicos, legales o criticos para la seguridad.
+- Licencia de los datos: el modelo es Apache-2.0, pero el dataset de entrenamiento (Sajjadur/memento-train) se publica aparte bajo CC-BY-NC-4.0 por derivar de ConvoMem, lo que puede restringir el uso comercial de derivados del entrenamiento.
+- Benchmark de memoria con MemScore propio del proyecto; la comparabilidad con metricas externas es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sajjadur/Qwen3-4B-Memento-SFT
+- Modelo con GRPO: https://huggingface.co/Sajjadur/Qwen3-4B-Memento
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Variante con GRPO: https://huggingface.co/Sajjadur/Qwen3-4B-Memento
 - Dataset de entrenamiento: https://huggingface.co/datasets/Sajjadur/memento-train
-- Dataset de evaluación (MemScore): https://huggingface.co/datasets/Sajjadur/convomem-memops
+- Dataset de evaluacion (MemScore): https://huggingface.co/datasets/Sajjadur/convomem-memops
 - Evaluaciones externas: https://huggingface.co/datasets/Sajjadur/memento-external-evals
 - Trayectorias del agente: https://huggingface.co/datasets/Sajjadur/Qwen3-4B-Memento-trajectories
-- Writeup en Hugging Face Spaces: https://huggingface.co/spaces/Sajjadur/Qwen3-4B-Memento
+- Writeup: https://huggingface.co/spaces/Sajjadur/Qwen3-4B-Memento
 - Demo en vivo: https://memento-agent.lovable.app/
-- Competición White Circle Halo: https://github.com/whitecircle/halo/tree/competition
-- Toolkit Halo: https://github.com/whitecircle/halo
+- Codigo y receta: https://github.com/rahmansunny071/memento
+- Receta del release: https://github.com/rahmansunny071/memento/blob/main/recipes/memento/README.md
+- Competicion White Circle Halo: https://github.com/whitecircle/halo/tree/competition
+- Halo (toolkit de post-entrenamiento): https://github.com/whitecircle/halo
 - Paper de ConvoMem: https://arxiv.org/abs/2511.10523

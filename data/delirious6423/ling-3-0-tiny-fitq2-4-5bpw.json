@@ -5,7 +5,7 @@
   "author": "delirious6423",
   "url": "https://huggingface.co/delirious6423/Ling-3.0-tiny-FITQ2-4.5bpw",
   "created_at": "2026-12-30T11:00:56.000Z",
-  "updated_at": "2026-12-30T11:05:26.000Z",
+  "updated_at": "2026-12-30T11:45:39.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 1512977228,

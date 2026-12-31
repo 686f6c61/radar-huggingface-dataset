@@ -2,84 +2,83 @@
 
 ## Resumen
 
-SpaceEra_PP es un repositorio publicado por el usuario Hyu-Zhang en Hugging Face bajo licencia Apache 2.0. No se ha publicado informacion tecnica sobre el modelo en la model card: el README se limita a una declaracion de licencia sin descripcion, arquitectura, tamano ni datos de entrenamiento. El repositorio no registra descargas ni likes en el momento de la consulta (0 descargas, 0 likes) y el campo de pipeline no esta informado.
+SpaceEra_PP es un repositorio de adaptadores LoRA publicados por Hyu-Zhang el 28 de diciembre de 2026 para dos modelos base de visión-lenguaje: Qwen2.5-VL-7B-Instruct y Qwen3-VL-8B-Instruct. Incluye dos variantes de adaptador por modelo base, denominadas SpaceAlign y SpaceEra++, orientadas a tareas de razonamiento espacial-temporal sobre vídeo.
 
-El nombre sugiere un posible proyecto relacionado con "SpaceEra", pero no existe evidencia en la informacion proporcionada de que se trate de un modelo de lenguaje, de un checkpoint entrenado o de un pipeline concreto. Tampoco consta si el contenido son pesos, codigo o assets de otro tipo.
+El repositorio no distribuye pesos completos, sino adaptadores compatibles con PEFT que deben cargarse sobre el modelo base correspondiente. El flujo de uso descrito en la model card procesa 16 fotogramas RGB de 224 × 224 en orden cronológico; en el caso de SpaceEra++, se aplica previamente el componente ScenePick, que selecciona 16 de 128 fotogramas candidatos.
 
-Dado que no hay datos verificables de rendimiento, idiomas, contexto ni arquitectura, esta ficha documenta el estado actual del repositorio y marca todos los elementos tecnicos como "no disponible" en lugar de inferirlos. Este tipo de fichas son utiles para evaluar rapidamente que el modelo no es, por ahora, candidato a produccion sin informacion adicional del autor.
+Su relevancia radica en que ofrece una vía de bajo coste (adaptadores de 1,3 GB en total) para especializar modelos VLM abiertos de 7-8B en razonamiento espacial y temporal sobre secuencias de vídeo, con licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptadores LoRA sobre modelos base transformer VLM (Qwen2.5-VL-7B-Instruct y Qwen3-VL-8B-Instruct) |
+| Parámetros totales | No disponible (tamaño del repo: 1,3 GB para los cuatro adaptadores) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base; no especificada) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo MoE, un modelo hibrido o cualquier otra variante, ni menciona parametros, dimensiones de capas o mecanismos de atencion.
+El paquete contiene adaptadores LoRA que se inyectan mediante `PeftModel.from_pretrained` sobre el modelo base indicado en `PeftConfig`. La arquitectura subyacente es la de Qwen2.5-VL-7B-Instruct o Qwen3-VL-8B-Instruct, modelos de visión-lenguaje de tipo transformer. Para Qwen3-VL se requiere Transformers 4.57.1 o superior.
 
-Tampoco consta informacion sobre datos de entrenamiento: no se indica numero de tokens, composicion del dataset, tecnicas de alineamiento como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda marcada como no disponible.
+El pipeline de inferencia documentado es: muestreo de 16 fotogramas RGB a 224 × 224 en orden cronológico (muestreo uniforme para SpaceAlign; selección mediante ScenePick de 16 entre 128 fotogramas candidatos para SpaceEra++), carga del modelo base en bfloat16 con `device_map="auto"` y aplicación del adaptador. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- No se han publicado capacidades documentadas en la model card.
-- Generacion de texto: no verificable.
-- Razonamiento, codigo y matematicas: no verificable.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas.
-- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no documentadas.
+- Razonamiento espacial y temporal sobre secuencias de vídeo de 16 fotogramas RGB a 224 × 224.
+- Comprensión de imágenes y vídeo heredada del modelo base (Qwen2.5-VL-7B-Instruct o Qwen3-VL-8B-Instruct).
+- Selección de fotogramas relevantes mediante el componente ScenePick (solo en SpaceEra++).
+- Generación de texto y respuestas multimodales según las capacidades del modelo base.
+- Integración con el ecosistema Hugging Face Transformers, PEFT y Accelerate.
+- Soporte de tool calling y agentes: no disponible de forma explícita en la información proporcionada (depende del modelo base).
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion tecnica verificable del modelo. A efectos practicos, los unicos usos plausibles hoy serian los derivados de la licencia, no del rendimiento:
-
-- Inspeccion del contenido del repositorio para identificar si contiene pesos, scripts o assets; apropiado porque Apache 2.0 permite su analisis y reutilizacion.
-- Reutilizacion de fragmentos de codigo con atribucion y cumplimiento de la licencia Apache 2.0, si el repositorio llegara a incluir codigo.
-- Integracion en prototipos internos experimentales solo tras auditoria del contenido, dado que no hay garantia de rendimiento documentada.
-- Base para solicitar informacion al autor (issues en Hugging Face) antes de considerar el modelo en un proyecto real.
-- Referencia para comparar la ficha con otros repositorios del mismo autor una vez publicados datos tecnicos.
-- Evaluacion de riesgo y licencias en procesos internos de compliance: la licencia Apache 2.0 es permisiva y permite uso comercial con los terminos habituales de atribucion.
+- Análisis de vídeo con razonamiento espacial: el adaptador SpaceAlign procesa 16 fotogramas uniformemente muestreados a 224 × 224 para responder preguntas sobre relaciones espaciales y evolución temporal en clips cortos.
+- Selección inteligente de fotogramas en pipelines de vídeo: SpaceEra++ utiliza ScenePick para reducir 128 fotogramas candidatos a 16 representativos, lo que abarata el coste de procesamiento en tareas de vídeo largo.
+- Investigación en razonamiento espacio-temporal: el repositorio permite comparar SpaceAlign y SpaceEra++ sobre el mismo modelo base con experimentos controlados y reproducibles.
+- Prototipado de asistentes sobre vídeo: con adaptadores LoRA sobre Qwen2.5-VL-7B o Qwen3-VL-8B se puede evaluar rápidamente un asistente que responde preguntas sobre secuencias de vídeo sin reentrenar el modelo completo.
+- Evaluación académica y benchmarking: los adaptadores sirven como línea base para métodos de razonamiento espacial en el contexto del proyecto NeurIPS25-SpaceEra.
+- Integración en entornos con recursos limitados: al requerir solo la carga del modelo base más un adaptador LoRA de pequeño tamaño, se puede desplegar sobre una única GPU con precisión bfloat16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica sin formato de pesos conocido.
+- VRAM estimada para inferencia: el modelo base Qwen2.5-VL-7B o Qwen3-VL-8B en bfloat16 requiere aproximadamente 16 GB o más de VRAM, más el adaptador LoRA (de tamaño reducido). El dato exacto no está disponible en la información proporcionada.
+- GPU recomendadas: no disponible; por tamaño del modelo base, GPU de gama alta de 24 GB o superiores (A100, H100, RTX 4090, L40S) son adecuadas.
+- ¿Cabe en consumer GPU? Probablemente en RTX 4090 (24 GB) con bfloat16, aunque no se confirma en la información disponible.
+- Opciones de despliegue: Transformers + PEFT + Accelerate (según la model card); otras opciones como vLLM, llama.cpp o Ollama no están documentadas.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion suficiente para identificar modelos de la misma categoria ni comparar parametros, contexto, rendimiento o disponibilidad.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Hyu-Zhang/SpaceEra_PP | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SpaceEra_PP (adaptadores sobre Qwen2.5-VL-7B / Qwen3-VL-8B) | Adaptadores LoRA; base 7-8B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5-VL-7B-Instruct | 7B | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Qwen3-VL-8B-Instruct | 8B | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay ficha de arquitectura, parametros, idiomas ni contexto.
-- Riesgo de alucinacion no evaluable porque no se conoce si existe un modelo entrenado detras del repositorio.
-- Sesgos conocidos: no documentados.
-- Restricciones de idioma: no hay idiomas declarados en los metadatos.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y avisos de licencia; no incluye patentes expresas adicionales mas alla de lo que establece la propia licencia.
-- Estado del repositorio: 0 descargas y 0 likes en la fecha de consulta; sin garantia de mantenimiento ni soporte.
-- Aviso para produccion: no utilizar en entornos de produccion sin antes verificar el contenido del repositorio y obtener documentacion tecnica del autor.
+- El repositorio contiene únicamente adaptadores LoRA; su uso requiere descargar y cargar por separado el modelo base indicado en la model card.
+- La inferencia está limitada al esquema de entrada documentado: 16 fotogramas RGB a 224 × 224 en orden cronológico.
+- SpaceEra++ depende de un paso previo externo (ScenePick) para seleccionar los fotogramas; no es autónomo sin ese componente.
+- Para Qwen3-VL es obligatorio Transformers 4.57.1 o superior.
+- Sesgos y riesgo de alucinación: no disponibles de forma explícita en la información proporcionada; dependen del modelo base.
+- Idiomas soportados: no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero debe cumplirse también la licencia del modelo base.
+- Advertencia de producción: la model card indica que se cargue una instancia fresca del modelo base por cada adaptador; no compartir una misma instancia entre adaptadores.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Hyu-Zhang/SpaceEra_PP
-- Perfil del autor: https://huggingface.co/Hyu-Zhang
+- Repositorio Hugging Face: https://huggingface.co/Hyu-Zhang/SpaceEra_PP
+- Modelo base Qwen2.5-VL-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
+- Modelo base Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Componente ScenePick (repositorio NeurIPS25-SpaceEra): https://github.com/iLearn-Lab/NeurIPS25-SpaceEra/tree/main/src/spaceera/scenepick

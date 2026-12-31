@@ -1,57 +1,55 @@
 # decido-ai/decido-1-fast-1.7b
 
 ## Resumen
+Decido-1-Fast (1.7B) es un modelo de decisión calibrada desarrollado por decido-ai, un fine-tune completo de Qwen3-1.7B entrenado por destilación para imitar a Decido-1 (26B MoE). Su función no es la generación libre de texto, sino responder preguntas estructuradas sobre un documento: clasificaciones sí/no, elección entre opciones y escalas ordenadas, devolviendo distribuciones de probabilidad calibradas. Se distribuye con la librería `decido-ai`, que expone una API Python, CLI y servidor HTTP compatible con el formato Jev 1.13.
 
-Decido-1-Fast (1.7B) es un modelo de decisión calibrada desarrollado por decido-ai, obtenido mediante fine-tuning completo de Qwen3-1.7B para imitar el comportamiento de Decido-1 (26B-A4B). Resuelve un problema concreto: dada una pregunta o documento, devolver decisiones estructuradas con probabilidades calibradas (preguntas sí/no, elección entre opciones o escalas ordenadas), en lugar de texto libre. Esto lo hace apto para pipelines de clasificación, enrutamiento y extracción de decisiones donde la incertidumbre debe ser cuantificable.
+El modelo resuelve el problema del enrutado y la clasificación con incertidumbre cuantificada en entornos con recursos limitados: según el autor, produce decisiones calibradas a partir de un documento en 0,64 s sobre CPU de portátil (M4 Pro) con aproximadamente 8 GB de RAM, usando el GGUF Q8_0 incluido. Frente a su modelo profesor (Decido-1, 85,38 de media en seis grupos) obtiene 73,01 en CPU, lo que lo sitúa como la opción intermedia de la familia entre Decido-1-Ultra (62,16) y Decido-1 (85,38).
 
-El modelo se distribuye con cuantización GGUF Q8_0 y está pensado para ejecutarse en CPU de portátil con unos 8 GB de RAM, con una latencia declarada de 0,64 s en CPU (Apple M4 Pro) y 0,30 s en GPU de Mac para un documento de 1.000 tokens y 5 preguntas. Su relevancia actual radica en que ofrece una alternativa ligera y local a modelos de razonamiento mucho mayores para tareas de decisión, manteniendo una API común con el resto de la familia Decido 1 y una licencia Apache-2.0 permisiva.
-
-La información disponible está en inglés y procede de la model card del autor; no se han publicado detalles sobre la longitud de contexto, el proceso de entrenamiento completo ni la composición del dataset más allá de la destilación declarada.
+Es relevante porque cubre un nicho poco habitual: modelos pequeños orientados a toma de decisiones y clasificación calibrada, con soporte nativo para CPU, llama.cpp y despliegue local, bajo licencia Apache 2.0 y con pesos en safetensors y GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (fine-tuning completo de Qwen/Qwen3-1.7B) |
-| Parametros totales | 1.720.574.976 (~1,7B) |
+| Arquitectura | Transformer decoder-only (fine-tune de Qwen/Qwen3-1.7B) |
+| Parametros totales | 1.720.574.976 |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (distribuido); bf16 en GPU; otras cuantizaciones GGUF no disponibles |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | GGUF (se cita Q8_0 como formato de referencia en los benchmarks); bf16 para GPU |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3-1.7B, un transformer decoder-only denso de 1.720.574.976 parámetros, y se somete a un fine-tune completo (no se indica LoRA ni adaptadores parciales) para imitar el comportamiento de Decido-1 (26B-A4B, basado en Gemma-4-26B-A4B). El proceso de entrenamiento descrito es destilación sobre 1 millón de preguntas, etiquetadas la mitad con respuestas gold y la otra mitad con salidas de Decido-1.
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only denso, y se ha sometido a un fine-tuning completo para imitar a Decido-1 (26B-A4B). Según la model card, la destilación se realizó sobre 1 millón de preguntas etiquetadas: la mitad con respuestas gold y la otra mitad con respuestas generadas por Decido-1. No se especifican el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO.
-
-La innovación principal no está en la arquitectura sino en la formulación de la tarea: el modelo no genera texto libre, sino distribuciones de probabilidad sobre opciones predefinidas (sí/no, elección única o escala ordenada), con calibración explícita medida mediante Brier score y ECE. La model card indica además que el documento de entrada se trata como dato no confiable: las instrucciones contenidas en él no se siguen y las cadenas de tokens de control se neutralizan.
+La model card no detalla la composición del dataset, el número de tokens de entrenamiento, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones arquitectónicas propias: la aportación diferencial está en el objetivo de entrenamiento (decisiones calibradas con distribución de probabilidad sobre opciones) y en el tratamiento del documento de entrada como dato no confiable, neutralizando cadenas de tokens de control e ignorando instrucciones incrustadas en él. Las etiquetas think de Qwen3 no se mencionan en la model card.
 
 ## Capacidades
-
-- Generación de decisiones estructuradas con probabilidades calibradas: preguntas sí/no, elección entre opciones (1-255 opciones en formato Jev) y escalas ordenadas (2-10 niveles).
-- Formato de pregunta flexible: texto plano para sí/no, diccionario con `options` (lista o mapa clave-descripción) o `scale` ordenada.
-- Interfaz compatible con el formato de cable Jev 1.13 mediante `m.predict({"state": ..., "questions": ...})`, devolviendo respuestas estilo Jev (`noul`, `choice` con probabilidades y confianza, `score` con leyenda).
-- Tratamiento de documentos en texto o JSON como datos no confiables, con neutralización de tokens de control.
-- Ejecución local en CPU y GPU de Mac; también en GPU NVIDIA mediante llama.cpp CUDA.
-- Servidor HTTP compatible con Jev (`POST /v1/systemone`) y CLI (`decido run`, `decido serve`).
-- No se declaran capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Clasificación binaria sí/no mediante preguntas en formato texto plano.
+- Elección entre opciones (`{"q": ..., "options": [...]}` o mapa clave-descripción), con devolución de probabilidades por opción.
+- Escalas ordenadas (`{"q": ..., "scale": [...]}`) con hasta 10 niveles en el formato Jev `score`.
+- Formato wire completo Jev 1.13 mediante `predict({"state": ..., "questions": ...})`: `noul` (sí/no), `choice` con 1 a 255 opciones y `score` con 2 a 10 niveles, con `probabilities`, `confidence` y `legend` en la respuesta.
+- Entrada de documento en texto o JSON.
+- Tratamiento del documento como dato no confiable: no sigue instrucciones contenidas en él y neutraliza cadenas de tokens de control.
+- Calibración explícita de la confianza (métricas Brier y ECE publicadas).
+- API Python (`decido`), CLI (`decido run`), servidor HTTP (`decido serve`, `POST /v1/systemone`) y compatibilidad con clientes Jev (`TypeSafeClient`).
+- Ejecución en CPU mediante GGUF y llama.cpp, y en GPU con bf16.
+- No ofrece generación libre de texto, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
-
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y devuelve la probabilidad de que sea una solicitud de reembolso, el equipo destinatario (billing, shipping, tech) y la urgencia en escala ordenada. Es adecuado porque la salida calibrada permite fijar umbrales de derivación automática y medir la confianza por decisión.
-- Clasificación documental en pipelines de back office: con documentos de hasta 1.000 tokens y 5 preguntas, la latencia de 0,64 s en CPU permite procesar lotes en servidores sin GPU, integrándose en colas de trabajo o cron jobs.
-- Verificación de solicitudes en atención al cliente: preguntas sí/no con probabilidad asociada (por ejemplo, "¿el cliente pide un reembolso?") permiten automatizar la primera capa de triaje y escalar solo los casos con confianza baja.
-- Extracción de decisiones en formularios o contratos en JSON: el modelo acepta el documento como JSON y responde preguntas de elección o escala, útil para normalizar campos estructurados sin generar texto libre.
-- Servicio local de decisiones para aplicaciones de escritorio: mediante `decido serve` y el cliente Jev, una aplicación puede consultar decisiones en `http://127.0.0.1:8080` sin depender de la nube, con unos 8 GB de RAM.
-- Evaluación de calidad y calibración en entornos de investigación: al exponer probabilidades y confianza, el modelo sirve como línea base ligera para comparar métodos de calibración (Brier, ECE) frente a Jev 1.13 y Decido-1.
-- Moderación o filtrado previo en CPU: preguntas sí/no sobre contenido de entrada permiten descartar o marcar casos antes de enviarlos a modelos mayores, reduciendo coste y latencia.
+- Enrutado de tickets de atención al cliente: se pasa el mensaje del cliente como documento y un conjunto de preguntas (`refund`, `team`, `urgency`) para obtener probabilidades por categoría; el ejemplo de la model card muestra `billing` con 0,94 de probabilidad en un caso de doble cargo, lo que permite automatizar la asignación con umbral de confianza.
+- Moderación y triaje de correo entrante: clasificación sí/no de solicitudes (¿pide un reembolso?, ¿es una queja?) y selección de cola con la misma llamada, aprovechando la calibración para derivar a revisión humana los casos con confianza baja.
+- Extracción de decisiones en pipelines documentales: sobre contratos, facturas o formularios en JSON, formular preguntas de elección y escala para poblar campos estructurados con probabilidad asociada en lugar de una respuesta determinista.
+- Automatización de flujos con pasos discretos: dado el estado del proceso en JSON, seleccionar la siguiente acción entre un conjunto cerrado de opciones (equivalente al rol de los modelos Decido-Web en agentes de navegador, pero para flujos internos).
+- Procesamiento en el borde o en portátil sin GPU: con aproximadamente 8 GB de RAM y 0,64 s para un documento de 1.000 tokens con 5 preguntas en CPU M4 Pro, es viable clasificar lotes de documentos en equipos de desarrollo o en servidores sin acelerador.
+- Servicio local compatible con clientes Jev existentes: desplegar `decido serve` en el puerto 8080 y apuntar `TypeSafeClient` a `http://127.0.0.1:8080` para sustituir llamadas a un modelo mayor en tareas de decisión con requisitos de latencia estrictos.
+- Evaluación de incertidumbre en clasificación sensible: cuando interesa más la probabilidad calibrada que la etiqueta, como en priorización de casos o alertas con umbral configurable.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor en seis grupos de benchmark (puntuación = métrica de tipo accuracy por grupo y media):
 
-La model card publica resultados en seis grupos de benchmark de la comunidad de reproducción de Jev (JevBench, Kev, OpenJev con 18 tareas, Nimble, VitaminC y MASSIVE-en), con el mismo harness para todos los modelos. La puntuación es la métrica de tipo accuracy por grupo y después la media.
-
-| Grupo de benchmark | Decido-1-Fast (1.7B), CPU (GGUF Q8_0) | Decido-1-Fast (1.7B), GPU (bf16) | Decido-1, CPU | Jev 1.13 (publicado) |
+| Grupo | Decido-1-Fast CPU (GGUF Q8_0) | Decido-1-Fast GPU (bf16) | Decido-1 CPU | Jev 1.13 (publicado) |
 |---|---:|---:|---:|---:|
 | JevBench | 72,31 | 70,83 | 87,61 | 87,18 |
 | Kev | 71,96 | 71,82 | 84,35 | 85,52 |
@@ -59,56 +57,58 @@ La model card publica resultados en seis grupos de benchmark de la comunidad de 
 | Nimble | 58,87 | 59,22 | 87,23 | 91,84 |
 | VitaminC | 84,47 | 84,64 | 86,14 | 78,46 |
 | MASSIVE | 87,71 | 87,71 | 88,57 | 87,14 |
-| **Media de los seis grupos** | **73,01** | **72,82** | **85,38** | **83,85** |
+| Media de los seis grupos | 73,01 | 72,82 | 85,38 | 83,85 |
 
-Nota de la model card: CPU corresponde a cinco grupos en CPU y OpenJev sobre el mismo GGUF mediante llama.cpp CUDA; una muestra de 300 por tarea en CPU-only coincide.
+Calibración (CPU, GGUF incluido en el repo):
 
-La model card menciona además una tabla de calibración (Brier score y ECE frente a Jev 1.13) para el check de JevBench en CPU con el GGUF distribuido, pero los valores numéricos de esa tabla no están disponibles en la información proporcionada.
+| Comprobación | Brier | Jev 1.13 | ECE | Jev 1.13 |
+|---|---:|---:|---:|---:|
+| JevBench | 0,350 | 0,181 | 0,023 | 0,032 |
+| Kev v4 dev | 0,420 | 0,211 | 0,103 | 0,049 |
+| Kev v9 dev | 0,506 | 0,212 | 0,096 | 0,034 |
+| VitaminC | 0,232 | no disponible | no disponible | no disponible |
+
+Nota del autor: en CPU se ejecutan cinco grupos en CPU únicamente y OpenJev se evalúa sobre el mismo GGUF con llama.cpp CUDA; una muestra de 300 por tarea en CPU agrega resultados equivalentes. Latencia declarada en M4 Pro con documento de 1.000 tokens y 5 preguntas: 0,64 s en CPU y 0,30 s en GPU de Mac. No se publican MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: unos 8 GB de RAM en CPU para el GGUF Q8_0; en GPU con bf16, el peso de 1,7B parámetros requiere aproximadamente 3,5-4 GB de VRAM más overhead de contexto.
-- GPU recomendadas: no se especifican modelos concretos; la model card cita GPU de Mac (M4 Pro) y llama.cpp CUDA para NVIDIA. Por tamaño, cabe en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más de VRAM en bf16; en cuantización Q8_0 GGUF puede ejecutarse en CPU sin GPU.
-- Opciones de despliegue: paquete `decido-ai` (Python), CLI `decido run` y `decido serve` (API compatible con Jev en `POST /v1/systemone`), llama.cpp con GGUF, transformers con safetensors. La model card marca `inference: false` en metadatos, pero el uso previsto es mediante el paquete decido-ai.
-- Latencia y throughput: 0,64 s en CPU y 0,30 s en GPU de Mac (M4 Pro) para un documento de 1.000 tokens y 5 preguntas. No se publica throughput en tokens por segundo.
+- Memoria: aproximadamente 8 GB de RAM en CPU con el GGUF cuantizado (Q8_0) incluido; para decodificación en bf16 en GPU se requiere VRAM para 1,7B parámetros, cifra no detallada por el autor.
+- CPU: funciona sin acelerador; latencia de referencia 0,64 s (documento de 1.000 tokens, 5 preguntas) en Apple M4 Pro.
+- GPU: no se especifican modelos concretos; el autor usa GPU de Mac para la variante bf16 y llama.cpp CUDA para OpenJev.
+- Cabe en GPUs de consumo: con 1,7B parámetros y pesos en safetensors/GGUF, cualquier GPU de consumo con bf16 o cuantización puede alojarlo, aunque no se publican cifras de VRAM por cuantización.
+- Despliegue: librería `decido-ai` (macOS Apple Silicon, Linux y Windows; en Intel Mac compila en la primera ejecución), llama.cpp con GGUF, servidor HTTP `decido serve` con API compatible Jev; el paquete extra `decido-ai[server]` añade el soporte de peticiones comprimidas del SDK Jev. La model card marca `inference: false` en los metadatos de la librería transformers.
+- Throughput: no disponible más allá de la latencia por consulta indicada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Base | Parámetros | Contexto | Puntuación seis grupos | Licencia | Ejecución |
+| Modelo | Base | Parámetros | Ejecución | Media seis grupos | Licencia | Notas |
 |---|---|---|---|---|---|---|
-| Decido-1-Fast (1.7B) | Qwen3-1.7B | 1,7B | No disponible | 73,01 (CPU) | Apache-2.0 | CPU (~8 GB RAM) · GPU |
-| Decido-1 | Gemma-4-26B-A4B | 26B (A4B) | No disponible | 85,38 (CPU) | No disponible en la información | CPU (32 GB+ RAM) · GPU |
-| Decido-1-Ultra | Qwen3-0.6B | 0,6B | No disponible | 62,16 (CPU) | No disponible en la información | CPU (~4 GB RAM) |
-| Decido-1-Max | Gemma-4-26B-A4B | 26B (A4B) | No disponible | 89,23 (GPU) | No disponible en la información | Laptop (lento) · GPU bf16 |
-| Jev 1.13 (referencia publicada) | No disponible | No disponible | No disponible | 83,85 | No disponible | No disponible |
-
-Decido-1-Fast se sitúa entre Decido-1-Ultra (0,6B, 62,16) y Decido-1 (26B-A4B, 85,38), con una latencia de 0,64 s frente a 4,1 s de Decido-1 en CPU para el mismo escenario. La comparativa con modelos de propósito general de tamaño similar (por ejemplo, Qwen3-1.7B sin fine-tuning) no está disponible en la información proporcionada, ya que las métricas publicadas corresponden a tareas de decisión y no a benchmarks generales como MMLU o HumanEval.
+| Decido-1-Fast (1.7B) | Qwen3-1.7B | 1,72B | CPU (~8 GB RAM) y GPU | 73,01 (CPU) | Apache-2.0 | Destilado de Decido-1; 0,64 s en CPU |
+| Decido-1 | Gemma-4-26B-A4B | no disponible | CPU (32 GB+) y GPU | 85,38 (CPU) | no disponible | Modelo profesor, 4,1 s en CPU |
+| Decido-1-Ultra | Qwen3-0.6B | no disponible | CPU (~4 GB RAM) y GPU | 62,16 (CPU) | no disponible | 0,41 s en CPU |
+| Decido-1-Max | Gemma-4-26B-A4B | no disponible | CPU lenta y GPU | 89,23 (GPU) | no disponible | ~11 s por pregunta en GPU |
+| Jev 1.13 | no disponible | no disponible | no disponible | 83,85 (publicado) | no disponible | Referencia de comparación del benchmark |
 
 ## Limitaciones y advertencias
-
-- El modelo está especializado en decisiones estructuradas; no está pensado para generación de texto libre, código, matemáticas ni razonamiento abierto, y no se han publicado resultados en benchmarks generales.
-- Solo soporta inglés (en); el rendimiento en otros idiomas no está documentado.
-- La longitud de contexto no está especificada; los ejemplos de latencia usan documentos de 1.000 tokens, por lo que no hay garantía de comportamiento con contextos mucho mayores.
-- Riesgo de alucinación en el sentido de decisiones mal calibradas: aunque se publican métricas de calibración, los valores numéricos de Brier y ECE no están disponibles en la información, y la puntuación media en Nimble (58,87) es notablemente inferior a la de Decido-1 (87,23) y Jev 1.13 (91,84).
-- Sesgos conocidos: no se documentan sesgos específicos; al ser un fine-tuning de Qwen3-1.7B sobre datos etiquetados por gold y por Decido-1, puede heredar sesgos de ambos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen3-1.7B tiene su propia licencia que conviene verificar antes de producción.
-- Caveat de producción: la model card marca `inference: false` en los metadatos de Hugging Face; el uso previsto es a través del paquete `decido-ai` o llama.cpp, no mediante `transformers` estándar.
-- El servidor HTTP requiere instalar `decido-ai[server]` para las peticiones comprimidas del SDK de Jev.
+- Uso específico: el modelo está orientado a decisiones estructuradas y clasificación calibrada; no es sustituible por un modelo de generación libre.
+- Solo inglés: el campo de idioma declara únicamente `en`, por lo que el rendimiento en castellano no está validado.
+- Longitud de contexto: no se documenta la ventana de contexto; la única referencia empírica es un documento de 1.000 tokens en las mediciones de latencia.
+- Calibración irregular: en JevBench el ECE (0,023) mejora al de Jev 1.13 (0,032), pero el Brier es peor (0,350 frente a 0,181); en Kev v4 y v9 dev tanto Brier (0,420 y 0,506) como ECE (0,103 y 0,096) quedan lejos de Jev 1.13. No conviene asumir calibración fiable en dominios Kev.
+- Brecha respecto al profesor: pierde 12,37 puntos de media frente a Decido-1 en CPU (73,01 frente a 85,38) y la caída es mayor en Nimble (58,87 frente a 87,23).
+- Sesgos: no se publica análisis de sesgos ni composición del dataset de destilación.
+- Riesgo en producción: los umbrales de decisión deben calibrarse con datos propios; las respuestas son distribuciones de probabilidad, no etiquetas verificadas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las licencias de los modelos y datasets implicados en la destilación (Decido-1, Gemma-4) no se detallan en la model card.
+- Dependencia del software del autor: el acceso cómodo a los formatos Jev y al servidor depende del paquete `decido-ai` y de `decido-ai[server]`.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/decido-ai/decido-1-fast-1.7b
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Decido-1 (26B-A4B): https://huggingface.co/decido-ai/decido-1-26b-a4b
-- Decido-1-Ultra (0.6B): https://huggingface.co/decido-ai/decido-1-ultra-0.6b
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Decido-1 (profesor): https://huggingface.co/decido-ai/decido-1-26b-a4b
+- Decido-1-Ultra: https://huggingface.co/decido-ai/decido-1-ultra-0.6b
 - Decido-1-Max: https://huggingface.co/decido-ai/decido-1-max-26b-a4b
 - Decido-1-Think: https://huggingface.co/decido-ai/decido-1-think-26b-a4b
-- Decido-1-XL: https://huggingface.co/decido-ai/decido-1-xl
 - Decido-Web 3: https://huggingface.co/decido-ai/decido-web-3
 - Decido-Web 3 Fast: https://huggingface.co/decido-ai/decido-web-3-fast
 - Decido-Vision v2: https://huggingface.co/decido-ai/decido-vision-v2
 - Decido-Vision-1-Fast: https://huggingface.co/decido-ai/decido-vision-1-fast
 - Colección Decido 1: https://huggingface.co/collections/decido-ai/decido-1-6aed66fd09af05c057795ca8
 - Documentación y playground: https://getdecido.ai
-- Paquete PyPI: https://pypi.org/project/decido-ai/
+- Paquete Python: https://pypi.org/project/decido-ai/

@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "DevQuasar/inclusionAI.Ling-3.3-flash-NVFP4",
+  "slug": "devquasar-inclusionai-ling-3-3-flash-nvfp4",
+  "author": "DevQuasar",
+  "url": "https://huggingface.co/DevQuasar/inclusionAI.Ling-3.3-flash-NVFP4",
+  "created_at": "2026-12-31T05:20:47.000Z",
+  "updated_at": "2026-12-31T05:21:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "vllm",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "bailing_moe_v3_vl",
+    "nvfp4",
+    "dgx-spark",
+    "mixture-of-experts",
+    "ling",
+    "image-text-to-text",
+    "conversational",
+    "custom_code",
+    "en",
+    "zh",
+    "base_model:inclusionAI/Ling-3.3-flash",
+    "base_model:quantized:inclusionAI/Ling-3.3-flash",
+    "license:mit",
+    "modelopt_fp4",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29506179,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ling-3.3-flash",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Best Free Tax Filing Software: File your taxes online for free",
+      "url": "https://www.laptopmag.com/best-picks/best-free-tax-filing-software",
+      "snippet": "Feb 15, 2021 · The tax software that will work best for you depends entirely on your familiarity with e-filing taxes, the complexity of …"
+    },
+    {
+      "title": "Free options and resources for preparing and filing taxes in 2026",
+      "url": "https://www.irs.gov/newsroom/free-options-and-resources-for-preparing-and-filing-taxes-in-2026",
+      "snippet": "Mar 20, 2026 · Free options and resources for preparing and filing taxes in 2026 IR-2026-38, March 20, 2026 WASHINGTON — The …"
+    }
+  ]
+}

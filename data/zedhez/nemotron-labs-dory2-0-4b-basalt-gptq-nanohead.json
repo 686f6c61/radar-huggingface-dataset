@@ -5,7 +5,7 @@
   "author": "ZedHez",
   "url": "https://huggingface.co/ZedHez/Nemotron-Labs-Dory2.0-4B-Basalt-GPTQ-NanoHead",
   "created_at": "2026-12-27T19:01:13.000Z",
-  "updated_at": "2026-12-28T19:30:23.000Z",
+  "updated_at": "2026-12-30T14:41:09.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 127,
   "trending_score": 0,
   "parameters": null,

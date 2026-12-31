@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Robot Design Specialist es un modelo de generacion de texto en ingles, derivado de SmolLM3-3B mediante la fusion de un adaptador especializado en diseno de robots, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador ambitionmagician/drbrentallenjensen-robot-design. Su proposito es ofrecer respuestas centradas en mecanica de robots, sensores, lazos de control, actuacion y compromisos de diseno, ejecutandose de forma completamente offline en equipos convencionales.
+Robot Design Specialist (Demo) es un modelo de generacion de texto en ingles afinado por Dr. Brent Allen Jensen (Radical Blueprinting Research) a partir de HuggingFaceTB/SmolLM3-3B, con un adaptador especializado en diseno de robots fusionado y cuantizado a GGUF Q4_K_M. Su proposito es responder consultas sobre mecanica de robots, sensores, bucles de control, actuacion y compromisos de diseno, funcionando de forma completamente offline en equipos convencionales sin necesidad de servicios en la nube ni cuentas.
 
-El modelo se distribuye como un unico archivo GGUF cuantizado en Q4_K_M (aproximadamente 1,9 GB), lo que permite su despliegue en llama.cpp u Ollama sin dependencias de servicios en la nube ni cuentas de usuario. La arquitectura subyacente es la de SmolLM3-3B, un transformer de 3.075.098.624 parametros, con el adaptador de especialidad ya fusionado en los pesos antes de la cuantizacion.
+El modelo tiene 3.075.098.624 parametros (3B, aprox. 3,08 mil millones) y se distribuye como un unico archivo GGUF Q4_K_M de unos 1,9 GB, compatible con Ollama y cualquier runtime basado en llama.cpp. Su relevancia actual es acotada: es una demostracion gratuita de un especialista de nicho, con 522 descargas en el Hub y sin likes, orientada a estudio, borradores de diseno y apoyo educativo mas que a produccion.
 
-Es relevante ahora porque representa un ejemplo de especializacion vertical de sub-4B para nichos tecnicos concretos con distribucion ligera y offline, aunque el propio autor lo califica explicitamente como una demo pequena y no como sustituto de juicio profesional. El autor reporta una mejora de +0,6759 en F1 medio de conjuntos de tokens sobre el modelo base en un examen interno de Robot Design, si bien advierte que esa puntuacion corresponde a ejercicios plantillados dentro de la distribucion y no garantiza rendimiento en campo.
+La licencia Apache-2.0 permite uso comercial sin restricciones adicionales, aunque el propio autor advierte explicitamente de que es un modelo pequeno que "puede ser fluido y estar equivocado" y no sustituye el juicio profesional acreditado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B; detalles internos no disponibles) |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B) con adaptador especializado fusionado; detalles exactos de atencion no disponibles |
+| Parametros totales | 3.075.098.624 (aprox. 3,08B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada en el repo) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (libreria: gguf; tamano del repo: 1,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer denso de aproximadamente 3,08 mil millones de parametros, sobre el que se ha fusionado un adaptador especializado en diseno de robots. Segun la model card, el proceso consiste en fusionar el adaptador con el modelo base y posteriormente cuantizar el resultado a GGUF Q4_K_M, lo que da lugar al archivo de unos 1,9 GB que se distribuye.
+El modelo parte de SmolLM3-3B, un transformer decoder-only de 3B parametros de HuggingFaceTB, sobre el que el autor ha fusionado un adaptador especializado en diseno de robots. El resultado se cuantizo a GGUF Q4_K_M para su despliegue en llama.cpp y Ollama. No se dispone de informacion detallada sobre la arquitectura interna de SmolLM3-3B en los datos proporcionados (tipo de atencion, capas, dimensiones), por lo que esos datos figuran como no disponibles.
 
-No se proporcionan detalles sobre el numero de tokens de entrenamiento del adaptador, la composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la propia especializacion y la cuantizacion. El unico dato de evaluacion aportado es la mejora de +0,6759 en F1 medio de conjuntos de tokens sobre el modelo base en un examen interno de Robot Design con ejercicios plantillados dentro de la distribucion.
+Tampoco se han publicado datos sobre el corpus de entrenamiento del adaptador (numero de tokens, composicion, si hubo RLHF o DPO). La unica metrica de entrenamiento reportada por el autor es un "sealed exam receipt": un delta de +0,6759 de F1 medio por conjunto de tokens sobre el modelo base en un examen propio de diseno de robots, con ejercicios plantillados dentro de la distribucion. El propio autor advierte de que la puntuacion en un drill no garantiza el rendimiento en campo. No se mencionan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a mecanica de robots, seleccion de sensores y actuadores, lazos de control y compromisos de diseno.
-- Explicacion de conceptos de forma sencilla, comparacion entre opciones tecnicas y recorrido de ejemplos resueltos.
-- Soporte conversacional multi-turno (etiqueta conversational en el Hub).
-- Generacion de preguntas de estudio y simulacion de examenes o cuestionarios sobre la materia.
-- Ejecucion offline en llama.cpp u Ollama, sin servicios externos ni cuentas.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible en el Hub).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidades de vision o audio: no disponible.
-- Modo de razonamiento explicito: no disponible.
+- Generacion de texto en ingles orientada a respuestas tecnicas conversacionales sobre mecanica de robots, sensores, actuacion, bucles de control y compromisos de diseno.
+- Explicaciones simplificadas de conceptos, comparacion de opciones (por ejemplo, dos tipos de sensor o actuador) y recorrido de ejemplos resueltos paso a paso.
+- Generacion de preguntas de examen y simulacion de cuestionarios de estudio.
+- Borradores de diseno y depuracion "en papel" de un diseno robotico antes de construirlo.
+- Funcionamiento completamente offline, sin dependencia de API en la nube ni de cuenta de usuario.
+- Conversacion multi-turno basica (tag `conversational` en el Hub), aunque la longitud de contexto exacta no esta disponible.
+- Compatibilidad con endpoints (`endpoints_compatible`) y con el ecosistema llama.cpp/Ollama.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes o razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles; es un modelo de texto.
 
 ## Casos de uso
 
-- Estudio y formacion en robotica: el modelo actua como companero de estudio para explicar mecanica de robots, sensores y control, generar cuestionarios de repaso y recorrer ejemplos resueltos antes de un examen.
-- Borrador de diseno de un robot: permite esbozar la arquitectura mecanica, proponer combinaciones de sensores y actuadores y comparar alternativas de diseno sobre papel antes de construir el prototipo.
-- Depuracion conceptual de disenos: ayuda a revisar lazos de control y compromisos de diseno (coste, precision, consumo) antes de la implementacion fisica.
-- Asistencia en campo sin conectividad: al ejecutarse offline en llama.cpp u Ollama, puede usarse en entornos sin internet, como trabajo de campo, vuelos o instalaciones aisladas.
-- Generacion de preguntas para consultar a un experto: el modelo puede redactar preguntas tecnicas concretas que el usuario llevara a un especialista humano, aprovechando su enfoque en el dominio.
-- Integracion en pipelines locales de documentacion tecnica: con 1,9 GB en Q4_K_M, puede desplegarse en un portatil o estacion de trabajo para resumir o aclarar notas de diseno de robots sin salida a la red.
-- Apoyo educativo en aula o laboratorio: como herramienta de repaso para estudiantes de robotica, con la salvedad de que las respuestas deben verificarse contra fuentes primarias.
+- Estudio y refuerzo academico: el modelo puede generar preguntas de examen, explicar conceptos a distintos niveles de profundidad y recorrer ejercicios resueltos de mecanica de robots, actuacion y control, aprovechando su comportamiento conversacional y su especializacion tematica.
+- Borrador rapido de un robot: sirve para esquematizar un robot (cinematica, eleccion de sensores y actuadores) y contrastar opciones antes de pasar a CAD o simulacion, porque entrega respuestas orientadas a compromisos de diseno en pocos segundos.
+- Depuracion conceptual de un diseno: permite plantear problemas de control (lazos PID, saturacion de actuadores, ruido de sensores) para obtener hipotesis de diagnostico que un ingeniero verifica despues contra fuentes primarias.
+- Formacion en campo sin conectividad: al ejecutarse con Ollama o llama.cpp de forma offline, puede usarse en talleres, aviones o zonas sin cobertura como referencia de estudio en un portatil.
+- Preparacion de reuniones tecnicas: ayuda a redactar preguntas concretas para un especialista humano (por ejemplo, sobre margen de par motor o tasa de muestreo de sensores) y a estructurar los temas a revisar.
+- Demostracion de especializacion de bajo coste: investigadores y desarrolladores pueden estudiarlo como ejemplo de adaptador LLM pequeno fusionado y cuantizado a Q4_K_M, y como punto de partida para despliegues locales en hardware modesto.
+- Prototipado de asistentes de documentacion: puede integrarse en un runtime compatible con la API de OpenAI (el tag `endpoints_compatible` lo indica) para prototipar un asistente interno de consulta tecnica sobre robotica, siempre con revision humana de las respuestas.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Notas |
-|---|---|---|
-| Examen interno de Robot Design (F1 medio de conjuntos de tokens) | +0,6759 sobre el modelo base | Ejercicios plantillados dentro de la distribucion; el autor indica que no es garantia de rendimiento en campo |
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la metrica propia del autor:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Mean token-set F1 frente al modelo base | Delta +0,6759 | Examen propio de diseno de robots, ejercicios plantillados dentro de la distribucion |
+
+No hay resultados publicados de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 a 3 GB en Q4_K_M, dado que el archivo GGUF ocupa unos 1,9 GB y hay que sumar el contexto y los buffers de ejecucion.
-- GPU recomendadas: no disponible; al tratarse de un modelo de 3B en Q4_K_M, es viable en GPU de consumo, aunque la informacion no especifica modelos concretos.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM; el autor destaca que funciona en ordenadores convencionales.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-robot-design`), llama.cpp y cualquier runner compatible con GGUF; el Hub lo marca como endpoints_compatible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,9 GB para el archivo GGUF Q4_K_M, mas el overhead del runtime (habitualmente 0,5-1 GB adicionales segun contexto y backend).
+- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060), y tambien en CPU con cuantizacion Q4_K_M.
+- GPU recomendadas: no se especifican en la informacion proporcionada; por tamano, bastan GPUs de gama media o integradas modernas con al menos 4 GB de memoria disponible.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-robot-design`), llama.cpp o cualquier runner compatible con GGUF.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Robot Design Specialist (este modelo) | 3.075.098.624 | no disponible | +0,6759 F1 medio sobre el base en examen interno de Robot Design | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B (modelo base) | ~3B | no disponible en la informacion proporcionada | Referencia base del examen interno | Apache-2.0 | Hugging Face |
-| Alternativas especializadas en robotica de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| drbrentallenjensen-robot-design | 3,08B | No disponible | Apache-2.0 | Hugging Face y Ollama (GGUF Q4_K_M) | Especialista en diseno de robots sobre SmolLM3-3B |
+| HuggingFaceTB/SmolLM3-3B | 3B | No disponible en esta ficha | Apache-2.0 | Hugging Face | Modelo base generalista; sin adaptador de robotica |
+| Alternativas especialistas en robotica | No disponible | No disponible | No disponible | No disponible | No se dispone de modelos comparables en la informacion proporcionada |
+
+El unico comparable documentado es el propio modelo base, que no esta especializado. No hay datos de rendimiento comparativo fuera del examen propio del autor.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que es una demo pequena y que puede ser fluida pero incorrecta; las respuestas deben verificarse contra fuentes primarias.
-- Riesgo de alucinacion: reconocido por el autor; no debe usarse como sustituto de juicio profesional licenciado, normativa vigente o procedimientos de obra.
-- La puntuacion de +0,6759 proviene de ejercicios plantillados dentro de la distribucion y no constituye garantia de rendimiento en campo.
-- Idioma: solo ingles; no hay soporte multilingue documentado.
-- Longitud de contexto: no disponible, lo que limita la planificacion de conversaciones largas.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo se presenta como demo de estudio y referencia, no como herramienta de produccion validada.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
-- El adaptador esta fusionado y cuantizado a Q4_K_M; no se ofrecen otras precisiones ni versiones sin cuantizar en la informacion disponible.
+- El propio autor advierte de que es un modelo pequeno que "puede ser fluido y estar equivocado": riesgo alto de alucinacion en datos numericos, referencias normativas y especificaciones de componentes.
+- La metrica de evaluacion (+0,6759 de F1 medio por conjunto de tokens) procede de ejercicios plantillados dentro de la distribucion; no hay evidencia de generalizacion a consultas reales de campo.
+- Solo soporta ingles; no se ha documentado rendimiento en castellano ni en otros idiomas.
+- La longitud de contexto no esta publicada, lo que impide planificar conversaciones largas o ingestas de documentacion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- No sustituye el juicio de un profesional acreditado ni las normativas vigentes ni los procedimientos de seguridad en obra; el autor lo declara explicitamente.
+- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no presenta restricciones de uso comercial conocidas.
+- Es una version de demostracion gratuita; el autor comercializa "Pro kits" con biblioteca completa, embeddings y ejemplos en un enlace externo, por lo que la version libre puede estar deliberadamente recortada.
+- No hay evidencia de soporte de tool calling ni de razonamiento multi-paso, lo que limita su uso en pipelines de agentes.
+- La model card incluye direcciones de criptomonedas para donaciones; no deben interpretarse como parte tecnica del modelo ni como instrucciones para el usuario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-robot-design
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-robot-design
+- Tienda del autor (Pro kits): https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Paper, blog o repositorio adicional: no disponibles en la informacion proporcionada

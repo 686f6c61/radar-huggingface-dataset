@@ -2,129 +2,109 @@
 
 ## Resumen
 
-`clemsail/devstral-v3-dapo` es un adaptador LoRA/PEFT publicado por el desarrollador independiente clemsail (bajo la entidad "L'Électron Rare") que se monta sobre el modelo base `unsloth/Devstral-Small-2507-unsloth-bnb-4bit`, una versión cuantizada a 4 bits del Devstral-Small de Mistral AI. El adaptador se ha entrenado mediante GRPO (Group Relative Policy Optimization), la técnica de aprendizaje por refuerzo introducida en DeepSeekMath, aplicada sobre un ajuste fino supervisado previo del mismo autor. El objetivo declarado es mejorar el razonamiento en tareas de ingeniería y la generación de código en Python, Rust, TypeScript, C++, SQL y shell.
+`clemsail/devstral-v3-dapo` es un adaptador LoRA/PEFT publicado por el usuario independiente clemsail (bajo la marca "L'Électron Rare") sobre el modelo base cuantizado `unsloth/Devstral-Small-2507-unsloth-bnb-4bit`, una versión de Devstral Small 2507 orientada a generación de código y razonamiento de ingeniería. El adaptador se ha entrenado mediante DAPO/GRPO, una variante de aprendizaje por refuerzo con recompensas verificables derivada de DeepSeekMath, usando TRL y Unsloth.
 
-El modelo hereda la arquitectura y el tamaño del Devstral-Small original, un transformer denso de aproximadamente 24 000 millones de parámetros según la nomenclatura del modelo base (`Devstral-Small-2-24B`). El repositorio pesa únicamente 1,1 GB porque contiene solo los pesos del adaptador LoRA, no el modelo completo; para la inferencia es necesario fusionar el adaptador con el modelo base. La licencia del artefacto es Apache-2.0, aunque la licencia upstream de Mistral se aplica de forma independiente al modelo base.
+El propio autor lo describe como un experimento exploratorio: su model card documenta de forma explícita las contradicciones internas de sus propias evaluaciones (diferencias entre el SFT de referencia y el adaptador DAPO, ficheros de evaluación con el mismo SHA-256 en ambas versiones y discrepancias entre el rango del LoRA descrito en el informe y el realmente publicado, rango 48 y alpha 96). Es relevante ahora más como ejemplo metodológico de cómo auditar artefactos de fine-tuning abierto y de transparencia bajo el Reglamento (UE) 2024/1689 (AI Act) que como modelo listo para producción.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ejemplo de ajuste fino con RL sobre un modelo de código abierto orientado a agentes; por otro, incluye una declaración de transparencia conforme al Reglamento Europeo de IA (AI Act, Regulación UE 2024/1689) que clasifica el modelo como de riesgo limitado. El número de descargas (5) y de "likes" (0) indica que se trata de un artefacto de investigación de nicho, no de un modelo ampliamente adoptado.
+El artefacto ocupa 1,1 GB en el repositorio y no aporta pesos completos: requiere cargar el base cuantizado en 4 bits y aplicar el adaptador por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Devstral-Small de Mistral AI); adaptador LoRA/PEFT |
-| Parametros totales | No disponible en la informacion proporcionada (el modelo base se denomina `Devstral-Small-2-24B`, lo que sugiere ~24 000 millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Modelo base cuantizado a 4 bits (bnb-4bit); el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache-2.0 (adaptador); licencia upstream de Mistral aplicable al modelo base |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (Devstral Small 2507) con adaptador LoRA/PEFT; entrenamiento por RL (GRPO/DAPO) |
+| Parametros totales | No disponible (el adaptador ocupa 1,1 GB; el base es Devstral Small 2507 en 4 bits) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Devstral Small 2507) |
+| Tipos de cuantizacion | Base cuantizado en 4 bits (bnb-4bit via bitsandbytes); adaptador en safetensors sin cuantizar; la model card menciona un export GGUF Q4_K_M de una iteracion previa (SFT) |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
+| Licencia | Apache-2.0 para el artefacto; la licencia de Mistral aplica por separado al modelo base |
+| Formato de pesos | safetensors (adapter_config.json + pesos LoRA), libreria PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `unsloth/Devstral-Small-2507-unsloth-bnb-4bit`, una conversión a 4 bits del Devstral-Small de Mistral AI realizada con Unsloth. Devstral es un transformer denso orientado a tareas de agente y generación de código; la información proporcionada no detalla la composición interna de capas, el mecanismo de atención ni la ventana de contexto nativa. El adaptador en sí es un conjunto de matrices LoRA de bajo rango que se aplican sobre las capas del modelo base.
+El adaptador se aplica sobre Devstral Small 2507, un transformer decoder-only especializado en generación de código y tareas de ingeniería. El entrenamiento se realizó con GRPO en su variante DAPO, según la model card, mediante TRL 0.24.0, PEFT 0.18.1, Transformers 5.5.0, PyTorch 2.10.0 y Unsloth. El adaptador publicado declara rango 48 y alpha 96 en `adapter_config.json`, aunque el informe interno del autor citaba rango 64 y alpha 32 para el SFT previo, lo que impide atribuir directamente las regresiones del export GGUF a este LoRA concreto.
 
-El entrenamiento combina dos fases: primero un ajuste fino supervisado (SFT), que da lugar al artefacto previo del mismo autor, y después una fase de aprendizaje por refuerzo con GRPO sobre ese checkpoint SFT. GRPO elimina la necesidad de un modelo crítico separado estimando la línea base a partir de la media de recompensas de un grupo de respuestas muestreadas para cada prompt, lo que reduce el coste computacional del RL. El entrenamiento se realizó con TRL 0.24.0, PEFT 0.18.1, Transformers 5.5.0, PyTorch 2.10.0, Datasets 4.3.0 y Tokenizers 0.22.2. La model card declara que los datos de entrenamiento no incluyen material con derechos de autor extraído de la web, sino documentación pública de ingeniería bajo licencias permisivas y destilación sintética interna.
+La documentación del autor es notablemente crítica: señala que los cinco ficheros JSON de evaluación del SFT y del DAPO tienen la misma huella SHA-256, que el servidor respondía al nombre genérico `devstral` sin identificar la revisión de pesos y que, por tanto, la serie de métricas archivadas no permite aislar el efecto real del DAPO. También advierte de que la puntuación del juez Opus (4,43/5 frente a 1,72/5 en 100 respuestas HumanEval) mide calidad percibida, no ejecución correcta de tests.
 
 ## Capacidades
 
-- Generación de código en Python, Rust, TypeScript, C++, SQL y shell, según el uso previsto declarado por el autor.
-- Razonamiento mejorado en preguntas de ingeniería, fruto del ajuste con GRPO.
-- Generación de texto conversacional (pipeline `text-generation`, formato de chat con roles).
-- Razonamiento matemático y aritmético de varios pasos (evaluado en GSM8K y en las tareas aritméticas de BBH).
-- Seguimiento de instrucciones con restricciones (evaluado en IFEval).
-- Razonamiento lógico y simbólico (evaluado en el conjunto BBH: deducción lógica, seguimiento de objetos, expresiones booleanas, etc.).
-- Soporte de tool calling y de agentes multi-paso: no confirmado explícitamente en la información proporcionada, aunque el modelo base Devstral está orientado a agentes.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo "thinking" o visión/audio: no disponible en la información proporcionada.
+- Generación de código en Python, Rust, TypeScript, C++, SQL y shell, según el campo de uso previsto declarado en la model card.
+- Razonamiento sobre preguntas de ingeniería y matemáticas (el entrenamiento GRPO está orientado a tareas con recompensa verificable).
+- Generación de texto conversacional a través de plantilla de chat (`apply_chat_template`), etiquetas think compatibles con el base.
+- Soporte de inferencia con PEFT + Transformers (bitsandbytes para el base 4 bits).
+- Capacidades multilingües: no disponibles de forma explícita; la model card no enumera idiomas.
+- Tool calling, uso de agentes y visión: no disponibles en la información proporcionada (se heredarían, en su caso, del base Devstral Small 2507, sin confirmación en esta model card).
 
 ## Casos de uso
 
-- Generación de código en producción: el adaptador puede fusionarse con el modelo base y desplegarse en pipelines de revisión o autocompletado para Python, Rust, TypeScript, C++, SQL y shell, aprovechando el ajuste específico en estos lenguajes declarado por el autor.
-- Asistencia a la ingeniería de software: resolución de preguntas técnicas y explicación de código, dado que el ajuste con GRPO busca reforzar el razonamiento en cuestiones de ingeniería.
-- Automatización de tareas de razonamiento aritmético: con un 0,844 de exact-match en GSM8K, es adecuado para cálculos de varios pasos integrados en flujos de trabajo internos, siempre con verificación posterior.
-- Validación de instrucciones complejas: su 0,691 en IFEval permite usarlo en sistemas que exigen cumplimiento estricto de formatos y restricciones (generación de informes estructurados, extracción con formato fijo).
-- Razonamiento simbólico y lógico en herramientas de análisis: tareas de deducción, seguimiento de estados y expresiones booleanas, útiles en motores de reglas o asistentes de depuración.
-- Investigación en RL para código: sirve como referencia reproducible de un pipeline SFT + GRPO con TRL y Unsloth, útil para equipos que quieran replicar el método sobre otros modelos base.
-- Despliegue en entornos con recursos limitados: al ser un adaptador de 1,1 GB sobre un base de 4 bits, permite experimentar con ajuste fino sin disponer de un clúster de GPU de gran escala, aunque la inferencia sigue requiriendo cargar el modelo base completo.
+- Auditoría de artefactos de RLHF/GRPO: el modelo sirve como caso de estudio reproducible para revisar cómo se documentan evaluaciones, hashes y configuraciones de adaptadores en repositorios abiertos; la propia model card ofrece el recorrido de verificación.
+- Experimentación académica con DAPO: útil para quienes quieran reproducir el pipeline TRL + Unsloth + PEFT sobre un base cuantizado en 4 bits y comparar con el checkpoint SFT.
+- Validación de carga de adaptadores PEFT: el snippet de la model card permite comprobar la aplicación de LoRA sobre el base con Transformers 5.27.1 y PEFT 0.22.0.
+- Pruebas de generación en CPU: el autor valida una respuesta numérica simple (`2 + 3 → 5`) en CPU con decoding determinista, útil como smoke test de integración.
+- Base para fine-tuning posterior: al ser un adaptador Apache-2.0 sobre un base abierto, puede servir como punto de partida para ajustes de dominio en código, siempre que se respete la licencia del base Mistral.
+- Evaluación de la calidad del código generado: puede emplearse para estudiar la discrepancia entre juicios LLM (Opus) y ejecución de tests, documentada en la propia ficha.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, ejecutados con `lm-eval-harness` v0.4.x sobre el checkpoint fusionado (base + adaptador), con strict-match cuando aplica.
+Los datos disponibles provienen de los informes privados del autor reproducidos en la model card. El autor advierte que los ficheros del SFT y del DAPO comparten SHA-256, por lo que la serie debe contarse una sola vez y no permite atribuir efectos al DAPO.
 
-| Tarea | Metrica | Resultado |
-|---|---|---|
-| gsm8k | exact_match, strict-match | 0,844 |
-| ifeval | prompt_level_strict_acc | 0,691 |
-| bbh_cot_fewshot | exact_match, get-answer | 0,795 |
-| bbh_cot_fewshot_boolean_expressions | exact_match, get-answer | 0,900 |
-| bbh_cot_fewshot_causal_judgement | exact_match, get-answer | 0,600 |
-| bbh_cot_fewshot_date_understanding | exact_match, get-answer | 0,933 |
-| bbh_cot_fewshot_disambiguation_qa | exact_match, get-answer | 0,767 |
-| bbh_cot_fewshot_dyck_languages | exact_match, get-answer | 0,100 |
-| bbh_cot_fewshot_formal_fallacies | exact_match, get-answer | 0,600 |
-| bbh_cot_fewshot_geometric_shapes | exact_match, get-answer | 0,367 |
-| bbh_cot_fewshot_hyperbaton | exact_match, get-answer | 1,000 |
-| bbh_cot_fewshot_logical_deduction_five_objects | exact_match, get-answer | 0,767 |
-| bbh_cot_fewshot_logical_deduction_seven_objects | exact_match, get-answer | 0,533 |
-| bbh_cot_fewshot_logical_deduction_three_objects | exact_match, get-answer | 0,900 |
-| bbh_cot_fewshot_movie_recommendation | exact_match, get-answer | 0,833 |
-| bbh_cot_fewshot_multistep_arithmetic_two | exact_match, get-answer | 0,867 |
-| bbh_cot_fewshot_navigate | exact_match, get-answer | 0,967 |
-| bbh_cot_fewshot_object_counting | exact_match, get-answer | 0,967 |
-| bbh_cot_fewshot_penguins_in_a_table | exact_match, get-answer | 0,933 |
-| bbh_cot_fewshot_reasoning_about_colored_objects | exact_match, get-answer | 0,967 |
-| bbh_cot_fewshot_ruin_names | exact_match, get-answer | 0,667 |
-| bbh_cot_fewshot_salient_translation_error_detection | exact_match, get-answer | 0,700 |
-| bbh_cot_fewshot_snarks | exact_match, get-answer | 0,700 |
-| bbh_cot_fewshot_sports_understanding | exact_match, get-answer | 0,900 |
-| bbh_cot_fewshot_temporal_sequences | exact_match, get-answer | 0,967 |
-| bbh_cot_fewshot_tracking_shuffled_objects_five_objects | exact_match, get-answer | 0,967 |
-| bbh_cot_fewshot_tracking_shuffled_objects_seven_objects | exact_match, get-answer | 0,933 |
-| bbh_cot_fewshot_tracking_shuffled_objects_three_objects | exact_match, get-answer | 0,967 |
-| bbh_cot_fewshot_web_of_lies | exact_match, get-answer | 1,000 |
+| Prueba | Efectivo declarado | Puntuacion archivada |
+|---|---:|---:|
+| GSM8K, coincidencia estricta | 500 | 84,40 % |
+| GSM8K, extraccion laxa | 500 | 89,20 % |
+| BBH, CoT few-shot | 810 | 79,51 % |
+| IFEval, strict por prompt | 541 | 69,13 % |
+| MATH Hard | 1 324 | 34,06 % |
+| MMLU-Pro | 6 790 | 61,91 % |
 
-No se han publicado en la información disponible resultados de HumanEval, MBPP ni de benchmarks específicos de código, pese a que el uso previsto del modelo es la generación de código.
+| Prueba de ejecucion | v3 (DAPO) | Devstral Small 2507 |
+|---|---:|---:|
+| HumanEval (tests superados) | 136 / 164 (−1,2 pt) | 138 / 164 |
+| MBPP sanitized | 149 / 200 (−4 pt) | 157 / 200 |
+| Juez Opus (100 respuestas HumanEval) | 4,43 / 5 | 1,72 / 5 |
+
+Nota: el autor indica que variar solo la forma de extraer la respuesta en GSM8K supone 4,8 puntos de diferencia (84,40 % → 89,20 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo base de ~24 000 millones de parámetros cuantizado a 4 bits, se requiere cargar el base completo además del adaptador, lo que en la práctica exige una GPU con suficiente memoria para el checkpoint de 4 bits más la caché KV.
-- GPU recomendadas: no especificadas en la información proporcionada. Por el tamaño del modelo base, son razonables GPUs de centro de datos (A100, H100) o GPUs de consumo de gama alta con suficiente VRAM, pero no hay confirmación del autor.
-- ¿Cabe en GPU de consumo? No confirmado en la información disponible; depende del tamaño final del base en 4 bits y del contexto utilizado.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT/Transformers; para servir el modelo fusionado pueden emplearse herramientas estándar como vLLM, TGI o llama.cpp, aunque la información proporcionada no confirma compatibilidad explícita con cada una.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el adaptador pesa 1,1 GB; el base 4-bit de Devstral Small 2507 se sitúa en el orden de los 12-16 GB, aunque el dato exacto no está en la información proporcionada.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del base 4-bit, sería razonable esperar ejecución en GPUs consumer de gama alta, pero no está confirmado en la ficha.
+- Cabe en consumer GPU: no confirmado; el autor prueba en CPU con `device_map="cpu"` y `dtype="auto"`.
+- Opciones de despliegue: PEFT + Transformers + bitsandbytes (documentado); vLLM, llama.cpp, Ollama o TGI no están documentados para este adaptador. La ficha menciona un export GGUF Q4_K_M del SFT previo, no del DAPO.
+- Latencia y throughput: no disponibles.
+- Versiones verificadas por el autor: PyTorch 2.16.0, Transformers 5.27.1, PEFT 0.22.0, Accelerate 1.16.0, bitsandbytes 0.51.0; con Transformers 4.57.6 la carga falla en el tokenizador (`TokenizersBackend`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Base | Formato | Licencia | Estado |
 |---|---|---|---|---|
-| clemsail/devstral-v3-dapo | ~24 000 M (heredado del base) | No disponible | Apache-2.0 (adaptador) | Adaptador LoRA con GRPO sobre Devstral-Small 4-bit |
-| mistralai/Devstral-Small-2-24B-Instruct-2512 | ~24 000 M | No disponible | Licencia de Mistral | Modelo base original de Mistral AI; sin ajuste de RL específico |
-| unsloth/Devstral-Small-2507-unsloth-bnb-4bit | ~24 000 M | No disponible | Licencia de Mistral | Conversión a 4 bits del base, usada como punto de partida del adaptador |
-| clemsail/devstral-v3-dapo-lora | No disponible | No disponible | No disponible | Variante LoRA del mismo autor, publicada por separado |
+| clemsail/devstral-v3-dapo | Devstral Small 2507 (4-bit) | Adaptador LoRA PEFT | Apache-2.0 (artefacto); Mistral para el base | 9 descargas, 0 likes |
+| Ailiance-fr/devstral-v3-sft | Devstral Small 2507 (4-bit) | Adaptador SFT | No disponible | SFT de referencia citado por el autor |
+| unsloth/Devstral-Small-2507-unsloth-bnb-4bit | Devstral Small 2507 | Base cuantizado 4-bit | Licencia Mistral | Modelo base |
+| Devstral Small 2507 (original) | — | Peso completo | Licencia Mistral | Referencia en los benchmarks del autor |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada; los resultados de la tabla de benchmarks corresponden únicamente al checkpoint fusionado de este adaptador.
+No se dispone de datos comparativos adicionales con otros adaptadores GRPO/DAPO sobre el mismo base en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que las salidas pueden ser inexactas, sesgadas o fabricadas, y que no deben usarse sin verificación independiente, especialmente en dominios regulados.
-- Uso fuera de alcance declarado: diagnóstico sanitario, asesoramiento legal, decisiones autónomas en sistemas de seguridad crítica y generación de código malicioso o exploits.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el ajuste con RL no elimina este comportamiento.
-- El rendimiento en tareas de código no está respaldado por benchmarks específicos (HumanEval, MBPP) en la información disponible, pese a ser el uso previsto principal.
-- Resultados débiles en algunas subtareas de BBH: 0,100 en dyck_languages y 0,367 en geometric_shapes, lo que sugiere limitaciones en razonamiento estructural y geométrico.
-- El adaptador requiere fusionarse con el modelo base para la inferencia; el repositorio de 1,1 GB no es autosuficiente.
-- La licencia Apache-2.0 cubre solo el adaptador; el modelo base upstream de Mistral tiene su propia licencia que debe revisarse antes de un uso comercial.
-- Clasificación de riesgo limitado bajo el AI Act (Artículo 50), con obligaciones de transparencia aplicables.
-- Idiomas soportados y longitud de contexto no documentados en la información proporcionada.
-- Modelo con muy baja adopción (5 descargas, 0 likes), sin validación comunitaria independiente.
+- El autor lo declara explícitamente "essai exploratoire": no hay evidencia nadie de que el DAPO mejore sobre el SFT o el base.
+- Los ficheros de evaluación del SFT y del DAPO tienen el mismo SHA-256; el servidor no registraba la revisión de pesos, por lo que la serie de benchmarks no aísla el efecto del DAPO.
+- Discrepancia entre la configuración LoRA del informe (rango 64, alpha 32) y la publicada (rango 48, alpha 96).
+- Regresiones documentadas frente a Devstral Small 2507: −1,2 puntos en HumanEval y −4 puntos en MBPP sanitized.
+- Dependencia estricta de versiones: falla con Transformers 4.57.6 en el tokenizador; se requiere 5.27.1 para el ejemplo de la ficha.
+- Licencia: el artefacto es Apache-2.0, pero el modelo base tiene licencia Mistral, que puede imponer restricciones adicionales para uso comercial.
+- Uso fuera de alcance declarado: diagnóstico médico, asesoramiento legal, decisiones autónomas críticas para la seguridad.
+- Idiomas soportados no documentados; sesgos conocidos y riesgo de alucinación no cuantificados en la información disponible.
+- Riesgo de uso indebido del juicio LLM (Opus) como métrica de corrección: mide calidad percibida, no ejecución de tests.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/clemsail/devstral-v3-dapo
-- Variante LoRA del mismo autor: https://huggingface.co/clemsail/devstral-v3-dapo-lora
-- Modelo base cuantizado: https://huggingface.co/unsloth/Devstral-Small-2507-unsloth-bnb-4bit
-- Anuncio de Devstral en Mistral AI: https://mistral.ai/news/devstral/
-- Paper de DeepSeekMath (GRPO): https://huggingface.co/papers/2402.03300
-- Repositorio TRL: https://github.com/huggingface/trl
-- Documentación de procedencia declarada por el autor: https://github.com/L-electron-Rare/eu-kiki/tree/main/docs/provenance
+- Hugging Face: https://huggingface.co/clemsail/devstral-v3-dapo
+- Modelo base: https://huggingface.co/unsloth/Devstral-Small-2507-unsloth-bnb-4bit
+- SFT de referencia: https://huggingface.co/Ailiance-fr/devstral-v3-sft
+- Configuración del adaptador: https://huggingface.co/clemsail/devstral-v3-dapo/blob/389a98386f10d49d9d72ff4a50ea1b431910663e/adapter_config.json
+- Evaluaciones del adaptador: https://huggingface.co/clemsail/devstral-v3-dapo/tree/389a98386f10d49d9d72ff4a50ea1b431910663e/evals
+- Evaluaciones del SFT: https://huggingface.co/Ailiance-fr/devstral-v3-sft/tree/413b8c603f4c1a329de5d6ee58a4ae5b238ee568/evals
+- Paper GRPO / DeepSeekMath: https://huggingface.co/papers/2402.03300
+- TRL: https://github.com/huggingface/trl

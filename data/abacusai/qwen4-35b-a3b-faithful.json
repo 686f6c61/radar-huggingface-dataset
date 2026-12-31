@@ -5,7 +5,7 @@
   "author": "abacusai",
   "url": "https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful",
   "created_at": "2026-12-23T20:04:24.000Z",
-  "updated_at": "2026-12-29T18:09:29.000Z",
+  "updated_at": "2026-12-30T12:55:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "summarization",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abacusai/Smaug-Qwen4-35B-A3B-Faithful",
+  "renamed_at": "2026-12-31T07:36:49.493Z",
   "benchmarks": [],
   "sources": []
 }

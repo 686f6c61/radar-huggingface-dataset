@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "adityasahooofficial/chemsol-chemberta",
+  "slug": "adityasahooofficial-chemsol-chemberta",
+  "author": "adityasahooofficial",
+  "url": "https://huggingface.co/adityasahooofficial/chemsol-chemberta",
+  "created_at": "2026-12-31T05:53:49.000Z",
+  "updated_at": "2026-12-31T06:00:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3427825,
+  "parameters_human": "3.4M",
+  "storage_bytes": 13723109,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

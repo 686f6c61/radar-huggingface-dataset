@@ -2,94 +2,101 @@
 
 ## Resumen
 
-Audora es un adaptador LoRA (PEFT) de rango 8 sobre el modelo base `mistralai/Mistral-7B-Instruct-v0.2`, desarrollado por el usuario Nishanthax. Su objetivo es especializar un modelo de 7.000 millones de parametros en tareas breves en hinglish (mezcla de hindi romanizado e ingles) y en devanagari: calculos de porcentajes, tablas de multiplicar, conversiones de unidades y tiempo, redaccion de correos y explicaciones rapidas. El adaptador se entreno con 1.666 ejemplos escritos especificamente para el proyecto, sin conversaciones de usuarios ni datos raspados.
+Audora es un adaptador LoRA de rango 8 publicado por Nishanthax sobre el modelo base Mistral-7B-Instruct-v0.2. Su proposito es resolver tareas cortas de trabajo en hinglish (romanizacion del hindi) y en escritura devanagari: porcentajes, tablas, conversiones de unidades y tiempo, correos y explicaciones breves. El adaptador se entrena con 1.666 ejemplos escritos especificamente para el proyecto, sin conversaciones de usuario ni datos raspados de la web.
 
-Es relevante porque demuestra un caso de uso muy concreto y poco cubierto: la atencion de consultas cotidianas en hinglish con un coste de entrenamiento minimo (un adaptador de rango 8, alpha 16, sobre las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj`). El autor publica metricas propias en un conjunto de evaluacion de 50 items de tarea y 30 de tono, donde el adaptador mejora la tasa de acierto del 42% al 78% y reduce el tiempo mediano de respuesta de 12,5 s a 4,3 s. El repositorio incluye tambien una guia de fine-tuning y una demo en Spaces.
+El modelo responde en hinglish romanizado o en devanagari segun se le pida, y esta pensado para ejecutarse en GPUs de consumo de 16 GB gracias a la cuantizacion en 4 bits del modelo base. La model card reporta una tasa de acierto del 78% en un conjunto de 50 tareas frente al 42% del base sin adaptador, una mejora de tono de 9/30 frente a 1/30 y una latencia mediana de 4,3 s por respuesta frente a 12,5 s del base.
+
+Su relevancia radica en que demuestra que un adaptador pequeno y de bajo rango puede mejorar de forma medible el comportamiento de un modelo de 7.000 millones de parametros en un dominio y un idioma de nicho, con una licencia MIT permisiva sobre el adaptador y un coste de despliegue reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral-7B-Instruct-v0.2) con adaptador LoRA de rango 8 y alpha 16 sobre `q_proj`, `k_proj`, `v_proj`, `o_proj` |
-| Parametros totales | 7.000 millones (modelo base); el adaptador LoRA anade un numero reducido de parametros entrenables no especificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Mistral-7B-Instruct-v0.2, 32.768 tokens segun la documentacion publica de Mistral) |
-| Tipos de cuantizacion | 4-bit NF4 con `BitsAndBytesConfig` (ejemplo oficial); el adaptador en si se distribuye en safetensors |
-| Idiomas soportados | Hindi (`hi`) e ingles (`en`), con enfasis en hinglish (hindi romanizado) y devanagari |
-| Licencia | MIT para el adaptador y los datos del proyecto; el modelo base es Apache-2.0 |
-| Formato de pesos | `adapter_model.safetensors` y `adapter_config.json` (PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Mistral-7B-Instruct-v0.2 |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 7.000 millones |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base) |
+| Tipos de cuantizacion | 4-bit NF4 con BitsAndBytes en el ejemplo de la model card; fp16 sin cuantizar |
+| Idiomas soportados | Hindi (hi) e ingles (en); hinglish romanizado y devanagari |
+| Licencia | MIT para el adaptador; Apache-2.0 para el modelo base |
+| Formato de pesos | safetensors (adapter_model.safetensors) con adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `mistralai/Mistral-7B-Instruct-v0.2`, un transformer decoder-only de 7.000 millones de parametros con atencion por ventanas deslizantes y atencion completa alternadas (arquitectura Mistral). El adaptador LoRA tiene rango 8 y alpha 16, y se inserta en las proyecciones de atencion `q_proj`, `k_proj`, `v_proj` y `o_proj`. No se ha modificado ni reentrenado el modelo base.
+El repositorio contiene un adaptador LoRA de rango 8 y alpha 16 aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` del modelo base Mistral-7B-Instruct-v0.2. No se modifican los pesos del base: el adaptador se carga con la libreria PEFT y se superpone en tiempo de inferencia. El autor indica que el adaptador se entreno con PEFT sobre 1.666 ejemplos propios, sin datos de conversaciones de usuario ni contenido raspado.
 
-El entrenamiento se realizo con 1.666 ejemplos escritos a medida para el proyecto, sin conversaciones de usuarios ni datos raspados. No se detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor indica que el adaptador esta pensado para responder en hinglish romanizado o en devanagari segun lo que pida el usuario, y que las preguntas computables (porcentajes, conversiones, aritmetica de fechas) se derivan en la demo a un verificador determinista en codigo, mientras que las preguntas de codigo se redirigen al modelo base.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, la duracion del entrenamiento, la tasa de aprendizaje ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal. La model card menciona que la aritmetica en la demo y en Audora se resuelve mediante un verificador determinista escrito en codigo, de modo que los numeros mostrados son exactos; no queda claro si ese verificador forma parte del adaptador o del entorno de la demo.
 
 ## Capacidades
 
-- Generacion de texto en hinglish romanizado y en devanagari, con cambio de idioma segun la peticion del usuario.
-- Calculo de porcentajes, tablas de multiplicar, conversiones de unidades y de tiempo.
-- Redaccion de correos breves y explicaciones rapidas.
-- Respuestas en formato tabla cuando la tarea lo requiere.
-- Soporte de chat mediante la plantilla de chat del modelo base (`apply_chat_template`).
-- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso en la informacion disponible.
-- Capacidades multilingues limitadas a hindi, ingles y su mezcla (hinglish).
+- Generacion de texto en hinglish romanizado y en devanagari, con seleccion del alfabeto por peticion del usuario.
+- Tareas cortas de calculo de porcentajes y operaciones aritmeticas basicas (con verificador determinista en la demo).
+- Generacion de tablas y resumenes estructurados.
+- Conversiones de unidades y de tiempo.
+- Redaccion de correos breves.
+- Explicaciones rapidas y concisas de conceptos.
+- Ajuste de tono en las respuestas, segun la metrica de tono reportada (9/30 frente a 1/30 del base).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Atencion al cliente en hinglish: el adaptador responde consultas breves de usuarios que escriben en hindi romanizado o devanagari (porcentajes de descuento, plazos, conversiones de unidades) con un tiempo mediano de 4,3 s en el conjunto de evaluacion del autor, lo que lo hace adecuado para respuestas rapidas en canales de mensajeria.
-- Calculo de porcentajes y descuentos en comercio: preguntas del tipo "500 ka 18% kitna hota hai?" se resuelven en la demo mediante el adaptador o, cuando la pregunta es computable, mediante un verificador determinista en codigo, lo que reduce errores aritmeticos.
-- Conversion de unidades y de tiempo: el adaptador esta entrenado para responder conversiones de horas y minutos, aunque el propio autor documenta fallos en algunos casos (por ejemplo, "2 ghante 45 minute" devuelve 120 en lugar de 165), por lo que conviene combinarlo con un verificador.
-- Redaccion de correos breves: el adaptador genera correos cortos en hinglish o devanagari a partir de una instruccion, util para equipos que gestionan comunicaciones con usuarios indios.
-- Explicaciones rapidas para soporte tecnico: el adaptador responde dudas sencillas de concepto en hinglish; para preguntas de programacion el autor recomienda redirigir al modelo base, ya que el adaptador no las resuelve bien.
-- Demo interactiva en Spaces: el repositorio incluye un Space (`audora-hinglish-demo`) que permite probar el adaptador en el navegador sin codigo ni cuenta, util para validar el comportamiento antes de integrarlo.
-- Fine-tuning sobre datos propios: el repositorio incluye `GUIDE.md` con el flujo completo para cargar el modelo base, cargar el adaptador, preparar filas propias y reentrenar con PEFT, lo que permite adaptar el modelo a dominios concretos con poco coste.
+- Atencion al cliente en hindi o hinglish: el adaptador responde en el mismo alfabeto que el usuario y con un tono mejorado respecto al base, lo que reduce la tasa de respuestas fuera de registro en consultas breves.
+- Calculo rapido de porcentajes y descuentos en comercio electronico: el modelo resuelve preguntas del tipo "500 ka 18% kitna hota hai" con verificador deterministico en la demo, adecuado para integraciones de chat de soporte comercial.
+- Generacion de tablas y resumenes para informes internos: el adaptador produce tablas sencillas a partir de peticiones cortas, util en herramientas de productividad para equipos que trabajan en hinglish.
+- Conversion de unidades y husos horarios: util en asistentes de logistica o planificacion que reciben consultas mixtas en hindi e ingles.
+- Redaccion de correos profesionales breves: para usuarios que necesitan borradores rapidos en hinglish o devanagari con tono controlado.
+- Educacion y tutoria breve: explicaciones concisas de conceptos en hinglish o devanagari para plataformas de aprendizaje orientadas a hablantes de hindi.
+- Despliegue en GPU de consumo: al cargar el base en 4-bit sobre 16 GB de VRAM, el adaptador puede ejecutarse en estaciones de trabajo modestas, lo que facilita prototipos locales sin infraestructura de nube.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas propias sobre un conjunto de evaluacion de 50 items de tarea y 30 items de tono, ejecutado el 2026-12-16 con el mismo harness para el adaptador y el modelo base sin adaptador:
+La model card reporta resultados medidos el 2026-12-16 sobre un conjunto reservado de 50 items de tarea y 30 items de tono, con el mismo arnes para ambas columnas.
 
-| Metrica | Adaptador | Base sin adaptador |
+| Metrica | Adaptador Audora | Base sin adaptador |
 |---|---|---|
-| Tasa de acierto en tarea | 39/50 (78%) | 21/50 (42%) |
-| Tiempo mediano de respuesta | 4,3 s | 12,5 s |
-| Tasa de acierto en tono | 9/30 (30%) | 1/30 (3%) |
-| Primer token (5 items, max_tokens=1) | 464 ms | 424 ms |
+| Tasa de acierto en tareas | 39/50 (78%) | 21/50 (42%) |
+| Tiempo mediano por respuesta | 4,3 s | 12,5 s |
+| Puntuacion de tono | 9/30 | 1/30 |
+| Tiempo hasta el primer token | 464 ms | No disponible |
+| Tiempo mediano en la demo | 3,3 s | No disponible |
 
-El autor documenta tres items obligatorios que el adaptador falla por si solo: `7 ka table batao` (devuelve una raiz cuadrada), `2 ghante 45 minute me kitne minute hote hain` (responde 120 en lugar de 165) y `python me list ke duplicates kaise hataaye` (devuelve codigo de listas no relacionado). Tambien indica que el interes simple y la aritmetica de fechas fallan cuando el adaptador responde por si mismo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-6 GB en cuantizacion 4-bit NF4 (el autor indica que funciona en una GPU de 16 GB en 4-bit); en `float16` completo se necesita mas memoria, del orden de 14-16 GB para el modelo base de 7.000 millones de parametros.
-- GPU recomendadas: cualquier GPU con al menos 16 GB de VRAM para la configuracion 4-bit del ejemplo oficial; el autor menciona explicitamente 16 GB. No se especifican modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, en GPUs de 16 GB o mas en 4-bit; el autor no detalla modelos concretos.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` + `peft` + `bitsandbytes` (`BitsAndBytesConfig` con `load_in_4bit=True`, `bnb_4bit_quant_type="nf4"`, `bnb_4bit_compute_dtype=torch.float16`) y `device_map="auto"`. No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: el autor reporta 464 ms hasta el primer token en 5 items con `max_tokens=1`, y un tiempo mediano de respuesta de 4,3 s en el conjunto de evaluacion (3,3 s en la demo).
+- VRAM estimada: alrededor de 16 GB para el modelo base en 4-bit NF4 con BitsAndBytes, segun indica la model card; sin cuantizar, el base en fp16 requiere aproximadamente 14-16 GB solo para pesos, mas memoria para el contexto y el adaptador.
+- GPU recomendadas: el autor menciona una GPU de 16 GB como objetivo; no se especifican modelos concretos. Cualquier GPU con al menos 16 GB de VRAM (RTX 4080, RTX 4090, A100, H100) puede ejecutar la configuracion de 4 bits.
+- Cabe en GPU de consumo: si, en GPUs de 16 GB o mas con cuantizacion 4-bit.
+- Opciones de despliegue: el ejemplo de la model card usa `transformers`, `peft` y `BitsAndBytesConfig`. No se documenta compatibilidad explicita con vLLM, llama.cpp, Ollama o TGI, aunque al ser un adaptador PEFT sobre Mistral puede integrarse en servidores que soporten PEFT.
+- Latencia y throughput: 464 ms hasta el primer token, 4,3 s de tiempo mediano por respuesta en el arnes de evaluacion y 3,3 s en la demo, segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el conjunto del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Audora (adaptador LoRA sobre Mistral-7B-Instruct-v0.2) | 7.000 millones (base) + LoRA rango 8 | No disponible en la informacion (heredado del base) | 78% en tarea y 30% en tono en el conjunto propio del autor | MIT (adaptador); Apache-2.0 (base) | Hugging Face, 68 descargas, 0 likes |
-| `mistralai/Mistral-7B-Instruct-v0.2` (base sin adaptador) | 7.000 millones | 32.768 tokens (documentacion publica de Mistral) | 42% en tarea y 3% en tono en el mismo conjunto del autor | Apache-2.0 | Hugging Face |
-| Otros modelos especializados en hinglish | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Audora (adaptador LoRA) | 7.000 millones (base) | No disponible | 78% en 50 tareas; tono 9/30 | MIT (adaptador) / Apache-2.0 (base) | Hugging Face |
+| Mistral-7B-Instruct-v0.2 sin adaptador | 7.000 millones | No disponible | 42% en 50 tareas; tono 1/30 | Apache-2.0 | Hugging Face |
+| Voltron-64m (mismo autor) | 64 millones | No disponible | No disponible | No disponible | Hugging Face |
+| Audora FromScratch (mismo autor) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks publicos de modelos comparables especializados en hinglish en la informacion proporcionada.
+No se dispone de datos de benchmarks publicos comparables con otros adaptadores de hinglish en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador falla en tareas aritmeticas y de conversion cuando responde por si mismo: el autor documenta errores en tablas de multiplicar, conversion de horas y minutos, interes simple, aritmetica de fechas y preguntas de programacion en Python. En la demo y en el producto Audora estas preguntas se derivan a un verificador determinista o al modelo base.
-- La tasa de acierto en tono es baja (9/30, 30%), aunque mejora respecto al 3% del modelo base; el tono de las respuestas no es fiable en todos los casos.
-- El adaptador depende del modelo base `mistralai/Mistral-7B-Instruct-v0.2`; no es un modelo autonomo y requiere cargar ambos pesos.
-- La licencia MIT cubre el adaptador y los datos del proyecto, pero el modelo base es Apache-2.0 y sus avisos de atribucion deben acompanar cualquier redistribucion de los pesos.
-- El conjunto de evaluacion es pequeno (50 items de tarea y 30 de tono) y ha sido disenado por el propio autor, por lo que las metricas no son comparables con benchmarks estandar.
-- El repositorio tiene un tamano de 0,0 GB y 68 descargas, lo que sugiere un proyecto reciente y poco validado por la comunidad.
-- No se documentan sesgos conocidos, limites de contexto especificos del adaptador ni restricciones de uso comercial adicionales a las licencias indicadas.
-- El soporte multilingue se limita a hindi, ingles y hinglish; no se documentan otros idiomas.
+- El adaptador esta entrenado con solo 1.666 ejemplos, lo que limita su cobertura fuera del dominio de tareas cortas descrito (porcentajes, tablas, conversiones, correos y explicaciones).
+- No hay datos sobre sesgos; al estar entrenado en hindi e ingles, puede heredar los sesgos del modelo base Mistral-7B-Instruct-v0.2.
+- Riesgo de aluhcinacion presente, como en cualquier modelo generativo; la model card solo garantiza exactitud aritmetica en la demo mediante un verificador determinista en codigo, no en el adaptador en si.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; no debe asumirse su disponibilidad.
+- La longitud de contexto no se especifica en la informacion disponible; conviene verificar la del modelo base antes de usarlo en tareas de contexto largo.
+- La licencia MIT del adaptador no relicencia los pesos base, que siguen bajo Apache-2.0; cualquier redistribucion debe conservar las atribuciones de ambos.
+- El repositorio tiene 0,0 GB de tamano reportado y 107 descargas; la adopcion es muy baja y no hay validacion externa de los resultados.
+- No se documenta el proceso de entrenamiento (hiperparametros, tokens, datos) ni si el adaptador se ha probado en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nishanthax/Audora
+- Repositorio del adaptador: https://huggingface.co/Nishanthax/Audora
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
 - Demo en Spaces: https://huggingface.co/spaces/Nishanthax/audora-hinglish-demo
 - Guia de fine-tuning: https://huggingface.co/Nishanthax/Audora/blob/main/GUIDE.md
+- Modelo Voltron del mismo autor: https://huggingface.co/Nishanthax/voltron-64m
+- Modelo Audora FromScratch del mismo autor: https://huggingface.co/Nishanthax/Audora-FromScratch

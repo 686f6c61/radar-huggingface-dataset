@@ -1,114 +1,105 @@
 # jamesedit/qwen3.5-4b-hermes-agent-GGUF
 
 ## Resumen
+`jamesedit/qwen3.5-4b-hermes-agent-GGUF` es un fine-tuning del modelo base Qwen3.5-4B, publicado por el usuario jamesedit en formato GGUF y distribuido con licencia Apache 2.0. Está entrenado específicamente para funcionar como agente dentro de NousResearch/hermes-agent (`hermes.exe` v1.1.1), cubriendo las 22 herramientas núcleo de Hermes, las 3 herramientas puente de "deferred tool" (`tool_search`, `tool_describe`, `tool_call`) y capacidades de visión mediante un proyector multimodal opcional (`mmproj`). Su rasgo diferencial es el enfoque bilingüe inglés-tailandés sin filtraciones de CJK ni cirílico, junto con soporte de Multi-Token Prediction (MTP) en 15 tensores.
 
-`jamesedit/qwen3.5-4b-hermes-agent-GGUF` es un modelo de 4B parámetros derivado de Qwen3.5-4B, publicado en formato GGUF y ajustado específicamente para flujos agénticos de NousResearch Hermes Agent. El autor, jamesedit, ha construido el modelo partiendo de su propio `qwen3.5-4b-opencode-agent` mediante un pipeline de post-entrenamiento en dos etapas (SFT con DoRA+rsLoRA+LoRA+ y RLVR con GSPO, Dr. GRPO y SDPO) y lo distribuye en cuatro ficheros GGUF con cuantizaciones dinámicas.
+Se distribuye como cuantizaciones dinámicas de 2.0, con pesos entre 2,5 y 2,7 GiB, pensadas para ejecutarse en GPUs de consumo a partir de 6 GB de VRAM con ventana de 64K tokens. La versión v2.0 (etiquetada `hermes-v2-rl-soup50`) reporta cero errores de herramienta en pruebas end-to-end con `hermes.exe` frente a 10 errores en v1, y un 32% menos de tiempo de ejecución. Es relevante ahora porque demuestra que un modelo de ~4B puede realizar tareas agenticas multiturno con tool calling fiable en hardware modesto.
 
-El modelo cubre las 22 herramientas principales de Hermes Agent y las tres herramientas de puente de herramientas diferidas de la versión v1.1.1 (`tool_search`, `tool_describe`, `tool_call`), conserva el soporte de visión mediante proyector `mmproj` y mantiene los tensores de Multi-Token Prediction (`blk.32.*`). Está orientado a un perfil bilingüe inglés-tailandés con el objetivo declarado de evitar fugas de CJK en las respuestas.
+## Especificaciones tecnicas
 
-Su publicación es reciente (28 de diciembre de 2026) y cuenta con cero descargas y cero likes, por lo que debe considerarse un modelo experimental de un autor individual, sin validación externa independiente.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Multi-Token Prediction (MTP, tensores `blk.32.*`) y soporte de visión mediante proyector `mmproj` |
-| Parámetros totales | 4.326.350.848 (≈4,33B, según metadatos del Hub) |
-| Parámetros activos | No es MoE (no disponible) |
-| Longitud de contexto | Hasta 65.536 tokens (64K) recomendado para uso completo con Hermes; el modelo base Qwen3.5-4B no especifica ventana en la información disponible |
-| Tipos de cuantización | `UD-Q4_K_XL` (5,46 BPW, 2,76 GiB), `IQ4_NL` (4,99 BPW, 2,52 GiB), `UD-IQ4_XS` (2,47 GiB) y proyector de visión `F16` (0,63 GiB) |
-| Idiomas soportados | Inglés (en) y tailandés (th); declara 0% de fugas CJK |
+| Arquitectura | Transformer (Qwen3.5-4B base, con MTP de 15 tensores `blk.32.*`; proyector multimodal F16 opcional) |
+| Parametros totales | 4.326.350.848 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 64K recomendados (según la model card, necesario para los esquemas de herramientas de Hermes, ~24K tokens en el primer turno) |
+| Tipos de cuantizacion | `UD-Q4_K_XL` (5,46 BPW, 2,762 GiB), `UD-IQ4_XS` (5,21 BPW, 2,636 GiB), `IQ4_NL` (imatrix, 2,579 GiB); proyector de visión F16 (0,626 GiB) |
+| Idiomas soportados | Inglés (en) y tailandés (th); sin filtración de CJK ni cirílico |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con fichero `mmproj` opcional para visión) |
+| Formato de pesos | GGUF (con imatrix bilingüe y MTP) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3.5-4B y conserva la arquitectura transformer del modelo base, incluyendo 15 tensores de Multi-Token Prediction (`blk.32.*`) y un proyector de visión que se distribuye como archivo GGUF separado. La model card indica que todos los archivos cuantizados incluyen los 393 tensores con imatrix bilingüe. El fine-tuning se construyó sobre la base `jamesedit/qwen3.5-4b-opencode-agent` y cubre las 22 herramientas núcleo de Hermes más las 3 herramientas puente de la versión v1.1.1.
 
-El modelo parte de Qwen3.5-4B y de `jamesedit/qwen3.5-4b-opencode-agent`. La primera etapa combina DoRA, rsLoRA y LoRA+ sobre trayectorias bilingües curadas de Hermes generadas por dos profesores especializados en roles (`Qwen4-35B-A3B` para agéntica, skills y anti-bucles; `Muse-Glimmer-1.5-30B` para asistente personal cotidiano) junto con datos remapeados de código, git y web. Los checkpoints resultantes se fusionan mediante un model soup en el espacio de pesos con α=0,65.
-
-La segunda etapa aplica RLVR con auto-destilación en PyTorch puro usando GSPO, Dr. GRPO y SDPO, orientada a disciplina de uso de herramientas, cierre de conversaciones multi-turno y el puente de herramientas diferidas de Hermes v1.1.1. Los dos checkpoints se combinan con un RL soup (α=0,50; 50% etapa 1 y 50% etapa 2). La tokenización y la plantilla de chat siguen el formato de Qwen3.5, con modo de razonamiento activado por defecto mediante etiquetas think.
+El entrenamiento de la v2.0 (`hermes-v2-rl-soup50`) sigue un pipeline en tres etapas: generación sintética con tres profesores (Qwen4-35B-A3B con LoRA Hermes para Windows/PowerShell 5.1 y recuperación de desbordamientos `<persisted-output>`, Muse-Glimmer-1.5-30B para asistente bilingüe y código en inglés con verificación de ausencia de cirílico), SFT con `DoRA + rsLoRA + LoRA+` en bf16 con `MAX_LEN=8192` sobre 180 filas estratificadas (73 nuevas de v2 y 107 de replay de v1) fusionadas con α=0,65, y RLVR dirigido con `GSPO + Dr. GRPO + SDPO` sobre 100 prompts verificables paso a paso, con un RL Soup exacto (`0.50 SFT-v2 + 0.50 RL-v2`). La model card reporta una tasa de grupo de acierto del 96% en la época 2. Los datos de composición del dataset base de Qwen3.5-4B no están disponibles.
 
 ## Capacidades
-
-- Generación de texto y razonamiento conversacional bilingüe inglés-tailandés.
-- Llamada a funciones y uso de herramientas: cobertura de los 22 núcleos de Hermes Agent más tres herramientas de puente de herramientas diferidas (`tool_search`, `tool_describe`, `tool_call`).
-- Flujos agénticos y multi-paso: ejecución de tareas como edición de código, ejecución de terminal, gestión de memoria y autorización de skills.
-- Modo de razonamiento (thinking mode) mediante etiquetas think, activado por defecto y compatible con la plantilla de chat de Qwen3.5.
-- Comprensión de imágenes: pipeline `image-text-to-text` con proyector `mmproj` para `vision_analyze`.
-- Multi-Token Prediction (`blk.32.*`) para decodificación especulativa en el runtime compatible.
-- Conversaciones multi-turno con cierre controlado (la evaluación reporta distractores de bucle reducidos a cero).
+- Generación de texto y razonamiento multiturno en inglés y tailandés.
+- Tool calling y function calling sobre el esquema de las 22 herramientas núcleo de Hermes (incluyendo `skill_manage` y gestión de cron).
+- Puente de herramientas diferidas en tres pasos (`tool_search` → `tool_describe` → `tool_call`).
+- Ejecución agentica multi-paso con recuperación de desbordamiento (`<persisted-output>`), llamadas a herramientas en paralelo y control de laudos (0 laudos reportados en pruebas de la v2).
+- Visión: análisis de imágenes mediante el proyector `mmproj` F16 y la herramienta `vision_analyze`.
+- Ejecución en Windows/PowerShell 5.1 con manejo de comillas y rutas.
+- Pipeline web en 3 pasos y cierre de respuestas con datos verificados.
+- Capacidad de cron (`Cron pass 3/3` según la model card).
+- Decodificación con MTP para acelerar la generación.
 
 ## Casos de uso
-
-- Asistencia agéntica local para desarrolladores: el modelo mantiene el esquema de las 22 herramientas de Hermes y puede ejecutar tareas de lectura, parcheo y terminal en un servidor LM Studio o `llama-server` local; la prueba end-to-end reporta corrección de código con `read_file`, `patch` y `terminal`.
-- Orquestación de herramientas diferidas: soporta el flujo `tool_search → tool_describe → tool_call` para catálogos extensos de herramientas donde cargar todos los esquemas en cada turno sería inviable en un 4B de contexto 64K.
-- Automatización de tareas programadas: la prueba del autor incluye la creación de un cronjob (`daily-ai-briefing` a las 0 8 * * *) desde lenguaje natural, aplicable a asistentes domésticos o de soporte operativo.
-- Memoria persistente de agente: la capacidad `memory` permite escribir ficheros de perfil de usuario (`memories/USER.md`), útil para asistentes personales que deben mantener contexto entre sesiones.
-- Atención bilingüe inglés-tailandés: el entrenamiento declarado minimiza el cambio a CJK, lo que lo hace adecuado para asistentes de cara al público en tailandés sin filtrado post-hoc de idioma.
-- Análisis visual en local: con el proyector `mmproj` en F16 (0,63 GiB) puede procesar imágenes junto con texto para tareas de inspección o extracción.
-- Autoría y gestión de skills: la prueba `skill_manage` crea ficheros `SKILL.md` en el directorio de skills de Hermes, útil para equipos que enriquecen el sistema con herramientas propias.
+- Automatización de tareas de escritorio en Windows: el modelo ejecuta comandos PowerShell 5.1 con comillas correctas y gestión de rutas, como muestra la prueba T6 de auditoría de carpeta (0 archivos sueltos en un solo intento). Es adecuado por su entrenamiento específico en sintaxis de PowerShell y por caber en GPUs de 6 GB.
+- Asistente agentico en bucle con herramientas: para flujos que encadenan búsqueda, descripción y llamada de herramientas diferidas, la prueba T5 muestra exactamente 3 llamadas sin errores (25,9 s frente a 31,8 s en v1).
+- Análisis de logs y ficheros de configuración: la prueba T7 sobre un log de 65 KB y un fichero de configuración requirió 7 llamadas con 0 errores de ruta; puede integrarse en pipelines de diagnóstico donde el contexto de 64K permite volcar el contenido completo.
+- Autoría automática de skills: la herramienta `skill_manage` completó la tarea T4 en 35,5 s con 3 llamadas (3 veces más rápida que v1); útil para crear y mantener automatizaciones dentro de Hermes.
+- Asistente bilingüe inglés-tailandés: sin filtraciones de CJK ni cirílico, sirve para atención multilingüe de usuarios tailandeses o para documentación técnica bilingüe.
+- Revisión multimodal de pantallas: con el proyector `mmproj` y `vision_analyze` puede procesar capturas o diagramas en flujos de soporte técnico.
+- Evaluación de agentes en entornos simulados: los resultados de `Hermes-Eval-20` (16/20, 115,4 s) permiten usarlo como modelo base de referencia en suites de prueba agenticas antes de desplegar modelos mayores.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos tablas propias sin validación independiente. Se reproducen con los nombres exactos y sin extrapolar.
+Pruebas end-to-end en `hermes.exe` v1.1.1 sobre Windows 11 (RTX 4050 6 GB, contexto 64K, verificado con `state.db`):
 
-### Hermes-Eval-20 (zero-leakage, RTX 4050 6GB, LM Studio, `temp=0.0`)
+| Métrica (7 tareas T1–T7) | v1 (`hermes-s2-soup50`) | v2 (`hermes-v2-rl-soup50`) | Delta |
+|---|---:|---:|---:|
+| Tareas resueltas | 7/7 (con intervención humana en T4) | 7/7 (limpio) | — |
+| Errores de herramienta registrados | 10 (9 en T4, 1 en T7) | 0 (0/19) | -100% |
+| Intervenciones de control de bucle | 1 | 0 | sin bucles |
+| Llamadas totales a herramientas | 30 | 19 | -36,7% |
+| Tiempo de ejecución (T2–T7) | 243,1 s | 165,2 s | -32,0% |
+| T4 (`skill_manage`) | 107,4 s / 12 llamadas / 9 errores | 35,5 s / 3 llamadas / 0 errores | 3,0× |
+| T5 (puente diferido) | 31,8 s / 4 llamadas | 25,9 s / 3 llamadas | exactamente 3 |
+| T6 (auditoría) | 18,2 s / 1 llamada | 18,3 s / 1 llamada | 1 intento |
+| T7 (log 65 KB) | 43,7 s / 8 llamadas / 1 error | 48,4 s / 7 llamadas / 0 errores | 0 errores de ruta |
+| Filtración CJK / cirílico | 0 / 0 | 0 / 0 | limpio |
 
-| Modelo (`UD-Q4_K_XL`) | Puntuación total | Agentic | Daily | Skills | Bucles | Errores de esquema | Fugas CJK | Velocidad media |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `r8-soup50` (línea base OpenCode) | 8/20 (40%) | 5/10 | 3/10 | 0/3 | 2 | 5 | 0 | 68,5 tok/s |
-| `hermes-s1-soup65` (etapa 1) | 14/20 (70%) | 8/10 | 6/10 | 2/3 | 0 | 2 | 0 | 64,0 tok/s |
-| `hermes-s2-rl` (etapa 2) | 14/20 (70%) | 9/10 | 5/10 | 3/3 | 2 | 1 | 0 | 67,3 tok/s |
-| `qwen3.5-4b-hermes-agent` (RL soup α=0,50) | 17/20 (85%) | 10/10 | 7/10 | 3/3 | 0 | 1 | 0 | 67,2 tok/s |
+Suite `Hermes-Eval-20` (LM Studio, RTX 4050 6 GB, `temp=0.0`, cuantización `UD-Q4_K_XL`):
 
-### Prueba end-to-end con `hermes.exe` v1.1.1 (RTX 4050 6GB, contexto 64K, 5.905 MiB VRAM)
-
-| Tarea en vivo | Etapa 1 | Final | Efecto verificado |
-|---|---:|---:|---|
-| T1 Chat en tailandés sin herramientas | PASS | PASS | Respuesta en tailandés sin CJK |
-| T2 Corrección de código (`read_file` + `patch` + `terminal`) | PASS | PASS | Parcheo de `buggy.py` y `test_buggy.py` → `TEST_PASS_OK` |
-| T3 Memoria persistente (`memory`) | PASS | PASS | Escritura de `memories/USER.md` |
-| T4 Autoría de skill (`skill_manage`) | FAIL | PASS | Creación de `skills/dev/quick-git-status/SKILL.md` |
-| T5 Cronjob diferido (`tool_search → tool_describe → tool_call`) | FAIL | PASS | Programación de `daily-ai-briefing` (0 8 * * *) en `cron/jobs.json` |
-| Total | 3/5 | 5/5 (100%) | |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estandarizados en la información disponible.
+| Modelo | Puntuación | Agentic | Daily | Bucles | Fugas CJK | Tiempo total | Velocidad media |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `r8-soup50` (base OpenCode) | 8/20 (40%) | 5/10 | 3/10 | 2 | 0 | — | 68,5 tok/s |
+| `hermes-s1-soup65` | 14/20 (70%) | 8/10 | 6/10 | 0 | 0 | — | 64,0 tok/s |
+| `hermes-s2-soup50` (v1) | 17/20 (85%) | 10/10 | 7/10 | 0 | 0 | 145,2 s | 67,2 tok/s |
+| `hermes-v2-rl-soup50` (v2) | 16/20 (80%) | 9/10 | 7/10 | 0 | 0 | 115,4 s (-20,5%) | 62,5 tok/s |
 
 ## Requisitos de hardware
-
-- VRAM estimada en `UD-Q4_K_XL`: el autor reporta unos 5,9 GiB con contexto de 64K usando todas las herramientas de Hermes (los esquemas y skills inyectados ocupan unos 24K tokens en el primer turno).
-- VRAM según cuantización: `UD-Q4_K_XL` 2,76 GiB de pesos; `IQ4_NL` 2,52 GiB; `UD-IQ4_XS` 2,47 GiB; añadir 0,63 GiB si se carga el proyector de visión F16 y el KV cache correspondiente al contexto elegido.
-- GPU de consumo recomendada: RTX 4050 6 GB (validada por el autor), así como cualquier tarjeta de 6 GB o más. Con `UD-IQ4_XS` debería caber en 4 GB de VRAM.
-- Despliegue: LM Studio, `llama-server` (llama.cpp) y cualquier runtime compatible con GGUF e `imatrix`. La plantilla de chat y la carga del proyector `mmproj` deben configurarse en el runtime.
-- Throughput observado: 67,2 tok/s de media en `UD-Q4_K_XL` sobre RTX 4050 6 GB en LM Studio con `temp=0.0`.
-- Contexto operativo: 65.536 tokens recomendado para uso completo con Hermes; en 6 GB de VRAM el modelo cabe con ese contexto según la prueba del autor.
+- VRAM estimada: para `UD-Q4_K_XL` (2,762 GiB de pesos) a contexto de 64K se usan aproximadamente 5,9 GiB, según la model card; `UD-IQ4_XS` y `IQ4_NL` reducen ligeramente esta cifra.
+- GPU objetivo: la model card reporta pruebas sobre una RTX 4050 de 6 GB; en la misma categoría encajan RTX 4060, RTX 4070, RTX 3060 12 GB, RTX 4090 y, en servidor, cualquier A100 o H100 con holgura.
+- Cabe en GPU de consumo si se dispone de al menos 6 GB de VRAM para el contexto de 64K; con contextos menores el margen aumenta.
+- Opciones de despliegue: LM Studio y `llama-server` (llama.cpp) están documentados en la model card; otros backends compatibles con GGUF (Ollama, servidores con API compatible con `endpoints_compatible`) no están verificados explícitamente en la información disponible.
+- Latencia y rendimiento: 62,5 tok/s de media en la suite `Hermes-Eval-20` sobre RTX 4050; ejecución end-to-end de 7 tareas en 165,2 s.
+- El proyector de visión añade 0,626 GiB si se emplea el análisis multimodal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `jamesedit/qwen3.5-4b-hermes-agent-GGUF` | 4,33B | 64K recomendado (hasta 65.536) | Hermes-Eval-20 17/20; CLI end-to-end 5/5 (autoevaluación del autor) | Apache 2.0 | GGUF en Hugging Face; ecosistema compatible con llama.cpp/LM Studio |
-| `jamesedit/qwen3.5-4b-opencode-agent-GGUF` | 4,33B | No disponible | Línea base `r8-soup50` en Hermes-Eval-20: 8/20 | Apache 2.0 | GGUF en Hugging Face |
-| `Qwen/Qwen3.5-4B` (base) | 4,33B | No disponible | No disponible en la información | Apache 2.0 (según modelo base) | Pesos oficiales en Hugging Face |
-| Otros 4B GGUF agénticos con tool calling | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Puntuación `Hermes-Eval-20` | Errores de herramienta (T1–T7) | Licencia |
+|---|---|---|---:|---:|---|
+| `hermes-v2-rl-soup50` (este) | 4,33 B | 64K | 16/20 (80%) | 0 | Apache 2.0 |
+| `hermes-s2-soup50` (v1) | 4,33 B | 64K | 17/20 (85%) | 10 | Apache 2.0 |
+| `r8-soup50` (OpenCode base) | 4,33 B | 64K | 8/20 (40%) | no disponible | Apache 2.0 |
+| Qwen3.5-4B base | 4,33 B | no disponible | no disponible | no disponible | no disponible en la información |
 
-La comparativa fuera del árbol de derivados de jamesedit no puede elaborarse con datos verificados: las cifras disponibles son exclusivamente las de las autoevaluaciones publicadas por el autor.
+Existe un compromiso entre v1 y v2: v1 obtiene 85% en el simulador, pero v2 baja a 80% a cambio de eliminar completamente los errores reales de herramienta y reducir un 32% el tiempo de ejecución. No hay datos de modelos comparables fuera de la familia.
 
 ## Limitaciones y advertencias
-
-- Todas las métricas proceden de una evaluación propia del autor con el creador del modelo y el dataset, sin revisión independiente; deben tratarse como indicativas.
-- El perfil bilingüe declarado es inglés y tailandés: el rendimiento en castellano u otros idiomas no está evaluado.
-- El sobreajuste a Hermes Agent v1.1.1 es explícito: la eficacia de las herramientas diferidas y del puente de herramientas depende de esa versión, y los cambios de esquema entre versiones pueden degradar el uso de herramientas.
-- En el test `Hermes-Eval-20` persisten 1 error de esquema y 3/10 en la categoría Daily; el modo conversacional cotidiano es el punto más débil frente al uso agéntico (10/10).
-- El uso completo con Hermes consume unos 24K tokens de prompt en el primer turno; sin contexto de 64K el comportamiento puede degradarse.
-- El modelo base Qwen3.5-4B es Apache 2.0, pero conviene revisar los términos del modelo base y de la derivación antes de uso comercial.
-- Con 0 descargas y 0 likes en el Hub, no hay evidencia comunitaria de estabilidad, sesgos o seguridad.
-- No se han publicado evaluaciones de sesgo, alucinación en dominios sensibles ni pruebas de seguridad de herramientas (por ejemplo, ejecuciones destructivas en terminal).
-- El proyector de visión es un fichero aparte; sin cargarlo, el pipeline declarado `image-text-to-text` no funciona.
+- La ventana efectiva se reduce en la práctica porque Hermes inyecta unos 24K tokens de esquemas y skills en el primer turno; con menos de 64K de contexto pueden producirse fallos de esquema.
+- El entrenamiento está orientado a Windows/PowerShell 5.1 y a hermes.exe v1.1.1; el comportamiento en Linux, macOS o en otros agentes no está validado en la información disponible.
+- El soporte multilingüe se limita a inglés y tailandés; no hay datos de rendimiento en castellano ni en otras lenguas.
+- Riesgo de alucinación: la evaluación se realizó en formato simulado y 7 tareas reales; no se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que la fiabilidad en dominios generales no está cuantificada.
+- En `Hermes-Eval-20`, v2 puntúa por debajo de v1 (16/20 frente a 17/20), lo que sugiere una ligera regresión en tareas simuladas de uso cotidiano.
+- Licencia Apache 2.0 permisiva, incluido uso comercial, pero el modelo hereda las obligaciones del modelo base Qwen3.5-4B (no detalladas en la información disponible).
+- El proyecto pertenece a un autor individual (jamesedit) con 1 like y 1.527 descargas en la fecha de consulta; no hay garantías de mantenimiento ni auditoría externa.
+- Los datos del benchmark proceden del propio autor y no se han verificado de forma independiente.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/jamesedit/qwen3.5-4b-hermes-agent-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Derivado previo (BF16): https://huggingface.co/jamesedit/qwen3.5-4b-opencode-agent
-- Derivado previo (GGUF): https://huggingface.co/jamesedit/qwen3.5-4b-opencode-agent-GGUF
-- Repositorio Hermes Agent: https://github.com/NousResearch/hermes-agent
+- Hugging Face: https://huggingface.co/jamesedit/qwen3.5-4b-hermes-agent-GGUF
+- Repositorio de hermes-agent (citado en la model card): https://github.com/NousResearch/hermes-agent
+- Modelo base: Qwen/Qwen3.5-4B (no se proporciona URL directa en la información disponible)
+- Modelo base de fine-tuning: jamesedit/qwen3.5-4b-opencode-agent (no se proporciona URL directa en la información disponible)

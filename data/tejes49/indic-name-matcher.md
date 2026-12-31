@@ -1,106 +1,98 @@
 # tejes49/indic-name-matcher
 
 ## Resumen
-Indic Name Matcher es un modelo de clasificación de texto ultracompacto (3.292.417 parámetros) desarrollado por el usuario tejes49 y publicado en Hugging Face bajo licencia Apache 2.0. Resuelve la verificación de nombres en procesos KYC indios: determina si dos nombres escritos, posibles en distintos alfabetos índicos o en inglés romanizado, pertenecen a la misma persona. Emite una etiqueta de tres clases (SAME, NEEDS_PROOF o DIFFERENT) acompañada de una razón que explica la decisión.
 
-El modelo es un transformer pequeño distribuido como ONNX (3,4 MB aproximadamente) acompañado de un único archivo Python. Se ejecuta íntegramente en CPU con dependencias mínimas (numpy y onnxruntime) y alcanza unos 22 pares por segundo en una CPU gratuita de Google Colab. Soporta inglés, hindi, tamil, telugu, bengalí, gujarati, maratí, canarés y malayo.
+Indic Name Matcher es un modelo de clasificación de pares de nombres diseñado para decidir si dos nombres escritos pertenecen a la misma persona. Lo desarrolla el usuario tejes49 y se distribuye como un modelo ONNX de 3,4 MB acompañado de un único archivo Python, pensado para ejecutarse en CPU con solo `numpy` y `onnxruntime`. Resuelve un problema concreto de los procesos KYC (conocimiento del cliente) en la India: comprobar si el nombre de un documento coincide con el nombre declarado cuando aparecen en escrituras distintas o con variantes de transliteración.
 
-Su relevancia actual radica en la comparación con modelos juez grandes: frente a un juez de 4,5 GB sobre Qwen3.5-4B, este modelo obtiene cifras próximas (97,3 % frente a 100,0 % en test.jsonl; 95,5 % frente a 98,8 % en test_xscript.jsonl) con un modelo tres órdenes de magnitud más pequeño. Fue creado y actualizado el 28 de noviembre de 2026 (dos segundos de diferencia entre creación y actualización) y registra 0 descargas y 0 "likes" en el momento de redactar esta ficha.
+El modelo devuelve tres etiquetas: SAME, NEEDS_PROOF y DIFFERENT, cada una acompañada de un motivo. Está entrenado sobre datos de Aksharantar y del benchmark de pares de nombres KYC indios, y cubre inglés más ocho escrituras indias (hindi, tamil, telugu, bengalí, guyaratí, maratí, canarés y malabar). Por su tamaño reducido y su licencia Apache 2.0, es relevante para pipelines de verificación documental de bajo coste computacional, con una velocidad de unas 56 comparaciones por segundo en una CPU gratuita de Colab.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer pequeño |
-| Parametros totales | 3.292.417 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa pares de palabras individuales) |
-| Tipos de cuantizacion | ONNX (formato nativo; no se documentan cuantizaciones adicionales) |
-| Idiomas soportados | en, hi, ta, te, bn, gu, mr, kn, ml |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer pequeño (modelo de clasificación de pares de palabras) |
+| Parámetros totales | 3.292.417 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (se distribuye en formato ONNX) |
+| Idiomas soportados | Inglés y escrituras indias: hindi, tamil, telugu, bengalí, guyaratí, maratí, canarés, malabar |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,0 GB (3,4 MB según la model card) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 3.292.417 parámetros que recibe dos palabras unitarias como entrada y produce la probabilidad de que ambas representen el mismo nombre, atravesando las ocho escrituras índicas mencionadas o su forma romanizada. La lógica completa no reside únicamente en la red: un conjunto de reglas deterministas segmenta cada nombre completo en palabras, elimina títulos (Mr, Smt, Thiru, श्रीमती, etc.), expande abreviaturas (Mohd/Md/Kr), interpreta iniciales incluso cuando aparecen deletreadas (p. ej. எஸ்.), gestiona el formato `APELLIDO, NOMBRE`, une palabras partidas (Senthil Kumar = Senthilkumar) y alinea las palabras ponderando los resultados del modelo.
+El núcleo es un transformer pequeño de 3,29 millones de parámetros que recibe dos palabras individuales de forma conjunta y emite una probabilidad de que sean el mismo nombre, en cualquiera de las escrituras soportadas o en su forma romanizada. Sobre esa puntuación se aplica una capa de reglas en Python: divide nombres completos en palabras, elimina tratamientos (Mr, Smt, Thiru, श्रीमती…), expande abreviaturas como Mohd/Md/Kr, interpreta iniciales (incluidas las escritas con letras sueltas como எஸ்.), gestiona el formato apellido-nombre separado por coma, une palabras partidas (Senthil Kumar = Senthilkumar), alinea las palabras y decide con umbrales: por debajo de 0,5 son distintos, a partir de 0,8 son el mismo, y en medio queda como dudoso.
 
-La decisión final aplica umbrales: probabilidades inferiores a 0,5 se consideran nombres distintos, a partir de 0,85 se consideran el mismo y en el intervalo intermedio se devuelve NEEDS_PROOF. La política de etiquetado replica las reglas de anotación publicadas en el benchmark de pares de nombres KYC indios: las partes faltantes o las iniciales requieren prueba adicional, mientras que un nombre de pila o intermedio distinto, o una inicial contradictoria, implica DIFFERENT.
-
-El conjunto de entrenamiento procede de Aksharantar (AI4Bharat; CC-BY 4.0 / CC0), únicamente del split de entrenamiento, en 8 idiomas y priorizando entidades nombradas; todos los términos de los splits de validación y prueba de Aksharantar se excluyeron. Se construyeron pares nativos frente a romanizados, variantes ortográficas romanizadas, la misma palabra en dos escrituras (mismo nombre) y nombres parecidos reales o con cambios de una letra (Kumar/Kumari, por ejemplo). Como referencia de ponderación se empleó la lista swami93/indian-names-1.5M y los pares de AryanM121/indian-kyc-name-pairs-v6. No se documenta en el material disponible el uso de RLHF o DPO.
+Los datos de entrenamiento provienen de la partición de entrenamiento de Aksharantar (ocho idiomas, entidades nombradas primero), excluyendo todas las palabras de sus particiones de validación y test. Los pares incluyen nombre nativo frente a romanizado, variantes ortográficas de romanización y el mismo nombre en dos escrituras (etiquetados como iguales), así como nombres parecidos reales y cambios de una letra que generan un nombre distinto (por ejemplo Kumar/Kumari). La lista swami93/indian-names-1.5M se usó para ponderar. Los umbrales (0,5 y 0,8) se fijaron sobre 4000 filas de train_v6 y nunca sobre un conjunto de test. No se menciona uso de RLHF ni de DPO.
 
 ## Capacidades
-- Clasificación binaria/ternaria de coincidencia de nombres entre scripts índicos y romanización.
-- Salida interpretable: etiqueta (SAME, NEEDS_PROOF, DIFFERENT) más un motivo explícito (por ejemplo, SCRIPT_VARIANT, MISSING_PART, GIVEN_NAME_MISMATCH).
-- Emparejamiento de nombres con títulos, abreviaturas, iniciales y formatos documentales (APELLIDO, NOMBRE).
-- Detección de palabras compuestas: empareja "Senthil Kumar" con "Senthilkumar".
-- Reconocimiento de la misma palabra escrita en dos alfabetos distintos.
-- Tratamiento multilingüe de nombres en inglés, hindi, tamil, telugu, bengalí, gujarati, maratí, canarés y malayo.
-- Ejecución ligera en CPU con ONNX; no requiere GPU ni dependencias de deep learning completas.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es un clasificador de pares.
+
+- Generación de la decisión de coincidencia entre dos nombres con tres etiquetas (SAME, NEEDS_PROOF, DIFFERENT) y motivo asociado.
+- Emparejamiento entre scripts distintos y con variantes de romanización.
+- Normalización de nombres: eliminación de tratamientos, iniciales, expansión de abreviaturas y unión de palabras divididas.
+- Gestión de formatos documentales como SURNAME, GIVEN.
+- Inferencia en CPU con solo `numpy` y `onnxruntime`, sin GPU.
+- Aplicación de política de anotación del benchmark KYC: las partes ausentes y las iniciales requieren prueba; un nombre propio o intermedio distinto, o una inicial en conflicto, implica DIFFERENT.
 
 ## Casos de uso
-- **Onboarding KYC de instituciones financieras**: el modelo decide automáticamente si el nombre de la cuenta coincide con el del documento de identidad; los casos SAME continúan sin revisión y los NEEDS_PROOF se enrutan a un operador humano.
-- **Verificación cruzada de documentos**: compara el nombre presente en el PAN, Aadhaar o tarjeta electoral con el formulario rellenado por el cliente, validando transliteraciones del hindi, tamil, telugu, etc. al inglés.
-- **Conciliación de registros (entity resolution)**: deduplica entradas en bases de cliente cuando el listado procede de fuentes distintas (bancos, telecomunicaciones, comercios) y el mismo titular aparece con distintas transcripciones.
-- **Cumplimiento de listas de sanciones y PEP**: comprueba coincidencias de nombres contra listados internacionales en inglés frente a formularios en alfabetos índicos, usando DIFFERENT para descartar falsos positivos evidentes.
-- **Procesamiento en entornos desconectados o de bajo coste**: por su dependencia mínima (numpy + onnxruntime) y ejecución en CPU, puede empaquetarse en servicios perimetrales o en instancias sin GPU para validaciones masivas.
-- **Pre-filtro en pipelines de machine learning**: actúa como primera fase rápida (~22 pares/s en CPU) antes de invocar un juez LLM más costoso solo en los casos dudosos.
-- **Generación de conjuntos etiquetados de auditoría**: su salida con motivo (SCRIPT_VARIANT, MISSING_PART, etc.) sirve para generar logs explicables que cumplen requisitos regulatorios de trazabilidad.
+
+- Verificación KYC en entidades financieras: comprobar si el nombre de un documento de identidad transcrito en tamil coincide con el nombre declarado en inglés; el modelo marca SAME con motivo SCRIPT_VARIANT cuando son equivalentes y NEEDS_PROOF cuando faltan partes que revisar.
+- Onboarding digital con formularios multi-script: si el usuario introduce el nombre en hindi y la empresa lo almacena en alfabeto latino, el modelo detecta equivalencias de transliteración sin necesidad de GPU.
+- Enrutado de casos en equipos de cumplimiento: clasificar automáticamente los pares en DIFFERENT, SAME o NEEDS_PROOF para que solo los dudoso lleguen a revisión humana, reduciendo carga manual.
+- Detección de suplantación en sanciones y listas de vigilancia: comparar nombres de clientes con entradas de listas, usando las etiquetas DIFFERENT y SAME para priorizar alertas o descartar falsos positivos.
+- Normalización de bases de datos de clientes: deduplicar registros de distintas sucursales o sistemas que almacenan el mismo nombre con abreviaturas o tratamientos distintos.
+- Procesamiento batch en entornos sin GPU: su velocidad de unas 56 comparaciones por segundo en CPU gratuita permite lote de miles de registros en poca máquina, adecuado para conciliaciones puntuales.
+- Investigación sobre entidad-resolution en lenguas de la India: modelo base para estudiar transliteración y variantes ortográficas con el benchmark público de pares.
 
 ## Benchmarks y rendimiento
 
-La model card reporta Macro-F1 y porcentaje de falsos positivos (proporción de pares no SAME erróneamente clasificados como SAME) sobre particiones de prueba derivadas de AryanM121/indian-kyc-name-pairs-v6.
+Resultados en macro-F1 y porcentaje de falsos aceptados (porcentaje de pares no-SAME llamados SAME erróneamente). Los conjuntos de test proceden de AryanM121/indian-kyc-name-pairs-v6. Las líneas "best fuzzy" son reimplementaciones del autor con dos umbrales ajustados sobre el archivo de train. La columna "4B judge" recoge los números reportados por AryanM121/kyc-name-match-judge-qwen3.5-4b-v6 (modelo de 4,5 GB).
 
-| Test set | n | right % | este modelo (Macro-F1 / FP %) | mejor fuzzy | juez 4B |
+| Conjunto de test | n | Acierto % | Este modelo (macro-F1 / falsos aceptados %) | Mejor fuzzy | 4B judge |
 |---|---|---|---|---|---|
-| test.jsonl | 440 | 97,3 | 97,3 / 0,4 | 47,9 / 6,2 | 100,0 / 0,0 |
-| test_v2.jsonl | 440 | 97,7 | 97,7 / 0,4 | 49,7 / 6,7 | 99,1 / 0,0 |
-| test_xscript.jsonl | 330 | 95,5 | 95,5 / 0,0 | 16,4 / 0,0 | 98,8 / 0,0 |
-| test_ood_india.jsonl | 150 | 78,0 | 78,2 / 17,0 | 46,2 / 23,0 | 94,1 / 3,0 |
-| test_docformat.jsonl | 180 | 93,9 | 93,8 / 3,3 | 51,1 / 23,3 | 100,0 / 0,0 |
-| test_akblind.jsonl | 200 | 95,5 | 64,5 / 1,0 | 22,2 / 0,0 | no disponible |
-| test_realspell.jsonl | 230 | 99,1 | 66,1 / 0,0 | 17,2 / 0,0 | no disponible |
-| hand_test (propio, no ciego) | 191 | 93,2 | 93,4 / 7,2 | 44,3 / 11,6 | no disponible |
+| test.jsonl | 440 | 100,0 | 100,0 / 0,0 | 47,9 / 6,2 | 100,0 / 0,0 |
+| test_v2.jsonl | 440 | 99,8 | 99,7 / 0,0 | 49,7 / 6,7 | 99,1 / 0,0 |
+| test_xscript.jsonl | 330 | 98,8 | 98,8 / 0,0 | 16,4 / 0,0 | 98,8 / 0,0 |
+| test_ood_india.jsonl | 150 | 91,3 | 91,4 / 11,0 | 46,2 / 23,0 | 94,1 / 3,0 |
+| test_docformat.jsonl | 180 | 99,4 | 99,4 / 0,0 | 51,1 / 23,3 | 100,0 / 0,0 |
+| test_akblind.jsonl | 200 | 96,5 | 97,2 / 1,0 | 33,3 / 0,0 | - |
+| test_realspell.jsonl | 230 | 99,1 | 99,0 / 1,2 | 25,8 / 0,0 | - |
+| hand_test (no ciego) | 191 | 99,5 | 99,5 / 1,4 | 44,3 / 11,6 | - |
 
-Resultados adicionales citados: en Aksharantar-blind (palabras nunca vistas en entrenamiento) acierta el 95,5 % y acepta un 1/100 de nombres distintos (el juez 4B reporta 94,0 % y 5/100).
-
-Nota metodológica de la model card: la proporción de palabras de test también presentes en entrenamiento varía entre particiones (0 % en test_akblind y test_realspell, 8,3–8,7 % en test/test_v2, 33,9–34,7 % en ood_india/xscript y 43,4 % en docformat). Los dos umbrales se ajustaron en 4.000 filas de train_v6 y nunca en un split de prueba.
+En Aksharantar-blind (palabras nunca vistas en entrenamiento), acierto del 96,5 % y 1 de 100 nombres distintos aceptados; el juez de 4B reporta un 94,0 % y 5 de 100. Los resultados del modelo son menos ciegos que los de la primera ejecución porque las reglas de `namematch.py` se mejoraron tras revisar los errores del primer test. Velocidad: unas 56 comparaciones por segundo en una CPU gratuita de Colab.
 
 ## Requisitos de hardware
-- VRAM estimada: no requiere GPU; el artefacto ONNX ocupa unos 3,4 MB y se ejecuta en CPU.
-- GPU recomendadas: innecesarias; funcionará en cualquier CPU moderna. Compatible de facto con cualquier GPU por el runtime ONNX si se desea.
-- Cabe en cualquier hardware consumer, desde Raspberry Pi hasta portátiles o Colab gratuito.
-- Rendimiento medido: ~22 pares de nombres por segundo en CPU gratuita de Google Colab.
-- Opciones de despliegue: `onnxruntime` + `numpy` en Python, con el archivo `namematch.py` incluido; también puede exportarse a servicios de ONNX Runtime o integrarse en microservicios.
-- Latencia: no disponible de forma agregada; el throughput reportado (22 pares/s) implica del orden de decenas de milisegundos por par en CPU.
+
+- Inferencia en CPU: el modelo es un ONNX de 3,4 MB que funciona con `numpy` y `onnxruntime`, sin necesidad de GPU.
+- VRAM estimada: no aplica en ejecución CPU; con GPU sería insignificante por el tamaño del modelo.
+- Caben en cualquier portátil y портátil, incluso sin aceleración gráfica.
+- Despliegue: ejecución directa con Python (`namematch.py` + ONNX), sin necesidad de marcos de servicio tipo vLLM o TGI para este tamaño; llama.cpp u Ollama no son aplicables porque no se distribuye en GGUF.
+- Latencia y throughput: aproximadamente 56 pares de nombres por segundo en una CPU gratuita de Colab (no se indican medidas en GPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato / tamaño | Test principal (right %) | FP % (mejor caso) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| tejes49/indic-name-matcher | 3,29 M | ONNX, 3,4 MB | 97,3–97,7 % (test/test_v2) | 0,0–0,4 % | Apache 2.0 | Hugging Face |
-| AryanM121/kyc-name-match-judge-qwen3.5-4b-v6 | ~4 B (juez 4B) | 4,5 GB (no verificado en el material) | 99,1–100 % | 0,0 % (3,0 % en OOD) | no disponible | Hugging Face |
-| Fuzzy matching (baseline reimplementado en la model card) | no aplica | no aplica | 16–51 % | 6–23 % | no aplica | no aplica |
-| Otros modelos contemporáneos | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Formato | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Indic Name Matcher (este) | 3,29 M | ONNX + Python | Macro-F1 91,4-100 en test; 96,5 % en Aksharantar-blind | Apache 2.0 | Hugging Face |
+| AryanM121/kyc-name-match-judge-qwen3.5-4b-v6 | 4B (4,5 GB) | No disponible | Macro-F1 94,1-100 en los conjuntos con dato; 94,0 % en Aksharantar-blind | No disponible | Hugging Face |
+| Baseline fuzzy (reimplementación del autor) | Reglas léxicas | Código | Macro-F1 16,4-51,1 | No disponible | Interna del autor |
 
-La ventaja del juez 4B se concentra en los conjuntos fuera de distribución (test_ood_india: 94,1 % frente a 78,2 %) y en los casos blind no evaluados por la referencia. Este modelo gana en tamaño (3,4 MB frente a 4,5 GB) y en coste operativo (CPU frente a GPU).
+El modelo de 4B obtiene mejor puntuación en el conjunto fuera de distribución (94,1 frente a 91,4), pero consume alrededor de mil veces más almacenamiento y no puede ejecutarse solo en CPU con la misma ligereza. En la mayoría de conjuntos, el modelo pequeño iguala o supera al juez de 4B con mucha menor huella.
 
 ## Limitaciones y advertencias
-- **Cobertura limitada de scripts**: no trata urdu, punyabí ni oriya, y muy probablemente tenga lagunas en nombres extremadamente raros o apodos (por ejemplo "Bunty" = "Rajesh").
-- **Ortografía romanizada**: asume hábitos ortográficos índicos al romanizar; las transliteraciones irregulares fuera de ese patrón pueden clasificarse como DIFFERENT o NEEDS_PROOF.
-- **Rendimiento degradado fuera de distribución**: en test_ood_india cae a 78,2 % y el FP sube al 17,0 %; en test_akblind y test_realspell baja al 64,5 % y 66,1 % respectivamente (frente al 95,5 % y 99,1 % esperados, según el propio autor).
-- **Fugas accidentales en benchmark**: en test_docformat el 43,4 % de palabras ya estaban en entrenamiento; los resultados deben interpretarse con cautela.
-- **hand_test no ciego**: fue redactado por el autor antes del entrenamiento pero no es ciego.
-- **Función limitada**: solo comprueba nombres, no demuestra identidad; la model card recomienda usar la salida para enrutar casos y que una persona valide NEEDS_PROOF.
-- **Advertencia de producción**: los umbrales (0,5 y 0,85) se ajustaron en 4.000 filas de un conjunto de entrenamiento; si los datos reales lo distribuyen de forma diferente, deben recalibrarse.
-- **Licencia Apache 2.0**: permite uso comercial sin restricciones relevantes, pero los datos de entrenamiento de origen (Aksharantar) están bajo CC-BY 4.0 / CC0 y conviene mantener las atribuciones correspondientes.
-- **Rareza del modelo**: 0 descargas y 0 likes en el momento de redactar la ficha; no existen evaluaciones independientes ni reportes externos verificado.
+
+- Las romanizaciones siguen hábitos ortográficos indios; nombres muy raros, escrituras urdu, panyabí u odia y apodos (Bunty = Rajesh) no están cubiertos.
+- Solo compara nombres; no prueba identidad. Debe usarse para enrutar casos, con revisión humana preceptiva en los NEEDS_PROOF.
+- En el conjunto fuera de distribución test_ood_india el porcentaje de falsos aceptados sube al 11,0 %, bastante superior al 0 % de casi todos los demás conjuntos; conviene vigilar este escenario en producción.
+- Las reglas de `namematch.py` se ajustaron tras observar los errores del primer test, por lo que las métricas tienen un sesgo favorable frente a un test completamente ciego; la primera ejecución dio valores más bajos (test v1 97,3, OOD 78,2).
+- El hand_test es del propio autor y no es ciego.
+- Licencia Apache 2.0: permite uso comercial sin restricciones relevantes, siempre que se mantenga el aviso de licencia.
+- Al ser un modelo de 3,29 M de parámetros con reglas heurísticas asociadas, no dispone de contexto extendido ni de razonamiento de largo alcance; cualquier tarea más allá de comparar nombres queda fuera de su ámbito.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/tejes49/indic-name-matcher
-- Dataset Aksharantar (AI4Bharat): https://huggingface.co/datasets/ai4bharat/Aksharantar
-- Dataset pares KYC indios v6: https://huggingface.co/datasets/AryanM121/indian-kyc-name-pairs-v6
-- Lista de nombres de referencia: https://huggingface.co/swami93/indian-names-1.5M
-- Modelo juez comparado: https://huggingface.co/AryanM121/kyc-name-match-judge-qwen3.5-4b-v6
-- Paper/blog/repos adicionales: no disponible
+
+- Hugging Face: https://huggingface.co/tejes49/indic-name-matcher
+- Código fuente: https://github.com/tejes49/indic-name-matche
+- Dataset Aksharantar: https://huggingface.co/datasets/ai4bharat/Aksharantar
+- Dataset de pares KYC: https://huggingface.co/datasets/AryanM121/indian-kyc-name-pairs-v6
+- Lista de nombres para ponderación: https://huggingface.co/swami93/indian-names-1.5M

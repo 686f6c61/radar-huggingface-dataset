@@ -1,79 +1,99 @@
 # openbmb/MiniCPM-o-5
 
 ## Resumen
+MiniCPM-o 5 (denominado MiniCPM-o 5.5 en la model card) es un modelo omni-modal y agente de tipo any-to-any desarrollado por OpenBMB. Se presenta como el primer modelo agente omni-modal nativo de duplex completo (full-duplex), capaz de procesar de forma continua video y audio en directo mientras habla, razona y ejecuta acciones sobre una misma línea temporal.
 
-MiniCPM-o-5 es un modelo publicado en Hugging Face bajo el identificador `openbmb/MiniCPM-o-5` por el equipo OpenBMB. La nomenclatura sigue la convención de la familia MiniCPM-o, orientada a modelos omni (multimodales con entrada de texto, imagen y audio) de pequeño tamaño. El modelo aparece en el repositorio con fecha de creación y actualización del 28 de diciembre de 2026, sin descargas registradas y con 4 likes en el momento de la consulta.
+Se construye sobre una arquitectura MoE de 35B-A3B (aproximadamente 35.944 millones de parámetros en los metadatos del Hub), lo que reduce el coste computacional por token al activar solo una fracción de los expertos. Integra la percepción visual, el reconocimiento y generación de voz y el razonamiento con llamada a herramientas en un único modelo, con soporte de interferencia del usuario (barge-in) y cambio de intención en tiempo real.
 
-La información pública disponible en la ficha de Hugging Face es mínima: no se han publicado la licencia, los idiomas soportados, el pipeline, la arquitectura, el número de parámetros ni la longitud de contexto. Tampoco se han encontrado en la información proporcionada resultados de benchmarks, paper técnico ni blog de presentación asociados a esta versión concreta.
+Su relevancia ahora reside en tres factores: alcanza el estado del arte abierto entre los modelos omni-modales de menos de 100B parámetros según su documentación (76,6 en Omni-StreamingEval, 86,4 en FDB v1.5 y 60,0 en FDB v3), incorpora optimizaciones de inferencia MoE en dispositivo que reducen la memoria un 82 % y la latencia P95 de decisión por fotograma de 2,28 s a 0,88 s, y se distribuye bajo licencia Apache 2.0 con soporte desde el primer día en vLLM, SGLang-Omni, llama.cpp y aceleradores como Ascend, Intel, MetaX y Houmo AI.
 
-Por tanto, esta ficha documenta lo que se puede verificar (identificador, autor, estado del repositorio) y marca explícitamente como "no disponible" todos los datos técnicos que no constan. Se recomienda consultar la model card del repositorio y la documentación de OpenBMB antes de evaluar el modelo para uso en producción.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (arquitectura omni-modal any-to-any, 35B-A3B) |
+| Parametros totales | ~35.944.829.138 (metadatos del Hub) |
+| Parametros activos | no disponible (etiqueta A3B en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | no disponible (la model card menciona optimizaciones propias de cuantizacion en dispositivo sin detallar formatos) |
+| Idiomas soportados | ingles y chino (segun etiquetas de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX (tags del Hub); repositorio de 73,2 GB |
 
 ## Arquitectura y entrenamiento
+Al no publicarse en la información disponible detalles del dataset de entrenamiento (número de tokens, composición ni técnicas de alineamiento como RLHF o DPO), solo se puede describir la arquitectura y las innovaciones declaradas por el autor. MiniCPM-o 5 emplea una arquitectura MoE de 35B-A3B con capacidad nativa any-to-any: recibe texto, imagen, video y audio, y genera texto y voz.
 
-No se ha publicado en la información disponible ningún detalle sobre la arquitectura del modelo (transformer denso, MoE, híbrido con SSM, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
-
-El sufijo "o" en el nombre MiniCPM-o sugiere, por la convención de la familia MiniCPM de OpenBMB, un modelo con capacidades multimodales (omni), pero esta afirmación no está confirmada por los datos proporcionados para esta versión concreta.
+La pieza arquitectónica destacada es la multiplexación por división temporal (TDM), que entrelaza en una única línea temporal la percepción continua de video y audio, la generación de habla, el razonamiento de longitud variable y la ejecución de herramientas; esto constituye lo que el autor denomina OmniAgent-Flow. Complementariamente, Lookahead Expert Scheduling 2.0 (LES 2.0) extiende la planificación anticipada de expertos entre capas desde la decodificación hasta la fase de prefill, reduciendo el consumo de memoria de 42,4 a 7,58 GiB y la latencia P95 de decisión por fotograma de 2,28 s a 0,88 s. El paradigma DuFlex permite dirigir la percepción en tiempo real, la alternancia de turnos y las políticas de acción mediante configuración de contexto multimodal, prompts de comportamiento y esquemas de herramientas, sin máquinas de estado externas.
 
 ## Capacidades
-
-No se ha publicado en la información disponible una descripción de las capacidades del modelo. No consta confirmación de:
-
-- Generación de texto, razonamiento, código o matemáticas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingües.
-- Capacidades multimodales (visión, audio) más allá de lo que sugiere el nombre.
-- Modo de razonamiento extendido (etiquetas think).
+- Generación de texto y razonamiento de longitud variable, con lo que el autor describe como etiquetas think para el modo de razonamiento.
+- Comprensión de imagen y video en tiempo real, con procesamiento continuo de flujos visuales.
+- Comprensión y generación de voz (audio de entrada y salida) de forma nativa.
+- Interacción full-duplex: percepción, habla y acción simultáneas, con manejo de barge-in (interrupción del usuario) y cambios de intención.
+- Llamada a herramientas nativa en modo omni-modal, integrada en la misma línea temporal que la percepción.
+- Ejecución paralela de agentes en primer plano y en segundo plano (desacoplamiento de la conversación en vivo y tareas de larga duración).
+- Funcionamiento como agente en bucle multi-paso con memoria compartida y buses de agentes (AgentBus).
+- Capacidades multilingües limitadas a inglés y chino según la model card.
+- Control personalizable de la política de interacción mediante DuFlex.
 
 ## Casos de uso
-
-No es posible detallar casos de uso concretos y realistas sin información sobre las capacidades, el tamaño, el contexto y la licencia del modelo. Cualquier escenario que se propusiera sería especulativo y no verificable con los datos disponibles.
-
-Para evaluar casos de uso reales, consulte la model card del repositorio y la documentación oficial de OpenBMB, donde deberían constar las capacidades y restricciones de uso.
+- Asistente de voz en tiempo real: el modelo puede mantener una conversación hablada mientras percibe video y audio del entorno, gestionando interrupciones del usuario sin perder el hilo, gracias a su modo full-duplex nativo.
+- Agente de atención al cliente con llamada a herramientas: al integrar tool calling en la misma línea temporal que el habla, puede consultar sistemas externos y responder verbalmente mientras el usuario sigue hablando o cambiando de tema.
+- Monitorización de video en directo con intervención proactiva: mediante DuFlex se puede configurar qué eventos vigila y cuándo debe hablar o actuar en silencio, evitando la necesidad de un orquestador externo.
+- Escritorio agéntico con tareas en segundo plano: el modelo puede despachar tareas asíncronas de larga duración (por ejemplo, delegar en agentes de código) sin bloquear la conversación en curso, según el patrón de CPM-o Desktop.
+- Inferencia local en dispositivo: con LES 2.0 y las optimizaciones de cuantización, el autor reporta ejecución en tiempo real en un iPad M4, lo que habilita asistentes embebidos sin conexión.
+- Automatización de flujos de visión y lenguaje: evaluación de documentos, capturas o escenas de video con generación de respuestas estructuradas para pipelines de datos, aprovechando la modalidad any-to-any.
+- Servicio en producción multi-acelerador: despliegue sobre vLLM, SGLang-Omni o llama.cpp con soporte de Ascend, Intel, MetaX y Houmo AI para entornos con requisitos de soberanía de hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos de evaluación declarados por el autor en la model card para interacción full-duplex:
+
+| Benchmark | MiniCPM-o 5 (5.5) | Referencia comparada | Valor de referencia |
+|---|---|---|---|
+| Omni-StreamingEval | 76,6 | Doubao-Seed-Realtime-1.0 | 61,5 |
+| FDB v1.5 | 86,4 | GPT-Live-1 | 80,1 |
+| FDB v3 | 60,0 | Gemini 4 Live | 59,0 |
+
+La model card afirma estado del arte entre modelos omni-modales de menos de 100B parámetros. No se han publicado en la información disponible resultados de benchmarks clásicos de texto o visión (MMLU, HumanEval, GSM8K); las tablas de visión-lenguaje y lenguaje se presentan únicamente como imágenes enlazadas sin cifras transcritas. No se han inventado números.
 
 ## Requisitos de hardware
-
-No es posible estimar requisitos de hardware sin conocer el número de parámetros, la arquitectura y los formatos de cuantización soportados, datos que no constan en la información proporcionada.
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Memoria en inferencia: no se publica una tabla de VRAM por cuantización; la model card indica una huella optimizada de 7,58 GiB en dispositivo tras aplicar LES 2.0 y optimizaciones de cuantización (frente a 42,4 GiB sin ellas).
+- GPU recomendadas: no disponible de forma explícita; el soporte declarado incluye Ascend, Intel, MetaX y Houmo AI, además de GPUs de propósito general vía FlagOS.
+- Ejecución en dispositivo de consumo: el autor reporta interacción full-duplex en tiempo real en un iPad con chip M4.
+- Opciones de despliegue: vLLM, vLLM-Omni, SGLang-Omni, llama.cpp y llama.cpp-omni; también transformers y ONNX.
+- Latencia: P95 de decisión por fotograma de 0,88 s tras las optimizaciones (2,28 s antes).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de parámetros, contexto, rendimiento ni licencia de este modelo que permitan una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Rendimiento full-duplex (dato disponible) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM-o 5 (5.5) | ~35,9B totales (MoE 35B-A3B) | no disponible | 76,6 Omni-StreamingEval; 86,4 FDB v1.5; 60,0 FDB v3 | Apache 2.0 | Pesos abiertos en Hugging Face |
+| Doubao-Seed-Realtime-1.0 | no disponible | no disponible | 61,5 Omni-StreamingEval | no disponible | Servicio propietario |
+| GPT-Live-1 | no disponible | no disponible | 80,1 FDB v1.5 | no disponible | Servicio propietario |
+| Gemini 4 Live | no disponible | no disponible | 59,0 FDB v3 | no disponible | Servicio propietario |
+
+Los tres modelos de referencia se comparan según los valores citados por el autor en la model card; no se dispone de sus fichas técnicas completas en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La ficha de Hugging Face no publica licencia, por lo que no se puede confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia en el repositorio antes de cualquier uso en producción.
-- No constan idiomas soportados; no se puede asumir un rendimiento multilingüe sin verificación.
-- No consta la longitud de contexto, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- El repositorio registra 0 descargas y 4 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación por parte de la comunidad.
-- No se han encontrado benchmarks, paper técnico ni evaluación independiente asociada a esta versión.
-- Riesgo de alucinación y sesgos conocidos: no evaluables con la información disponible.
+- Idiomas: la model card solo declara inglés y chino; el rendimiento en castellano no está documentado.
+- Sesgos: no se publica información sobre sesgos conocidos ni sobre la composición del conjunto de entrenamiento.
+- Alucinación: no se reportan tasas de alucinación; en tareas de percepción continua y generación de voz el riesgo no está cuantificado.
+- Contexto: la longitud de contexto no está disponible, lo que impide dimensionar tareas de razonamiento largo o documentos extensos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos de componentes auxiliares y del ecosistema de agentes (CPM-o Desktop, AgentBus) que se citan en la documentación.
+- Producción: el modelo depende de código personalizado (tag custom_code) y la mayoría de los despliegues requieren runtimes específicos como vLLM-Omni o llama.cpp-omni, lo que puede limitar la portabilidad.
+- Cifras de rendimiento: los benchmarks de visión-lenguaje y lenguaje no ofrecen valores numéricos en la información disponible, solo imágenes, por lo que no se pueden verificar.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/openbmb/MiniCPM-o-5
-- Organización OpenBMB en Hugging Face: https://huggingface.co/openbmb
-
-No se han encontrado en la información proporcionada otros enlaces (papers, blogs, repositorios de código o demos) asociados a esta versión concreta del modelo.
+- Modelo en Hugging Face: https://huggingface.co/openbmb/MiniCPM-o-5
+- README en chino: https://huggingface.co/openbmb/MiniCPM-o-5_5/blob/main/README_zh.md
+- Repositorio GitHub: https://github.com/OpenBMB/MiniCPM-o
+- Documentación de DuFlex: https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/DuFlex_en.md
+- CPM-o Desktop: https://github.com/OpenBMB/CPM-o-Desktop
+- Blog del modelo: https://openbmb-dev.modelbest.co/en/model/minicpm-o-5-5
+- Playground global: https://platform.modelbest.ai/playground/duplex
+- Playground CN: https://platform.modelbest.cn/playground/duplex
+- Guía de API global: https://platform.modelbest.ai/console/docs/api/o5_5
+- Guía de API CN: https://platform.modelbest.cn/console/docs/api/o5_5
+- Papers referenciados en las etiquetas: arxiv:2604.27393, arxiv:2509.18154, arxiv:2408.01800

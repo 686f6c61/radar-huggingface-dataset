@@ -1,87 +1,94 @@
 # ambitionmagician/drbrentallenjensen-cellular-computation
 
 ## Resumen
-El modelo `ambitionmagician/drbrentallenjensen-cellular-computation` es un modelo especializado (fine-tune) de tipo conversacional derivado de HuggingFaceTB/SmolLM3-3B, orientado exclusivamente al dominio de la computacion celular: automatas celulares, computacion biologica y molecular, y fenomenos de emergencia. Lo publica ambitionmagician en el Hub el 25 de diciembre de 2026, bajo el sello de Dr. Brent Allen Jensen (Radical Blueprinting Research), y se distribuye unicamente como GGUF cuantizado en Q4_K_M.
 
-El modelo hereda la arquitectura y el tamano del base SmolLM3-3B (3.075.098.624 pesos segun metadatos del Hub), con un adaptador especializado fusionado en el checkpoint y cuantizado para ejecucion offline en llama.cpp y Ollama. Su proposito es responder preguntas divulgativas y tecnicas sobre Rule 110, Game of Life, universalidad en automatas, computacion con ADN y comparaciones con la computacion en silicio, sin depender de la nube ni de una cuenta de usuario.
+Cellular Computation Specialist es un modelo especializado y afinado sobre HuggingFaceTB/SmolLM3-3B, publicado por el investigador independiente Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-cellular-computation`. Está orientado a un único tema: computación celular, es decir, autómatas celulares, computación biológica y molecular y fenómenos de emergencia computacional. Su propuesta es ofrecer un asistente temático que funcione completamente en local, sin nube ni cuenta, sobre hardware convencional.
 
-La relevancia practica del modelo es limitada y acotada: se trata de un especialista muy pequeno, con un repo de 1,9 GB, entrenado sobre datos sinteticos y pensado como material de estudio o apoyo educativo. El propio autor advierte de su fiabilidad parcial y del riesgo de fluidez sin correccion factual.
+El artefacto distribuido es una cuantización GGUF Q4_K_M de un adaptador especializado fusionado en el modelo base SmolLM3-3B, con un tamaño de repositorio de 1,9 GB y 3.075.098.624 parámetros totales según los metadatos del Hub. Se ejecuta en runners compatibles con llama.cpp y mediante Ollama. La ventana de contexto efectiva tras la cuantización y la modalidad de pensamiento del modelo base no se detallan en la información disponible.
+
+Su relevancia práctica reside en el formato de entrega: un modelo pequeño, cuantizado en 4 bits y con licencia Apache-2.0 que puede desplegarse en portátiles o entornos sin GPU dedicada como ayuda de estudio. El autor documenta una mejora de F1 en un examen sintético propio (de 0,2293 a 0,3250, delta +0,0958), con la advertencia explícita de que eso demuestra aprendizaje sobre una distribución sintética, no dominio real de la materia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base SmolLM3-3B con adaptador especializado fusionado), no disponible el detalle exacto de capas y atencion |
+| Arquitectura | Transformer decoder-only (derivada de HuggingFaceTB/SmolLM3-3B); detalle fino no disponible |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unica distribucion publicada en el repo) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tambien apto para llama.cpp y Ollama) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo parte de SmolLM3-3B, un transformer de aproximadamente 3.075 millones de parametros, al que se le ha fusionado un adaptador especializado en el dominio de la computacion celular y posteriormente se ha cuantizado a GGUF Q4_K_M. La informacion proporcionada no detalla el hiperparametrado del adaptador, el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
-El entrenamiento se realizo sobre preguntas y respuestas sinteticas variadas, no plantillas repetitivas, segun indica la model card. El autor reporta un "recibo" (receipt) de evaluacion sobre un examen sellado y congelado antes del entrenamiento: F1 base de 0.2293 frente a F1 ajustado de 0.3250, con un delta medio de +0.0958 en F1 de conjuntos de tokens (barra minima establecida en delta >= +0.05). El propio autor matiza que ese delta demuestra aprendizaje sobre la distribucion sintetica del examen, no dominio del mundo real. No se mencionan RLHF ni DPO ni innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
+El modelo parte de HuggingFaceTB.SmolLM3-3B, un transformer decoder-only de 3,07 mil millones de parámetros, con un adaptador especializado de "Cellular Computation" fusionado (merge) posteriormente. Sobre el modelo fusionado se aplicó una cuantización GGUF Q4_K_M, lo que reduce el peso a aproximadamente 1,9 GB en disco. No se documentan en la información disponible ni el número de tokens empleados en el entrenamiento, ni la composición del dataset, ni si se utilizó RLHF, DPO o modos de pensamiento.
+
+El ajuste se evalúa con un "sealed exam receipt": un examen congelado antes del entrenamiento, sobre el que se mide F1 de conjuntos de tokens. El resultado pasa de 0,2293 en el modelo base a 0,3250 en el modelo afinado, con un delta de +0,0958 y un umbral exigido de +0,05. El propio autor aclara que el conjunto está formado por preguntas y respuestas sintéticas variadas, no por plantillas repetidas, por lo que la métrica solo avala el aprendizaje sobre esa distribución sintética.
+
+No se mencionan innovaciones técnicas propias más allá de la fusión de un adaptador temático y su cuantización Q4_K_M; decodificación especulativa, atención lineal u otras optimizaciones no figuran en la información disponible.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles, en tono divulgativo-tecnico.
-- Explicacion de automatas celulares (Rule 110, Game of Life) y de conceptos de universalidad en automatas.
-- Divulgacion sobre computacion biologica y molecular: computacion con ADN, comparaciones honestas con la computacion en silicio.
-- Discusion sobre fenomenos de emergencia y su relacion con modelos computacionales.
-- Ejecucion completamente offline en llama.cpp u Ollama, con pesos GGUF Q4_K_M.
-- Soporte de conversacion multi-turno (tag conversational y pipeline text-generation), aunque la longitud de contexto no esta documentada.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion proporcionada.
+
+- Generación de texto en inglés orientada a un dominio concreto: autómatas celulares (por ejemplo, Rule 110 y Game of Life), cómputo biológico y molecular, y emergencia computacional.
+- Explicación de conceptos como la universalidad de autómatas celulares y la comparación entre cómputo con ADN y cómputo en silicio.
+- Conversación multiturno en inglés, según la etiqueta `conversational` del repositorio.
+- Ejecución completamente offline sobre hardware convencional, sin dependencia de APIs ni cuentas.
+- Compatible con endpoints y con runners de llama.cpp en formato GGUF Q4_K_M.
+- Soporte de tool calling, function calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo de pensamiento explícito: no disponible en la información proporcionada; cualquier etiqueta think propia del modelo base no se documenta en esta ficha.
 
 ## Casos de uso
-- Estudio de automatas celulares: el modelo puede explicar paso a paso el funcionamiento de Rule 110 y Game of Life, sirviendo como material de apoyo para estudiantes que se inician en la computacion emergente.
-- Divulgacion en classrooms o talleres: permite generar preguntas guia y explicaciones introductorias sobre universidad en automatas con un modelo de 1,9 GB desplegable en un portatil sin conexion.
-- Apoyo a la redaccion tecnica: redactar borradores de notas o articulos sobre computacion biologica y molecular a partir de las preguntas del usuario, para su posterior verificacion con fuentes primarias.
-- Comparativa conceptual ADN-silicio: generar discusiones estructuradas sobre ventajas y limitaciones de la computacion con ADN frente a la computacion clasica, util como punto de partida para un estudio.
-- Investigacion exploratoria offline: experimentar con modelos especializados cuantizados en GGUF y validar el flujo llama.cpp u Ollama, sin salida a internet ni cuentas externas.
-- Material de repaso y autoevaluacion: usar el modelo para generar preguntas y respuestas de practica sobre el temario de computacion celular, con la advertencia de verificar afirmaciones relevantes del autor sobre la naturaleza sintetica del entrenamiento.
+
+- Ayuda de estudio para autómatas celulares: el modelo puede explicar cómo pasar de una regla local como Rule 110 a la universalidad computacional, con preguntas de ejemplo como las que propone el autor ("How can Game of Life build a computer?"). Es adecuado por su foco temático y su ejecución local sin coste de API.
+- Práctica interactiva de Rule 110 y Game of Life: se puede pedir al modelo que describa configuraciones iniciales y evolución de pasos, para luego verificar la simulación con un script propio, ya que el modelo no ejecuta código.
+- Apoyo a asignaturas de computación natural o bioinformática: como tutor de repaso en inglés sobre cómputo molecular y ADN, comparando costes y límites frente al silicio, siempre validando las cifras contra fuentes primarias.
+- Prototipado de asistentes temáticos offline: por su peso de 1,9 GB en GGUF Q4_K_M y su integración con llama.cpp u Ollama, sirve para montar un chat de aula o laboratorio sin conectividad y sin GPU dedicada.
+- Ejercicios de evaluación de modelos pequeños: el propio esquema de "sealed exam" con F1 de token sets puede replicarse para medir cómo cambia el rendimiento al afinar over un modelo de 3 B en un dominio estrecho.
+- Generación de borradores de guiones o preguntas de examen: el modelo puede producir listas de preguntas sobre emergencia, universalidad y computación distribuida sin procesador central, que después un docente revisa y corrige.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única metrica reportada por el autor es su propia evaluación interna sobre un examen sellado de computación celular:
 
-| Metrica | Base | Ajustado | Delta |
-|---|---|---|---|
-| F1 medio de conjuntos de tokens (examen sellado de computación celular) | 0.2293 | 0.3250 | +0.0958 |
+| Evaluacion | Modelo base | Modelo afinado | Delta | Notas |
+|---|---|---|---|---|
+| Sealed Cellular Computation exam (F1 de conjunto de tokens) | 0,2293 | 0,3250 | +0,0958 | Examen congelado antes del entrenamiento; datos sintéticos variados; umbral de aceptacion +0,05 |
 
-El propio autor advierte que este delta se obtuvo sobre una distribución sintética y no valida dominio del mundo real.
+No se han publicado resultados de benchmarks en la informacion disponible más allá de esta evaluación interna (no hay MMLU, HumanEval, GSM8K ni comparativas externas).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 2 a 2,5 GB en Q4_K_M (el archivo pesa 1,9 GB); el espacio de contexto añade consumo adicional no cuantificado por el autor.
-- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM permite ejecutar el modelo con comodidad; en GPUs mas modestas (2-4 GB) cabria con contextos reducidos.
-- Cabe en GPUs consumer: si, en RTX 4060, RTX 3060, RTX 4090, entre otras, y tambien en GPU integradas o CPU pura, dado el tamano reducido.
-- Opciones de despliegue: Ollama (comando `ollama run ambitionmagician/drbrentallenjensen-cellular-computation`) y cualquier runner compatible con llama.cpp. No se documenta soporte de vLLM ni TGI en la informacion proporcionada.
-- Latencia y throughput estimados: no se han publicado mediciones; por su tamano de 3B en Q4_K_M, cabria esperar decenas de tokens por segundo en GPU consumer, pero no se dispone de datos concretos.
+
+- VRAM estimada para inferencia: aproximadamente 2 GB para el archivo GGUF Q4_K_M de 1,9 GB, más la memoria de contexto (dependiente de la ventana que se configure, extremo no documentado).
+- GPU recomendadas: no se indican modelos concretos; por tamaño, funciona en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 o inferiores con al menos 3-4 GB de VRAM libre; también puede ejecutarse en Apple Silicon con Metal.
+- Cabe en GPU de consumo: si, con holgura en cuantización Q4_K_M; también en CPU usando llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp y cualquier runner compatible con GGUF; Ollama (`ollama run ambitionmagician/drbrentallenjensen-cellular-computation`); "endpoints compatible" segun las etiquetas del repositorio. vLLM y TGI no se mencionan.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de comparativa directa publicada con alternativas equivalentes de dominio. A modo orientativo, se puede situar frente a otros modelos de la misma familia de tamano:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-cellular-computation | 3.075.098.624 | no disponible | Apache-2.0 | GGUF Q4_K_M | Especialista en computacion celular, entrenado sobre datos sinteticos |
-| HuggingFaceTB/SmolLM3-3B (base) | 3.075.098.624 | no disponible | Apache-2.0 | safetensors (modelo base) | Modelo generalista de partida, sin especializar |
-| Otros SmolLM3-3B fine-tunes de dominio | 3.075.098.624 | no disponible | Apache-2.0 | multimodal | No disponible informacion concreta para comparar |
+| drbrentallenjensen-cellular-computation | 3,075 B (Q4_K_M, 1,9 GB) | no disponible | F1 0,3250 en examen sintetico propio | apache-2.0 | HF y Ollama |
+| HuggingFaceTB/SmolLM3-3B (modelo base) | 3,075 B | no disponible | F1 0,2293 en el mismo examen | no disponible en la informacion proporcionada | Hugging Face |
+| Otros especialistas GGUF Q4_K_M de ~3 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con alternativas concretas del mismo nicho (computacion celular) no esta disponible en la informacion proporcionada.
+La unica comparativa con datos es frente al modelo base, del que el afinado parte con una mejora de 0,0958 puntos de F1 en la evaluación sintética documentada. No se han encontrado en la información disponible otros modelos comparables de la misma categoría con datos verificables.
 
 ## Limitaciones y advertencias
-- El autor advierte explicitamente de que el modelo "puede ser fluido y equivocado"; cualquier afirmacion relevante debe verificarse contra fuentes primarias.
-- Entrenado sobre preguntas y respuestas sinteticas variadas; el delta de F1 demuestra aprendizaje sobre esa distribucion sintetica, pero no dominio del tema en el mundo real.
-- Modelo orientado a educacion y soporte de estudio; no deberia usarse como fuente autorizada en produccion.
-- Riesgo de alucinacion presente, especialmente en afirmaciones cuantitativas o de estado de pruebas de conceptos (la model card indica que los conceptos de investigacion se etiquetan por estado de prueba donde importa, pero el modelo puede desviarse).
-- Solo soporta ingles; no se documenta capacidad multilingue.
-- Longitud de contexto no disponible; no se garantiza el manejo de conversaciones largas.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribucion y avisos habituales, sin restricciones que el autor mencione especficamente para este modelo.
-- Al ser un unico modelo especializado (un tema por modelo), su cobertura fuera de computacion celular sera muy limitada.
-- No se documentan politicas de seguridad, filtros de contenido ni evaluaciones de sesgo. Habria que considerar estas carencias antes de un despliegue en produccion.
+
+- Riesgo de alucinacion: el propio autor advierte que el modelo "puede ser fluido y equivocado" y recomienda verificar cualquier afirmación crítica contra fuentes primarias.
+- Naturaleza del ajuste: la mejora en F1 proviene de preguntas y respuestas sintéticas variadas, no de plantillas repetidas, y demuestra aprendizaje en esa distribución, no dominio real de la materia.
+- Alcance tematico: es un especialista de un solo tema; fuera de computación celular, autómatas y cómputo biológico su utilidad frente a un modelo general de 3 B no está documentada.
+- Idioma: solo inglés (`language: en`); el rendimiento en castellano no está evaluado.
+- Contexto: la longitud de ventana no aparece en la información disponible, por lo que conversaciones largas pueden truncarse sin aviso.
+- Licencia: Apache-2.0, permisiva para uso comercial, pero el autor indica que está pensada como ayuda educativa o de estudio y que los conceptos de investigación se etiquetan por estado de prueba cuando corresponde.
+- El README incluye direcciones de criptomonedas para donaciones y enlaces a kits de pago en Gumroad; son contenido del autor y no forman parte del artefacto del modelo.
+- El número de descargas (189) y la ausencia de "likes" indican un modelo de comunidad sin validación independiente amplia.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-cellular-computation
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-cellular-computation
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Pro kits del autor: https://drbrentallenjensen.gumroad.com
+- Kits de pago del autor: https://drbrentallenjensen.gumroad.com
+- Modelo base: HuggingFaceTB/SmolLM3-3B (referenciado como `base_model` en los metadatos del repositorio)
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada

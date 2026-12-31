@@ -55,8 +55,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",
@@ -75,6 +75,79 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Arabic (ar_eg)",
+      "metric": "Norm WER (n=60)",
+      "value": 9.96
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Arabic (ar_eg)",
+      "metric": "Norm CER (n=60)",
+      "value": 2.73
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Persian (fa_ir)",
+      "metric": "Norm WER (n=60)",
+      "value": 19.68
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Persian (fa_ir)",
+      "metric": "Norm CER (n=60)",
+      "value": 5.83
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Hebrew (he_il)",
+      "metric": "Norm WER (n=60)",
+      "value": 27.78
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Hebrew (he_il)",
+      "metric": "Norm CER (n=60)",
+      "value": 11.07
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Pashto (ps_af)",
+      "metric": "Norm WER (n=60)",
+      "value": 59.22
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Pashto (ps_af)",
+      "metric": "Norm CER (n=60)",
+      "value": 23.76
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Sindhi (sd_in)",
+      "metric": "Norm WER (n=60)",
+      "value": 47.21
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Sindhi (sd_in)",
+      "metric": "Norm CER (n=60)",
+      "value": 16.78
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Urdu (ur_pk)",
+      "metric": "Norm WER (n=60)",
+      "value": 21.74
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS Urdu (ur_pk)",
+      "metric": "Norm CER (n=60)",
+      "value": 7.67
+    }
+  ],
   "sources": []
 }

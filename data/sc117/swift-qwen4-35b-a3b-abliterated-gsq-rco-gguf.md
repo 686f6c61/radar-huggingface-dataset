@@ -2,46 +2,48 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF es una cuantización GGUF de tipo experimental publicada por el usuario SC117 (Scorpio117) sobre el modelo base `ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF`. Se trata de una variante "abliterated" de un modelo Qwen4 de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según indica el propio nombre del repositorio (35B-A3B). El sufijo GSQ-RCO hace referencia a un esquema de cuantización de precisión mixta propio del autor, con tensor transplant y soporte de MTP (multi-token prediction) en el ecosistema llama.cpp.
+Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF es una cuantizacion en formato GGUF de una variante "abliterated" (con rechazos reducidos mediante modificacion selectiva de pesos) del modelo Qwen4-35B-A3B, publicada por el usuario SC117. El modelo base sobre el que se construye es `ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF`, que a su vez deriva de la familia Qwen4 y aplica una combinacion de tecnicas de cuantizacion mixta (GSQ, RCO) y de "tensor transplant" para conservar capacidades del modelo original.
 
-El modelo está orientado a generación de texto en inglés y chino, con licencia Apache-2.0 y un tamaño de repositorio de 54,5 GB, lo que sugiere la presencia de múltiples ficheros GGUF con distintos niveles de cuantización. Su relevancia actual radica en que permite ejecutar un modelo MoE de 35B con solo 3B de parámetros activos en hardware de consumo, algo viable gracias al diseño MoE y a las cuantizaciones de baja precisión. No obstante, la model card no documenta detalles de entrenamiento, benchmarks ni hiperparámetros, y el propio autor etiqueta el modelo como experimental.
+Se trata de un modelo de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, lo que permite una inferencia mucho mas economica que un modelo denso de tamanio equivalente. La model card lo etiqueta explicitamente como experimental y orientado a modos de razonamiento "Swift" (XHIGH-first), dirigido a usuarios que buscan un nivel de rechazo menor que el del modelo original.
+
+Su relevancia actual radica en que combina tres tendencias de la comunidad open source: la cuantizacion mixta agresiva para llevar modelos MoE grandes a hardware de consumo, la eliminacion selectiva de sesgos de rechazo (abliteration) y la compatibilidad con llama.cpp. El repositorio tiene un volumen considerable de descargas (mas de 116.000) y 77 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), con soporte MTP (multi-token prediction) segun tags |
-| Parametros totales | 35B (segun nombre del modelo) |
-| Parametros activos | 3B (segun nombre del modelo, A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF en esquema GSQ-RCO de precision mixta; se observa al menos IQ3_XXS en los ficheros publicados |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) segun inferencia por nombre y etiquetas; detalles exactos no disponibles |
+| Parametros totales | 35.000 millones (denominacion "35B" del nombre del modelo) |
+| Parametros activos | 3.000 millones (denominacion "A3B" del nombre del modelo) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con cuantizacion mixta (GSQ, RCO); niveles concretos y bits por tensor no disponibles |
+| Idiomas soportados | Ingles y chino (etiquetas `en`, `zh` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria `gguf`, compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. Los tags del repositorio indican el uso de tensor transplant (trasplante de tensores) y MTP (multi-token prediction), técnicas habituales en el ecosistema llama.cpp para acelerar la decodificación especulativa. La variante "abliterated" implica que se ha aplicado una técnica de ablación de direcciones de rechazo en los pesos, orientada a eliminar comportamientos de negativa del modelo base.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura del identificador. La model card no detalla el numero de expertos, la dimension oculta, el numero de capas ni la estrategia de enrutamiento, por lo que esos datos deben considerarse no disponibles. Si aparece la etiqueta `mtp` en los tags, lo que sugiere soporte de prediccion multi-token (multi-token prediction), tecnica habitual en modelos recientes de Qwen para acelerar la decodificacion.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de las mencionadas en los tags. El modelo base es `ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF`, y esta ficha corresponde a una cuantización GGUF derivada de él.
+Sobre el entrenamiento del modelo base no se aporta informacion en la model card: no hay numero de tokens, composicion del dataset, fases de RLHF/DPO ni detalles del proceso de alineacion. Lo que si se describe es el proceso de post-procesado aplicado por el autor: una "abliteration" consistente en modificar de forma precisa un subconjunto de pesos para reducir los rechazos del modelo preservando al maximo las capacidades originales. Ademas, se aplica una cuantizacion mixta denominada GSQ-RCO y un "tensor transplant" que reutiliza tensores del modelo de referencia. Los tamanios de fichero coinciden con los niveles upstream de Swift GSQ-RCO, lo que sugiere una correspondencia directa entre variantes publicadas.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino.
-- Razonamiento y conversación multi-turno (capacidad esperada en un modelo Qwen4, aunque no documentada explícitamente).
-- Soporte de decodificación especulativa mediante MTP (multi-token prediction), según los tags del repositorio.
-- Compatibilidad con llama.cpp para inferencia local.
-- Variante abliterated: el modelo ha sido modificado para reducir rechazos, lo que puede afectar a su comportamiento en dominios sensibles.
-- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generacion de texto en ingles y chino, segun los idiomas declarados.
+- Razonamiento en modo "Swift", con niveles que la model card recomienda empezar por el nivel `xhigh`.
+- Reduccion de rechazos (abliterated) frente al modelo original, orientada a consultas que el modelo base rechazaria por politica.
+- Compatibilidad con llama.cpp por el formato GGUF, lo que facilita la integracion en entornos locales.
+- Soporte de prediccion multi-token (`mtp`) segun los tags, con impacto potencial en la velocidad de generacion.
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes; deben considerarse no disponibles a partir de la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: gracias a su arquitectura MoE con solo 3B parámetros activos, el modelo puede ejecutarse en GPUs de gama alta para consumidores (por ejemplo, RTX 4090) usando cuantizaciones GGUF de baja precisión como IQ3_XXS, manteniendo un throughput razonable.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones GSQ-RCO de precisión mixta permiten reducir el tamaño del modelo por debajo de los 54,5 GB del repositorio completo, facilitando su carga en GPUs de 24 GB o menos según el nivel de cuantización elegido.
-- Experimentación con modelos abliterated: investigadores interesados en estudiar el efecto de la ablación de direcciones de rechazo sobre el comportamiento del modelo pueden usar esta variante como punto de comparación frente al modelo base.
-- Generación de texto bilingüe inglés-chino: el modelo declara soporte para ambos idiomas, lo que lo hace adecuado para tareas de traducción o generación en contextos bilingües.
-- Prototipado con llama.cpp: al estar en formato GGUF, puede integrarse directamente en pipelines de inferencia local basados en llama.cpp, Ollama o servidores compatibles.
-- Evaluación de cuantizaciones experimentales: el esquema GSQ-RCO y el tensor transplant son técnicas experimentales del autor, por lo que el modelo sirve como banco de pruebas para medir la degradación de calidad frente al modelo base en distintos niveles de cuantización.
+- Inferencia local en hardware de consumo: al ser un MoE con 3.000 millones de parametros activos y estar en GGUF, puede ejecutarse con llama.cpp en GPUs de gama alta de consumo o incluso en CPU con la cuantizacion adecuada, lo que permite prototipar sin infraestructura de datacenter.
+- Experimentacion con alineacion y seguridad: la variante abliterated permite estudiar como la modificacion selectiva de pesos afecta a las tasas de rechazo y a la calidad de las respuestas, como caso de estudio en investigacion sobre seguridad de modelos.
+- Evaluacion de cuantizacion mixta GSQ-RCO: util para comparar la degradacion de calidad entre niveles de cuantizacion con un mismo modelo base y medir el impacto del "tensor transplant".
+- Generacion de texto en ingles y chino para tareas internas de baja criticidad, aprovechando el soporte bilingue declarado.
+- Razonamiento multi-paso en modo Swift con `xhigh` como configuracion de partida, para tareas que requieren cadenas de pensamiento largas y donde el autor recomienda ese nivel.
+- Integracion en pipelines de generacion de texto mediante llama.cpp, aprovechando el ecosistema de servidores compatibles con GGUF para despliegue local.
 
 ## Benchmarks y rendimiento
 
@@ -49,41 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia, un modelo MoE de 35B con cuantización IQ3_XXS ocupa aproximadamente 15-18 GB en disco, pero la VRAM necesaria depende de si se descargan todos los expertos o se usa offloading.
-- GPU recomendadas: no documentadas por el autor. Por el tamaño del modelo y la cuantización, se espera que funcione en GPUs con 24 GB o más (RTX 4090, A6000) y en GPUs de datacenter (A100, H100) con mayor margen.
-- Cabe en consumer GPU: probablemente sí en RTX 4090 (24 GB) con cuantizaciones bajas como IQ3_XXS, aunque no está confirmado por el autor.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama y servidores compatibles con GGUF. El tag `llama-cpp` confirma compatibilidad.
+- VRAM estimada: no disponible de forma concreta. El repositorio ocupa 54,5 GB en total, lo que sugiere multiples niveles de cuantizacion; el nivel mas grande podria requerir del orden de 20-35 GB de VRAM segun la cuantizacion, pero es una estimacion no confirmada en la model card.
+- GPU recomendadas: no disponibles. Por el perfil MoE de 3.000 millones de parametros activos, deberia ser viable en GPUs de consumo con suficiente VRAM para el nivel de cuantizacion elegido, aunque el autor no especifica modelos.
+- Cabe en GPU de consumo: probablemente si con cuantizaciones bajas, pero no confirmado en la informacion disponible.
+- Opciones de despliegue: llama.cpp (explicitamente compatible segun la libreria GGUF); otros motores como vLLM, Ollama o TGI no estan confirmados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF | Variante abliterated experimental de SC117 |
-| Qwen4-35B-A3B-abliterated-UD-GGUF (SC117) | 35B / 3B activos | no disponible | Apache-2.0 | GGUF | Misma familia, cuantización UD en lugar de GSQ-RCO |
-| Qwen4-35B-A3B-abliterated-Strata (SC117) | 35B / 3B activos | no disponible | Apache-2.0 | GGUF | Misma familia, esquema Strata |
-| Qwen4-35B-A3B-abliterated-Basalt (SC117) | 35B / 3B activos | no disponible | Apache-2.0 | GGUF | Misma familia, esquema Basalt |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B totales / 3B activos | No disponible | Apache 2.0 | GGUF | Variante abliterated experimental, bilingue en/zh |
+| ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B activos | No disponible | No disponible | GGUF | Modelo base sin abliteration; referencia directa |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B / 3B activos | No disponible | No disponible | GGUF | Misma familia, cuantizacion UD en lugar de GSQ-RCO |
+| SC117/Qwen4-35B-A3B-abliterated-Strata | 35B / 3B activos | No disponible | No disponible | No disponible | Misma familia, esquema de cuantizacion distinto |
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como experimental por el propio autor; no se recomienda su uso en producción sin validación previa.
-- La variante abliterated elimina direcciones de rechazo, lo que puede incrementar la probabilidad de generar contenido inapropiado o no alineado con políticas de seguridad.
-- No se documentan benchmarks ni evaluaciones de calidad, por lo que se desconoce la degradación introducida por la cuantización GSQ-RCO y por la ablación.
-- La longitud de contexto no está especificada, lo que impide planificar aplicaciones que requieran ventanas largas.
-- Solo se declaran idiomas inglés y chino; el rendimiento en castellano no está garantizado.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y las técnicas de ablación pueden estar sujetas a condiciones adicionales no documentadas en la ficha.
-- El tamaño del repositorio (54,5 GB) sugiere múltiples ficheros GGUF; es necesario seleccionar el nivel de cuantización adecuado según el hardware disponible.
-- Riesgo de alucinación no cuantificado; al no haber benchmarks, no se puede estimar su fiabilidad en tareas factuales.
+- La model card califica el modelo como experimental; no se garantiza estabilidad ni calidad frente al modelo original.
+- La abliteration reduce rechazos modificando pesos, lo que puede degradar capacidades de razonamiento, seguridad o alineacion; el autor no aporta evaluaciones cuantitativas del impacto.
+- No hay benchmarks publicados, por lo que no es posible comparar objetivamente el rendimiento frente al modelo base ni frente a otras variantes.
+- La longitud de contexto no esta documentada; no debe asumirse una ventana concreta.
+- El soporte linguistico se limita a ingles y chino segun los tags; no se declara castellano.
+- La licencia Apache 2.0 permite uso comercial, pero las etiquetas `abliterated` y `experimental` sugieren cautela en entornos de produccion con requisitos de seguridad o cumplimiento.
+- Los datos de cuantizacion concreta (bits por tensor, tamano de cada fichero) no aparecen en la informacion disponible; es necesario consultar el repositorio o el fichero TECHNICAL.md del autor.
+- No se documentan capacidades de tool calling, agentes o vision; no deben asumirse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- Perfil del autor en Hugging Face: https://huggingface.co/SC117
-- Sitio del autor: https://sc117.org/zh/
-- Página de soporte del autor: https://sc117.org/support/
-- Variante UD del mismo modelo: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
+- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Variante UD: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Variante GSQ: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
 - Variante Strata: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
 - Variante Basalt: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
-- Estadísticas del modelo en OpenModelStats: https://openmodelstats.com/models/sc117/qwen4-35b-a3b-abliterated-ud-gguf
+- Documentacion tecnica del autor: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF/blob/main/TECHNICAL.md
+- Sumas de verificacion: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF/blob/main/SHA256SUMS
+- README en chino: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF/blob/main/README.zh-CN.md

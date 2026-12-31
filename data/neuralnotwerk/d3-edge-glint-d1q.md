@@ -1,97 +1,115 @@
 # NeuralNotwerk/d3-edge-Glint-d1q
 
 ## Resumen
+d3-edge-Glint-d1q es una versión cuantizada del modelo base vllm-sr/d3-edge, publicada por NeuralNotwerk el 28 de diciembre de 2026. Su finalidad no es servir como modelo de lenguaje autónomo, sino funcionar como motor de decisión (decision-model) dentro del Glint Decision Server (gds), un servidor ligero que responde preguntas tipadas (`noul`, `choice`, `score`) sobre un estado y que solo ejecuta este formato. Los pesos están re-codificados en los formatos `d1q` del servidor, tanto enteros (int8, int4) como de coma flotante pequeña (FP8 E4M3, MXFP8), con calibración mediante GPTQ.
 
-d3-edge-Glint-d1q es una conversion cuantizada en enteros de 8 bits del modelo vllm-sr/d3-edge, realizada por NeuralNotwerk para el Glint Decision Server (gds), un servidor especializado en responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. El modelo ha sido re-encodado al formato propietario `d1q` y solo se ejecuta dentro de Glint, no en transformers ni en runtimes habituales de inferencia.
+El repositorio ocupa 12,4 GB e incluye varias variantes de cuantización del backbone de lenguaje (78 matrices re-codificadas como 84 lineares enteras) más `d3-edge.vision.safetensors`, la torre de visión y su proyector copiados sin cuantizar del original. La variante recomendada de partida es `d3-edge-w8a8.d1q.safetensors` (1,26 GB), la única documentada como "runs cleanly" y "native" en las principales plataformas. Su relevancia actual reside en que permite ejecutar decisiones tipificadas en hardware matricial entero de Intel, AMD, NVIDIA, Apple Metal o NPU Rockchip, con rendimientos declarados de hasta decenas de miles de tokens por segundo en GPU.
 
-El proceso de cuantizacion afecta a 78 matrices del modelo de lenguaje, almacenadas como 84 capas lineales enteras (w8a8: pesos y activaciones de 8 bits), mientras que el tower de vision y su proyector se mantienen en el original sin cuantizar. Segun la model card, todos los codigos se resolvieron con GPTQ sobre estadisticas de activacion de 160 peticiones reales de decision, sin redondeo directo de pesos.
+La arquitectura subyacente combina atención con bloques GDN (`gdn_in`/`gdn_out`), atención clásica y capas feed-forward por niveles (L0-L11). No se dispone de especificaciones de parámetros totales, longitud de contexto ni idiomas, y la licencia Apache 2.0 permite uso comercial.
 
-Su relevancia practica radica en el despliegue en hardware de matrices enteras de Intel, AMD y NVIDIA (o CPU), con throughput de decenas de miles de tokens por segundo en GPU y de centenares en CPU. Es un modelo de nicho, orientado a pipelines de decision clasificatoria y no a generacion de texto general.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas gated-delta-net y tower de vision con proyector; matriz de codigos de respuesta |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Backbone transformer con bloques GDN (`gdn_in`, `gdn_out`), atención y feed-forward por niveles L0-L11; torre de visión con proyector (copia sin cuantizar) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | w8a8 int8 (pesos enteros 8 bits x activaciones enteras 8 bits) en formato d1q; vision sin cuantizar |
+| Tipos de cuantización | int8 x int8 (W8A8), int4 x int8 (W4A8), int4 x int4 con secciones críticas en int8 x int8, int4 x int4 completo, FP8 E4M3, MXFP8 (E4M3 con escala potencia de 2 cada 32); calibración GPTQ sobre estadísticas de activación |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | d1q safetensors (`d3-edge-w8a8.d1q.safetensors`, 1.3 GB) y safetensors para vision (`d3-edge.vision.safetensors`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | d1q safetensors (propietario del Glint Decision Server); safetensors originales de visión y `release/` |
+
+Tamaños de los ficheros publicados:
+
+| Fichero | Formato | Tamaño |
+|---|---|---|
+| `d3-edge-w8a8.d1q.safetensors` | int8 x int8 | 1,26 GB |
+| `d3-edge-w4a8.d1q.safetensors` | int4 x int8 | 1,14 GB |
+| `d3-edge-int4.d1q.safetensors` | int4 x int4 con secciones críticas int8 | 1,23 GB |
+| `d3-edge-int4-all.d1q.safetensors` | int4 x int4 completo | 1,14 GB |
+| `d3-edge-fp8.d1q.safetensors` | FP8 E4M3 x FP8 | 1,26 GB |
+| `d3-edge-mxfp8.d1q.safetensors` | MXFP8 x FP8 | 1,27 GB |
 
 ## Arquitectura y entrenamiento
+El backbone procede de vllm-sr/d3-edge y conserva una división por capas en la que se distinguen bloques GDN de entrada y salida (`gdn_in`, `gdn_out`), matrices de atención y matrices feed-forward de entrada y salida repartidas por niveles L0 a L11. La torre de visión y su proyector se mantienen en los bytes originales del modelo base, sin cuantización, y solo son necesarios para entradas de imagen o vídeo.
 
-El modelo base vllm-sr/d3-edge (revision `bee5e872f75b9c5d1405767bf244a6948b95c0af`) combina aten cion con capas gated-delta-net (delta nets con compuertas de decaimiento, escritura y convolucion) y una torre de vision con proyector. En esta build d1q, las proyecciones de atencion, gated-delta-net y feed-forward de todas las capas se almacenan como enteros de 8 bits; permanecen en coma flotante los embeddings, la matriz de codigos de respuesta, las normas, la convolucion, las compuertas de decaimiento y escritura de las gated delta nets, los productos de atencion y todo el bloque de vision.
-
-La cuantizacion se realizo con GPTQ usando estadisticas de activacion extraidas de 160 peticiones reales de decision (486 preguntas, 329.989 tokens). Cada codigo entero se resolvio por optimizacion, no por redondeo. El modelo original se ejecuto bajo transformers 5.17.0, la version que fija el autor. La model card no detalla el numero total de parametros, la composicion del dataset de pretraining, ni si el modelo base uso RLHF o DPO.
+La cuantización se realizó con GPTQ: cada código de peso se resolvió contra estadísticas de activación de peticiones reales y las escalas se obtuvieron mediante una búsqueda sobre esas mismas estadísticas, sin redondeo directo. Los ficheros enteros usan un factor de paso calibrado por matriz; los de coma flotante pequeña calculan la escala de cada fila a partir de su máximo valor en tiempo de ejecución y sus pesos se resolvieron contabilizando el ruido que introduce ese cálculo dinámico. En la variante `int4`, solo el 28 % del trabajo de multiplicación (3 % del fichero) usa int4 × int4: feed-forward de entrada y salida en L6-L11; el 72 % restante (14 % del fichero) son secciones críticas en int8 × int8 que cubren `gdn_in`/`gdn_out` en L0-L1, L3-L4 y L6-L7, feed-forward L0-L5 y las matrices de atención en L2, L5 y L8-L11. El fichero `RECIPE.md` documenta los comandos empleados.
 
 ## Capacidades
-
-- Respuesta a tres tipos de pregunta: `noul` (verdadero/falso), `choice` (eleccion entre 11 y 23 opciones) y `score` (puntuacion de nivel).
-- Clasificacion de texto en un esquema tipado, orientada a sistemas de decision.
-- Procesamiento de peticiones con imagen y video mediante la torre de vision (no cuantizada).
-- Ejecucion en hardware de matrices enteras: SYCL, HIP, CUDA, Vulkan y CPU.
-- API expuesta via `POST /v1/systemone` del Glint Decision Server.
-- No se menciona soporte de generacion de texto libre, tool calling ni agentes multi-step.
+- Clasificación de texto y toma de decisiones tipificadas: responde a las peticiones `noul`, `choice` y `score` de una operación sobre un estado.
+- Motor de decisión de bajo nivel: orientado a ejecución dentro de Glint Decision Server, no a chat abierto.
+- Procesamiento de imagen y vídeo mediante la torre de visión incluida en `d3-edge.vision.safetensors`.
+- Ejecución en hardware de multiplicación entera: Intel (SYCL/Vulkan), AMD (HIP/Vulkan), NVIDIA (CUDA hasta Ada; Blackwell para tipos nativos), Apple Metal y NPU Rockchip RK3588.
+- Formatos admitidos por plataforma con ensanchado funcional: por ejemplo, int4 se ensancha a int8 en CPU, Ampere/HIP o Metal; FP8 se ensancha a FP16 salvo en SYCL NITRO y CUDA Blackwell.
+- Capacidad de tool calling, agentes, razonamiento multi-paso o conversación multi-turno: no disponible en la información.
 
 ## Casos de uso
-
-- Enrutamiento de conversaciones en atencion al cliente: el modelo responde preguntas `choice` para clasificar la intencion del usuario entre un conjunto cerrado de opciones (11 a 23 segun los datos de calibracion), integrándose como filtro de decision en el backend de Glint.
-- Moderacion de contenido como clasificador booleano: las preguntas `noul` permiten obtener una decision sobre si un texto cumple o no una politica, con la ventaja de ejecutarse en GPU consumer o CPU con baja latencia.
-- Puntuacion de calidad o riesgo: las preguntas `score` devuelven un nivel numerico util para ordenar o priorizar elementos en pipelines de revision.
-- Analisis de imagenes y video: con la torre de vision sin cuantizar, puede clasificar contenido audiovisual (3 peticiones con video y 23 con imagenes fueron verificadas en calibracion) para tareas de deteccion de incidencias o etiquetado.
-- Servicio de decision de baja latencia en produccion: el throughput de 53.574 tokens/s en RTX 4090 CUDA permite atender multiples solicitudes de clasificacion en tiempo real.
-- Ejecucion en infraestructura sin GPU dedicada: la tasa de 670 tokens/s en CPU (12 hilos de EPYC 7532) permite desplegar clasificadores decision en entornos edge o servidores sin acelerador.
-- Evaluacion de politicas en entornos de investigacion: al tener licencia apache-2.0 y un formato reproducible con receta (`RECIPE.md`), se puede auditar el efecto de la cuantizacion sobre decisiones reales.
+- Clasificación operativa dentro de Glint Decision Server: el modelo atiende las consultas tipadas `noul`, `choice` y `score` y devuelve una decisión etiquetada desde el servidor, sin necesidad de infraestructura de inferencia LLM completa.
+- Enrutado de peticiones en un pipeline de producción: usar `choice` para seleccionar una rama de procesamiento a partir del estado recibido; conviene validar con la variante W8A8, que mantiene 1,1 % de respuestas cambiadas frente al float32.
+- Filtrado y priorización de colas en tiempo real: con 24 138 tokens/s en SYCL Intel, 36 609 en HIP AMD y 53 574 en CUDA NVIDIA clásica para W8A8, es apto para decisiones por petición a latencias de milisegundos.
+- Despliegue en dispositivos embebidos: la NPU Rockchip RK3588 admite int8 nativo (sin probar) y ensancha int4; útil para clasificación local en hardware sin GPU.
+- Automatización documental con imagen: procesar capturas o vídeos mediante la torre de visión y tomar decisiones tipificadas sobre la escena resultante.
+- Evaluación de sensibilidad de cuantización: el repositorio ofrece, por cada formato, la tasa de respuestas cambiadas sobre 180 ejecuciones (de 1,1 % en W8A8 a 20,6 % en `int4-all`), lo que permite sustituir el float32 de referencia por una variante más ligera con métrica conocida.
+- Control de calidad en servidores CPU: `w8a8` corre en CPU a 670 tokens/s con 1 cambio de 180; suficiente para verificación offline o procesos batch.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni similares). Sí hay tasas de acuerdo con el modelo float32 sobre 180 ejecuciones:
 
-La model card reporta fidelidad respecto al modelo original en float32 sobre 60 peticiones reales retenidas (180 respuestas: 145 `noul`, 35 `choice`; 219.654 tokens) y sobre peticiones inventadas.
+| Fichero | Media / P99 / máximo de desviación | Respuestas cambiadas (de 180) | Estado |
+|---|---|---|---|
+| `d3-edge-w8a8.d1q.safetensors` | 0,0111 / 0,091 / 0,105 | 2 (1,1 %) | Dentro de límites |
+| `d3-edge-w4a8.d1q.safetensors` | 0,0431 / 0,239 / 0,313 | 6 (3,3 %) | Fuera de límites |
+| `d3-edge-int4.d1q.safetensors` | 0,0365 / 0,201 / 0,273 | 3 (1,7 %) | Fuera de límites |
+| `d3-edge-int4-all.d1q.safetensors` | 0,1845 / 0,792 / 0,812 | 37 (20,6 %) | Fuera de límites; no recomendado |
+| `d3-edge-fp8.d1q.safetensors` | 0,0198 / 0,125 / 0,258 | 0 (0,0 %) | Fuera de límites |
+| `d3-edge-mxfp8.d1q.safetensors` | 0,0184 / 0,112 / 0,143 | 2 (1,1 %) | Fuera de límites |
 
-| Run | Respuestas | Diferencia media | Percentil 99 | Mayor | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint CPU (muestra de retenidas) | 131 | 0.0111 | 0.058 | 0.078 | 1 (0.8%) |
-| Arc Pro B70, SYCL | 180 | 0.0106 | 0.048 | 0.056 | 2 (1.1%) |
-| Arc Pro B70, Vulkan | 180 | 0.0092 | 0.047 | 0.049 | 2 (1.1%) |
-| Radeon R9700, HIP | 180 | 0.0103 | 0.053 | 0.054 | 1 (0.6%) |
-| Radeon R9700, Vulkan | 180 | 0.0110 | 0.091 | 0.105 | 2 (1.1%) |
-| RTX 4090, CUDA | 180 | 0.0096 | 0.049 | 0.050 | 1 (0.6%) |
-| RTX 4090, Vulkan | 180 | 0.0110 | 0.058 | 0.062 | 2 (1.1%) |
-| Simulacion entera exacta (muestra CPU) | 131 | 0.0104 | 0.058 | 0.064 | 1 (0.8%) |
-| `score`, 40 inventadas (6 runs) | 120 | 0.0161 a 0.0187 | 0.050 a 0.069 | 0.057 a 0.088 | 1 a 9 |
-| `choice` 11-23 opciones, 30 inventadas (6 runs) | 60 | 0.0138 a 0.0177 | 0.054 a 0.122 | 0.054 a 0.122 | 1 a 2 |
-| 23 peticiones con imagenes (6 runs) | 117 | 0.0094 a 0.0120 | 0.047 a 0.058 | 0.056 a 0.076 | 2 a 4 |
-| 3 peticiones con video (6 runs) | 9 | 0.0011 a 0.0019 | 0.004 a 0.009 | 0.004 a 0.009 | 0 (0%) |
+Rendimiento en `w8a8` declarado en la model card:
 
-El autor senala que el modelo se sale de sus propios limites en 2 de 7 runs sobre peticiones reales retenidas (Vulkan en R9700: percentil 99 de 0.091 frente al limite de 0.07; CPU: media de 0.0111 frente al limite de 0.010), en 6 de 6 runs sobre `score` inventado (hasta 9 de 120 decisiones cambiadas, 7.5%), en 6 de 6 runs sobre `choice` inventado (percentil 99 hasta 0.122) y en 3 de 6 runs con imagenes. No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Plataforma | Estado | Tokens/s | Cambios de 180 |
+|---|---|---|---|
+| CPU | Ejecuta nativo | 670 | 1 |
+| SYCL (Intel) | Nativo | 24 138 | 2 |
+| HIP (AMD) | Nativo | 36 609 | 1 |
+| CUDA (NVIDIA hasta Ada) | Nativo | 53 574 | 1 |
+| Vulkan (Intel) | Nativo | 18 304 | 2 |
+| Vulkan (AMD) | Nativo | 16 271 | 2 |
+| Vulkan (NVIDIA) | Nativo | 19 969 | 1 |
+| CUDA Blackwell | Nativo, sin probar | no disponible | no disponible |
+| Metal (Apple) | Sin probar, aritmética shader | no disponible | no disponible |
+| Rockchip RK3588 | Sin probar, nativo | no disponible | no disponible |
 
 ## Requisitos de hardware
-
-- Tamano del repositorio: 1.5 GB. El fichero de pesos `d3-edge-w8a8.d1q.safetensors` ocupa 1.3 GB; el bloque de vision se almacena aparte y es necesario solo con imagenes o video.
-- GPU verificadas en la model card: Intel Arc Pro B70 (SYCL, Vulkan), AMD Radeon R9700 (HIP, Vulkan) y NVIDIA RTX 4090 (CUDA, Vulkan).
-- Rendimiento medido en GPU (tokens/s, peticion a peticion): RTX 4090 CUDA 53.574; Radeon R9700 HIP 36.609; Arc Pro B70 SYCL 24.138; RTX 4090 Vulkan 19.969; Arc Pro B70 Vulkan 18.304; Radeon R9700 Vulkan 16.271.
-- Rendimiento en CPU: 670 tokens/s con 12 hilos de un EPYC 7532 en carga.
-- Despliegue: exclusivamente mediante Glint Decision Server (`gds`), compilado en Rust con backends de dispositivo en `kernels/<name>/` (sycl, hip, cuda, vulkan) y backend CPU en `kernels/cpu`. No soporta vLLM, llama.cpp, Ollama ni TGI.
-- El modelo cabe en GPUs consumer como la RTX 4090 (referencia confirmada en la model card); no se especifica el minimo de VRAM para tarjetas de menor capacidad.
+- VRAM estimada en inferencia: entre 1,14 GB (`w4a8`, `int4-all`) y 1,27 GB (`mxfp8`) por fichero de pesos, más los pesos de visión sin cuantizar si se procesan imágenes; el tamaño del repo completo (12,4 GB) incluye todas las variantes y no es el requisito de ejecución.
+- GPU recomendadas: NVIDIA (Ada o anterior para int8 nativo, Blackwell para FP8/FP4 nativos), AMD con HIP, Intel con SYCL o Vulkan, Apple con Metal (previa validación).
+- Consumer GPU: cabe en cualquier GPU de partida de 8 GB y en equipos con NPU Rockchip RK3588; la variante W8A8 funciona también en CPU a 670 tokens/s.
+- Opciones de despliegue: únicamente Glint Decision Server (gds); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `d1q` es propietario del servidor.
+- Latencia y rendimiento: los tokens/s indicados en la tabla de benchmarks; con 16 000-53 000 tokens/s en GPU, las decisiones individuales quedan en el orden de sub-milisegundo a pocos milisegundos según la plataforma.
+- NVFP4 no se ha probado en Blackwell y requiere hardware específico.
 
 ## Comparativa con modelos similares
+La model card solo referencia al modelo base sin cuantizar, `vllm-sr/d3-edge`. No se dispone de alternativas equivalentes de decisión tipificada con el mismo formato.
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento frente a ellos.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `d3-edge-Glint-d1q` (este repo) | no disponible | no disponible | 24 000-53 000 tokens/s en GPU con W8A8 (1,1 % de cambios) | Apache 2.0 | Hugging Face, ejecución solo en Glint |
+| `vllm-sr/d3-edge` (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos de decisión `d1q` | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Restriccion de ejecucion: el modelo solo funciona en Glint Decision Server; no cargara en transformers, vLLM ni otros runtimes al emplear el formato propietario `d1q`.
-- Desviacion frente al original: en 2 de 7 runs sobre peticiones reales retenidas se superan los limites fijados por el autor, y en los conjuntos inventados de `score` y `choice` se sale de limite en 6 de 6 runs, con hasta un 7.5% de decisiones cambiadas en el peor caso.
-- Calibracion solo con texto: la cuantizacion se realizo con peticiones de texto y las pruebas con imagenes o video son un control posterior, no parte de la calibracion; el autor no ha medido la calidad absoluta del original, solo su distancia respecto a este.
-- Inestabilidad entre backends: dos ejecuciones correctas (CPU y simulacion) difieren entre si una media de 0.0107, porque diferencias de ultimo bit en coma flotante alteran los codigos de activacion; el comportamiento puede variar por backend y tarjeta.
-- Idiomas no especificados; la model card no detalla cobertura linguistica.
-- Licencia apache-2.0 permisiva para uso comercial, pero la utilidad del modelo dependera de que el integrador acepte ejecutar Glint como servidor de decision.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta, lo que limita evidencia externa de su comportamiento en produccion.
+- Solo se ejecuta en Glint Decision Server (`gds`); los pesos `d1q` no son intercambiables con otros runtime.
+- Solo la variante `w8a8` está dentro de los límites de fidelidad definidos por el autor; el resto se etiqueta como "outside our limits".
+- `int4-all` no está recomendado: altera un 20,6 % de las decisiones en la peor ejecución.
+- La variante `intro` (`int4`) solo ahorra un 3 % del fichero en operaciones int4; la ganancia real de tamaño es limitada y la fidelidad queda fuera de límites.
+- La cobertura de prueba es reducida: 180 ejecuciones, sin datos de sesgos, alucinación, multilingüismo ni robustez.
+- Varios hardware no están probados: CUDA Blackwell, Metal Apple y NPU Rockchip solo figuran como "untested".
+- No se dispone de contexto, idiomas ni número de parámetros; no es posible hacer estimaciones fuera de la model card.
+- La torre de visión no está cuantizada, por lo que el requisito de memoria crece cuando se pasa de texto a imagen o vídeo.
+- El repo pesa 12,4 GB por incluir todas las variantes y el material original; hay que seleccionar solo el fichas `d1q` que se va a usar.
+- Licencia Apache 2.0 sin restricciones adicionales de uso comercial, pero la licencia del modelo base debe verificarse por separado (no disponible en esta información).
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/d3-edge-Glint-d1q
+- Hugging Face: https://huggingface.co/NeuralNotwerk/d3-edge-Glint-d1q
 - Modelo base: https://huggingface.co/vllm-sr/d3-edge
-- Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Glint Decision Server (gds): https://github.com/NeuralNotwerk/Glint-Decision-Server

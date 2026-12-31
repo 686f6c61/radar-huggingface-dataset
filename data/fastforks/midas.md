@@ -2,104 +2,105 @@
 
 ## Resumen
 
-MiDaS v3.1 es un modelo de estimacion de profundidad monocular relativa desarrollado por el grupo ISL de Intel (Birkl et al., 2023). Dada una unica imagen RGB, produce un mapa de profundidad inversa relativa (sin escala absoluta en metros), util para reconstruccion 3D, segmentacion por profundidad, efectos de desenfoque y realidad aumentada. Combina un codificador BEiT-L/16 con un decodificador DPT, una arquitectura transformer vision clasica para tareas densas de prediccion por pixel.
+MiDaS v3.1 es un modelo de estimacion de profundidad monocular (mono-depth) que predice un mapa de profundidad relativa a partir de una unica imagen RGB. Lo desarrolla el ISL (Intel/ETH) y esta version concreta, `fastforks/midas`, es un empaquetado de terceros publicado por el autor `fastforks` que no aloja los pesos: descarga los ficheros originales del repositorio `isl-org/MiDaS` y los verifica mediante SHA-256. La arquitectura combina un codificador BEiT-L/16 con un decodificador DPT y se entreno sobre una mezcla de 12 conjuntos de datos de profundidad.
 
-El repositorio de Hugging Face `fastforks/midas` no aloja pesos: es una model card que describe como el runtime `fastforks` descarga los pesos originales desde los releases del repositorio oficial de MiDaS en GitHub y los verifica mediante SHA-256. La variante disponible es `midas-dpt-beit-large-512@1`, que corresponde a `dpt_beit_large_512.pt`. El modelo fue entrenado sobre una mezcla de 12 conjuntos de datos de profundidad y estereo, lo que le permite generalizar a dominios muy diversos (interiores, exteriores, escenas sinteticas, fotografia de internet).
+El modelo resuelve el problema de obtener una estructura de escena tridimensional aproximada sin hardware estereo ni sensores dedicados, lo que lo hace util en pipelines de vision por computador donde solo se dispone de imagenes monoscopicas. Su salida es profundidad inversa de tipo relativo (escala no conocida), no metros absolutos, un detalle critico para cualquier integracion en produccion.
 
-Es relevante porque ofrece estimacion de profundidad densa de alta calidad con una sola imagen y sin calibracion de camara, con un rendimiento optimizado por el runtime `fastforks` (aceleracion de hasta 5x frente al codigo original en fp32 y menor consumo de memoria). La licencia del codigo es MIT; la de los pesos no esta declarada de forma separada por los autores.
+Es relevante ahora porque el empaquetado de fastforks reduce de forma sustancial el coste de inferencia respecto al codigo original: con el backend `kernels` sobre una RTX 5060 Ti de 16 GB pasa de 399 ms a 26,7 ms por imagen a 518x770, un factor de 12,0x, y reduce el pico de memoria de 2759 MiB a 903 MiB. Existen variantes de backend `portable` y `kernels`, lo que permite elegir entre portabilidad y rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision (codificador BEiT-L/16 + decodificador DPT) |
+| Arquitectura | Transformer con codificador BEiT-L/16 y decodificador DPT (mono-depth) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de cualquier H x W >= 8) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); no se documentan otras |
-| Idiomas soportados | no aplica (modelo de vision, sin entrada de texto) |
-| Licencia | Codigo MIT; pesos sin licencia separada declarada por los autores (repo marcado como `other` / `see-model-card`, paquete de uso en investigacion) |
-| Formato de pesos | `.pt` (PyTorch, checkpoint original descargado desde GitHub); no se distribuyen safetensors ni GGUF en este repo |
+| Longitud de contexto | no aplica (entrada de imagen; cualquier H x W >= 8, redimensionada o con padding interno) |
+| Tipos de cuantizacion | fp16 (precisions de benchmark); no se detalla un catalogo de cuantizaciones |
+| Idiomas soportados | no disponible (modelo de vision, no de lenguaje) |
+| Licencia | Codigo MIT; licencia de pesos no declarada explicitamente por los autores (etiqueta `other`, `see-model-card`) |
+| Formato de pesos | PyTorch `.pt` (fichero `dpt_beit_large_512.pt`, no alojado en este repo) |
 
 ## Arquitectura y entrenamiento
 
-MiDaS v3.1 emplea un codificador BEiT-L/16 preentrenado y un decodificador DPT (Dense Prediction Transformer) que reconstruye un mapa denso de profundidad a resolucion de entrada. El modelo produce profundidad inversa relativa (`inverse_depth`), es decir, valores proporcionales a 1/distancia, sin escala metrica. La entrada admite cualquier resolucion H x W >= 8; el modelo redimensiona o rellena internamente hasta su resolucion de trabajo (512 en la variante `-512`), por lo que el coste depende de la relacion de aspecto y no del numero de pixeles de entrada.
+El modelo sigue el esquema MiDaS v3.1 descrito por Birkl et al. (2023): un codificador BEiT-L/16 extrae caracteristicas de la imagen y un decodificador DPT las ensambla en un mapa de profundidad denso. La tarea declarada es `depth` y la salida es `inverse_depth`. El campo `kind` de la tarjeta especifica la semantica de los numeros; en este caso la profundidad es relativa, con escala o desplazamiento desconocidos, no expresada en metros.
 
-El entrenamiento combina 12 conjuntos de datos de profundidad y estereo segun el paper de MiDaS v3.1 (arXiv 2307.14460): ReDWeb, DIML, Movies, MegaDepth, WSVD, TartanAir, HRWSI, ApolloScape, BlendedMVS, IRS, KITTI y NYU Depth V2. La model card menciona explicitamente KITTI stereo/optical flow 2012/2015, NYU Depth V2, MegaDepth (colecciones fotograficas de internet con profundidad SfM/MVS) y TartanAir. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo de vision puro. La innovacion practica del paquete `fastforks` es el runtime con backend `kernels` (kernels CUDA propios) que reduce latencia y memoria frente a la implementacion original en PyTorch.
+El entrenamiento utiliza 12 conjuntos de datos de profundidad segun el paper de MiDaS v3.1 (arXiv 2307.14460): ReDWeb, DIML, Movies, MegaDepth, WSVD, TartanAir, HRWSI, ApolloScape, BlendedMVS, IRS, KITTI y NYU Depth V2. La tarjeta menciona ademas KITTI stereo / optical flow 2012 / 2015, MegaDepth (colecciones de fotos de Internet con SfM/MVS) y TartanAir. No se reportan datos de RLHF ni DPO al tratarse de un modelo de vision no generativo en texto. La innovacion mas destacable del empaquetado fastforks no esta en la arquitectura sino en los backends de ejecucion optimizados (`portable` y `kernels`) y la verificacion de integridad por hash.
 
 ## Capacidades
 
-- Estimacion de profundidad monocular densa a partir de una unica imagen RGB.
-- Salida de profundidad inversa relativa (`inverse_depth`), invariante a escala y desplazamiento.
-- Procesamiento de imagenes de cualquier resolucion con H x W >= 8 (redimensionado/relleno interno).
-- Ejecucion en dos backends: `portable` (PyTorch estandar) y `kernels` (kernels CUDA optimizados).
-- Compatibilidad con `torch.compile` y exportacion a TensorRT (fp16) para aceleracion adicional.
-- No soporta tool calling, agentes, texto ni razonamiento multi-paso: es exclusivamente un modelo de vision.
-- No dispone de modo thinking, vision multimodal ni audio.
+- Estimacion de profundidad monocular a partir de una unica imagen RGB.
+- Salida de profundidad inversa relativa (escala y desplazamiento no conocidos).
+- Procesamiento de imagenes de cualquier resolucion H x W >= 8, con redimensionado o padding interno.
+- Ejecucion en dos backends: `portable` y `kernels` (mayor rendimiento).
+- Compatibilidad con `torch.compile` y exportacion a TensorRT/ONNX segun los benchmarks publicados.
+- Verificacion de integridad de pesos mediante SHA-256 antes de la carga.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo exclusivamente de vision.
 
 ## Casos de uso
 
-- Reconstruccion 3D y nubes de puntos: el mapa de profundidad inversa permite generar nubes de puntos o mallas a partir de una sola imagen, util en fotogrametria ligera y escaneo de escenas sin equipo estereo.
-- Efectos de desenfoque selectivo (bokeh sintetico): aplicar desenfoque proporcional a la profundidad estimada en postproduccion fotografica o de video, sin necesidad de calibracion de camara.
-- Realidad aumentada y sustitucion de fondo: segmentar primer plano y fondo mediante umbrales de profundidad para insertar objetos virtuales o reemplazar el fondo en tiempo real.
-- Navegacion asistida y robotica de bajo coste: estimar obstaculos y distancias relativas en robots o drones con una unica camara monocular, donde la escala absoluta no es critica.
-- Preprocesado para modelos 3D y NeRF: usar el mapa de profundidad como inicializacion o regularizacion en pipelines de reconstruccion neuronal, reduciendo el numero de vistas necesarias.
-- Analisis de escenas en interiores: ordenar objetos por profundidad, calcular areas o planos dominantes en imagenes de NYU Depth V2 y similares, gracias al entrenamiento con datos de interiores.
-- Automatizacion de control de calidad en vision industrial: detectar desniveles o separaciones relativas entre piezas en imagenes de inspeccion, con latencias de decenas de milisegundos en GPU consumer.
+- Reconstruccion 3D aproximada: a partir de una foto se obtiene un mapa de profundidad relativa util como entrada para texturizado, mallas o fotorrealismo en pipelines de modelado.
+- Segmentacion y desenfoque de fondo en edicion fotografica: la profundidad por pixel permite aislar sujeto y fondo para efectos bokeh o recortes en aplicaciones de retoque.
+- Vision para robotica y navegacion: percepcion de obstaculos y distancias relativas en drones o robots de bajo coste que solo llevan una camara.
+- Realidad aumentada: insercion de objetos virtuales con oclusion coherente usando el mapa de profundidad relativa de la escena.
+- Automocion y analisis de escenas de trafico: estimacion de distancias relativas entre vehiculos y peatones en flujos de video, aunque sin valores metricos.
+- Generacion de mapas de disparidad para relleno de oclusiones o fusion con otros sensores (LiDAR, estereo) como estimacion previa.
+- Procesado por lotes en servidor: con el backend `kernels` y 12,0x de aceleracion sobre el original, es viable procesar grandes volumenes de imagenes con VRAM modesta (pico de 903 MiB a 518x770).
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de precision numericos completos (la seccion de accuracy queda truncada). Si se documentan mediciones de velocidad y memoria en una RTX 5060 Ti 16 GB (sm_120):
+No se han publicado resultados de accuracy con numeros en el fragmento disponible: la seccion "On public datasets" de la tarjeta comienza pero no incluye la tabla de puntuaciones. Si se publican datos de velocidad y memoria detallados (protocolo: RTX 5060 Ti 16 GB, sm_120):
 
-| Escenario | Original fp32 | Portable (fp16) | Kernels | Aceleracion kernels vs original |
-|---|---|---|---|---|
-| Sintetico 518x770 | 399 ms | 75,6 ms | 63,9 ms | 5,0x |
-| Middlebury 2014 half 994x1482 | 386 ms | 78,8 ms | 63,9 ms | 5,2x |
-| 480x640 | no disponible | 79,3 ms | 52,1 ms | no disponible |
-| 720x1280 | no disponible | 141,1 ms | 96,0 ms | no disponible |
-| 1080x1920 | no disponible | 141,2 ms | 96,0 ms | no disponible |
-| 12 MP 3000x4000 | no disponible | 81,6 ms | 53,1 ms | no disponible |
+| Modelo | Entrada | Tiempo original fp32 | Original (portable precision) | Backend portable | Backend kernels | Speed-up vs original | Memoria pico original (MiB) | Memoria pico kernels (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| midas-dpt-beit-large-512 | 518x770 | 399 ms | 320 ms | 60,7 ms | 26,7 ms | 12,0x | 2759 / 2858 | 903 / 998 |
+| midas-dpt-beit-large-512 | 994x1482 (Middlebury) | 386 ms | 333 ms | 61,1 ms | 26,7 ms | 12,5x | 2759 / 2898 | 920 / 998 |
 
-Memoria pico (MiB, asignada/reservada): original 2759/2858, portable 975/1418, kernels 986/1436 en 518x770. Carga del modelo: 5,16 s (original), 2,49 s (portable), 0,28 s (kernels). Primera llamada: 1,14 s / 0,09 s / 0,07 s. Con `torch.compile` la inferencia baja a 58,8 ms y con TensorRT fp16 a 52,2 ms (frente a 78,8 ms portable). No se han publicado resultados de benchmarks de precision (por ejemplo, RMSE en NYU Depth V2) en la informacion disponible.
+Tabla de resolucion fija (tiempo / memoria asignada / reservada en MiB):
+
+| Resolucion | Portable | Kernels |
+|---|---|---|
+| 480x640 | 79,3 ms / 1729 / 1880 | 52,1 ms / 922 / 1048 |
+| 720x1280 | 141,1 ms / 1870 / 2052 | 96,0 ms / 1012 / 1220 |
+| 1080x1920 | 141,2 ms / 1883 / 2080 | 96,0 ms / 1025 / 1280 |
+| 12 MP (3000x4000) | 81,6 ms / 1863 / 1990 | 53,1 ms / 1077 / 1178 |
+
+Arranque: carga 5,16 s en el original frente a 0,40 s (portable) y 0,71 s (kernels); primera llamada 1,14 s frente a 0,17 s y 0,09 s. Con `torch.compile` a 994x1482 se midieron 58,8 ms (arsenal de compilacion 32,6 s) y con TensorRT fp16 52,2 ms (construccion del motor 53,5 s). El modelo redimensiona a su resolucion de trabajo, de modo que el tiempo depende sobre todo de la relacion de aspecto y no del numero de pixeles de entrada. Probado hasta 3000x4000 con 1,8 GiB de pico asignado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 1,0-1,5 GiB en fp16 con el runtime `fastforks` (pico reservado de 1418-1436 MiB en las pruebas); el codigo original en fp32 requiere unos 2,8-2,9 GiB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA moderna; las pruebas se realizaron en RTX 5060 Ti 16 GB (sm_120). Para el backend `kernels` se requieren kernels CUDA compilados para la arquitectura objetivo.
-- Cabe holgadamente en GPU consumer: RTX 3060, RTX 4060, RTX 4090, etc. Tambien es viable en CPU con el backend portable, aunque con mayor latencia.
-- Opciones de despliegue: runtime `fastforks` (backends `portable` y `kernels`), PyTorch nativo, `torch.compile` y TensorRT (exportacion ONNX + engine). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
-- Latencia y throughput: 52-96 ms por imagen en RTX 5060 Ti 16 GB segun resolucion y backend; la primera llamada tras la carga es de 0,07-0,09 s con `portable`/`kernels`.
+- VRAM estimada: 903 MiB de pico a 518x770 con backend `kernels`; 920 MiB a 994x1482; 1077 MiB a 12 MP. Con el codigo original el pico supera los 2,7 GiB.
+- GPU recomendadas para produccion: cualquier GPU con >= 4 GB de VRAM para el backend `kernels`; RTX 5060 Ti 16 GB es la hardware de los benchmarks publicados. No hay datos medidos en A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe holgadamente en GPU de consumo: RTX 5060 Ti 16 GB como referencia; por el pico de memoria observado, deberia caber tambien en tarjetas de 8 GB, aunque no hay medicion publicada en esas tarjetas.
+- Opciones de despliegue: libreria `fastforks` con backends `portable` y `kernels`; soporte de `torch.compile` y de exportacion ONNX + TensorRT segun los benchmarks; no se mencionan vLLM, llama.cpp ni Ollama (no aplicables a un modelo de vision de este tipo).
+- Latencia: 26,7 ms a 518x770 y a 994x1482 con `kernels`; 52,1 a 96,0 ms en resoluciones de 480x640 a 1080x1920; 53,1 ms a 12 MP. Throughput no reportado de forma explicita.
+- Almacenamiento: los pesos no se alojan en el repo de Hugging Face; se descargan del repositorio `isl-org/MiDaS` (tamano del fichero no disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo de salida | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiDaS v3.1 (BEiT-L/16 + DPT) | no disponible | Profundidad inversa relativa | Cualquier H x W >= 8 | Codigo MIT; pesos sin licencia separada | Pesos en GitHub isl-org/MiDaS; card en HF fastforks |
-| Depth Anything V2 (mencionado en la card como `da3mono-large`) | no disponible | Profundidad relativa | Imagen RGB | no disponible en esta informacion | Referenciado en la card de fastforks |
-| ZoeDepth (mencionado como `zoedepth-nk`) | no disponible | Profundidad metrica/relativa | Imagen RGB | no disponible en esta informacion | Referenciado en la card de fastforks |
-| Metric3D (`metric3d-vit-large`) | no disponible | Profundidad metrica (requiere intrinsics) | Imagen RGB + K | no disponible en esta informacion | Referenciado en la card de fastforks |
-
-La informacion proporcionada solo detalla MiDaS v3.1; los demas modelos se citan como variantes del runtime `fastforks` sin especificaciones completas, por lo que la comparativa cuantitativa no esta disponible.
+No se han proporcionado datos de otros modelos de profundidad monocular en la informacion disponible, por lo que no es posible elaborar una comparativa con cifras. Como referencia cualitativa, la tarjeta de fastforks menciona otras variantes del mismo paquete (`metric3d-vit-large`, `da3metric-large`, `unidepth-v2-vitl14`, `unik3d-vitl`, `depth-pro`, `MoGe`, `zoedepth-nk`, `da3mono-large`), pero no aporta parametros, contexto ni rendimiento comparado de ellos. No disponible.
 
 ## Limitaciones y advertencias
 
-- La salida es profundidad relativa (inversa), no metrica: no se pueden obtener distancias en metros sin calibracion o un modelo metrico adicional.
-- No hay resultados de precision publicados en la informacion disponible; la calidad en dominios muy distintos al entrenamiento (por ejemplo, imagenes medicas o macro) no esta garantizada.
-- Los pesos no tienen una licencia separada declarada por los autores; el repositorio se marca como paquete de uso en investigacion. Verificar la licencia antes de cualquier uso comercial, aunque el codigo sea MIT.
-- El modelo puede fallar en escenas con superficies reflectantes, transparentes o texturas repetitivas, limitacion habitual de la profundidad monocular.
-- No procesa texto ni soporta instrucciones; no es adecuado para tareas multimodales ni de razonamiento.
-- La card esta truncada en la seccion de accuracy, por lo que no se pueden verificar sesgos especificos ni errores por subgrupo.
-- El backend `kernels` requiere compilacion para la arquitectura CUDA concreta; en GPUs no soportadas hay que recurrir al backend `portable`.
-- El repositorio de Hugging Face no contiene pesos: la descarga depende de la disponibilidad de los releases de GitHub de isl-org/MiDaS.
+- La salida es profundidad relativa (tipo `affine_invariant_inverse`): no son metros ni distancias absolutas. Cualquier uso que exija escala metrica requerira calibracion externa.
+- Alucinacion: en regiones sin textura, oclusiones, superficies reflectantes o transparentes y escenas con iluminacion atipica, el mapa de profundidad puede ser incorrecto sin aviso.
+- El modelo es de vision: no entiende lenguaje, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; su entrenamiento con 12 datasets (MegaDepth, Movies, KITTI, NYU Depth V2, etc.) implica sesgo hacia los dominios y tipos de escena de esos conjuntos.
+- Licencia: el codigo es MIT, pero los autores no declaran una licencia separada para los pesos. La tarjeta recoge "MIT (asumido por el codigo)" y la evidencia apunta a que los pesos son assets del mismo repositorio; conviene revisar la licencia antes de cualquier uso comercial.
+- El repositorio `fastforks/midas` no aloja pesos: no es autocontenido y depende de la descarga desde `github.com/isl-org/MiDaS`; si esa fuente cambia o desaparece, el paquete deja de funcionar. La verificacion SHA-256 mitiga el riesgo de manipulacion, no el de desaparicion.
+- Se trata de un paquete etiquetado como "research-use package" por el autor; el tiron de descargas (36) y likes (0) indica una adopcion muy baja, con lo que el soporte de la comunidad es minimo.
+- En produccion, el tiempo de preparacion de `torch.compile` (32,6 s) y de TensorRT (53,5 s) debe presupuestarse en el arranque en frio.
+- La tarjeta no incluye tabla de accuracy en datasets publicos en el fragmento disponible; no hay cifras verificables de calidad frente a alternativas.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/midas
-- Codigo del runtime fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Codigo original de MiDaS: https://github.com/isl-org/MiDaS
-- Licencia original: https://github.com/isl-org/MiDaS/blob/454597711a62eabcbf7d1e89f3fb9f569051ac9b/LICENSE
-- Pesos de la variante: https://github.com/isl-org/MiDaS/releases/download/v3_1/dpt_beit_large_512.pt
-- Paper de MiDaS v3.1: https://arxiv.org/abs/2307.14460
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Ficha de la variante (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/midas/card.toml
+- Modelo en Hugging Face: https://huggingface.co/fastforks/midas
+- Codigo del empaquetado fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Codigo original MiDaS (ISL): https://github.com/isl-org/MiDaS
+- Commit de referencia del codigo original: https://github.com/isl-org/MiDaS/tree/454597711a62eabcbf7d1e89f3fb9f569051ac9b
+- Licencia del repositorio original: https://github.com/isl-org/MiDaS/blob/454597711a62eabcbf7d1e89f3fb9f569051ac9b/LICENSE
+- Pesos originales (release asset): https://github.com/isl-org/MiDaS/releases/download/v3_1/dpt_beit_large_512.pt
+- Ficha de variantes y hashes SHA-256: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/midas/card.toml
+- Protocolo de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Paper de referencia MiDaS v3.1: arXiv 2307.14460

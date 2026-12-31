@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-tt-model es un bundle autocontenido de `tt-model-manager` publicado por Xylolabs que empaqueta los pesos cuantizados en formato `bfp4-packed` (19,55 GB) del modelo Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix, derivado a su vez del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B. El objetivo no es entrenar un modelo nuevo, sino ofrecer una ruta de despliegue reproducible sobre un unico chip Tenstorrent Blackhole (P150 / p300c, 1 chip) mediante el runtime `tensix-runner` y los kernels `tensix-kernels`.
+Nemotron-Labs-Cascade-3-30B-A3B-tt-model es un bundle de inferencia autocontenido de `tt-model-manager` para ejecutar el modelo de texto NVIDIA Nemotron-Labs-Cascade-3-30B-A3B-A3B (30B totales, 3B activos, arquitectura Nemotron-H) sobre un único chip Tenstorrent Blackhole. Lo publica Xylolabs, que codifica los pesos en formato `bfp4-packed` (bfloat4 bloqueado) mediante cuantización GPTQ orientada a la pila Tensix/tt-metal/ttnn.
 
-El modelo subyacente es de tipo Nemotron H (etiqueta `nemotron_h`), con 30B parametros totales y 3B activos segun la nomenclatura A3B, lo que indica una arquitectura Mixture-of-Experts dispersa. El bundle expone un endpoint HTTP compatible con la API de OpenAI (`/health`, `/v1/models`, `/v1/chat/completions`) y soporta modo de razonamiento opcional mediante `enable_thinking` en `chat_template_kwargs`, desactivado por defecto.
+El bundle pesa 19,55 GB, está anclado al commit `f8bdc3e482` del repositorio de pesos `Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix` y expone una API HTTP compatible con OpenAI (`/health`, `/v1/models`, `/v1/chat/completions`). Está pensado para instalarse con `tt-model-manager` y servirse con `tensix-runner` y `tensix-kernels` sobre un chip Blackhole P150/p300c con `max_seq=4224` y decodificación trazada.
 
-Su relevancia es practica para evaluar hardware no-NVIDIA: permite ejecutar un modelo MoE de 30B en un solo chip Blackhole con un throughput medido de 92,14 tok/s en generacion a batch 1 y 890,19 tok/s en prefill de 512 tokens. La licencia de los pesos es OpenMDW-1.1 y los scripts y el manifiesto del bundle son Apache 2.0.
+Su relevancia radica en que demuestra que un modelo MoE de 30B con 3B activos puede servirse en hardware Tenstorrent de un solo chip a 92,14 tok/s de decodificación (batch 1) y 890,19 tok/s de prefill 512, una alternativa no-GPU a las pilas CUDA para modelos abiertos de gran tamaño con cuantización de 4 bits bloqueada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron H (etiqueta `nemotron_h`); tipo Mixture-of-Experts segun nomenclatura A3B |
-| Parametros totales | 30B (segun nomenclatura del ID) |
-| Parametros activos | 3B (segun nomenclatura A3B del ID) |
-| Longitud de contexto | `max_seq=4224` en la configuracion del bundle para 1 chip Blackhole |
-| Tipos de cuantizacion | `bfp4-packed` (formato `bfloat4_b` / bfp4 empaquetado, 19,55 GB) |
+| Arquitectura | Nemotron-H (transformer MoE, inferido del tag `nemotron_h`) |
+| Parametros totales | 30B (según el identificador del modelo) |
+| Parametros activos | 3B (según el identificador del modelo) |
+| Longitud de contexto | 4224 tokens (`max_seq=4224` en la configuración del bundle) |
+| Tipos de cuantizacion | bfloat4_b / `bfp4-packed` (cuantización GPTQ bloqueada a 4 bits para Tensix) |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 para los pesos; Apache 2.0 para scripts y manifiesto del bundle |
-| Formato de pesos | Bundle `tt-model-manager` con carpeta `bfp4-packed/` (pesos cuantizados para Tenstorrent) |
-| Modelo base | nvidia/Nemotron-Labs-Cascade-3-30B-A3B |
-| Modelo intermedio | Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix (commit `f8bdc3e482`) |
-| Hardware objetivo | Tenstorrent Blackhole, 1 chip (P150 / p300c), TDP 180 W |
-| Runtime | `tensix-runner` + `tensix-kernels`, decodificacion trazada (`traced decode`) |
-| Interfaz | API HTTP compatible con OpenAI (`/v1/chat/completions`) |
+| Licencia | openmdw-1.1 (pesos); scripts y manifiesto del bundle bajo Apache 2.0 |
+| Formato de pesos | bundle `bfp4-packed/` de `tt-model-manager` (19,55 GB), anclado a commit `f8bdc3e482` |
+| Modelo base | `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` y `Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix` |
+| Hardware objetivo | 1 chip Tenstorrent Blackhole (P150 / p300c), TDP 180 W |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente corresponde a la familia Nemotron H de NVIDIA, identificada en la model card mediante la etiqueta `nemotron_h`. La nomenclatura del identificador (30B-A3B) indica 30 mil millones de parametros totales con 3 mil millones activos por token, patron propio de una arquitectura Mixture-of-Experts con enrutado disperso. No se dispone en la informacion proporcionada de detalles sobre el numero de expertos, la dimension del hidden state, el numero de capas ni el mecanismo de enrutado.
+El bundle reutiliza el modelo base `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` (familia Nemotron-H) con una recodificación de pesos a `bfp4-packed` realizada por Xylolabs con cuantización GPTQ adaptada a Tenstorrent (repositorio `tensix-bfp-gptq`). El identificador 30B-A3B indica un transformer con mezcla de expertos de 30B parámetros totales y 3B activos por token; la model card no detalla el número de capas, expertos, ni composición del dataset de entrenamiento del modelo original.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset) ni sobre si se aplicaron fases de RLHF, DPO u otras tecnicas de alineacion. La innovacion tecnica destacable de este bundle no es de entrenamiento sino de despliegue: la cuantizacion a `bfloat4_b` empaquetado (`bfp4-packed`) reduce el peso a 19,55 GB y permite ejecutar el modelo en un unico chip Tenstorrent Blackhole con decodificacion trazada, manteniendo paridad funcional entre ejecucion eager y trazada (32/32 comprobaciones). El bundle incluye soporte de modo de razonamiento activable por peticion y un formato propio para resultados de herramientas.
+La innovación relevante en este artefacto no está en el entrenamiento, sino en la pila de despliegue: los kernels `tensix-kernels` y el runtime `tensix-runner` ejecutan la decodificación trazada (traced decode) sobre un solo chip Blackhole, con paridad verificada entre ejecución eager y trazada (32/32 en la prueba de paridad), y soporte de thinking mode controlable por petición mediante `chat_template_kwargs.enable_thinking` (desactivado por defecto).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con pipeline `text-generation` y endpoint compatible con OpenAI.
-- Modo de razonamiento opcional: desactivado por defecto, se activa con `"chat_template_kwargs": {"enable_thinking": true}` en la peticion.
-- Soporte de tool calling: la model card menciona resultados de herramientas en el formato propio del modelo y la conservacion de etiquetas de herramienta en las respuestas.
-- Uso en flujos de agentes: el quickstart esta disenado para que un agente de codigo ejecute el bundle mediante una instruccion en texto.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Capacidades de vision o audio: no disponibles.
-- Razonamiento multi-paso: no documentado de forma explicita, aunque el modo de razonamiento y el soporte de herramientas apuntan a ese uso.
+- Generación de texto autoregresiva vía API HTTP compatible con OpenAI (`/v1/chat/completions`).
+- Modo de razonamiento opcional ("thinking") activable por petición con `chat_template_kwargs: {"enable_thinking": true}`; desactivado por defecto.
+- Soporte de tool calling: el changelog del 2026-12-30 indica que las llamadas a herramientas conservan los tipos de los argumentos.
+- Soporte de streaming con listas y ocultación de cadenas de parada en las respuestas.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent Blackhole: el bundle permite medir un modelo MoE de 30B en un solo chip con cifras reproducibles (890,19 tok/s en pp512, 92,14 tok/s en tg128 a distancia 0 y 90,06 tok/s a distancia 4096), util para comparar frente a GPUs NVIDIA en el mismo rango de TDP (180 W).
-- Despliegue de bajo consumo en edge o entornos con restriccion termica: al ejecutarse en un chip Blackhole con limite de 180 W y pesos de 19,55 GB, encaja en escenarios donde el consumo y la densidad de memoria importan mas que el pico de throughput.
-- Asistente conversacional con tool calling: el endpoint `/v1/chat/completions` y el soporte de resultados de herramientas en formato propio permiten integrar el modelo en aplicaciones que consultan APIs externas o bases de datos.
-- Agente de codigo automatizado: el quickstart con prompt para agentes de programacion y la API compatible con OpenAI facilitan su integracion en pipelines donde un agente instala, arranca y consulta el servidor local.
-- Razonamiento con modo thinking bajo demanda: activando `enable_thinking` solo en las peticiones que lo requieren, se puede reservar el coste adicional de razonamiento para tareas complejas y mantener respuestas rapidas en el resto.
-- Prototipado de inferencia en contexto medio: con `max_seq=4224` tokens, es adecuado para tareas de resumen, extraccion o clasificacion sobre documentos de longitud moderada, no para contextos muy largos.
-- Banco de pruebas de cuantizacion bfp4: el bundle sirve para estudiar la perdida de calidad de `bfloat4_b` frente a precisiones mayores en un modelo MoE de 30B.
+- Servicio de chat compatible con OpenAI en hardware Tenstorrent: el bundle expone `/v1/chat/completions`, por lo que cualquier cliente OpenAI (SDK, LangChain, LiteLLM) puede apuntar a `http://host:8000/v1` sin adaptadores. Adecuado cuando se quiere evitar GPUs NVIDIA en el nodo de inferencia.
+- Asistentes con razonamiento activable bajo demanda: con thinking desactivado por defecto se obtiene baja latencia para peticiones simples, y se activa solo para consultas que requieran cadena de razonamiento, reduciendo coste computacional en el chip único.
+- Agentes con tool calling: el soporte de function calling con tipos de argumento preservados permite integrar el modelo en bucles de agente (búsqueda, cálculo, acceso a APIs) sobre Blackhole con 4224 tokens de contexto.
+- Inferencia en entornos con restricciones de consumo energético: el chip p300c mide 92 tok/s de decodificación con un límite de TDP de 180 W, lo que lo hace apto para despliegues edge o en centros de datos con presupuesto térmico ajustado.
+- Evaluación y prototipado de la pila Tenstorrent: el bundle es autocontenido (19,55 GB con pesos incluidos y commit fijado), útil para reproducir resultados y validar kernels `tt-metal`/`ttnn` sin depender de versiones externas.
+- Sustitución de backends CUDA en pipelines existentes: al mantener el formato de API OpenAI, se puede conmutar un servicio vLLM/TGI por `tt-model serve` manteniendo clientes y contratos de petición.
+- Docencia e investigación sobre cuantización de 4 bits bloqueada: el pipeline GPTQ `bfp4` sobre arquitecturas MoE Nemotron-H sirve como referencia reproducible para estudiar la pérdida de calidad de cuantización en chips no-GPU.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un chip Blackhole `p300c` (limite TDP 180 W, batch 1, decodificacion trazada simple, MTP desactivado, con `--kernels`):
+Datos medidos en un chip Blackhole p300c (límite TDP 180 W, batch 1, decodificación trazada sencilla, MTP desactivado, con `--kernels`):
 
 | Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | Paridad |
 |---|---:|---:|---:|---:|---|
 | `bfp4-packed/` | 1 | 890,19 | 92,14 | 90,06 | eager==traced 32/32 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: los pesos `bfp4-packed` ocupan 19,55 GB; el bundle esta pensado para memoria del chip Blackhole, no para VRAM de GPU.
-- GPU recomendadas: no aplica; el hardware objetivo es un chip Tenstorrent Blackhole (P150 / p300c) en configuracion de 1 chip.
-- Compatibilidad con GPU consumer: no disponible; el bundle no documenta ejecucion en GPUs NVIDIA o AMD.
-- Opciones de despliegue: `tt-model-manager` (`tt-model info`, `tt-model pull`, `tt-model serve --port 8000`) sobre `tensix-runner` y `tensix-kernels`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este bundle.
-- Latencia y throughput: 890,19 tok/s en prefill de 512 tokens y 92,14 tok/s en generacion de 128 tokens a distancia 0, con caida minima a 90,06 tok/s a distancia 4096, en batch 1 y con TDP limitado a 180 W.
-- Longitud maxima de secuencia en la configuracion del bundle: 4224 tokens.
+- Hardware: un chip Tenstorrent Blackhole (`P150` o `p300c`, configuración de 1 chip); en la model card se menciona TT-QuietBox 2 como sistema de referencia.
+- VRAM/peso en memoria: el bundle `bfp4-packed/` ocupa 19,55 GB en disco; la memoria efectiva depende de la colocación en el chip, no se detalla en la información disponible.
+- Consumo: 180 W de límite TDP en el chip p300c durante las mediciones.
+- Contexto máximo configurado: `max_seq=4224`.
+- Despliegue: `tt-model-manager` (`tt-model pull` / `tt-model serve`), con runtime `tensix-runner` y kernels `tensix-kernels`; instalación con `uv tool install git+https://github.com/tenstorrent/tt-model-manager.git`.
+- No apto para GPU de consumo (RTX 4090, etc.): el formato `bfp4-packed` está diseñado para Tensix y la pila es específica de Tenstorrent; vLLM, llama.cpp, Ollama y TGI no están soportados en la información disponible.
+- Rendimiento medido: prefill 512 a 890,19 tok/s; decodificación a 92,14 tok/s con contexto 0 y 90,06 tok/s con contexto 4096.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-tt-model | 30B totales / 3B activos | 4224 (`max_seq`) | 890,19 tok/s pp512; 92,14 tok/s tg128 en 1 chip Blackhole | OpenMDW-1.1 (pesos) + Apache 2.0 (bundle) | Hugging Face, 0 descargas |
-| nvidia/Nemotron-Labs-Cascade-3-30B-A3B | 30B totales / 3B activos | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face (modelo base) |
-| Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix | 30B totales / 3B activos | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face (pesos referenciados) |
+| Nemotron-Labs-Cascade-3-30B-A3B-tt-model | 30B totales, 3B activos | 4224 | `bfp4-packed`, 1 chip Blackhole | openmdw-1.1 + Apache 2.0 (scripts) | HF, bundle `tt-model-manager` |
+| `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` | 30B totales, 3B activos | no disponible | pesos originales NVIDIA (no disponible el formato en la información) | no disponible | HF |
+| `Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix` | 30B totales, 3B activos | no disponible | pesos Tenstorrent Tensix (`bfp4-packed/`), commit `f8bdc3e482` | no disponible | HF |
 
-No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparables para los modelos anteriores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado: la configuracion del bundle fija `max_seq=4224` tokens, muy por debajo de los 32K-128K habituales en modelos de su tamano; no sirve para tareas que requieran ventanas largas.
-- Cuantizacion agresiva: los pesos estan en `bfloat4_b` empaquetado; no se han publicado evaluaciones de calidad que cuantifiquen la degradacion frente al modelo base en precision completa.
-- Sin datos de benchmarks de calidad: no hay MMLU, HumanEval ni GSM8K publicados para este bundle, por lo que no se puede comparar su rendimiento cognitivo con alternativas.
-- Idiomas no informados: el campo de idiomas no esta disponible, por lo que no se garantiza un soporte multilingue solido.
-- Dependencia de hardware especifico: solo funciona sobre Tenstorrent Blackhole con `tensix-runner` y `tensix-kernels`; no hay ruta documentada para GPU.
-- Licencia: los pesos estan bajo OpenMDW-1.1, que impone condiciones propias distintas de Apache 2.0 o MIT; conviene revisar el texto antes de uso comercial. Los scripts del bundle son Apache 2.0.
-- Proyecto comunitario: la propia model card indica que es un proyecto independiente no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el changelog registra correcciones recientes (formato de resultados de herramientas, errores en peticiones invalidas), lo que sugiere un estado temprano.
-- Modo de razonamiento desactivado por defecto: si se espera comportamiento de razonamiento, hay que activarlo explicitamente en cada peticion.
-- Riesgo de alucinacion: no disponible (no hay evaluaciones publicadas).
+- Ventana de contexto limitada a 4224 tokens, menor que la de modelos actuales de 30B (típicamente 32K-128K), lo que restringe casos de uso con documentos largos.
+- El artefacto es específico de Tenstorrent Blackhole: no es portable a GPU NVIDIA/AMD ni ejecutable con vLLM, llama.cpp u Ollama.
+- La cuantización bfloat4 bloqueada introduce pérdida de precisión frente a bfloat16; no se han publicado evaluaciones de calidad del modelo cuantizado frente al original.
+- La model card no documenta idiomas soportados, sesgos, ni tasas de alucinación.
+- Los pesos heredan la licencia OpenMDW-1.1 del modelo base NVIDIA; es necesario revisar sus condiciones antes de uso comercial. Los scripts y el manifiesto del bundle son Apache 2.0.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; soporte y mantenimiento comunitarios, con cambios recientes en el comportamiento de tool calling y streaming (changelog del 2026-12-30) que requieren volver a descargar el bundle.
+- `max_seq=4224` y decodificación trazada implican que configuraciones de mayor contexto o decodificación no trazada no están cubiertas por los datos medidos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-tt-model
-- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Pesos Tenstorrent-Tensix: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/nemotron-labs-cascade-3-30b-a3b-tt-model/
-- `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager
-- `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- Modelo base NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-Tenstorrent-Tensix
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/nemotron-labs-cascade-3-30b-a3b-tt-model/
+- Repositorio `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager
+- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Repositorio `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
 - Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

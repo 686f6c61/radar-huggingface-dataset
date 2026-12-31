@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Hybrid-0.1-85M es un modelo de lenguaje causal de aproximadamente 85 millones de parámetros, desarrollado por el autor independiente Tahary (tahaenasraoui-debug) y publicado bajo licencia Apache 2.0. No es un modelo de propósito general, sino un **modelo borrador (draft model)** diseñado específicamente para decodificación especulativa (speculative decoding) sobre la familia Qwen2.5, en concreto Qwen2.5-0.5B, Qwen2.5-1.5B y Qwen2.5-7B. Su función es proponer tokens candidatos que el modelo objetivo verifica en paralelo, acelerando la generación sin alterar la salida final.
+Hybrid-0.1-85M es un modelo borrador (*draft model*) de 85 millones de parametros disenado para decodificacion especulativa sobre Qwen2.5-1.5B-Instruct. Lo desarrolla el usuario Tahary (cuenta de GitHub tahaenasraoui-debug) y propone tokens candidatos que el modelo objetivo valida, acelerando la generacion sin alterar el resultado final del modelo grande.
 
-La arquitectura es un transformer decoder de solo 5 capas, con dimensión oculta de 480, 8 cabezas de consulta y 2 cabezas clave-valor (Grouped Query Attention), activaciones SwiGLU con dimensión intermedia de 1280, codificación posicional RoPE con theta de 1.000.000 y embeddings atados. Emplea el tokenizador BPE exacto de Qwen2.5 con un vocabulario de 151.936 tokens, requisito imprescindible para que las secuencias de borrador y objetivo sean compatibles en la verificación especulativa.
+Con solo 85M de parametros —de los cuales 72,9M corresponden al embedding de entrada/salida compartido con el vocabulario de Qwen2.5 (151.936 tokens)—, el modelo esta pensado para ejecutarse en GPU muy modestas (los benchmarks se realizaron en una GTX 1050 de 3 GB) y funciona como acelerador de un modelo de 1,5B cuantizado en 4-bit. Emplea una arquitectura transformer propia de 5 capas, por lo que no carga mediante `AutoModel` y requiere el motor incluido en su repositorio de GitHub.
 
-Su relevancia actual radica en que ocupa un nicho muy concreto: reducir la latencia de inferencia de modelos Qwen2.5 en despliegues con recursos limitados. El autor reporta aceleraciones de 2x a 3x en configuraciones heterogéneas (borrador en GPU, objetivo en CPU/GPU) manteniendo fidelidad matemática del 100 % en la salida. El repositorio ocupa 0,3 GB y el modelo se distribuye como checkpoint PyTorch (`final_trained_draft_85m.pt`), no en safetensors ni GGUF.
+Su relevancia radica en el reporte de aceleraciones de 1,67x con drafting en arbol sobre hardware de gama baja, manteniendo en la mayoria de casos la misma salida que la generacion sin especulacion. No es un modelo de chat autonomo: su unico proposito es asistir a otro modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal, 5 capas, GQA (8 cabezas Q / 2 cabezas KV), SwiGLU, RoPE (theta = 1.000.000) |
-| Parametros totales | ~85.000.000 (85M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint se carga en PyTorch; el ejemplo usa `torch.load` sin cuantizacion explicita) |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint PyTorch (`.pt`), no safetensors ni GGUF |
-| Dimension oculta (d_model) | 480 |
-| Dimension intermedia (SwiGLU) | 1280 |
-| Vocabulario | 151.936 (tokenizador BPE exacto de Qwen2.5, embeddings atados) |
-| Entrenamiento | SFT sobre 67.000 pares de instrucciones conversacionales, 15.000 pasos, loss final 1,01 |
+| Arquitectura | Transformer (diseno propio), 5 capas, ancho 480, 8 cabezas Q y 2 cabezas KV, SwiGLU, RoPE, GQA |
+| Parametros totales | 85,0M (72,9M en embeddings de entrada/salida compartidos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP16 (draft model); el modelo objetivo usa 4-bit NF4 en los benchmarks |
+| Idiomas soportados | Ingles y chino (tokenizer Qwen2.5) |
+| Licencia | Apache-2.0 (pesos); MIT (codigo) |
+| Formato de pesos | No disponible explicitamente (repo de 0,3 GB; carga mediante codigo propio del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-Hybrid-0.1-85M es un transformer decoder de 5 capas con atención de consultas agrupadas (GQA), 8 cabezas de consulta y 2 cabezas clave-valor, lo que reduce el coste de memoria de la caché KV frente a atención multi-cabeza completa. Usa SwiGLU como activación con dimensión intermedia de 1280, RoPE con theta de 1.000.000 para la codificación posicional y embeddings atados entre entrada y salida. La dimensión oculta es de 480 y el vocabulario replica exactamente el tokenizador BPE de Qwen2.5 (151.936 tokens), condición necesaria para que las propuestas del borrador sean verificables por el modelo objetivo.
+El modelo sigue una arquitectura transformer de 5 capas con dimension 480, 8 cabezas de consulta y 2 cabezas clave-valor (GQA), activacion SwiGLU y codificacion posicional RoPE. Comparte el tokenizer de Qwen2.5 (vocabulario de 151.936 tokens) y emplea un embedding de entrada/salida compartido que concentra 72,9M de los 85M de parametros totales. Esta arquitectura es custom: no es compatible con las clases `AutoModel` de Transformers y debe cargarse a traves del codigo Python del repositorio de GitHub.
 
-El entrenamiento consistió en un ajuste supervisado (SFT) sobre 67.000 pares de instrucciones conversacionales durante 15.000 pasos, alcanzando una loss final de 1,01. No se documenta en la información disponible el número total de tokens procesados, la composición del dataset, ni si hubo fases de RLHF o DPO. La innovación técnica no reside en el modelo en sí, sino en su uso como pieza de un motor de decodificación especulativa sin pérdida (lossless), donde el modelo objetivo valida cada token propuesto y garantiza la misma distribución de salida que la decodificación estándar.
+No se han publicado detalles detallados del proceso de entrenamiento en la informacion disponible (el campo de entrenamiento de la model card contiene un marcador sin completar). Los datos de entrenamiento citados son Alpaca (tatsu-lab/alpaca, CC BY-NC 4.0) y Dolly (databricks-databricks_dolly_15k, CC BY-SA 3.0). No consta uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto causal en inglés y chino, entrenado mediante SFT sobre pares de instrucciones conversacionales.
-- Generación de tokens candidatos para decodificación especulativa sobre Qwen2.5-0.5B, Qwen2.5-1.5B y Qwen2.5-7B.
-- Compatibilidad de tokenizador con toda la familia Qwen2.5 (BPE de 151.936 tokens), lo que permite emparejarlo con distintos tamaños objetivo sin reentrenamiento.
-- Verificación sin pérdida: el motor especulativo garantiza fidelidad matemática del 100 % respecto a la salida del modelo objetivo.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento explícito.
-- No se documenta un modo de chat o plantilla de prompt específica más allá del formato conversacional usado en el SFT.
+- Generacion de texto como modelo borrador para decodificacion especulativa sobre Qwen2.5-1.5B-Instruct.
+- Drafting en cadena (k=2) y en arbol (*tree drafting*, modo por defecto en los scripts del repositorio).
+- Buena cobertura de candidatos: el primer token propuesto acierta el 35 % de las veces y el token correcto aparece entre sus 31 principales apuestas el 78 % de las veces (12 prompts de desarrollo).
+- No soporta tool calling, function calling ni comportamiento de agente por si mismo.
+- No soporta vision, audio ni modos de razonamiento especiales.
+- Multilingue limitado por el tokenizer Qwen2.5: ingles y chino; no es entrenado como modelo de chat.
 
 ## Casos de uso
 
-- Aceleración de inferencia de Qwen2.5-1.5B en GPU de consumo: usar Hybrid-0.1-85M como borrador y Qwen2.5-1.5B como objetivo permite obtener aceleraciones de 2x a 3x en la generación, con la misma salida que la decodificación estándar, según reporta el autor.
-- Despliegue heterogéneo CPU/GPU: ejecutar el borrador de 85M en GPU y el modelo objetivo en CPU reduce la latencia en entornos sin GPU de gran capacidad, un escenario habitual en estaciones de trabajo o portátiles.
-- Servicio de chat de bajo coste: al reducir el número de pasos de decodificación del modelo objetivo, se abarata el coste por token generado en endpoints de conversación con Qwen2.5-0.5B o 1.5B.
-- Prototipado de pipelines de decodificación especulativa: el repositorio de GitHub incluye el `SpeculativeEngine` y la configuración `get_qwen_85m_config()`, lo que facilita experimentar con distintos valores de `k` (número de tokens propuestos) y medir el trade-off entre aceptación y latencia.
-- Investigación sobre draft models: su tamaño reducido (0,3 GB de repositorio, 5 capas) lo hace adecuado para estudiar la tasa de aceptación de tokens y el comportamiento de la verificación especulativa en entornos académicos con recursos limitados.
-- Generación de texto directa en inglés o chino: aunque su propósito principal es ser borrador, el modelo puede usarse de forma autónoma para generación conversacional básica, con la calidad limitada que impone su tamaño de 85M.
+- Aceleracion de Qwen2.5-1.5B-Instruct en hardware antiguo: con una GTX 1050 de 3 GB, el modelo borrador en FP16 permite alcanzar 8,91 tokens/s frente a 5,33 tokens/s sin especulacion (greedy, batch 1, hasta 128 tokens nuevos), una mejora de 1,67x con intervalos de confianza ajustados.
+- Servicios de inferencia de bajo coste: en despliegues donde el modelo objetivo tiene que resbalar sobre una GPU muy pequeña, el draft model anade apenas peso adicional y permite servir mas peticiones sin cambiar el modelo principal.
+- Generacion en tiempo real en entornos interactivos: con tree drafting y temperatura 0,7 se observaron 8,99 tokens/s frente a 5,38 tokens/s sin especulacion, manteniendo la distribucion de muestreo del modelo objetivo.
+- Experimentacion en investigacion sobre decodificacion especulativa: es un caso de estudio reproducible con codigo, script de benchmark y datos por prompt incluidos en el repositorio.
+- Evaluacion de politicas de drafting: comparar chains frente a trees sobre un modelo de 85M permite medir tasas de aceptacion (0,97 tokens aceptados por ronda en tree vs 0,45 en chain) con bajo coste de computo.
+- Prototipado educativo sobre algoritmos de verificacion especulativa en GPUs de menos de 4 GB, sin necesidad de infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en GTX 1050 (3 GB), Qwen2.5-1.5B-Instruct en 4-bit NF4, draft model en FP16, batch size 1, hasta 128 tokens nuevos por prompt (incluye processamiento de prompt; todas las filas excepto "no padding" rellenan las pasadas del modelo objetivo a 32 tokens).
 
-El autor únicamente reporta una aceleración de 2x a 3x en decodificación especulativa heterogénea y una fidelidad de salida del 100 % respecto al modelo objetivo, sin cifras de MMLU, HumanEval, GSM8K ni tasas de aceptación de tokens.
+Greedy (40 prompts):
+
+| Modo | Tokens/s | Aceleracion (IC 95 %) | Aceptados/ronda | Misma salida |
+|---|---:|---:|---:|---:|
+| Plain | 5,33 | 1,00x | — | — |
+| Chain, k=2 | 6,90 | 1,30x (1,26-1,34) | 0,45 | 40/40 |
+| Tree | 8,91 | 1,67x (1,62-1,74) | 0,97 | 38/40 |
+| Plain, sin padding | 2,93 | 0,55x (0,55-0,56) | — | 3/4 |
+
+Sampling a temperatura 0,7 (16 prompts, hasta 96 tokens, misma semilla en todos los modos):
+
+| Modo | Tokens/s | Aceleracion (IC 95 %) | Aceptados/ronda | Misma salida |
+|---|---:|---:|---:|---:|
+| Plain | 5,38 | 1,00x | — | — |
+| Chain, k=2 | 7,03 | 1,31x (1,24-1,38) | 0,47 | 0/16 |
+| Tree | 8,99 | 1,67x (1,59-1,77) | 0,96 | 11/16 |
+
+Las cadenas preservan la distribucion de muestreo, no el texto exacto para una semilla dada. Los arboles deberian reproducir el texto; las diferencias observadas se atribuyen a redondeo en FP16 y desaparecen cuando el objetivo calcula en 32-bit. No se han benchmarkeado otros modelos objetivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene ~85M parámetros; en FP16 ocupa aproximadamente 170 MB de pesos, más la caché KV del contexto. Cabe holgadamente en cualquier GPU con 1 GB o más de VRAM.
-- GPU recomendadas: cualquier GPU moderna sirve como borrador; el autor plantea ejecutarlo en GPU mientras el objetivo corre en CPU o GPU. Para el objetivo Qwen2.5-7B se recomienda A100, H100 o RTX 4090; para Qwen2.5-0.5B y 1.5B basta una RTX 3060 o superior.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual (RTX 3060, 4060, 4090, etc.), dado su reducido tamaño.
-- Opciones de despliegue: el ejemplo oficial usa PyTorch puro con `torch.load` y el `SpeculativeEngine` del repositorio de GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos (`.pt`) no es directamente compatible con estas herramientas sin conversión.
-- Latencia y throughput estimados: no disponible de forma absoluta; el autor reporta una mejora relativa de 2x a 3x frente a la decodificación estándar del objetivo.
+- VRAM del draft model: 85M de parametros en FP16 equivalen a aproximadamente 0,17 GB; el repositorio completo ocupa 0,3 GB.
+- El benchmark realizado uso una GTX 1050 de 3 GB junto con Qwen2.5-1.5B-Instruct en 4-bit NF4, lo que confirma que el conjunto cabe en GPU de gama muy baja.
+- Caben en cualquier GPU consumer con al menos ~3 GB de VRAM efectiva (GTX 1050, GTX 1650, RTX 2060 o superiores), siempre que el modelo objetivo tambien quepa.
+- Despliegue: mediante el codigo del repositorio de GitHub (`chat_speculative.py`); no se anuncia integracion con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Rendimiento reportado: hasta 8,99 tokens/s (tree drafting) frente a 5,38 tokens/s en modo normal, en GTX 1050, batch 1, con processamiento de prompt incluido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hybrid-0.1-85M | ~85M | no disponible | Draft model para Qwen2.5 | Apache 2.0 | PyTorch `.pt` |
-| Qwen2.5-0.5B | ~500M | no disponible en la informacion | Modelo generalista | Apache 2.0 | safetensors |
-| Modelos draft de EAGLE / Medusa | no disponible | no disponible | Decodificacion especulativa | variable | variable |
+| Hybrid-0.1-85M | 85M | No disponible | 1,67x sobre Qwen2.5-1.5B-Instruct en GTX 1050 | Apache-2.0 (pesos) / MIT (codigo) | HF + GitHub |
+| Qwen2.5-1.5B-Instruct | ~1,5B | 32K (segun ficha oficial de Qwen) | No especificado aqui | Apache-2.0 | Hugging Face |
+| Qwen2.5-0.5B | ~0,5B | 32K | No disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativos entre Hybrid-0.1-85M y otros draft models en la información proporcionada. La comparación relevante es funcional: Hybrid-0.1-85M es un borrador específico para Qwen2.5, mientras que Qwen2.5-0.5B puede actuar como borrador genérico pero con mayor coste computacional.
+La comparativa con otros draft models populares no esta disponible en la informacion proporcionada. Es importante senalar que Hybrid-0.1-85M no compite con los modelos de la tabla como generador autonomo, sino que los asiste; su tamaño es hasta 17 veces menor que Qwen2.5-1.5B-Instruct.
 
 ## Limitaciones y advertencias
 
-- Modelo de 85M parámetros: su calidad como generador autónomo es muy limitada; está pensado exclusivamente como borrador dentro de un motor especulativo.
-- Idiomas: solo se documentan inglés y chino; no hay evidencia de soporte para castellano ni otros idiomas.
-- Longitud de contexto: no se especifica en la model card; conviene validar experimentalmente el contexto máximo efectivo antes de usarlo en producción.
-- Formato de pesos propietario (`.pt`): requiere cargar la clase `SmallLLM` y la configuración del repositorio de GitHub, lo que dificulta la integración con servidores de inferencia estándar.
-- Dependencia del tokenizador Qwen2.5: cualquier uso con un tokenizador distinto rompe la verificación especulativa.
-- Riesgo de alucinación: inherente a cualquier modelo de lenguaje; en este caso el riesgo se traslada al modelo objetivo, ya que la verificación garantiza la misma distribución de salida, pero no la veracidad del contenido.
-- Sesgos: no se documenta ninguna evaluación de sesgos ni de seguridad.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar el repositorio de GitHub para conocer el estado de mantenimiento.
-- Adopción muy baja (32 descargas, 1 like en el momento de la consulta): no hay validación comunitaria independiente de las cifras de aceleración reportadas.
+- No es util como modelo de chat autonomo; solo tiene sentido como borrador de un modelo objetivo compatible (probado unicamente con Qwen2.5-1.5B-Instruct).
+- El modelo usa arquitectura propia: no se carga con `AutoModel` y depende del codigo del repositorio de GitHub.
+- Los datos de entrenamiento (Alpaca CC BY-NC 4.0 y Dolly CC BY-SA 3.0) tienen restricciones no comerciales y de atribucion; el autor advierte de revisar sus terminos antes de un uso comercial, aunque los pesos se publiquen bajo Apache-2.0.
+- Los resultados con tree drafting muestran pequenas discrepancias en la salida (2/40 en greedy, 5/16 en sampling) atribuidas a redondeo FP16; si se requiere salida identica al bit, el modelo objetivo debe calcular en 32-bit.
+- En modo "sin padding", la aceleracion cae a 0,55x; el rendimiento depende de rellenar las pasadas del objetivo a 32 tokens.
+- Los benchmarks se realizaron sobre un unico modelo objetivo y una unica GPU; no hay evidencia de generalizacion a otros modelos o motores.
+- El tamaño de contexto no esta documentado.
+- El idioma esta limitado por el tokenizer Qwen2.5 (ingles y chino); el resto de idiomas no esta garantizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tahary/Hybrid-0.1-85M
-- Repositorio GitHub con código y motor especulativo: https://github.com/tahaenasraoui-debug/Hybrid-0.1-85M
-- Modelo objetivo Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Hugging Face: https://huggingface.co/Tahary/Hybrid-0.1-85M
+- Repositorio de codigo, motor y benchmark: https://github.com/tahaenasraoui-debug/Hybrid-0.1-85M
+- Dataset Alpaca: https://huggingface.co/datasets/tatsu-lab/alpaca
+- Dataset Dolly: https://huggingface.co/datasets/databricks/databricks-dolly-15k

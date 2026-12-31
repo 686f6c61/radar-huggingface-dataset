@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Dolphin3.0-Llama3.1-8B-i1-GGUF es la cuantizacion en formato GGUF del modelo Dolphin3.0-Llama3.1-8B de dphn, publicada por ggufvault el 22 de diciembre de 2026. Dolphin3.0 es un ajuste fino del Llama 3.1 8B de Meta, orientado a instrucciones, conversacion multi-turno, matemáticas y llamada a funciones. El linaje original suma 8.030.277.696 parametros y una ventana de contexto de 131.072 tokens.
+Dolphin3.0-Llama3.1-8B-i1-GGUF es la distribucion cuantizada en formato GGUF del modelo Dolphin3.0-Llama3.1-8B, desarrollado por el proyecto Dolphin (dphn) sobre la base de Llama-3.1-8B de Meta y publicada por el usuario ggufvault. El modelo original esta afinado para conversacion, instrucciones, razonamiento con cadena de pensamiento y llamadas a funciones, y esta version emplea cuantizacion no lineal con iMatrix (perfiles IQ4_NL e IQ4_XS) generada con llama.cpp.
 
-La aportacion de este repositorio concreto es la familia de cuantizaciones i1, no lineales y guiadas por matriz de importancia (imatrix), en los formatos IQ4_NL (5,15 GB) e IQ4_XS (4,94 GB). Se protegen tensores de salida y embeddings en Q8_0, con corpus de calibracion mixto de chat, herramientas, codigo y cadena de razonamiento (bartowski_v6). El modelo base completo en FP16 ocupa varios gigabytes mas y necesita una GPU de gama alta, mientras que estas variantes de 4 bits permiten ejecucion local en GPU de consumo.
+El objetivo de esta publicacion es ofrecer una variante lista para inferencia local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI, reduciendo un modelo de 8.030 millones de parametros a ficheros de entre 4,94 y 5,15 GB sin perder la ventana de contexto de 131.072 tokens del modelo base. La cuantizacion aplica proteccion de tensores de salida y embeddings en Q8_0 y utiliza un corpus de calibracion hibrido con chat multi-turno, tool calling, matematicas con CoT y codigo.
 
-Es relevante ahora porque la distribucion sigue la licencia llama3.1, que permite uso comercial con condiciones, y los archivos estan listos para llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El volumen de descargas (2.099) y la fecha de actualizacion confirman mantencion activa.
+Es relevante porque permite desplegar un asistente conversacional con soporte de herramientas en hardware de consumo con unos 6 GB de memoria, y porque separa las cuantizaciones IQ de las K-quants estaticas (Q4_K_M, Q5_K_M, Q6_K, Q8_0), que se publican en otro repositorio del mismo autor.
 
 ## Especificaciones tecnicas
 
@@ -14,99 +14,103 @@ Es relevante ahora porque la distribucion sigue la licencia llama3.1, que permit
 |---|---|
 | Arquitectura | LlamaForCausalLM (transformer decoder-only) |
 | Parametros totales | 8.030.277.696 (8,03 B) |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | GGUF i1: IQ4_NL (5,15 GB) e IQ4_XS (4,94 GB); K-quants estaticas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en repositorio separado |
-| Idiomas soportados | Ingles (en) |
-| Licencia | llama3.1 |
-| Formato de pesos | GGUF (tokenizer y plantilla ChatML embebidos; compatible con --jinja) |
-| Plantilla de chat | ChatML (system / user / assistant) |
-| Corpus de calibracion | bartowski_v6 (chat multi-turno, tool calling, CoT matematico y codigo) |
-| Tamano total del repositorio | 10,1 GB |
+| Tipos de cuantizacion | IQ4_NL (~4,50 bpw, 5,15 GB) e IQ4_XS (~4,25 bpw, 4,94 GB); proteccion de tensores de salida y embeddings en Q8_0 |
+| Idiomas soportados | Ingles (segun etiqueta `language: en` de la model card) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | GGUF (un fichero por cuantizacion) |
+| Modelo base | dphn/Dolphin3.0-Llama3.1-8B |
+| Linaje upstream | meta-llama/Llama-3.1-8B |
+| Plantilla de chat | ChatML con `--jinja`; tokens de parada `<|im_end|>` y `<|im_start|>` |
+| Muestreo por defecto | temperature=0.6, top_p=0.9 |
+| Metodo de cuantizacion | IQ con iMatrix, perfil `sota_protect`, corpus de referencia `bartowski_v6` |
+| Tiempo de creacion | 2026-12-22 (actualizado 2026-12-29) |
+| Tamano del repositorio | 10,1 GB |
+| Descargas / likes | 2.649 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama 3.1 8B: transformer decoder-only denso, sin mezcla de expertos, con 8.030 millones de parametros. Dolphin3.0 se obtiene mediante ajuste supervisado sobre ese modelo base usando los datasets OpenCoder-LLM/opc-sft-stage1 y opc-sft-stage2, microsoft/orca-agentinstruct-1M-v1, microsoft/orca-math-word-problems-200k, NousResearch/hermes-function-calling-v1 y AI-MO/NuminaMath-CoT. La model card recoge esos seis conjuntos como origen de entrenamiento, sin detallar el numero de tokens, las fases de RLHF/DPO ni hiperparametros; todos esos datos quedan como no disponibles.
+El modelo es un transformer decoder-only de tipo LlamaForCausalLM con 8,03 mil millones de parametros, heredado de Llama-3.1-8B y por tanto con atencion por grupos (GQA), tokenizador de Llama 3 y ventana nativa de 131.072 tokens. No es un modelo de mezcla de expertos ni hibrido SSM: toda la capacidad se activa en cada token.
 
-La innovacion de esta ficha reside en la cuantizacion, no en el modelo subyacente. ggufvault aplica cuantizacion no lineal IQ* con una matriz de importancia derivada de un corpus calibrado con peso ponderado por capa, y protege los tensores de salida y embeddings en Q8_0 (perfil sota_protect). Segun la model card, IQ4_NL rinde por encima de Q4_K_S a tamano parecido. La cuantizacion IQ4_XS reduce a ~4,25 bits por peso y la IQ4_NL a ~4,50 bits por peso.
+El afinado del modelo base, Dolphin3.0-Llama3.1-8B, se realizo sobre un conjunto de datos de supervision explicita que la model card enumera: OpenCoder-LLM/opc-sft-stage1 y stage2 (codigo), microsoft/orca-agentinstruct-1M-v1 (instrucciones orientadas a agentes), microsoft/orca-math-word-problems-200k (matematicas escolares), NousResearch/hermes-function-calling-v1 (llamadas a funciones) y AI-MO/NuminaMath-CoT (matematicas con cadena de pensamiento). No se documenta en la informacion disponible el numero de tokens de entrenamiento, la presencia de RLHF o DPO ni detalles de hiperparametros.
+
+La innovacion relevante de esta publicacion es la propia cuantizacion: se usan cuantizaciones IQ no lineales con matriz de importancia (iMatrix) y proteccion en Q8_0 de las capas de embedding y de salida. El corpus de calibracion es un hibrido estratificado de bartowski_v6 que combina `Bartowski calibration_datav5.txt`, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, cubriendo chat multi-turno, tool calling, matematicas con CoT y codigo. La plantilla Jinja2 de ChatML va embebida en la clave `tokenizer.chat_template` del GGUF.
 
 ## Capacidades
 
-- Generacion de texto en ingles con estilo conversacional y control mediante prompt de sistema.
-- Razonamiento en cadena de pensamiento, reforzado con NuminaMath-CoT y orca-math en el ajuste.
-- Resolucion de problemas matematicos de nivel escolar y superior con el formato esperado.
-- Generacion y comprension de codigo, con datos procedentes de la familia OpenCoder-SFT.
-- Llamada a funciones y herramientas (tool calling) por el entrenamiento con hermes-function-calling-v1 y orca-agentinstruct.
-- Flujos de agente y razonamiento multi-paso, gracias al componente agent-instruct del dataset.
-- Conversacion multi-turno con ventana de 131.072 tokens, aunque el modelo original esta entrenado con esa longitud y no debe superarse.
-- Plantilla ChatML embebida en el GGUF y plantilla Jinja2 lista para llama.cpp --jinja.
-- No soporta vision, audio ni modalidades distintas de texto.
+- Generacion de texto conversacional multi-turno mediante plantilla ChatML y tokens de parada propios.
+- Razonamiento con cadena de pensamiento, reforzado por el uso de AI-MO/NuminaMath-CoT en el afinado.
+- Generacion de codigo e instrucciones de programacion (datasets OpenCoder SFT stage1 y stage2).
+- Matematicas y problemas aritmeticos de estilo escolar y de competicion (Orca Math 200k y NuminaMath-CoT).
+- Soporte de tool calling / function calling, entrenado con NousResearch/hermes-function-calling-v1.
+- Instrucciones orientadas a agentes y flujos de varios pasos (microsoft/orca-agentinstruct-1M-v1).
+- Ventana de contexto de 131.072 tokens, util para documentos extensos y conversaciones largas.
+- Capacidad multilingue: la model card declara exclusivamente el ingles.
+- No se documentan capacidades de vision, audio ni un modo de razonamiento separado con etiquetas think.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: desplegando IQ4_XS en llama.cpp u Ollama con la plantilla ChatML, se obtiene un chat multi-turno de 128K tokens de ventana sin salida a la nube, adecuado para equipos con GPU de 8-12 GB.
-- Llamada a herramientas en agentes personales: el ajuste sobre hermes-function-calling-v1 y orca-agentinstruct permite que el modelo emita llamadas estructuradas a APIs; se integraria como nucleo de un agente de escritorio en Ollama con function calling.
-- Tutor de matematicas en terminal o escritorio: el modelo esta entrenado con orca-math y NuminaMath-CoT, asi que puede resolver y explicar problemas paso a paso en LM Studio o interfaz web local.
-- Generacion de codigo asistida offline: como copiloto en entornos con requisitos de privacidad, la variante IQ4_NL (5,15 GB) mantiene razonable la calidad de codigo con apenas ~6,2 GB de memoria.
-- Evaluacion rapida de prompts y prototipado de pipelines: la cuantizacion IQ4_XS a 4,94 GB permite cargar y descargar el modelo en pocos segundos en un portatil, ideal para pruebas A/B de prompts sin coste por token.
-- Chat integrado en Open WebUI o Jan para uso personal con historillo persistente, aprovechando los 131.072 tokens de contexto para conversaciones largas o pegado de documentos extensos.
-- Clasificacion y extraccion estructurada en lote: aunque no es un modelo de embeddings, su ChatML con system prompt permitido permite peticiones repetitivas de resumen o extraccion de entidades en CPU/GPU modestas.
+- Asistente conversacional local: puede gestionar conversaciones multi-turno mediante ChatML con hasta 131.072 tokens de contexto, lo que permite mantener sesiones extensas con historial completo en un equipo domestico de 6 GB de VRAM.
+- Agente con acceso a herramientas: el afinado incluye hermes-function-calling-v1, de modo que el modelo puede emitir llamadas JSON a funciones externas en un bucle de agente ejecutado con llama.cpp u Ollama.
+- Generacion de codigo en local: los datasets OpenCoder SFT refuerzan la escritura y explicacion de fragmentos de codigo, adecuado para autocompletado asistido y revision en entornos sin acceso a la nube.
+- Resolucion de problemas matematicos con explicacion paso a paso: NuminaMath-CoT y Orca Math 200k favorecen respuestas con derivaciones intermedias para tutoria o generacion de ejercicios resueltos.
+- Asistencia documental de contexto largo: los 128K tokens permiten cargar contratos, documentacion tecnica o logs extensos y hacer preguntas sobre ellos con una sola pasada y una cuantizacion de ~5 GB.
+- Copiloto de automatizacion de tareas de agente: orca-agentinstruct aporta ejemplos de instrucciones de varios pasos, util para descomponer objetivos en subtareas verificables.
+- Prototipado en LM Studio, Jan u Open WebUI: los GGUF son cargables directamente por estas interfaces sin conversion adicional, lo que acelera la evaluacion interna de un asistente de chat.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son del modelo base sin cuantizar (cifras copiadas de dphn/Dolphin3.0-Llama3.1-8B); la model card no aporta evaluaciones propias de las variantes i1.
+Resultados publicados en la model card del modelo base (dphn/Dolphin3.0-Llama3.1-8B), anteriores a la cuantizacion. No se aportan mediciones de la version cuantizada IQ4.
 
-| Benchmark | Resultado del modelo base (%) |
+| Metrica | Valor (%) |
 |---|---:|
-| IFEval (0-shot, accuracy media) | 76,21 |
-| BBH (3-shot, accuracy normalizada) | 27,63 |
-| MATH Level 5 (4-shot, exact match) | 10,50 |
-| GPQA (0-shot, acc_norm) | 4,36 |
-| MuSR (0-shot, acc_norm) | 8,97 |
-| MMLU-PRO (5-shot, accuracy) | 22,13 |
-| Promedio | 24,97 |
+| Media | 24,97 |
+| IFEval (0-shot) | 76,21 |
+| BBH (3-shot) | 27,63 |
+| MATH Lvl 5 (4-shot) | 10,50 |
+| GPQA (0-shot) | 4,36 |
+| MuSR (0-shot) | 8,97 |
+| MMLU-PRO (5-shot) | 22,13 |
 
-No se han publicado resultados de benchmarks comparativos de las cuantizaciones IQ4_XS e IQ4_NL dentro de la informacion disponible.
+No se han publicado resultados de benchmarks de la version cuantizada ni comparativas directas frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~6,0 GB para IQ4_XS y ~6,2 GB para IQ4_NL, segun la model card (minimo RAM/VRAM). Con contexto completo de 128K la memoria KV aumenta de forma considerable; para uso realista en 8-12 GB conviene limitar el contexto a 8K-32K.
-- GPU recomendadas: RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090, A10, L4 o A100. Tambien cabe en GPU de 8 GB si se reduce el contexto.
-- Ejecucion en CPU: posible con llama.cpp y RAM de 8-12 GB; el throughput depende del número de nucleos y no se han publicado cifras.
-- Despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; tambien vLLM o TGI si se convierte a safetensors, aunque el repositorio ofrece unicamente GGUF.
-- Latencia y throughput: no disponibles; la model card no publica mediciones.
-- Opcion de cuantizacion extra: las K-quants (Q8_0 a Q4_K_M) estan en ggufvault/Dolphin3.0-Llama3.1-8B-GGUF para quien priorice otra relacion calidad/rendimiento.
+- VRAM/RAM minima indicada por el autor: ~6,0 GB para IQ4_XS (4,94 GB) y ~6,2 GB para IQ4_NL (5,15 GB), incluyendo margen para la cache KV.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 3070, RTX 4060 Ti 8 GB, RTX 4070). En tarjetas de 6 GB el margen para contexto largo es muy reducido.
+- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090 o superiores permiten cargar el modelo completo y dejar espacio para cache KV de contexto extendido; A100 u H100 quedan sobredimensionadas para esta cuantizacion.
+- Opciones de despliegue: llama.cpp (con soporte `--jinja`), Ollama, LM Studio, Jan y Open WebUI, segun la lista del autor. Los pesos son GGUF, por lo que no se recomienda vLLM ni TGI sin reconvertir a safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento (referencia) |
-|---|---:|---:|---|---|
-| Dolphin3.0-Llama3.1-8B (base de esta ficha) | 8,03 B | 128K | llama3.1 | IFEval 76,21; MMLU-PRO 22,13; MATH L5 10,50 |
-| Llama 3.1 8B Instruct (meta-llama) | 8,03 B | 128K | llama3.1 | No disponible en este documento |
-| Mistral 7B Instruct v0.3 | ~7,3 B | 32K | Apache 2.0 | No disponible en este documento |
-| Qwen2.5-7B-Instruct | ~7,6 B | 128K | Apache 2.0 | No disponible en este documento |
-| Gemma 2 9B IT | ~9,2 B | 8K | Gemma terms | No disponible en este documento |
-
-Dolphin3.0 presumiblemente mejora el ajuste a instrucciones y tool calling respecto a Llama 3.1 Instruct por los datasets de entrenamiento, pero no se dispone de una comparativa directa publicada. Frente a Mistral o Qwen, la ventaja practica es la ventana de 128K y el ecosistema GGUF maduro; la desventaja es la licencia llama3.1 (menos permisiva que Apache 2.0) y el soporte exclusivo de ingles.
+| Modelo | Parametros | Contexto | Formato | Licencia | Benchmarks publicados | Notas |
+|---|---|---|---|---|---|---|
+| ggufvault/Dolphin3.0-Llama3.1-8B-i1-GGUF | 8,03 B | 131.072 | GGUF IQ4_NL / IQ4_XS | llama3.1 | Media 24,97 en el base (IFEval 76,21) | Cuantizacion iMatrix con proteccion Q8_0 en salida y embeddings |
+| ggufvault/Dolphin3.0-Llama3.1-8B-GGUF | 8,03 B | 131.072 | GGUF K-quants (Q4_K_M, Q5_K_M, Q6_K, Q8_0) | llama3.1 | No disponible | Mismo base con cuantizacion estatica estandar; mayor tamano a bit por peso comparable |
+| dphn/Dolphin3.0-Llama3.1-8B | 8,03 B | 131.072 | Safetensors (bf16/fp16) | llama3.1 | Media 24,97 (IFEval 76,21, BBH 27,63, MATH Lvl 5 10,50) | Reference en precision completa, requiere ~16 GB en bf16 |
+| meta-llama/Llama-3.1-8B | 8,03 B | 131.072 | Safetensors | llama3.1 | No disponible | Modelo base pre-instruccion; sin afinado para chat, agentes ni tool calling |
 
 ## Limitaciones y advertencias
 
-- Solo ingles: la model card declara language: en; no hay evaluacion multilingue y el uso en castellano puede degradar calidad.
-- Riesgo de alucinacion en tareas abiertas y matematicas: las puntuaciones de MATH (10,50) y GPQA (4,36) del modelo base son bajas, por lo que no es fiable para tareas de precision sin verificacion.
-- Sesgos no evaluados: no hay informacion sobre sesgos de genero, raza ni seguridad; el alineamiento del ajuste Dolphin no se documenta en esta ficha.
-- Contexto de 128K solo soportado por la arquitectura original; en cuantizaciones de 4 bits y con VRAM escasa la ventana efectiva sera mucho menor.
-- Licencia llama3.1: uso comercial permitido con obligaciones (atribucion, cumplimiento de la politica de uso aceptable, aviso de licencia). Usar mas alla de 700 millones de usuarios mensuales requiere licencia de Meta.
-- Cuantizaciones i1 no evaluadas frente a K-quants por el autor; la recomendacion IQ4_NL sobre Q4_K_S es una afirmacion de la model card que no se acompana de numeros.
-- Servicio solo de generacion de texto: no hay soporte de vision, audio ni embeddings.
-- Version del GGUF ligada a llama.cpp; versiones antiguas del runtime pueden no leer los formatos IQ*, lo que exige actualizar binarios.
+- El modelo se declara solo en ingles; el rendimiento fuera de ese idioma no esta verificado.
+- Riesgo de alucinacion inherente a modelos de 8 B, especialmente en tareas de conocimiento factual y razonamiento cientifico: GPQA 4,36 % y MuSR 8,97 % son puntuaciones muy bajas y deben tenerse en cuenta antes de usarlo en dominios expertos.
+- BBH 27,63 % y MMLU-PRO 22,13 % indican un razonamiento multi-paso limitado frente a modelos de mayor tamano; no es fiable como generador autonomo de soluciones sin verificacion.
+- MATH Lvl 5 con 10,50 % muestra que, pese al entrenamiento con NuminaMath-CoT, las matematicas de nivel avanzado son un punto debil; el uso docente debe supervisarse.
+- La licencia llama3.1 (Llama 3.1 Community License) impone condiciones y restricciones para uso comercial, requiere aceptar la politica de uso aceptable de Meta y obliga a atribuir el modelo y su linaje; conviene revisarla antes de desplegarlo en produccion.
+- La cuantizacion a 4 bits introduce degradacion de calidad respecto al modelo en bf16; no hay mediciones publicadas de la perdida concreta en esta version, por lo que dentro de este repositorio el autor recomienda IQ4_NL o IQ4_XS como compromiso.
+- La model card del adaptador cuantizado no documenta el proceso de entrenamiento del modelo base (tokens, RLHF/DPO), lo que limita la trazabilidad de su comportamiento.
+- El repositorio no tiene likes y cuenta con 2.649 descargas en pocos dias de vida; no existe historial amplio de validacion por la comunidad.
+- La ventana de 131.072 tokens es nativa del base, pero con cuantizacion de 4 bits y cache KV en memoria de 6 GB el contexto efectivo utilizable sera menor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-i1-GGUF
-- Archivo IQ4_XS: https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-i1-GGUF/resolve/main/Dolphin3.0-Llama3.1-8B.i1-IQ4_XS.gguf
-- Archivo IQ4_NL: https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-i1-GGUF/resolve/main/Dolphin3.0-Llama3.1-8B.i1-IQ4_NL.gguf
-- Repositorio de K-quants del mismo autor: https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-i1-GGUF
+- Fichero IQ4_XS (4,94 GB): https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-i1-GGUF/resolve/main/Dolphin3.0-Llama3.1-8B.i1-IQ4_XS.gguf
+- Fichero IQ4_NL (5,15 GB): https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-i1-GGUF/resolve/main/Dolphin3.0-Llama3.1-8B.i1-IQ4_NL.gguf
+- Repositorio de K-quants estaticos: https://huggingface.co/ggufvault/Dolphin3.0-Llama3.1-8B-GGUF
 - Modelo base: https://huggingface.co/dphn/Dolphin3.0-Llama3.1-8B
-- Linaje original: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Perfil del autor en Hugging Face: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Linaje upstream: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp

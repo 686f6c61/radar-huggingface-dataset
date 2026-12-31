@@ -2,102 +2,99 @@
 
 ## Resumen
 
-MedMLX/nnunet-autopet-mlx es un paquete de pesos del checkpoint autoPET II de nnU-Net, redistribuido para ejecutarse de forma nativa con el framework MLX sobre Apple Silicon. Desarrollado por Fabian Isensee y Klaus H. Maier-Hein (MIC-DKFZ) en su versión original y empaquetado por MedMLX, resuelve la segmentación automática de lesiones tumorales a partir de volúmenes emparejados de TC y PET-FDG (SUV), un caso habitual en oncología pero con un coste computacional relevante. El problema concreto que aborda este repositorio es ejecutar esa inferencia en hardware de escritorio con chip Apple (Metal) sin depender de CUDA ni de servicios en la nube.
+nnunet-autopet-mlx es un paquete de pesos del checkpoint autoPET II de nnU-Net, adaptado para ejecutarse de forma nativa en MLX sobre Apple Silicon. El modelo original lo desarrollaron Fabian Isensee y Klaus H. Maier-Hein (MIC-DKFZ) y esta version la republica MedMLX, que no modifica el entrenamiento ni los pesos, solo su formato de ejecucion. Resuelve un problema concreto de imagen medica: la segmentacion automatica de lesiones tumorales a partir de volumenes emparejados de TC y PET con FDG en formato NIfTI.
 
-El modelo es una red neuronal convolucional de segmentación volumétrica (nnU-Net), no un modelo de lenguaje. La tarjeta indica que la entrada son dos canales alineados en formato NIfTI (TC y PET en SUV) y la salida es una máscara de segmentación tumoral. El repositorio ocupa 2,0 GB, la librería declarada es `mlx`, el pipeline es `image-segmentation` y el único idioma declarado es inglés (`en`), lo cual es relevante para la documentación y no para la inferencia, que opera sobre imágenes. Está marcado como uso de investigación y educación, sin validación clínica.
-
-Su relevancia actual es de nicho: permite a grupos de investigación y desarrolladores en macOS reproducir el checkpoint oficial de autoPET II sin reescribirlo, aunque el propio autor aclara que el mérito científico y los pesos pertenecen al MIC-DKFZ.
+Es relevante porque permite ejecutar un segmentador medico ya validado en la literatura, sin GPU dedicada ni entorno CUDA, en un Mac con chip de Apple. El repositorio ocupa 2,0 GB y la inferencia se hace con Python 3.13 y el framework MLX, lo que lo convierte en una opcion practica para prototipado e investigacion en local. Se distribuye con licencia CC-BY-4.0 y solo esta etiquetado para ingles en los metadatos, aunque el modelo procesa imagen, no texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net (red convolucional de segmentación 3D); checkpoint autoPET II |
+| Arquitectura | nnU-Net (red convolucional 3D auto-configurada), checkpoint autoPET II |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen; ventana no declarada) |
+| Longitud de contexto | no aplica (modelo de segmentacion de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (declarado en la model card; la inferencia es sobre imágenes) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible (repositorio de 2,0 GB para MLX; no se especifica safetensors/GGUF) |
+| Idiomas soportados | en (etiqueta de metadatos; la entrada es imagen) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | pesos nativos de MLX (libreria `mlx`) |
+| Entrada | TC + PET (SUV) en NIfTI, dos canales alineados |
+| Salida | mascara de segmentacion tumoral |
+| Tamano del repositorio | 2,0 GB |
+| Framework de despliegue | MLX (Apple Silicon, Metal), paquete `nnunet-mlx >= 0.13.1` |
+| Estado de inferencia declarado | research y educacion, no validado para uso clinico |
 
 ## Arquitectura y entrenamiento
 
-nnU-Net es una arquitectura de segmentación convolucional que ajusta automáticamente el diseño de la red (parches, profundidad, aumento de datos) a las estadísticas del dataset, sin intervención manual del usuario. El checkpoint aquí redistribuido corresponde a la satisfacción de la challenge autoPET II, en la que el propio equipo de MIC-DKFZ describe que la adaptación se hizo "sin código nuevo", ajustando únicamente los planes JSON de nnU-Net. La entrada son dos modalidades alineadas: TC y PET-FDG en unidades SUV, lo que exige una alineación espacial previa de ambos volúmenes.
+El modelo sigue la arquitectura nnU-Net, un framework de segmentacion convolucional que configura automaticamente el pipeline (preprocesado, arquitectura y entrenamiento) segun las caracteristicas del dataset. En el caso de autoPET II, la contribucion del paper consistio en ajustar unicamente los ficheros JSON de planes de nnU-Net para adaptarse a la tarea multimodal de PET/CT sin modificar el codigo. La salida es una segmentacion de lesiones tumorales a partir de dos canales de entrada: TC y PET con SUV.
 
-El repositorio MedMLX no entrena el modelo: repaqueta los pesos publicados por el MIC-DKFZ (Zenodo) en una implementación MLX con integración en el CLI `medmlx` y ejecución nativa con Metal sobre Apple Silicon. No hay datos disponibles sobre el número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas de inferencia como decodificación especulativa o atención lineal; nada de eso es aplicable ni está documentado en la información disponible.
+Los pesos originales se publicaron en Zenodo (registro 8362371) y el entrenamiento corresponde a los autores del MIC-DKFZ. No se dispone de informacion sobre numero de tokens, composicion del dataset completo, ni sobre tecnicas de alineamiento por refuerzo (RLHF/DPO), que no aplican a un modelo de segmentacion. La aportacion de MedMLX es unicamente el repackaging de los pesos al formato MLX para ejecucion en Apple Silicon mediante Metal.
 
 ## Capacidades
 
-- Segmentación volumétrica de lesiones tumorales a partir de pares TC + PET-FDG (SUV) en formato NIfTI.
-- Procesado multichannel con claves explícitas por modalidad (`ct`, `pet`).
-- Inferencia ejecutada en local con MLX y Metal sobre Apple Silicon, sin GPU NVIDIA ni servicio externo.
-- Ejecución mediante CLI (`medmlx run nnunet-autopet ...`) o vía paquete Python (`nnunet_mlx.named_models.autopet.run`).
-- Descarga de pesos desde Hugging Face con revisión fijada (`c184a41d975e80bc1af101c4ccf38712961db1a0`).
-- Integración declarada con servidor MCP a través del instalador `medmlx[segment,mcp]`.
-- Generación de texto, razonamiento, código, matemáticas, visión general, tool calling y agentes: no aplica; es un modelo de segmentación de imagen.
-- Capacidad multilingüe: no aplica.
+- Segmentacion de lesiones tumorales en volumenes PET/CT.
+- Procesamiento de dos canales de imagen alineados (TC y PET con SUV en NIfTI).
+- Inferencia local en Apple Silicon mediante MLX y Metal.
+- Integracion en Python mediante `nnunet_mlx.named_models.autopet.run` o la CLI de MedMLX.
+- Servidor MCP incluido en el paquete `medmlx` para integrar el modelo como herramienta.
+- No dispone de capacidades de generacion de texto, tool calling conversacional, agentes ni razonamiento multi-paso.
+- No soporta vision generalista ni audio; su dominio es la imagen medica volumetrica.
 
 ## Casos de uso
 
-- **Pipelines de investigación oncológica en macOS**: investigadores sin acceso a H100/A100 que quieran ejecutar el checkpoint oficial de autoPET II sobre un Mac con chip Apple para comparar sus propias segmentaciones con una línea base reproducible. El modelo está etiquetado como uso de investigación y educación.
-- **Pre-anotaciones en estudios retrospectivos**: generar máscaras iniciales sobre cohortes de PET/TC para revisión manual posterior por personal clínico en un estudio no clínico. Encaja porque el modelo proporciona la máscara binaria/múltiple de tumor directamente y no requiere configuración adicional del usuario.
-- **Validación cruzada de modelos propios**: usar nnU-Net autoPET II como referencia en comparaciones internas de pipelines propios de segmentación (por ejemplo, redes ligeras entrenadas en casa), ejecutando el checkpoint como baseline local.
-- **Prototipos de herramientas de visualización**: alimentar pipelines de visualización que muestren lesiones predichas superpuestas en proyecciones PET, PET/TC fusionado y TC axial (como en la imagen de showcase del repositorio).
-- **Integración en asistentes MCP**: usar el servidor MCP incluido en `medmlx[segment,mcp]` para lanzar segmentaciones desde un cliente que orqueste agentes locales durante tareas de análisis de datos médicos, siempre en contexto no clínico.
-- **Reproducibilidad de la challenge autoPET II**: re-ejecutar la inferencia de los pesos publicados sin redescargar el código original de nnU-Net, verificando el comportamiento en Apple Silicon.
-- **Formación en imagen médica computacional**: usar el paquete como ejemplo de ejecución de un nnU-Net en MLX para docencia o workshops sobre segmentación 3D.
+- Investigacion academica en oncologia: permite segmentar lesiones en cohortes PET/CT sin depender de un cluster CUDA, ejecutando el modelo en un Mac con Apple Silicon.
+- Prototipado rapido de pipelines de analisis: con la CLI `medmlx run nnunet-autopet` se puede procesar un estudio y obtener la mascara de tumores en una unica orden.
+- Reproduccion de resultados de autoPET II: la comunidad puede reproducir el checkpoint oficial sin cambiar de hardware ni de framework de ejecucion.
+- Integracion en herramientas de investigacion con MCP: el servidor MCP de MedMLX permite exponer el modelo como herramienta a asistentes y pipelines automatizados.
+- Validacion de volumen tumoral: comparar segmentaciones generadas contra anotaciones manuales en estudios de investigacion sobre PET/CT con FDG.
+- Ensenanza de imagen medica: sirve como ejemplo practico de segmentacion 3D multimodal y de despliegue de modelos medicos en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card no incluye tablas de métricas (Dice, contradictorias, tiempos) del checkpoint en la versión MLX. La paper original de autoPET II (`arXiv:2309.13747`) contiene resultados propios del challenge, pero no se han incorporado a esta ficha.
-
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple Silicon con Metal (requisito explícito: "Apple Silicon · Metal · Python 3.13").
-- GPU NVIDIA y entorno CUDA: no soportados por esta implementación, según la propia model card.
-- VRAM estimada: no disponible. El repositorio ocupa 2,0 GB en disco, pero no se especifica memoria unificada necesaria para la inferencia.
-- GPUs recomendadas por el autor: no disponible; el autor solo indica Apple Silicon.
-- Uso en GPU de consumo: no aplica en esta empaquetadura MLX. Para CUDA habría que usar el repositorio original MIC-DKFZ/nnUNet.
-- Opciones de despliegue: CLI de `medmlx` (instalable con `uv tool install`), paquete Python `nnunet-mlx>=0.13.0`, y servidor MCP (`medmlx[segment,mcp]`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada.
-- Versión de Python requerida: 3.13.
-- Descarga de pesos: se realiza automáticamente en la primera ejecución, o manualmente con `hf download MedMLX/nnunet-autopet-mlx --revision c184a41d975e80bc1af101c4ccf38712961db1a0 --local-dir models`.
+- Hardware objetivo: Apple Silicon con soporte Metal (chip M1 o posterior), segun la descripcion del repositorio.
+- VRAM o memoria unificada: no se especifica una cifra; el repositorio ocupa 2,0 GB y la ejecucion es nativa en MLX.
+- GPU recomendadas: no aplica GPU discreta; el modelo no esta pensado para CUDA ni para A100/H100/RTX 4090.
+- Cabida en GPU de consumo: si, en Macs con Apple Silicon, que es el entorno declarado.
+- Opciones de despliegue: MLX (`nnunet-mlx >= 0.13.1`), CLI de MedMLX (`medmlx run nnunet-autopet`), servidor MCP de MedMLX y libreria `huggingface-hub` para descargar los pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoria | Plataforma | Pesos | Licencia | Notas |
-|---|---|---|---|---|---|
-| MedMLX/nnunet-autopet-mlx | nnU-Net autoPET II en MLX | Apple Silicon (Metal) | Repaqueteado de MIC-DKFZ | cc-by-4.0 | Requiere Python 3.13 y MLX |
-| MIC-DKFZ/nnUNet (checkpoint autoPET II original) | nnU-Net autoPET II original | CUDA (PyTorch) | Zenodo 8362371 | Ver repositorio original | Fuente de los pesos; incluye método de entrenamiento |
-| Otros modelos de segmentación PET/TC (p. ej. variantes MEDNIST/TotalSegmentator) | Segmentación de órganos | no disponible | no disponible | no disponible | No se han aportado datos comparativos en la información disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| nnunet-autopet-mlx (este) | no disponible | no aplica | CC-BY-4.0 | Hugging Face, MLX |
+| nnU-Net autoPET II original (MIC-DKFZ) | no disponible | no aplica | CC-BY-4.0 | Zenodo 8362371, entorno PyTorch |
+| Otros segmentadores PET/CT | no disponible | no aplica | no disponible | no disponible |
 
-No se dispone de números de rendimiento comparados en la información proporcionada; la comparativa se limita a plataforma, empaquetado y licencia.
+La comparativa se limita a la version original del checkpoint de autoPET II, que comparte pesos y entrenamiento pero requiere el entorno de nnU-Net en PyTorch y no ofrece portabilidad a Apple Silicon. No se identifican en la informacion disponible otros segmentadores con la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Uso declarado: solo investigación y educación. La propia model card indica textualmente "Not validated for clinical use". No se debe emplear en toma de decisiones clínicas.
-- Requiere volúmenes TC y PET previamente alineados y en formato NIfTI; entradas desalineadas o no NIfTI pueden producir máscaras incorrectas.
-- Solo soportado sobre Apple Silicon con Metal. En otras plataformas (Linux/Windows con CUDA o CPU) no se ofrece implementación en este repositorio.
-- Requiere Python 3.13 explícitamente, lo que puede suponer un problema en entornos con versiones más antiguas instaladas.
-- No se especifican tipos de cuantización, formato de pesos ni métricas de evaluación en MLX; no hay garantía de que la inferencia en MLX reproduzca exactamente la del checkpoint CUDA original sin un estudio específico.
-- No se documentan sesgos ni riesgos de alucinación (no aplican como en LLM), pero la segmentación puede incluir falsos positivos/negativos según la distribución de los datos de entrenamiento de autoPET II, no documentada aquí.
-- La licencia cc-by-4.0 permite uso comercial con atribución, pero el uso clínico queda excluido por la declaración del autor.
-- Los pesos y el método son del MIC-DKFZ; cualquier cita o uso académico debe referenciar la paper original, no exclusivamente el paquete MLX.
-- El repositorio no especifica el formato exacto de los pesos guardados; el tamaño (2,0 GB) no es indicativo directo de los parámetros totales del modelo.
+- Uso declarado para investigacion y educacion; no esta validado para uso clinico.
+- La salida no debe emplearse para decisiones diagnosticas o terapeuticas en pacientes.
+- Requiere volumenes TC y PET alineados; entradas mal alineadas degradaran la segmentacion.
+- Entrada exclusivamente en NIfTI con dos canales (TC y SUV PET); no admite otros formatos o modalidades.
+- Idiomas de la model card solo en ingles; no es un modelo de lenguaje.
+- Riesgo de sesgo y errores de segmentacion segun el dataset de entrenamiento de autoPET II, no cuantificado en la informacion disponible.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero la advertencia de no uso clinico sigue vigente.
+- Pesos fijados a una revision concreta (`c184a41d975e80bc1af101c4ccf38712961db1a0`); cambios de revision pueden alterar resultados.
+- Requiere Python 3.13 y entorno Apple Silicon, lo que limita su portabilidad a otros sistemas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MedMLX/nnunet-autopet-mlx
-- Página del modelo en MedMLX: https://medmlx.org/models/nnunet-mlx/
-- Guía de inicio: https://medmlx.org/get-started/
-- Repositorio GitHub del paquete MLX: https://github.com/MedMLX/nnunet-mlx
-- Repositorio GitHub del CLI MedMLX: https://github.com/MedMLX/medmlx
-- Archivos del repositorio: https://huggingface.co/MedMLX/nnunet-autopet-mlx/tree/main
-- Repositorio original MIC-DKFZ/nnUNet: https://github.com/MIC-DKFZ/nnUNet
-- Paper original (arXiv): https://arxiv.org/abs/2309.13747
-- Pesos originales (Zenodo): https://zenodo.org/records/8362371
-- Paper de MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
-- Documentación de ejecución del paquete MLX: https://github.com/MedMLX/nnunet-mlx/blob/main/README.md#run
+- Modelo en Hugging Face: https://huggingface.co/MedMLX/nnunet-autopet-mlx
+- Pagina del modelo en MedMLX: https://medmlx.org/models/nnunet-mlx/
+- Guia de inicio de MedMLX: https://medmlx.org/get-started/
+- GitHub de nnunet-mlx: https://github.com/MedMLX/nnunet-mlx
+- GitHub de MedMLX CLI y MCP: https://github.com/MedMLX/medmlx
+- Ficheros del repositorio: https://huggingface.co/MedMLX/nnunet-autopet-mlx/tree/main
+- Repositorio original nnU-Net: https://github.com/MIC-DKFZ/nnUNet
+- Pesos originales en Zenodo: https://zenodo.org/records/8362371
+- Paper original: https://arxiv.org/abs/2309.13747
+- Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Licencia: https://huggingface.co/MedMLX/nnunet-autopet-mlx/blob/main/LICENSE
+- Avisos legales: https://huggingface.co/MedMLX/nnunet-autopet-mlx/blob/main/NOTICE

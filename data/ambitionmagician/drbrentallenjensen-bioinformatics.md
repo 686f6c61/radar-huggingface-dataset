@@ -2,91 +2,89 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-bioinformatics` es un modelo especializado en bioinformática publicado por Dr. Brent Allen Jensen (Radical Blueprinting Research) y distribuido por el usuario `ambitionmagician` en Hugging Face. Se trata de un ajuste fino del modelo base `HuggingFaceTB/SmolLM3-3B` (3.075.098.624 parámetros) mediante un adaptador especializado fusionado en los pesos, cuantizado en formato GGUF Q4_K_M con un tamaño de repositorio de 1,9 GB. Su propósito declarado es responder preguntas en lenguaje natural sobre estrategias de alineamiento de secuencias, variant calling, genómica estadística y pipelines de visualización de datos.
+`ambitionmagician/drbrentallenjensen-bioinformatics` es un modelo de lenguaje especializado en bioinformatica, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador de usuario `ambitionmagician`. Se distribuye como un unico archivo GGUF cuantizado en Q4_K_M de aproximadamente 1,9 GB, construido a partir del modelo base `HuggingFaceTB/SmolLM3-3B` (3.075.098.624 parametros) mediante la fusion de un adaptador especializado en bioinformatica. El modelo esta disenado para responder preguntas en lenguaje natural sobre estrategias de alineamiento de secuencias, variant calling, genomica estadistica y pipelines de visualizacion de datos.
 
-El modelo está orientado a un uso offline en escritorio, sin dependencias de servicios en la nube ni registro, y se distribuye bajo licencia Apache-2.0 con soporte exclusivo para inglés. Su relevancia actual radica en que ejemplifica el patrón de especialización de modelos pequeños (3B) mediante adaptadores fusionados y cuantización para consumo local en GPU de gama media o incluso CPU, aunque se trata explícitamente de una demo y no de un sistema validado para uso profesional.
+Su relevancia practica radica en que funciona completamente en local, sin servicios en la nube ni registro, lo que permite usarlo en entornos sin conectividad (campo, vuelos, laboratorios con red restringida) y con hardware de consumo. Es un modelo de demostracion gratuito con una licencia permisiva Apache-2.0, orientado a ser un asistente de estudio y referencia, no una herramienta de produccion.
+
+La informacion publicada es limitada: la model card no documenta longitud de contexto, composicion del dataset de entrenamiento, ni resultados de benchmarks estandar. El unico dato de evaluacion proporcionado es un incremento de +0,1600 de F1 medio (token-set) sobre el modelo base en un examen interno de bioinformatica del autor, con plantillas de ejercicios en distribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de SmolLM3-3B; detalles internos no disponibles) |
+| Arquitectura | No disponible (modelo base SmolLM3-3B; adaptador especializado fusionado y cuantizado) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (1,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM3-3B` como base y aplica un adaptador especializado en bioinformática desarrollado por el autor, que posteriormente se fusiona en los pesos y se cuantiza a GGUF Q4_K_M. No se especifica en la información disponible el tipo exacto de adaptador (LoRA, QLoRA u otro), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un modelo de 3.075.098.624 parametros, al que se ha fusionado un adaptador especializado en bioinformatica. El resultado se ha cuantizado a GGUF en formato Q4_K_M, lo que reduce el peso del repositorio a 1,9 GB. No se ha publicado informacion detallada sobre la arquitectura interna (tipo de atencion, numero de capas, cabeceras o dimensiones), ni sobre el proceso de entrenamiento del adaptador: se desconoce el numero de tokens de entrenamiento, la composicion del dataset, la duracion del ajuste fino, la tecnica empleada (LoRA/QLoRA u otra) y si hubo etapas de RLHF o DPO.
 
-El único dato cuantitativo de entrenamiento publicado es una "sealed exam receipt" que reporta un delta de +0,1600 en F1 medio por conjunto de tokens (token-set F1) sobre el modelo base en un examen de bioinformática retenido, compuesto por ejercicios plantillados en distribución. El propio autor advierte que esta puntuación de examen no constituye una garantía de rendimiento en campo.
+Las unicas innovaciones o particularidades documentadas son el proceso de fusion del adaptador en el modelo base, la cuantizacion a 4 bits (Q4_K_M) para despliegue en escritorio, y la afirmacion del autor de una mejora de +0,1600 de F1 medio (token-set) sobre el modelo base en su examen interno de bioinformatica. No se especifica si la cuantizacion se aplico antes o despues de fusionar el adaptador, ni si se realizaron evaluaciones con la version cuantizada o con pesos de mayor precision.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés orientada a preguntas técnicas de bioinformática.
-- Explicación de conceptos: alineamiento de secuencias, variant calling, genómica estadística y visualización de datos.
-- Comparación de opciones técnicas y desarrollo de ejemplos trabajados paso a paso.
-- Asistencia de estudio: generación de preguntas tipo examen y simulaciones de evaluación.
-- Planificación de pipelines de análisis genómico.
-- Ejecución offline sin servicios en la nube ni registro.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional en ingles sobre temas de bioinformatica: alineamiento de secuencias, variant calling, genomica estadistica y visualizacion de pipelines.
+- Explicacion de conceptos en lenguaje sencillo y comparacion de alternativas tecnicas.
+- Resolucion de ejemplos paso a paso y generacion de preguntas de examen o autoevaluacion (rol de asistente de estudio).
+- Soporte de conversaciones multi-turno (etiqueta `conversational` en el modelo).
+- Ejecucion offline mediante llama.cpp u Ollama, sin dependencias de red.
+- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Estudio de bioinformática offline: el modelo permite consultar conceptos de alineamiento y variant calling sin conexión, útil en entornos de campo, vuelos o laboratorios con red restringida.
-- Preparación de exámenes: el autor documenta su uso para generar preguntas y repasar antes de evaluaciones, con la advertencia de que las respuestas deben verificarse frente a fuentes primarias.
-- Borrador de pipelines de análisis: sirve para plantear y comparar alternativas de flujo de trabajo (por ejemplo, herramientas de alineamiento o estrategias de llamada de variantes) antes de consultar documentación oficial.
-- Formulación de preguntas para especialistas: el modelo ayuda a redactar consultas bien estructuradas que luego se dirigen a un experto humano o a un foro técnico.
-- Apoyo docente en aulas con recursos limitados: al caber en un portátil con 1,9 GB de pesos, puede desplegarse localmente en ordenadores de estudiantes sin GPU dedicada.
-- Prototipado de asistentes verticales: sirve como punto de partida para desarrolladores que quieran evaluar el patrón de especialización de un modelo 3B con adaptador fusionado antes de invertir en un ajuste propio.
+- **Asistente de estudio offline en bioinformatica**: el modelo puede explicar conceptos de alineamiento, variant calling o estadistica genomica en lenguaje sencillo y resolver ejercicios paso a paso, util en entornos sin internet como laboratorios con red restringida o trabajo de campo.
+- **Generacion de preguntas de examen y autoevaluacion**: al soportar conversaciones multi-turno, permite crear baterias de preguntas y corregir respuestas para preparacion de examenes academicos o certificaciones.
+- **Apoyo a la planificacion de pipelines**: puede proponer y comparar estrategias de analisis (herramientas de alineamiento, etapas de variant calling, visualizacion) como borrador inicial que el investigador valida contra fuentes primarias.
+- **Herramienta de referencia en escritorio con GPU de consumo**: al cuantizarse a Q4_K_M (1,9 GB), puede ejecutarse en locales de investigacion o portatiles sin necesidad de infraestructura de servidor.
+- **Formacion y docencia**: util para que estudiantes de bioinformatica obtengan explicaciones inmediatas de conceptos tecnicos sin exponer datos sensibles a servicios en la nube.
+- **Aplicaciones en vuelo o campo**: el despliegue completamente local con Ollama permite consultas durante viajes o en instalaciones sin conectividad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Token-set F1 (examen de bioinformática retenido) | delta +0,1600 sobre SmolLM3-3B | Ejercicios plantillados en distribución; no equivale a rendimiento en campo |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La unica metrica reportada por el autor es una mejora de +0,1600 de F1 medio (token-set) sobre el modelo base en su examen interno de bioinformatica, basado en ejercicios con plantillas de la distribucion de entrenamiento. El propio autor advierte que esta puntuacion no garantiza rendimiento en entornos reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,9 GB para los pesos en Q4_K_M; con overhead de contexto y KV cache, el consumo realista se sitúa en torno a 2,5-3,5 GB según longitud de contexto.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650 4GB, RTX 3050, RTX 4060, RTX 4090); también funciona en CPU mediante llama.cpp.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con 4 GB o más.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-bioinformatics`), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia de Hugging Face.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 2 GB para el archivo GGUF Q4_K_M (1,9 GB) mas el overhead de ejecucion; con contexto corto puede ejecutarse en tarjetas con 4 GB o menos.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU actual con 4-8 GB de VRAM (RTX 3060, RTX 4060, GTX 1660, incluso integradas con memoria compartida). Tambien es viable en CPU.
+- GPU recomendadas: no se requieren GPU de datacenter; con GPU integrada o CPU moderna es suficiente para esta cuantizacion. Si se dispone de H100/A100, no aportan ventaja relevante dado el tamano del modelo.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-bioinformatics`), llama.cpp y cualquier runner compatible con GGUF; el modelo tiene la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles en la informacion publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-bioinformatics | 3,075B | no disponible | Apache-2.0 | GGUF | Especializado en bioinformática, demo |
-| HuggingFaceTB/SmolLM3-3B | 3,075B | no disponible en esta ficha | Apache-2.0 | safetensors, GGUF | Modelo base generalista |
-| Otros modelos 3B especializados | no disponible | no disponible | no disponible | no disponible | No se dispone de comparables verificados en la información proporcionada |
+No se dispone de datos de rendimiento del modelo para realizar una comparativa cuantitativa. La siguiente tabla compara especificaciones objetivas con el modelo base y un modelo generalista de tamano similar del que no se tienen resultados de este especialista.
 
-La comparación directa más relevante es con su modelo base SmolLM3-3B: misma arquitectura y tamaño, pero el modelo especializado reporta un delta de +0,1600 en token-set F1 en el examen de bioinformática del autor, a costa de un enfoque más estrecho y de una distribución exclusiva en GGUF Q4_K_M.
+| Modelo | Parametros | Contexto | Formato | Licencia | Especialidad |
+|---|---|---|---|---|---|
+| ambitionmagician/drbrentallenjensen-bioinformatics | 3,075 B | No disponible | GGUF Q4_K_M (1,9 GB) | Apache-2.0 | Bioinformatica (adaptador) |
+| HuggingFaceTB/SmolLM3-3B (base) | 3,075 B | No disponible en esta ficha | Safetensors (base) | Apache-2.0 | Generalista |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La unica dato de comparacion disponible es la mejora reportada por el autor de +0,1600 de F1 sobre el modelo base en su examen interno; no hay resultados comparables con otros modelos de bioinformatica.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: el propio autor advierte que el modelo "puede ser fluido y estar equivocado" y recomienda verificar cualquier dato crítico contra fuentes primarias.
-- Es una demo: no sustituye el juicio de un profesional licenciado, la normativa vigente ni los procedimientos de un centro.
-- Alcance limitado: especializado en bioinformática y solo en inglés; no se documentan capacidades generalistas fuera de ese dominio.
-- Evaluación débil: el único resultado publicado proviene de un examen plantillado en distribución, no de benchmarks independientes ni de validación en campo.
-- Contexto y cuantización: no se documenta la longitud de contexto soportada; la única cuantización disponible es Q4_K_M, lo que introduce pérdida de precisión frente a los pesos originales.
-- Licencia: Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantías y sin soporte del autor.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Adopción muy baja: 330 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
+- **Riesgo de alucinacion alto**: el propio autor advierte explicitamente que un modelo pequeno de demostracion "puede ser fluido y estar equivocado" y recomienda verificar cualquier dato critico contra fuentes primarias.
+- **No apto como sustituto de criterio profesional**: el autor indica que es una ayuda de estudio y referencia, no un sustituto de juicio profesional cualificado, normativa vigente o procedimientos de laboratorio. No debe usarse para decisiones clinicas, diagnostico ni interpretacion de resultados regulatorios.
+- **Idioma**: solo soporta ingles, tanto en el modelo base como en el adaptador. Las respuestas en espanol u otros idiomas no estan garantizadas.
+- **Contexto limitado**: la longitud de contexto no esta documentada; la model card no indica si se conservo el contexto nativo de SmolLM3-3B o se recorto durante el ajuste.
+- **Evaluacion no representativa**: la unica metrica publicada proviene de un examen interno con plantillas en distribucion, no de benchmarks estandar de generacion o razonamiento.
+- **Licencia**: Apache-2.0 permite uso comercial y modificacion, pero al ser un modelo derivado de SmolLM3-3B conviene verificar las condiciones del modelo base; no se han documentado restricciones adicionales.
+- **Cuantizacion**: solo se distribuye Q4_K_M; no hay versiones en mayor precision para evaluar el efecto de la cuantizacion en tareas de bioinformatica.
+- **Dependencia de un solo autor**: la model card y la evaluacion proceden del autor, sin revision externa de la comunidad (0 likes, 356 descargas).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-bioinformatics
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-bioinformatics
-- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Pro kit del autor (Gumroad): https://drbrentallenjensen.gumroad.com/l/nqsmwh
+- Demostracion en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-bioinformatics
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Kit Pro del autor (Gumroad): https://drbrentallenjensen.gumroad.com/l/nqsmwh

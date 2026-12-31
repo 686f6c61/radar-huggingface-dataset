@@ -19,13 +19,13 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 2,
   "parameters_human": "2",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 96,
+  "storage_human": "96 B",
   "context_length": null,
   "base_model": null,
   "formats": [

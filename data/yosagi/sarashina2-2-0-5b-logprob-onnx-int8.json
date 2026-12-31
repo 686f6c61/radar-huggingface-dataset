@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "yosagi/sarashina2.2-0.5b-logprob-onnx-int8",
+  "slug": "yosagi-sarashina2-2-0-5b-logprob-onnx-int8",
+  "author": "yosagi",
+  "url": "https://huggingface.co/yosagi/sarashina2.2-0.5b-logprob-onnx-int8",
+  "created_at": "2026-12-31T04:56:43.000Z",
+  "updated_at": "2026-12-31T04:56:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime",
+    "webgpu",
+    "ja",
+    "en",
+    "base_model:sbintuitions/sarashina2.2-0.5b",
+    "base_model:quantized:sbintuitions/sarashina2.2-0.5b",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 968816803,
+  "storage_human": "969 MB",
+  "context_length": null,
+  "base_model": "sbintuitions/sarashina2.2-0.5b",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "laravi",
   "url": "https://huggingface.co/laravi/Muse-Glimmer-1.5-30B-Abliterated-IQ2_M-GGUF",
   "created_at": "2026-12-22T16:35:46.000Z",
-  "updated_at": "2026-12-22T16:40:21.000Z",
+  "updated_at": "2026-12-30T21:58:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -22,7 +22,9 @@
     "dflash-2",
     "speculative-decoding",
     "iq2_m",
+    "isophysics",
     "imatrix",
+    "dkl-probe",
     "abliterated",
     "uncensored",
     "vision",
@@ -46,13 +48,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 2,
-  "downloads_30d": 4140,
+  "likes": 3,
+  "downloads_30d": 4266,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
-  "storage_bytes": 12708067968,
-  "storage_human": "12.7 GB",
+  "storage_bytes": 23901895296,
+  "storage_human": "23.9 GB",
   "context_length": 1048576,
   "base_model": "meta-models/Muse-Glimmer-1.5-30B",
   "formats": [
@@ -68,9 +70,15 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Language Modeling (WikiText-2 Perplexity)",
+      "task": "Language Modeling (WikiText-2 Perplexity — v2.0 IsoPhysics)",
       "dataset": "WikiText-2",
-      "metric": "WikiText-2 PPL (40x512 chunks)",
+      "metric": "WikiText-2 PPL (40x512 chunks, v2.0 IsoPhysics 9.17 GiB)",
+      "value": 7.1032
+    },
+    {
+      "task": "Language Modeling (WikiText-2 Perplexity — v1 Baseline)",
+      "dataset": "WikiText-2",
+      "metric": "WikiText-2 PPL (40x512 chunks, v1 9.17 GiB)",
       "value": 7.4684
     },
     {

@@ -1,100 +1,88 @@
 # ambitionmagician/drbrentallenjensen-sedimentology
 
 ## Resumen
+`ambitionmagician/drbrentallenjensen-sedimentology` es un modelo especializado en sedimentología, distribuido como adaptación cuantizada en GGUF del modelo base `HuggingFaceTB/SmolLM2-1.7B`. Lo publica el usuario `ambitionmagician` bajo la identidad de Dr. Brent Allen Jensen (Radical Blueprinting Research). Su objetivo es responder preguntas técnicas sobre tamaño de grano, estructuras sedimentarias, transporte y depósito de sedimentos, procesos fluviales y eólicos, estratificación y procedencia, en inglés y con registro especializado.
 
-El modelo `drbrentallenjensen-sedimentology`, publicado por `ambitionmagician` bajo la marca Radical Blueprinting Research, es un ajuste fino especializado del modelo base `SmolLM2-1.7B` de Hugging Face orientado a responder preguntas de sedimentología. Está pensado como demostración o versión "starter" de un especialista que cubre tamaño de grano, clasificación, estructuras sedimentarias, transporte y depósito, procesos fluviales y eólicos, estratificación y procedencia de sedimentos.
+El modelo se presenta como una demo o versión inicial; el autor anuncia una versión Pro con biblioteca de referencia offline. La relevancia radica en su enfoque de despliegue local (repo de 1,1 GB, cuantización Q4_K_M) y en que el autor publica una evaluación cerrada sobre 55 preguntas de sedimentología con una mejora de F1 de +0,0833 respecto al modelo base, pasando el umbral predefinido de +0,05.
 
-El autor lo distribuye en formato GGUF cuantizado Q4_K_M (aproximadamente 1,1 GB de repositorio) y también en safetensors, con una licencia Apache-2.0. La propuesta es un asistente especialista de bajo coste que funcione offline en hardware convencional, con respuestas concisas de corte técnico. Los datos del autor indican escasas descargas (624) y un desarrollo reciente, con última actualización el 26 de diciembre de 2026.
+El modelo hereda la arquitectura transformer decoder-only de SmolLM2-1.7B y se distribuye con licencia Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La relevancia actual del modelo es acotada: se trata de un experimento de especialización sobre un modelo de 1,7B de parámetros, no de un modelo de propósito general. Su valor reside en demostrar que un ajuste fino pequeño sobre un LLM compacto puede mejorar la recuperación de conceptos técnicos de un dominio concreto en tareas de evaluación cerradas, si bien los propios datos del autor reflejan una mejora modesta.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo derivado de SmolLM2-1.7B) |
-| Parametros totales | no disponible (etiqueta de modelo base: SmolLM2-1.7B) |
-| Parametros activos | no aplica (no se declara MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B) |
+| Parámetros totales | 1,7B (modelo base; no verificado por el alcance del recuento del repo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF Q4_K_M (versión principal distribuida) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF y safetensors |
 
-Datos adicionales del repositorio: biblioteca `gguf`, pipeline `text-generation`, tamaño del repositorio 1,1 GB, 624 descargas y 0 likes en el momento de la consulta.
-
 ## Arquitectura y entrenamiento
+El modelo se basa en `HuggingFaceTB/SmolLM2-1.7B`, un transformer decoder-only de 1,7B parámetros. La model card no detalla el procedimiento de ajuste (fine-tuning) ni la composición exacta del dataset; únicamente indica que el modelo está especializado en sedimentología y que sus fuentes son textos de dominio público y publicaciones del USGS: Grabau (*Principles of Stratigraphy*, 1913), Colby (USGS Bulletin 1181-A, 1963), Guy (USGS TWRI Book 3 Ch. C1, 1970), Langbein y Leopold (USGS Professional Paper 422-L, 1968), McKee (USGS Water-Supply Paper 2326-B) y Simons, Richardson y Nordin (USGS Professional Paper 462-H, 1965).
 
-La model card no documenta la arquitectura interna del modelo ni su procedimiento de entrenamiento más allá de la referencia al modelo base `SmolLM2-1.7B` de Hugging Face. Se trata, por tanto, de un ajuste fino de un transformer pequeño de 1,7B de parámetros, del que no se especifica la configuración de capas, cabezas de atención, longitud de contexto nativa ni el régimen de entrenamiento (número de tokens de ajuste, método de optimización, uso de RLHF o DPO).
-
-El proceso de evaluación sí está documentado: 55 preguntas de sedimentología en conjunto de test retenido, puntuación F1 por conjuntos de tokens, decodificación greedy y el mismo evaluador para el modelo base y el ajustado. El ajuste alcanzó una F1 media de 0,2276 frente a 0,1443 del modelo base, una ganancia de +0,0833 con intervalo de confianza del 95 % por bootstrap emparejado de [+0,0428, +0,1221], superando el umbral preestablecido de +0,05. De las 55 preguntas, 36 mejoraron, 15 empeoraron y 4 empataron. La formación se apoya en fuentes de dominio público y de agencias gubernamentales estadounidenses: Grabau (1913), Colby (USGS Bulletin 1181-A), Guy (USGS TWRI Book 3 Ch. C1), Langbein y Leopold (USGS Professional Paper 422-L), McKee (USGS Water-Supply Paper 2326-B) y Simons, Richardson y Nordin (USGS Professional Paper 462-H).
+No se informa del número de tokens de entrenamiento, la presencia de RLHF o DPO, ni de innovaciones técnicas de decodificación. La evaluación reported por el autor usa decodificación greedy y métrica token-set F1 sobre 55 preguntas retenidas, con el mismo scorer para modelo base y especializado.
 
 ## Capacidades
-
-- Generación de texto en inglés orientada a consultas y respuestas técnicas del campo de la sedimentología.
-- Cobertura de temas como tamaño y clasificación de grano, estructuras sedimentarias, transporte y depósito de sedimentos, procesos fluviales y eólicos, estratificación y procedencia.
-- Respuestas concisas, formuladas en registro especialista y basadas en fuentes clásicas y publicaciones del USGS.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el propio repositorio declara únicamente inglés.
-- Capacidades especiales (modo de razonamiento explícito, visión, audio): no disponibles.
-- Despliegue mediante Ollama con el comando `ollama run ambitionmagician/drbrentallenjensen-sedimentology`.
+- Generación de texto en inglés con registro técnico de sedimentología.
+- Respuesta a preguntas sobre tamaño de grano y clasificación (sorting), estructuras sedimentarias, transporte y depósito, procesos fluviales y eólicos, estratificación y procedencia.
+- Recuerdo de conceptos de manual y terminología especializada con mejor fidelidad que el modelo base (mejora de +0,0833 en F1 token-set).
+- Respuestas breves (unas pocas frases) orientadas a consulta directa.
+- Ejecución totalmente offline en hardware convencional mediante GGUF Q4_K_M.
+- No se documenta soporte de tool calling, function calling, modo agente, razonamiento multi-paso ni capacidades multimodales (visión, audio).
 
 ## Casos de uso
-
-- Consulta rápida de conceptos para estudiantes de geología: el modelo responde preguntas del tipo "qué indica una mala clasificación en una arenisca sobre su depósito" con respuestas breves y en registro técnico, útil como refuerzo fuera de clase.
-- Repaso de terminología histórica en sedimentología fluvial: al partir de textos clásicos como Grabau (1913) y de publicaciones del USGS, permite consultar definiciones y conceptos sobre procesos fluviales y transporte de sedimentos.
-- Apoyo a la documentación interna de un laboratorio: se puede integrar el GGUF en un entorno sin conexión para resolver dudas de nomenclatura o clasificación durante la redacción de informes preliminares no regulados.
-- Asistente de estudio offline en hardware doméstico: el modelo ocupa aproximadamente 1,1 GB en Q4_K_M y puede ejecutarse con Ollama en equipos modestos sin uso de GPU de gama alta.
-- Filtro o generador de borradores de definiciones en una wiki geológica: sirve para obtener una primera redacción sobre términos sedimentológicos que luego un especialista revisaría y contrastaría.
-- Evaluación de técnicas de ajuste fino de bajo coste: el par base/ajustado y el test retenido de 55 preguntas permiten a investigadores reproducir o tomar como referencia una metodología sencilla de evaluación de ajustes sobre modelos de menos de 2B de parámetros.
-- Demostración educativa en asignaturas de sedimentología: el tamaño reducido del modelo facilita mostrarlo en un aula con conexión limitada, siempre aclarando que las respuestas no sustituyen a las publicaciones vigentes.
+- Consulta rápida de conceptos durante estudio de geología o sedimentología: el modelo responde en pocas frases sobre clasificación de grano, sorting o estructuras sedimentarias, sirviendo como apoyo de repaso offline sin conexión.
+- Apoyo a la docencia universitaria: como asistente de consulta para estudiantes que necesitan una explicación breve de términos como "poor sorting en una arenisca" o procesos fluviales básicos, desplegado en un portátil con Ollama.
+- Referencia de campo sin cobertura: al ejecutarse offline en ~1,1 GB, permite consultar terminología sedimentaria en portátiles o dispositivos con recursos limitados durante trabajo de campo.
+- Prototipado de asistentes especializados de dominio: sirve como base cuantizada para integraciones en pipelines de generación de texto en inglés donde se requiere un modelo pequeño y con licencia Apache-2.0.
+- Filtrado y primera pasada en pipelines de extracción documental geológica: el modelo puede generar resúmenes cortos o respuestas de clasificación terminológica antes de pasar a un modelo mayor.
+- Evaluación comparativa de especialización por dominio: el examen cerrado de 55 preguntas con F1 token-set y baseline SmolLM2-1.7B permite reproducir el protocolo para medir si la especialización aporta mejora frente al base.
+- Demostración educativa de fine-tuning y cuantización: el paquete (GGUF Q4_K_M, runner offline y registro del examen) ilustra el flujo completo desde un modelo base de 1,7B hasta un especialista desplegable.
 
 ## Benchmarks y rendimiento
+Evaluación cerrada sobre 55 preguntas retenidas de sedimentología, métrica token-set F1 con decodificación greedy y el mismo scorer para ambos modelos:
 
-El autor publica una única medición, sobre 55 preguntas de sedimentología retenidas y con F1 por conjuntos de tokens en decodificación greedy:
-
-| Modelo | F1 media |
+| Modelo | Mean F1 |
 |---|---|
-| Base (HuggingFaceTB/SmolLM2-1.7B) | 0,1443 |
+| Base (SmolLM2-1.7B) | 0,1443 |
 | Sedimentology Specialist | 0,2276 |
-| Diferencia | +0,0833 (IC bootstrap 95 %: [+0,0428, +0,1221]) |
 
-El umbral de aprobación fijado de antemano fue +0,05 y se supera. Detalle por filas: 36 mejoradas, 15 empeoradas y 4 empatadas. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Mejora de +0,0833 frente al base, con intervalo de confianza bootstrap pareado al 95 % de [+0,0428, +0,1221] y umbral predefinido de +0,05: PASS. De las 55 filas del examen, 36 mejoraron, 15 empeoraron y 4 empataron. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial. El repositorio pesa 1,1 GB y el único formato de cuantización declarado es GGUF Q4_K_M, lo que orienta a un uso en torno a 1,1-1,5 GB de memoria en inferencia con ese archivo, sin cifras confirmadas por el autor.
-- GPU recomendadas: no disponibles; el autor no detalla GPU concretas ni recomienda modelos como A100, H100 o RTX 4090.
-- Uso en GPU de consumo: viable en principio por tamaño del archivo GGUF Q4_K_M, aunque el autor no publica requisitos ni mediciones que lo confirmen.
-- Opciones de despliegue: Ollama mediante `ollama run ambitionmagician/drbrentallenjensen-sedimentology`; el repo también contiene safetensors y la librería declarada es `gguf`. No se documentan vLLM, llama.cpp, TGI ni otros despliegues alternativos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~1,1 GB para la versión GGUF Q4_K_M (tamaño del repo 1,1 GB); el modelo base en safetensors en fp16 requeriría aproximadamente 3,4 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM para Q4_K_M (GTX 1650, RTX 3050, RTX 4060, etc.); también funciona en CPU.
+- Cabe en GPU consumer: sí, en modelos con 2-4 GB de VRAM o más; en CPU es viable por el tamaño reducido.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-sedimentology`), llama.cpp (al ser GGUF), y servidores compatibles con endpoints (tag `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables documentados en la información proporcionada. La única comparación publicada es con el modelo base del que deriva:
-
-| Modelo | Parámetros | Contexto | F1 en el test de sedimentología | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sedimentology Specialist | no disponible (base SmolLM2-1.7B) | no disponible | 0,2276 | Apache-2.0 | Hugging Face y Ollama |
-| SmolLM2-1.7B (base) | 1,7B | no disponible | 0,1443 | no disponible en la información | Hugging Face |
+| Sedimentology Specialist (este) | 1,7B | no disponible | Sedimentología (inglés) | Apache-2.0 | Hugging Face, Ollama |
+| SmolLM2-1.7B (base) | 1,7B | no disponible | Generalista | Apache-2.0 | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,7B | no disponible | Generalista con instrucciones | Apache-2.0 | Hugging Face |
+| Modelos 1-2B generalistas (p. ej., Qwen2.5-1.5B-Instruct) | ~1,5B | no disponible | Generalista multilingüe | Apache-2.0 | Hugging Face |
+
+La ventaja frente a SmolLM2-1.7B base está cuantificada en el examen cerrado (+0,0833 F1 en 55 preguntas de sedimentología). Frente a modelos generalistas de tamaño similar, la especialización aporta terminología específica pero no cubre tareas generales ni multilingüismo (solo inglés).
 
 ## Limitaciones y advertencias
-
-- El propio autor califica el modelo de demostración/versión starter y la mejora en el examen como real pero modesta (+0,08 sobre el base).
-- Riesgo de alucinación: el autor advierte explícitamente de que el modelo puede ser fluido y estar equivocado ("can still be fluent and wrong").
-- Cobertura sesgada: la mayor parte del material de origen es un texto de 1913 y publicaciones del USGS sobre sedimento fluvial, por lo que ciertos términos e interpretaciones son históricos y el foco se concentra en procesos fluviales.
-- Idioma: solo inglés declarado; no hay información sobre calidad en otros idiomas.
-- Longitud de contexto: no documentada; el tamaño del modelo base tampoco consta en la información suministrada.
-- Aviso de uso: no debe emplearse para decisiones de ingeniería, regulatorias o de seguridad; se presenta como apoyo de estudio y referencia, con necesidad de verificar cualquier dato crítico contra publicaciones actuales.
-- Restricciones de licencia: Apache-2.0, que permite uso comercial siempre que se cumplan sus condiciones de atribución y avisos; el modelo card, no obstante, recomienda limitar su uso a estudio y referencia.
-- Datos de adopción muy bajos (0 likes, 624 descargas) y ausencia de validación independiente; conviene tratar sus resultados con cautela.
-- No hay datos públicos sobre sesgos, metodología de ajuste ni evaluación más allá del test de 55 preguntas del propio autor.
+- Es un modelo demo/starter: el propio autor advierte de que puede ser fluido y estar equivocado; la mejora de +0,08 en F1 es real pero modesta.
+- Riesgo de alucinación en terminología y valores numéricos; no debe usarse para decisiones de ingeniería, regulatorias o de seguridad.
+- Cobertura sesgada hacia procesos fluviales: las fuentes principales son un texto de 1913 y publicaciones del USGS sobre sedimentos fluviales, por lo que algunos términos e interpretaciones son históricos.
+- Solo inglés; no hay soporte documentado de otros idiomas.
+- Longitud de contexto no disponible; no se recomienda para tareas que requieran ventanas largas.
+- No se documentan capacidades de tool calling, agentes o multimodalidad.
+- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero el autor pide verificar cualquier dato crítico contra publicaciones actuales antes de uso profesional.
+- La model card incluye enlaces a kits de pago en Gumroad (starter kit de 9 USD y Pro kit) además de los gratuitos en Hugging Face y Ollama; no son requisitos para usar el modelo.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-sedimentology
-- Página en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-sedimentology
-- Starter kit en Gumroad: https://drbrentallenjensen.gumroad.com/l/lavsuq
-- Pro kit en Gumroad: https://drbrentallenjensen.gumroad.com/l/sxmps
-- Modelo base referenciado: HuggingFaceTB/SmolLM2-1.7B (disponible en Hugging Face; no se ha enlazado desde la model card)
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-sedimentology
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-sedimentology
+- Starter kit (Gumroad): https://drbrentallenjensen.gumroad.com/l/lavsuq
+- Pro kit (Gumroad): https://drbrentallenjensen.gumroad.com/l/sxmps
+- Modelo base SmolLM2-1.7B: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B

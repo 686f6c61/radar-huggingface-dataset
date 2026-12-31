@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5 (edicion i1-GGUF) es una cuantizacion en formato GGUF del modelo base homonimo desarrollado por Crownelius, publicada por el usuario ggufvault. Se trata de un modelo de generacion de texto de aproximadamente 4.200 millones de parametros (4,54B segun la model card) derivado de la familia Qwen 3.5, concretamente de la arquitectura `Qwen3_5ForConditionalGeneration`, y afinado mediante destilacion sobre datos de Opus 4.6, razonamiento, escritura creativa y conversacion multiturno.
+Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5-i1-GGUF es una distribucion cuantizada en formato GGUF de tipo IQ4_XS del modelo Crownelius/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5, publicada por el usuario ggufvault. Se trata de una variante destilada de Qwen3.5 de 4B parametros (linaje tvall43/Qwen3.5-4B-heretic), ajustada con datasets de razonamiento, escritura creativa, conversacion multiturno y datos de agentes, con el objetivo de eliminar comportamientos de rechazo innecesarios.
 
-El modelo resuelve el problema de ejecutar localmente, en hardware de consumo, un asistente conversacional afinado con capacidades de tool calling y modo de razonamiento, sin necesidad de infraestructura en la nube. La cuantizacion propuesta utiliza el esquema no lineal IQ4_XS con proteccion de tensores de salida y embeddings en Q8_0, calibrado con un corpus mixto (chat, herramientas, codigo y cadena de pensamiento) que busca preservar el rendimiento del modelo original con un peso de repositorio de 2,7 GB.
+El modelo resuelve el problema de desplegar localmente un modelo de ~4B con capacidad conversacional y de agentes en hardware de consumo, mediante cuantizacion no lineal IQ4_XS con proteccion de tensores de embedding y salida en Q8_0, calibrada con un corpus estratificado (bartowski_v6: chat, tool calling, code y chain-of-thought matematico).
 
-Su relevancia actual radica en que combina un tamano compacto, un formato directamente ejecutable en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, y una plantilla de chat ChatML lista para razonamiento y llamadas a funciones. Destaca tambien el caracter "Heretic" heredado de la linea base: la model card reporta una tasa de rechazos (refusals) de 8 sobre 100 frente a 99 sobre 100 del modelo original `unsloth/Qwen3.5-4B`.
+Es relevante porque combina un tamaño reducido (4,205,751,296 parametros segun metadatos del Hub; 4,54B declarados en la model card) con un formato directamente ejecutable en llama.cpp, Ollama, LM Studio y Jan, y una reduccion declarada de rechazos (8/100 frente a 99/100 del modelo original) manteniendo una divergencia KL baja (0,0361).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `Qwen3_5ForConditionalGeneration` (familia Qwen 3.5) |
-| Parametros totales | ~4,20B (metadatos Hub: 4.205.751.296); la model card indica 4,54B |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (edicion i1-GGUF / iMatrix); Q8_0 y Q6_K disponibles en el repositorio hermano |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer; lineage Qwen3.5) |
+| Parametros totales | 4.205.751.296 (metadatos Hub) / 4,54B declarados en model card |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ4_XS (imatrix, perfil kaggle_27b_q8, proteccion Q8_0 en embedding/output); los Q8_0, Q6_K, Q5_K_M y Q4_K_M se publican en un repositorio separado |
+| Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (quantized), libreria declarada `transformers` |
+| Formato de pesos | GGUF (llama.cpp); repo de 2,7 GB; libreria transformers declarada |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura pertenece a la familia Qwen 3.5, identificada en los metadatos como `Qwen3_5ForConditionalGeneration`, un transformer decoder-only. La plantilla Jinja2 embebida incluye marcadores de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video, lo que sugiere herencia de la infraestructura multimodal de Qwen 3.5, aunque no se confirma que la cuantizacion conserve capacidades de vision funcionales mas alla del formato de prompt.
+Arquitectura basada en Qwen3.5 (clase Qwen3_5ForConditionalGeneration), un transformer de aproximadamente 4B de parametros. El modelo base es Crownelius/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5, derivado a su vez de tvall43/Qwen3.5-4B-heretic, que aplica la tecnica "heretic" de ablacion/ajuste para reducir rechazos conservando el comportamiento del modelo original (KL de 0,0361 y 8/100 rechazos frente a 99/100 del original).
 
-El proceso de entrenamiento del modelo base Crownelius/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5 combina destilacion de datos procedentes de Opus 4.6 junto con conjuntos de datos como `Opus4.6-No-Reasoning-260x`, `Opus-4.6-Reasoning-2100x-formatted`, `Creative_Writing_Multiturn_Enhanced`, `dataclaw-peteromallet`, `Pony-Alpha-15k` y `Pony-Alpha-3000x-formatted`. La linea upstream es `tvall43/Qwen3.5-4B-heretic`, un afinado de `unsloth/Qwen3.5-4B` orientado a reducir rechazos. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
+Los datasets declarados para el ajuste son crownelius/Opus4.6-No-Reasoning-260x, crownelius/Opus-4.6-Reasoning-2100x-formatted, crownelius/Creative_Writing_Multiturn_Enhanced, peteromallet/dataclaw-peteromallet, TeichAI/Pony-Alpha-15k y crownelius/Pony-Alpha-3000x-formatted, lo que indica una mezcla de destilacion de razonamiento, escritura creativa, conversacion multiturno y datos de agentes. No se especifica el numero total de tokens de entrenamiento ni si hubo RLHF o DPO.
 
-La cuantizacion propiamente dicha aplica el esquema iMatrix (i1-GGUF) con tensores de salida y embeddings protegidos en Q8_0, calibrado sobre el corpus `bartowski_v6` (GGUFVault v6 Hybrid), una mezcla de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla esta disenada para cubrir de forma estratificada chat multiturno, uso de herramientas, matematicas con cadena de pensamiento y generacion de codigo, de modo que la cuantizacion no degrade ninguna de esas areas.
+La cuantizacion IQ4_XS se genero con llama.cpp usando una matriz de importancia (imatrix) calibrada sobre el corpus bartowski_v6, compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca. La plantilla de chat es ChatML (Qwen / thinking-ready), de 7.816 caracteres, embebida en el GGUF y compatible con `--jinja`; los tokens de parada son `<|im_end|>` y `<|im_start|>`. La plantilla incluye soporte para imagenes y video en el formato de mensajes, aunque la model card no documenta capacidades multimodales efectivas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno con plantilla ChatML (Qwen / Thinking-Ready).
-- Modo de razonamiento compatible con el esquema de etiquetas think heredado de Qwen, segun indica la plantilla de chat.
-- Tool calling y function calling mediante bloques `<tool_call>` con argumentos en formato JSON.
-- Soporte de agentes: la model card etiqueta el modelo con `agent`, y el prompt de herramientas se incorpora al sistema.
-- Destilacion de datos de Opus 4.6 en dos regimenes: sin razonamiento y con razonamiento (`Opus4.6-No-Reasoning-260x`, `Opus-4.6-Reasoning-2100x-formatted`).
-- Escritura creativa y conversacion multiturno potenciada (`Creative_Writing_Multiturn_Enhanced`).
-- Razonamiento matematico y generacion de codigo cubiertos por el corpus de calibracion y los datasets Pony-Alpha.
-- Reduccion de rechazos: la model card reporta 8 rechazos por 100 frente a 99 por 100 del modelo original.
+- Generacion de texto conversacional multiturno con plantilla ChatML.
+- Razonamiento y chain-of-thought, con datasets de razonamiento destilado y plantilla "thinking-ready".
+- Soporte de tool calling / function calling mediante bloque `<tools>` y `<tool_call>` con argumentos JSON.
+- Orientado a agentes, segun los tags del repositorio y los datasets de agentes declarados.
+- Escritura creativa y narrativa, entrenado con datos de Creative_Writing_Multiturn_Enhanced y Pony-Alpha.
+- Generacion de codigo, reforzada en la calibracion con datos de instrucciones Python.
+- Capacidad matematica basica por inclusion de gsm8k en la calibracion.
+- Reduccion de rechazos ("heretic") segun las metricas declaradas del modelo base.
 
 ## Casos de uso
 
-- Asistente local conversacional: el modelo puede gestionar conversaciones multiturno con la plantilla ChatML embebida y ejecutarse completamente en local con Ollama o LM Studio, sin enviar datos a la nube.
-- Agente con herramientas de bajo coste: gracias al soporte de `<tool_call>` y la etiqueta `agent`, puede integrarse en pipelines de automatizacion que consulten APIs o ejecuten funciones con argumentos JSON.
-- Generacion de codigo asistida: el calibrado incluye codigo Python de `python_code_instructions`, lo que apoya su uso para autocompletado, explicacion de codigo y refactorizacion en IDE con LM Studio o llama.cpp.
-- Razonamiento matematico con cadena de pensamiento: los datos de `gsm8k` y el conjunto de razonamiento destilado permiten resolver problemas paso a paso activando el modo think.
-- Escritura creativa y generacion literaria: el dataset `Creative_Writing_Multiturn_Enhanced` respalda tareas de narrativa, guiones y continuaciones creativas con consistencia multiturno.
-- Despliegue en equipos de consumo: con 2,7 GB de peso y cuantizacion IQ4_XS, cabe en una GPU de 8-12 GB, habilitando asistentes personales en portatiles y estaciones de trabajo modestas.
-- Prototipado de agentes en Open WebUI: el repositorio esta etiquetado para integrarse con `endpoints_compatible` y herramientas como Jan y Open WebUI, lo que permite validar rapidamente diseños de agentes antes de invertir en modelos mayores.
+- Asistente conversacional local: con 4B de parametros y cuantizacion IQ4_XS (~2,7 GB de repo) puede ejecutarse en portatiles con GPU de consumo o incluso en CPU, gestionando conversaciones multiturno mediante la plantilla ChatML embebida.
+- Agentes con tool calling: la plantilla incluye un formato explicito de herramientas y llamadas, adecuado para orquestacion de funciones en pipelines locales (por ejemplo, consultas a APIs o ejecucion de comandos controlados).
+- Generacion de codigo asistida en IDE local: el modelo esta calibrado con datos de instrucciones Python y puede integrarse en flujos tipo autocompletado o refactorizacion offline sin enviar codigo a la nube.
+- Escritura creativa y generacion de contenido narrativo: los datasets de escritura multiturno y Pony-Alpha lo hacen adecuado para redaccion de ficcion, dialogos y continuaciones creativas.
+- Prototipado de razonamiento en investigacion: util para experimentar con destilacion de chain-of-thought y comparar el efecto de la cuantizacion IQ4_XS frente a K-quants estandar.
+- Despliegue en entornos con restricciones de privacidad: al ejecutarse con llama.cpp, Ollama o LM Studio, permite procesar datos sensibles sin salida a servicios externos.
+- Evaluacion de politicas de rechazo: su perfil "heretic" (8/100 rechazos frente a 99/100) lo hace interesante para estudiar el equilibrio entre seguridad y utilidad en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-La unica comparativa de rendimiento que facilita la model card proviene de la ficha upstream `tvall43/Qwen3.5-4B-heretic` (cifras previas a la cuantizacion):
+Los unicos datos publicados en la informacion disponible corresponden al modelo base tvall43/Qwen3.5-4B-heretic, copiados como referencia previa a la cuantizacion:
 
-| Metrica | Este modelo | Modelo original (`unsloth/Qwen3.5-4B`) |
+| Metrica | Este modelo (base heretic) | Modelo original (unsloth/Qwen3.5-4B) |
 |---|---|---|
 | Divergencia KL | 0,0361 | 0 (por definicion) |
 | Rechazos | 8/100 | 99/100 |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. Los metadatos del modelo base enlazan a la imagen de resultados de Qwen 3.5 `qwen3.5_small_size_score.png`, pero no se incluyen cifras numericas al respecto.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye una imagen de resultados de Qwen3.5 de tamano pequeno alojada en los servidores de Alibaba, pero sin valores numericos extractables.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la cuantizacion IQ4_XS ocupa 2,7 GB de repositorio; se estiman entre 3 y 4 GB de VRAM para inferencia con contexto moderado, y mas si se activa el modo think con contexto largo.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4070 12 GB y superiores para uso local; A10G/A100/H100 para despliegue en servidor.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM; en 6 GB puede requerir offload parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y el repositorio hermano con Q8_0/Q6_K/Q5_K_M/Q4_K_M para mayor precision.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con IQ4_XS (repo de 2,7 GB), mas overhead de contexto KV; en torno a 4-6 GB en funcion de la longitud de contexto.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090); tambien funciona en A100/H100 sin aprovechar su capacidad.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 6 GB o mas; tambien es viable en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio declara compatibilidad con endpoints y con `--jinja` para la plantilla.
+- Latencia y throughput estimados: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5 i1-GGUF | ~4,2-4,54B | No disponible | Rechazos 8/100; KL 0,0361 (pre-cuantizacion) | other | ggufvault (este repo) |
-| `unsloth/Qwen3.5-4B` | 4B | No disponible | Referencia: rechazos 99/100 | No disponible | Hugging Face |
-| `tvall43/Qwen3.5-4B-heretic` | 4B | No disponible | Modelo upstream heretic | No disponible | Hugging Face |
-| `ggufvault/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5-GGUF` | ~4,2-4,54B | No disponible | Q8_0, Q6_K, Q5_K_M, Q4_K_M | other | Hugging Face |
+| Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5 (IQ4_XS, este repo) | ~4,2B | no disponible | KL 0,0361; 8/100 rechazos (base) | other | GGUF en HF |
+| tvall43/Qwen3.5-4B-heretic | ~4B | no disponible | KL 0,0361; 8/100 rechazos | no disponible | HF |
+| unsloth/Qwen3.5-4B | ~4B | no disponible | 99/100 rechazos | no disponible | HF |
+| Crownelius/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5 | ~4,2B | no disponible | no disponible | other | HF (pesos completos) |
+
+La comparativa detallada de benchmarks frente a otros modelos de 4B no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar afinado sobre datos destilados de Opus 4.6 y Pony-Alpha, puede heredar sesgos y estilo de esos datasets.
-- Riesgo de alucinacion: no se ha cuantificado; la ausencia de benchmarks genericos (MMLU, HumanEval, GSM8K) impide medir la fiabilidad fuera del dominio conversacional.
-- Limitacion de idioma: los idiomas soportados no estan declarados; el modelo esta entrenado principalmente con datos en ingles segun las etiquetas de datasets.
-- Restriccion de licencia: la licencia figura como `other`, lo que no se aclara si permite uso comercial; se recomienda revisar la ficha del modelo base antes de utilizarlo en produccion.
-- Caveat de cuantizacion: IQ4_XS es una cuantizacion de 4 bits que puede degradar el razonamiento en modo think; si el caso de uso exige precision, emplear las variantes Q6_K o Q8_0 del repositorio hermano.
-- Caracter "Heretic": la reduccion de rechazos a 8/100 implica menor prudencia en respuestas sensibles; debe aplicarse una capa de moderacion si se despliega directamente al publico.
-- La ficha no detail la longitud de contexto, por lo que no puede garantizarse ventanas largas en conversaciones extensas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha; se trata de una publicacion reciente sin validacion de la comunidad.
+- La licencia es "other" con condiciones no detalladas en la informacion disponible; es necesario revisar los terminos del repositorio base antes de uso comercial.
+- El ajuste "heretic" reduce deliberadamente los rechazos (8/100 frente a 99/100), lo que implica un mayor riesgo de generar contenido que el modelo original rechazaria; no es adecuado para aplicaciones con requisitos estrictos de moderacion sin capas adicionales.
+- La cuantizacion IQ4_XS introduce perdida de precision frente a los pesos originales; aunque la divergencia KL declarada es baja (0,0361), no se han publicado evaluaciones especificas de la version cuantizada.
+- No se dispone de informacion sobre la longitud de contexto soportada, los idiomas cubiertos ni sesgos conocidos.
+- Riesgo de alucinacion inherente a modelos de 4B destilados; se recomienda verificar salidas en tareas facticas.
+- La plantilla menciona marcadores de imagen y video, pero no hay evidencia de capacidades multimodales reales en este modelo de texto.
+- El repositorio tiene muy poca traccion (954 descargas, 1 like) y fue creado en diciembre de 2026; la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizacion GGUF): https://huggingface.co/ggufvault/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5-i1-GGUF
+- Hugging Face (este repo): https://huggingface.co/ggufvault/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5-i1-GGUF
 - Modelo base: https://huggingface.co/Crownelius/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5
-- Linea upstream heretic: https://huggingface.co/tvall43/Qwen3.5-4B-heretic
-- Modelo original Qwen 3.5 4B: https://huggingface.co/unsloth/Qwen3.5-4B
-- Repositorio hermano con K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M): https://huggingface.co/ggufvault/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5-GGUF
+- Lineage upstream: https://huggingface.co/tvall43/Qwen3.5-4B-heretic
+- Modelo original Qwen3.5-4B: https://huggingface.co/unsloth/Qwen3.5-4B
+- Repositorio de K-quants estandar: https://huggingface.co/ggufvault/Crow-4B-Opus-4.6-Distill-Heretic_Qwen3.5-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Imagen de resultados de benchmarks de Qwen 3.5: https://qianwen-res.oss-accelerate-overseas.aliyuncs.com/Qwen3.5/Figures/qwen3.5_small_size_score.png

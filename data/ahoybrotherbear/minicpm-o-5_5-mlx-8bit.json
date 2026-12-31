@@ -5,7 +5,7 @@
   "author": "ahoybrotherbear",
   "url": "https://huggingface.co/ahoybrotherbear/MiniCPM-o-5_5-MLX-8bit",
   "created_at": "2026-12-30T00:11:42.000Z",
-  "updated_at": "2026-12-30T08:49:59.000Z",
+  "updated_at": "2026-12-30T15:31:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -34,7 +34,7 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 35944819504,

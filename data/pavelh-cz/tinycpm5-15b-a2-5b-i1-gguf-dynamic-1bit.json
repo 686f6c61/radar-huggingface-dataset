@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "PavelH-cz/TinyCPM5-15B-a2.5B-i1-GGUF-Dynamic-1bit",
+  "slug": "pavelh-cz-tinycpm5-15b-a2-5b-i1-gguf-dynamic-1bit",
+  "author": "PavelH-cz",
+  "url": "https://huggingface.co/PavelH-cz/TinyCPM5-15B-a2.5B-i1-GGUF-Dynamic-1bit",
+  "created_at": "2026-12-31T12:23:08.000Z",
+  "updated_at": "2026-12-31T12:38:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "Quantization",
+    "Dynamic",
+    "1bit",
+    "Edge",
+    "en",
+    "base_model:openbmb/MiniCPM5-15B-A2.5B-GGUF",
+    "base_model:quantized:openbmb/MiniCPM5-15B-A2.5B-GGUF",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15002556640,
+  "parameters_human": "15.00B",
+  "storage_bytes": 5004424954,
+  "storage_human": "5.0 GB",
+  "context_length": 524288,
+  "base_model": "openbmb/MiniCPM5-15B-A2.5B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

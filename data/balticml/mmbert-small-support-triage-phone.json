@@ -5,7 +5,7 @@
   "author": "balticml",
   "url": "https://huggingface.co/balticml/mmbert-small-support-triage-phone",
   "created_at": "2026-11-05T14:55:14.000Z",
-  "updated_at": "2026-11-05T23:17:06.000Z",
+  "updated_at": "2026-12-30T20:40:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 64,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -67,5 +67,16 @@
   "renamed_to": "balticml/mmbert-small-support-triage-extra-light",
   "renamed_at": "2026-11-11T04:38:36.368Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cách thanh toán ChatGPT tại Việt Nam: Các phương thức và lưu ý",
+      "url": "https://cellphones.com.vn/sforum/cach-thanh-toan-chatgpt",
+      "snippet": "Nov 26, 2026 · Kiểm tra trạng thái thanh toán Chat GPT sau khi đăng ký Bước 2: Kiểm tra xem giao diện có xuất hiện logo …"
+    },
+    {
+      "title": "AI model comparison - GitHub Docs",
+      "url": "https://docs.github.com/en/copilot/reference/ai-models/model-comparison",
+      "snippet": "Comparison of AI models for GitHub Copilot GitHub Copilot supports multiple AI models with different capabilities. The model you …"
+    }
+  ]
 }

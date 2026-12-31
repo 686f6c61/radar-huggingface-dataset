@@ -5,7 +5,7 @@
   "author": "knyshukvova",
   "url": "https://huggingface.co/knyshukvova/Solod-TTS-CosyVoice3-UK",
   "created_at": "2026-12-27T04:38:22.000Z",
-  "updated_at": "2026-12-28T23:32:01.000Z",
+  "updated_at": "2026-12-30T12:27:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 800,
+  "downloads_30d": 1455,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,105 +2,86 @@
 
 ## Resumen
 
-Solstice Ellie Williams LoRA es un adaptador LoRA para generación de imágenes de pixel art, desarrollado por ThalisAI y publicado el 19 de diciembre de 2026. Se monta sobre el modelo base Solstice 62M (ThalisAI/solstice-62m-pixel-art), un modelo generador de sprites de 62 millones de parámetros. El adaptador reproduce la apariencia de la personaje Ellie Williams (de *The Last of Us*) como sprite de 32×32 píxeles y como retrato, con seis conjuntos de ropa y distintas vistas y poses.
+Solstice Ellie Williams LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes de pixel art, publicado por ThalisAI el 19 de diciembre de 2026 y actualizado el 30 de diciembre del mismo año. Se monta sobre el modelo base ThalisAI/solstice-62m-pixel-art y especializa la generación en la representación del personaje Ellie Williams en sprites de 32×32 píxeles y retratos, con seis conjuntos de ropa distintos y control de vistas (frontal, trasera y retrato).
 
-El problema que resuelve es la consistencia de personaje en pixel art a baja resolución: el modelo base genera sprites genéricos, y este LoRA añade un personaje fijo con peinado, rasgos faciales y vestuario reproduables a partir de un texto desencadenante. Es relevante porque demuestra cómo un adaptador ligero (rank 6 tras reducción) puede inyectar un concepto de personaje en un modelo de 62M, con un coste de inferencia mínimo y un formato de pesos estándar (safetensors) compatible con nodos de pixel art para ComfyUI.
+El adaptador resuelve un problema concreto de la generación de pixel art con modelos pequeños (62M de parámetros): la consistencia de identidad de un personaje concreto a través de prompts y semillas distintas. El LoRA se entrenó con datos sintéticos generados por Krea 2 y funciona tanto con los modos Regular y Turbo del modelo base como con los tres codificadores de texto disponibles (Prism 60M, Prism 140M y T5Gemma 2B).
 
-El LoRA funciona tanto en la variante Regular (normal) como en la variante Turbo del modelo base, con fuerza recomendada de 1.0 y colocando "Ellie Williams" al principio del prompt. El repositorio no incluye imágenes de origen del juego ni pesos de otros adaptadores; todo el entrenamiento se realizó con sprites sintéticos.
+Es relevante ahora porque muestra una técnica de especialización low-cost sobre un modelo de difusión de muy bajo parámetro, publicada con la configuración de entrenamiento completa, con atlas interactivos de pesos y de embeddings, y con una demostración reproducible de las comparativas entre modelo base y adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión text-to-image de 62M |
-| Parametros totales | No disponible (solo el adaptador, formato LoRA de rank 6 tras reducción desde rank 16; el modelo base tiene 62M) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen text-to-image) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (solo pesos del adaptador) |
-| Formato de pesos | Safetensors (fp32 y bf16) |
+| Arquitectura | LoRA sobre modelo de difusion de pixel art (Solstice 62M, pipeline text-to-image); rank y alpha 16 en capas de atencion y MLP |
+| Parametros totales | No disponible (adaptador LoRA, no se indica el numero de parametros del adaptador; el modelo base tiene 62M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica a modelos de generacion de imagen en el sentido de LLM) |
+| Tipos de cuantizacion | No disponible; se publican pesos en fp32 y bf16 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`ellie-williams.safetensors` en fp32 y `ellie-williams.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado a las capas de atención y MLP del modelo base Solstice 62M. Se entrenó con rank 16 y alpha 16, con un 50 % de preservación de conocimiento previo (sprites ordinarios generados por el propio modelo base sin el nombre desencadenante, para limitar el drift), optimizador AdamW a 2e-4 con 100 pasos de warmup y tasa constante, batch de 16 y aumentación por espejo horizontal. Posteriormente se redujo a rank 6 mediante el comando `reduce` del entrenador de la release; las hojas de pruebas con semilla fija coinciden visualmente con el fichero rank 16. El entrenamiento se realizó con sprites sintéticos generados con Krea 2 y el pixel-art LoRA de ThalisAI, sin adaptadores de personaje fusionados ni incluidos.
+El adaptador es un LoRA de rango 16 (alpha también 16) aplicado sobre las capas de atención y MLP del modelo base Solstice 62M de pixel art. Se publica a su rango completo de entrenamiento y se carga mediante el nodo LoRA de Pixel Art Nodes de ComfyUI o mediante el script `generate.py` del checkout del modelo base.
 
-El objetivo entrenado para el adaptador es el checkpoint final: paso 5.000 de 5.000, con pérdida de validación de 0,1051 a 0,0671 (mínimo 0,0618 en el paso 2.500). Sobre 156 sprites ordinarios generados por el modelo base sin el nombre, la pérdida cambió un +0,6 % frente al modelo base, métrica que mide estabilidad de conocimiento previo, no parecido facial. Existe además una versión beta (d62-1211) en el subdirectorio correspondiente, entrenada hasta el paso 750 de 2.000.
+El entrenamiento de la versión 1.0 (d62-1224) utilizó sprites sintéticos generados por Krea 2, tanto de cuerpo completo como retratos, reservando aproximadamente un octavo del conjunto para validación. Se aplicó un 50 % de preservación del conocimiento previo (prior preservation) usando sprites ordinarios generados por el modelo base sin el nombre del personaje. El optimizador fue AdamW con learning rate 2e-4, 100 pasos de warmup y programación constante después, batch de 16 y mirroring activado. Cada caption de entrenamiento se codificó con uno de tres codificadores de texto elegidos al azar: T5Gemma 2B para la mitad de las filas, Prism 60M para un cuarto y Prism 140M para el otro cuarto. El entrenamiento concluyó en el paso 5.000 de 5.000; la pérdida de validación pasó de 0.1051 a 0.0649, con un mínimo de 0.0614 registrado en la documentación (el texto de la model card se corta en ese punto).
 
 ## Capacidades
 
-- Generación de sprites pixel art de 32×32 píxeles de Ellie Williams a partir de texto.
-- Reproducción de seis conjuntos de ropa: camisa vaquera con pantalón oscuro y mochila, sudadera gris, abrigo verde de invierno con botas de nieve, camiseta gris con pantalón cargo, chaqueta de cuadros rojos y camisa western bordada.
-- Soporte de poses y vistas: cuerpo completo de frente, perfil, tres cuartos, espalda, pose de guitarra acústica, sentada y corriendo.
-- Retratos de cabeza y hombros con vistas de frente, tres cuartos y perfil.
-- Control de proporciones mediante etiquetas: "game proportions" (cabeza más grande y cuerpo más corto), "film proportions" (figura más alta) y ninguna de ellas para retratos.
-- Compatible con variantes Regular y Turbo del modelo base, con nodo LoRA en Pixel Art Nodes (ComfyUI) y con el script `generate.py`.
-- No incluye tool calling, capacidades de agente, visión, audio ni razonamiento multilingüe, al no ser un modelo de texto.
+- Generación de sprites de pixel art de 32×32 píxeles en cuerpo completo y retratos con proporciones coherentes de personaje.
+- Control de proporciones mediante prefijos en el prompt: `game proportions` (cabeza más grande, cuerpo más corto), `film proportions` (figura más alta) y sin prefijo para retratos.
+- Seis conjuntos de ropa distintos: camisa vaquera con vaqueros oscuros y mochila; sudadera gris y vaqueros; abrigo verde de invierno y botas de nieve; camiseta gris y pantalones cargo oscuros; chaqueta de cuadros roja y vaqueros negros; camisa vaquera bordada, vaqueros y botas marrones.
+- Vistas controlables: frontal, trasera (que aparece ligeramente girada hacia un lado), perfil lateral y retratos de cabeza y hombros.
+- Coherencia de rasgos faciales y pelo castaño, con la coleta manteniéndose en todos los conjuntos de ropa según la documentación del autor.
+- Compatibilidad cruzada: el mismo LoRA funciona con el modo Regular, el modo Turbo, y los codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B.
+- El nombre del personaje (`Ellie Williams`) se coloca al inicio del prompt, con fuerza de LoRA de 1.0 recomendada como punto de partida.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de texto o audio: es exclusivamente un adaptador text-to-image.
 
 ## Casos de uso
 
-- Creación de sprites de personaje para juegos 2D: permite generar variantes de vestuario y poses de un personaje fijo sin reentrenar, con sprites de 32×32 listos para atlas de animación o prototipado.
-- Prototipado visual de personajes en flujos indie: diseñadores pueden explorar propuestas de ropa y expresiones a partir de prompts de texto antes de encargar arte final.
-- Generación de retratos para diálogos y sistema de misiones: el modelo permite crear retratos de cabeza y hombros con vistas de perfil y tres cuartos para cuadros de retrato de interfaz.
-- Ilustración de hojas de personaje y referencias: con las seis combinaciones de ropa y varias vistas se pueden generar hojas de muestra coherentes para comunicar el diseño al equipo.
-- Integración en pipelines de Pixel Art Nodes para ComfyUI: el nodo LoRA permite encadenar el adaptador con el modelo base, la variante Turbo y el prefijo de pixel art dentro de un grafo de generación automatizado.
-- Documentación y contenido para proyectos de fan art con licencia Apache 2.0 en el adaptador: sirve para ilustrar tutoriales de personalización de LoRA sobre modelos de 62M.
-- Generación de poses específicas: la pose de guitarra acústica, sentada, corriendo y de espalda funcionan de forma consistente y se pueden usar para variantes de contenido de personaje.
+- Generación de sprites para videojuegos 2D: el modelo produce sprites de 32×32 píxeles con el personaje en múltiples vistas y conjuntos de ropa, listos para hojas de sprites de juegos de estilo retro o pixel art.
+- Creación de retratos de personaje para interfaces o diálogos: con el prompt de retrato (`head-and-shoulders portrait`) se obtiene un avatar coherente con la identidad del personaje para cajas de diálogo, fichas de personaje o pantallas de selección.
+- Prototipado rápido de direcciones artísticas: los seis conjuntos de ropa permiten comparar estilos de vestuario para un mismo personaje antes de encargar arte final, con resultados reproducibles mediante semillas fijas.
+- Generación de assets para narrativa interactiva o visual novels: el LoRA mantiene la identidad facial y la coleta en todos los prompted outfits y vistas, lo que permite construir un set de imágenes consistente para diálogos y escenas.
+- Evaluación y estudio de adaptadores LoRA en modelos de difusión pequeños: la publicación incluye `train-config.json`, la configuración exacta de entrenamiento, los prompts y las imágenes de comparativa base frente a adaptador, lo que sirve como caso de estudio reproducible.
+- Integración en flujos de ComfyUI o en scripts de generación por lotes: el nodo LoRA de Pixel Art Nodes o `generate.py` permiten generar cientos de variaciones con semillas controladas para curación manual posterior.
+- Demostración de compartibilidad de codificadores de texto: investigar cómo un mismo LoRA se comporta con codificadores de distintos tamaños (Prism 60M, Prism 140M, T5Gemma 2B) es un escenario interesante para estudios de transferencia entre text encoders.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta benchmarks estándar de generación de imágenes (FID, CLIP score, etc.). Las únicas métricas disponibles son las de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Paso final de entrenamiento (v1.0) | 5.000 de 5.000 |
-| Pérdida de validación (inicio → final) | 0,1051 → 0,0671 |
-| Pérdida mínima de validación | 0,0618 (paso 2.500) |
-| Drift sobre 156 sprites ordinarios | +0,6 % frente al modelo base |
-| Rank del adaptador | 16 entrenado, reducido a 6 |
-| Alpha | 16 |
-| Tasa de aprendizaje | 2e-4 (AdamW, 100 pasos de warmup) |
-| Batch size | 16 |
-| Preservación de conocimiento previo | 50 % |
-
-No se han publicado resultados de benchmarks comparativos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento: pérdida de validación de 0.1051 a 0.0649 con mínimo de 0.0614, en el paso 5.000 de 5.000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador LoRA sobre un modelo base de 62M, la VRAM viene determinada por el modelo base más la activación del adaptador, no por el LoRA.
-- El adaptador se distribuye en dos ficheros: `ellie-williams.safetensors` (fp32) y `ellie-williams.bf16.safetensors` (mitad de tamaño).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no se indica en la documentación; el tamaño de 62M del modelo base sugiere que puede caber en la mayoría de GPU actuales, pero no hay datos confirmados.
-- Opciones de despliegue: nodo LoRA de Pixel Art Nodes (ComfyUI) y script `generate.py` del modelo base, con las opciones `--lora`, `--prompt`, `--seed` y `--output`.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA es de tamaño muy reducido; la model card no publica el número exacto de parámetros ni el tamaño en bytes del archivo, pero el repositorio ocupa 0.0 GB. Al publicarse en fp32 y bf16, la versión bf16 pesa la mitad que la fp32.
+- La VRAM necesaria para la inferencia viene determinada sobre todo por el modelo base Solstice 62M y por el codificador de texto: T5Gemma 2B es el más pesado de los tres disponibles (Prism 60M y Prism 140M son más ligeros). No se publican cifras de VRAM en la información disponible.
+- El modo Turbo (20 pasos) con Prism 60M es el setup por defecto recomendado por el autor para iterar rápido; el modo Regular con T5Gemma 2B ofrece la mayor calidad según la documentación, a costa de velocidad y de un codificador gated.
+- Al estar sobre un modelo de 62M de parámetros, el conjunto base + LoRA debería caber en GPUs de consumo como una RTX 3060/4060/4090, aunque la información disponible no confirma cifras concretas de VRAM ni qué codificador entra en cada tarjeta.
+- Opciones de despliegue documentadas: nodo LoRA de Pixel Art Nodes en ComfyUI, y el script `generate.py` en el checkout del modelo base con los argumentos `--text-encoder prism-60m` o `--text-encoder t5gemma` y `--lora`.
+- No se publican latencias ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Ellie Williams LoRA (este) | LoRA rank 6 sobre base 62M | Text-to-image pixel art, personaje | No aplica | Apache 2.0 (adaptador) | Hugging Face, 0 descargas |
-| ThalisAI/solstice-62m-pixel-art | 62M | Text-to-image pixel art | No aplica | No disponible en la información | Hugging Face (modelo base) |
-| Pixel-art LoRA de Krea 2 | No disponible | LoRA de estilo pixel art | No aplica | No disponible | Hugging Face |
-| Adaptadores comunitarios de personaje para Krea 2 | No disponible | LoRA de personaje | No aplica | No disponible | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo (imágenes, métricas o evaluaciones humanas) entre estos modelos en la información proporcionada.
+No se han encontrado modelos comparables en la información proporcionada. El ecosistema de LoRAs de pixel art para modelos de difusión de 62M no ofrece referencias cruzadas en la documentación disponible; la única comparación interna es entre el modelo base sin el adaptador y con el adaptador, documentada en la model card mediante las imágenes `base-model.png` y `untriggered.png`.
 
 ## Limitaciones y advertencias
 
-- Derechos de personaje: Ellie Williams pertenece a Naughty Dog y Sony Interactive Entertainment; el repositorio no está afiliado ni respaldado por ellos, y la licencia Apache 2.0 sobre los pesos del adaptador no concede derechos sobre el personaje, el nombre ni su imagen. Es necesario revisar las normas aplicables, en especial para uso comercial.
-- El +0,6 % de drift sobre sprites ordinarios mide estabilidad del conocimiento previo, no fidelidad de parecido facial; la calidad del personaje se evaluó visualmente en hojas de semilla fija.
-- Con el adaptador activo, algunos prompts sin el nombre (por ejemplo, camisa vaquera y mochila) captan rasgos faciales y pelo castaño del personaje; es un efecto de contaminación de concepto.
-- El adaptador solo se ha evaluado en sprites de 32×32 y retratos; no hay datos de resolución superior ni de otros estilos.
-- El repositorio no incluye imágenes de origen del juego ni pesos de Krea 2 ni del pixel-art LoRA; las licencias de esas herramientas aplican por separado.
-- El modelo base es de 62M de parámetros, por lo que no se dispone de información sobre calidad frente a generadores de difusión de mayor tamaño.
-- La versión beta (d62-1211) está entrenada hasta el paso 750 de 2.000 y es experimental.
-- El repositorio figura con 0 descargas y 0 likes; no hay evidencia comunitaria de uso en producción.
+- Riesgo de fuga de identidad en prompts no relacionados: el autor documenta que en prompts sin el nombre del personaje, ciertos disfraces (camisa vaquera y mochila) captan la cara y el pelo castaño de Ellie; una armadura de caballero intercambia el escudo por una espada levantada; una manzana apenas cambia. Conviene revisar este efecto al usar el adaptador en prompts ajenos al personaje.
+- Las vistas traseras no son frontales exactas: el autor indica que la espalda "aparece girada un poco hacia un lado".
+- No hay datos de sesgo, idiomas, ni contenido censurado en la información disponible.
+- Licencia Apache-2.0: permite uso comercial y modificación sin restricciones adicionales, pero el modelo base (ThalisAI/solstice-62m-pixel-art) y el codificador T5Gemma 2B tienen sus propias licencias, que conviene revisar antes de producción; T5Gemma 2B es un descarga gated.
+- La quality máxima requiere el modo Regular con T5Gemma 2B; el modo Turbo por defecto (20 pasos con Prism 60M) es más rápido pero es el setup con el que se generaron las demos, no necesariamente el óptimo.
+- El repositorio indica tamaño 0.0 GB, lo que puede indicar pesos no subidos o metadatos no reflejados; verificar la disponibilidad real de los checkpoints antes de integrar.
+- Modelo de generación de imagen únicamente: no apto para tareas de texto, razonamiento o agentes.
+- El número exacto de parámetros del adaptador y de requementos de VRAM no está documentado, lo que dificulta el dimensionamiento de infraestructura sin prueba empírica.
+- El texto de la model card aparece truncado en el apartado de entrenamiento, por lo que la descripción de la pérdida de validación puede estar incompleta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-ellie-williams-lora
+- Hugging Face del modelo: https://huggingface.co/ThalisAI/solstice-ellie-williams-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Explorador de LoRA (Solstice LoRA Atlas): https://thalismind.github.io/solstice-lora-atlas/#lora=ellie-williams
-- Explorador de embeddings (Solstice Embedding Atlas): https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRA de pixel art (Krea 2): https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Codificador de texto Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Atlas de LoRAs de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=ellie-williams
+- Atlas de embeddings de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos LoRA de Pixel Art para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes

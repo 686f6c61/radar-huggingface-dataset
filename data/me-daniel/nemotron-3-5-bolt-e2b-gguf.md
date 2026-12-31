@@ -2,113 +2,119 @@
 
 ## Resumen
 
-Nemotron 3.5 Bolt E2B GGUF es una cuantización en formato GGUF del modelo multimodal NVIDIA Nemotron 3.5 Bolt E2B, publicada por el usuario Me-Daniel para su uso con llama.cpp. El modelo base, desarrollado por NVIDIA, es un modelo pequeño de razonamiento y tool calling construido sobre la arquitectura Gemma 4 E2B, con capacidad de procesamiento de imagen, texto y audio (pipeline image-text-to-text). Esta versión cuantizada busca ofrecer una calidad superior a los ficheros Q4_K_M estándar manteniendo un tamano igual o menor.
+Nemotron 3.5 Bolt E2B GGUF es una cuantización en formato GGUF de NVIDIA Nemotron 3.5 Bolt E2B, un modelo pequeno de razonamiento y uso de herramientas construido sobre Gemma 4 E2B y publicado originalmente por NVIDIA en BF16. El modelo base es multimodal (pipeline image-text-to-text), con unos 4.650 millones de parámetros totales según los metadatos del Hub, y esta versión ha sido cuantizada para su uso en llama.cpp.
 
-El trabajo de cuantización destaca por su enfoque selectivo: en lugar de aplicar una receta uniforme, el autor analiza qué componentes del modelo sufren más degradación al reducir bits y asigna precisiones diferenciadas. Las claves y valores de atención, las puertas y proyecciones por capa y la salida de atención reciben 8 y 6 bits, mientras que la tabla de embeddings por capa (el 51% de los pesos) se mantiene en memoria de CPU y se cuantiza de forma agresiva.
+El autor, Me-Daniel, aplica una cuantización selectiva: en lugar de un Q4_K_M estándar, mantiene en memoria de CPU la tabla de embeddings por capas (el 51 por ciento de los pesos, unos 1,8 GiB) y coloca en GPU solo unos 1,4 GiB (35 capas, mayoritariamente feed-forward, con atencion y partes por capa en 8 y 6 bits, y la cabeza de salida en Q5_0). El resultado es un archivo de 3,4 GB que, según la model card, queda alrededor de un 43 por ciento más cerca del modelo original (medida KL frente a BF16) que los Q4_K_M estándar, con el mismo tamano y velocidad.
 
-El resultado son tres ficheros (3.4 GB, 2.5 GB y 2.1 GB) que, según las mediciones del autor, se acercan más al modelo original en BF16 que los Q4_K_M convencionales, medido por divergencia KL en conjuntos de texto retenidos. El fichero de 3.4 GB ocupa un 16% menos que el Q4_K_M oficial de NVIDIA y mantiene resultados prácticamente idénticos en tareas como IFEval, GSM8K y BFCL.
+Es relevante ahora porque permite ejecutar un modelo con razonamiento, tool calling y capacidades visuales/audio en equipos de gama consumer y dispositivos pequenos, con tres variantes de tamano (2,1 GB, 2,5 GB y 3,4 GB) y un proyector multimodal separado de 1,0 GB. El repositorio acumula 7.885 descargas y una actualización reciente en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Gemma 4 E2B (modelo base NVIDIA Nemotron 3.5 Bolt E2B) |
-| Parametros totales | 4.647.450.147 |
+| Arquitectura | Transformer multimodal image-text-to-text basado en Gemma 4 E2B (no se detalla en la informacion disponible) |
+| Parametros totales | 4.647.450.147 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (3.4 GB), Q3_K_M (2.5 GB), Q2_K (2.1 GB); componentes internos en 8, 6, 5 y 4 bits (Q5_0, Q4_K, IQ4_XS); mmproj en F16 |
-| Idiomas soportados | no disponible (la model card menciona evaluación en ingles, aleman y codigo) |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Longitud de contexto | no disponible (en las evaluaciones se usan ventanas de 2.048 tokens) |
+| Tipos de cuantizacion | Q4_K_M (3,4 GB), Q3_K_M (2,5 GB), Q2_K (2,1 GB); capas críticas en 8 y 6 bits; tabla por capas a 4, 3 y 2 bits; Q5_0 en la cabeza de salida; IQ4_XS en embeddings de token; Q4_K en down projections del feed-forward |
+| Idiomas soportados | no disponible (hay evaluaciones en ingles y aleman) |
+| Licencia | openmdw-1.1 (etiquetada como other en el Hub) |
+| Formato de pesos | GGUF + mmproj F16 (1,0 GB) para imagen y audio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Nemotron 3.5 Bolt E2B, un transformer pequeno construido sobre la arquitectura Gemma 4 E2B, orientado a razonamiento y tool calling con soporte multimodal (imagen, texto y audio segun el fichero mmproj). Los detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
+No se dispone de informacion sobre el entrenamiento del modelo base en la informacion proporcionada: no se indican tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de arquitectura más allá de que se trata de un modelo construido sobre Gemma 4 E2B con soporte de imagen y audio, y que es un modelo de razonamiento y tool calling.
 
-La innovacion principal de esta publicacion reside en el proceso de cuantizacion, no en el modelo en si. El autor aplica un analisis de sensibilidad por componente: las claves y valores de atencion (reutilizados por 20 capas posteriores), las puertas de entrada por capa y las proyecciones de salida de atencion, que suman unos 100 MB, se elevan a 8 y 6 bits porque a 4 bits degradan tanto como toda la red feed-forward. La tabla de embeddings por capa (1.8 GiB, 51% de los pesos) se mantiene en CPU y se cuantiza a 3 o 2 bits segun el fichero, con pesos de importancia calculados por columna y amortiguados por raiz cuadrada para el fichero de 2.1 GB. La matriz de importancia (imatrix) se genera a partir de texto mixto renderizado con la plantilla de chat del propio modelo y thinking activado, incluyendo conversaciones de tool calling.
+La parte que si se documenta es el proceso de cuantizacion de esta version GGUF. Primero se reduce una parte del modelo a la vez y se mide el daño: las claves y valores de atencion (que reutilizan 20 capas posteriores), las puertas y proyecciones de entrada por capa y la salida de atencion representan unos 100 MB pero a 4 bits cuestan tanta precision como toda la red feed-forward, por lo que se suben a 8 y 6 bits compensando con la cabeza de salida. La tabla de embeddings por capas, en cambio, concentra la mitad de los pesos con poco daño por bit, por lo que es donde se ahorra en la version de 2,5 GB. Para la version de 2,1 GB se calculan pesos de importancia por columna derivados de la fuerza con que esa columna llega a la salida de la capa, amortiguados por una raiz cuadrada, lo que mejora la fidelidad frente al mismo esquema sin esos pesos. La imatrix procede de texto mixto renderizado con la plantilla de chat propia del modelo y con thinking activado, incluyendo conversaciones de tool calling.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en chat.
-- Razonamiento con modo thinking (etiquetas think) activable o desactivable.
-- Tool calling y function calling, con evaluacion especifica en BFCL v3.
-- Procesamiento de imagen y audio mediante el fichero mmproj F16 (1.0 GB).
-- Razonamiento matematico (evaluado en GSM8K).
-- Seguimiento de instrucciones estrictas (evaluado en IFEval).
-- Capacidades multilingues parciales: la model card reporta evaluacion en ingles, aleman y codigo, aunque no se detalla la lista completa de idiomas.
-- Compatible con endpoints de llama.cpp.
+- Generacion de texto y conversacion multi-turno (tag conversational).
+- Razonamiento con modo thinking activable; la model card reporta evaluaciones tanto con thinking activado como desactivado.
+- Tool calling y function calling, con evaluacion especifica en BFCL v3 simple (400 llamadas).
+- Seguimiento de instrucciones estrictas, evaluado con IFEval (541 prompts).
+- Razonamiento matematico, evaluado con GSM8K (1.319 problemas).
+- Capacidades multimodales de imagen y audio mediante el archivo `mmproj-Nemotron-3.5-Bolt-E2B-F16.gguf` (1,0 GB).
+- Compatible con endpoints (tag endpoints_compatible).
+- Capacidades multilingues: no disponible en detalle; las pruebas incluyen texto en ingles y aleman.
 
 ## Casos de uso
 
-- Asistente conversacional local en equipos con poca memoria: el fichero de 2.5 GB cabe en Macs de 8 GB y permite mantener conversaciones multi-turno con thinking activado sin conexion a la nube.
-- Agente de tool calling en produccion: el modelo mantiene un 88.8% en BFCL simple con el fichero de 3.4 GB, lo que lo hace adecuado para pipelines de automatizacion que requieren invocar funciones externas (APIs, bases de datos, sistemas de ficheros).
-- Procesamiento de documentos con imagenes en dispositivos edge: combinando cualquiera de los ficheros GGUF con el mmproj F16, se puede desplegar OCR o descripcion de imagenes en telefonos o dispositivos de bajo consumo usando el fichero de 2.1 GB.
-- Razonamiento matematico asistido en entornos educativos o de analisis: con un 89.9% en GSM8K, el modelo puede resolver problemas aritmeticos de varios pasos en local, util para herramientas de tutoria o validacion de calculos.
-- Generacion y revision de codigo en IDE local: el fichero de 3.4 GB mantiene una divergencia KL de 0.038 en el conjunto de codigo, lo que indica que las distribuciones de tokens se mantienen cercanas al original en este dominio.
-- Despliegue en CI/CD para validacion de instrucciones: con un 87.2% en IFEval, el modelo puede verificar que las salidas de otros sistemas cumplen formatos y restricciones estrictas antes de publicar.
-- Prototipado rapido de asistentes multimodales en llama.cpp: la disponibilidad de tres tamanos permite iterar desde un telefono (2.1 GB) hasta un portatil (3.4 GB) sin cambiar de modelo base.
+- Asistentes de razonamiento en local: con el archivo de 3,4 GB y thinking activado, el modelo mantiene el 89,9 por ciento de GSM8K y el 87,2 por ciento de IFEval respecto al BF16, adecuado para despliegues locales en portatiles con GPU consumer donde no cabe un 4-bit estandar de NVIDIA (4,1 GB).
+- Agentes y automatizacion de herramientas: el modelo esta entrenado para tool calling y obtiene 88,8 por ciento en BFCL simple; sirve para orquestar llamadas a API en flujos multi-paso ejecutados con llama.cpp.
+- Clasificacion y descripcion de documentos escaneados o capturas: cargando el mmproj F16 junto a cualquiera de los tres archivos, el modelo procesa pares imagen-texto (pipeline image-text-to-text) para transcripcion, resumen o extraccion.
+- Analisis de audio transcrito o contenido multimedia: el proyector soporta audio segun la model card, para subtitulado o extraccion de informacion en aplicaciones de escritorio.
+- Despliegue en movil y dispositivos pequenos: la version Q2_K de 2,1 GB esta pensada para telefonos, con calidad cercana a un Q4_K_M estandar (KL medio de 0,92 veces el de Q4_K_M, algo peor en aleman).
+- Evaluacion comparativa de tecnicas de cuantizacion: investigadores que estudian cuantizacion guiada por importancia y cuantizacion mixta por capa disponen de tres puntos de operacion con KL medido frente a BF16 en cinco conjuntos.
+- Asistencia de codigo con contexto local: el conjunto Code registra un KL de 0,038 para el archivo de 3,4 GB frente a 0,067 del Q4_K_M de NVIDIA, lo que lo hace util para autocompletado y explicacion de codigo en entornos sin nube.
+- Punto de partida para ajustes sobre llama.cpp: al ser un GGUF con libreria `llama.cpp` y conversacional, se integra en pipelines existentes de inferencia local y en prototipos con Ollama o llama-server.
 
 ## Benchmarks y rendimiento
 
-Resultados de tareas con decodificacion greedy y thinking activado, segun la model card:
+Resultados de tareas (decodificacion greedy, thinking activado, evaluacion de NVIDIA del 9 de diciembre):
 
-| Tarea | Original (BF16) | Este 3.4 GB | Q4_K_M (NVIDIA), 4.1 GB |
+| Tarea | Original (BF16) | Esta version 3,4 GB | Q4_K_M (NVIDIA), 4,1 GB |
 |---|---|---|---|
-| IFEval (541 prompts, strict) | 88.9% | 87.2% | 86.0% |
-| GSM8K (1,319 problemas) | 90.1% | 89.9% | 88.9% |
-| BFCL v3 simple (400 tool calls) | 89.5% | 88.8% | 90.0% |
+| IFEval (541 prompts, estricto) | 88,9% | 87,2% | 86,0% |
+| GSM8K (1.319 problemas) | 90,1% | 89,9% | 88,9% |
+| BFCL v3 simple (400 llamadas) | 89,5% | 88,8% | 90,0% |
 
-Divergencia KL respecto al BF16 en texto retenido (menor es mejor, 16 ventanas de 2.048 tokens por conjunto):
+Con thinking desactivado (IFEval, primeros 400 problemas de GSM8K y 200 llamadas BFCL):
 
-| Conjunto | Este 3.4 GB | Este 2.5 GB | Este 2.1 GB | Q4_K_M (mradermacher i1), 3.4 GB | Q4_K_M (NVIDIA), 4.1 GB |
+| Tarea | Original (BF16) | 3,4 GB | 2,5 GB | 2,1 GB |
+|---|---|---|---|---|
+| IFEval | 84,3% | 82,6% | 83,5% | 84,3% |
+| GSM8K | 90,8% | 89,5% | 88,8% | 90,2% |
+| BFCL | 92,0% | 94,0% | 94,0% | 94,5% |
+
+Divergencia KL frente a BF16 en texto retenido (16 ventanas de 2.048 tokens por conjunto; menor es mejor):
+
+| Conjunto | Esta 3,4 GB | Esta 2,5 GB | Esta 2,1 GB | Q4_K_M (mradermacher i1), 3,4 GB | Q4_K_M (NVIDIA), 4,1 GB |
 |---|---|---|---|---|---|
-| Wikipedia ingles | 0.068 | 0.078 | 0.109 | 0.125 | 0.125 |
-| Codigo | 0.038 | 0.042 | 0.054 | 0.065 | 0.067 |
-| Wikipedia aleman | 0.082 | 0.102 | 0.172 | 0.155 | 0.153 |
-| Libros | 0.085 | 0.090 | 0.133 | 0.141 | 0.143 |
-| Chats de tool calling | 0.026 | 0.027 | 0.038 | 0.040 | 0.041 |
-| Mismo token top que BF16 | 88-97% | 88-97% | 85-97% | 84-97% | 84-97% |
+| English Wikipedia | 0,068 | 0,078 | 0,109 | 0,125 | 0,125 |
+| Code | 0,038 | 0,042 | 0,054 | 0,065 | 0,067 |
+| German Wikipedia | 0,082 | 0,102 | 0,172 | 0,155 | 0,153 |
+| Books | 0,085 | 0,090 | 0,133 | 0,141 | 0,143 |
+| Tool-call chats | 0,026 | 0,027 | 0,038 | 0,040 | 0,041 |
+| Mismo token top-1 que BF16 | 88–97% | 88–97% | 85–97% | 84–97% | 84–97% |
 
-El fichero de 3.4 GB presenta una KL global de 0.57 veces la de cualquiera de los dos Q4_K_M (intervalo de confianza del 95%: 0.55-0.59). El de 2.5 GB, 0.64 veces (0.61-0.67). El de 2.1 GB, 0.92 veces (0.88-0.96), con aproximadamente 1.1 veces en aleman. En respuestas generadas por el propio modelo con thinking activado, las ratios son 0.59 en 84 prompts de chat y 0.55 en 48 prompts de tool calling para el fichero de 3.4 GB.
-
-Con thinking desactivado, los resultados son: IFEval 83.5% y 84.3%, GSM8K 88.8% y 90.2%, BFCL 94.0% y 94.5%, frente a 82.6 / 89.5 / 94.0% y 84.3 / 90.8 / 92.0% de las referencias.
+Agregados: la KL media del archivo de 3,4 GB es 0,57 veces la de cualquiera de los dos Q4_K_M (intervalo del 95 por ciento: 0,55–0,59), la del 2,5 GB es 0,64 veces (0,61–0,67) y la del 2,1 GB es 0,92 veces (0,88–0,96; aproximadamente 1,1 veces en aleman). En respuestas generadas por el propio modelo (thinking activado, puntuadas solo en sus tokens): 0,59 veces en 84 prompts de chat y 0,55 en 48 prompts de tool calling para el 3,4 GB; 0,64 y 0,61 para el 2,5 GB; 0,85 y 0,80 para el 2,1 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de 3.4 GB requiere aproximadamente 1.4 GiB en GPU (35 capas, mayoritariamente feed-forward, unos 100 MB de atencion y partes por capa en 8 y 6 bits, y la cabeza de salida en Q5_0); los 1.8 GiB restantes de la tabla de embeddings por capa permanecen en memoria de CPU.
-- El fichero de 2.5 GB mantiene la misma parte en GPU y reduce la tabla por capa a 3 bits.
-- El fichero de 2.1 GB reduce ligeramente la parte en GPU y almacena la tabla a 2 bits.
-- GPU recomendadas: no especificadas en la model card; por el perfil de memoria, cualquier GPU consumer con 2 GB o mas de VRAM libre puede alojar la parte acelerada, incluyendo GTX 1650, RTX 3050, RTX 4060 o superiores. En el extremo alto, A100 o H100 no aportan ventaja significativa dado el tamano del modelo.
-- Cabe en GPU consumer: si, practicamente cualquier GPU consumer moderna, y en Macs de 8 GB (recomendado el fichero de 2.5 GB).
-- Opciones de despliegue: llama.cpp (libreria nativa del modelo), Ollama (a traves de importacion de GGUF), y cualquier frontend compatible con GGUF (LM Studio, KoboldCpp, etc.). No se menciona soporte de vLLM ni TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica que el fichero de 3.4 GB mantiene "el mismo tamano y velocidad" que los Q4_K_M estandar.
+- VRAM estimada: en el archivo de 3,4 GB aproximadamente 1,4 GiB en GPU y el resto (1,8 GiB de tabla de embeddings por capas, el 51 por ciento de los pesos) en memoria de CPU.
+- Los tres archivos son iguales o mas pequenos que los Q4_K_M estandar tanto en disco como en GPU, segun la model card.
+- GPU recomendadas: no hay lista oficial; con 1,4 GiB en GPU cabe en tarjetas consumer de gama media y baja (8 GB y superiores con margen amplio). El archivo de 2,5 GB se recomienda para Mac de 8 GB; el de 2,1 GB se orienta a telefonos y dispositivos pequenos.
+- El proyector multimodal F16 ocupa 1,0 GB adicionales si se usan imagen o audio.
+- Opciones de despliegue: llama.cpp (libreria declarada), archivos compatibles con endpoints; la model card menciona llama-quantize para el proceso de cuantizacion.
+- Latencia y throughput: no disponible. La model card afirma misma velocidad que los Q4_K_M estandar, sin cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nemotron 3.5 Bolt E2B GGUF (este, 3.4 GB) | 4.65 B | no disponible | openmdw-1.1 | GGUF | Mejor KL que Q4_K_M estandar, 16% mas pequeno que el oficial |
-| Q4_K_M (NVIDIA), 4.1 GB | 4.65 B | no disponible | openmdw-1.1 | GGUF | Cuantizacion oficial de NVIDIA, referencia de comparacion |
-| Q4_K_M (mradermacher i1), 3.4 GB | 4.65 B | no disponible | openmdw-1.1 | GGUF | Cuantizacion de la comunidad, mismo tamano que este 3.4 GB |
-| Nemotron 3.5 Bolt E2B BF16 (original) | 4.65 B | no disponible | openmdw-1.1 | safetensors | Modelo sin cuantizar, referencia de calidad |
+| Nemotron 3.5 Bolt E2B GGUF 3,4 GB (este) | 4.647.450.147 totales | no disponible | openmdw-1.1 | GGUF | KL 0,068 en English Wikipedia; IFEval 87,2%; GSM8K 89,9%; BFCL 88,8% |
+| Q4_K_M (mradermacher i1), 3,4 GB | mismos pesos base | no disponible | openmdw-1.1 | GGUF | KL 0,125 en English Wikipedia; mismo tamano en disco |
+| Q4_K_M (NVIDIA), 4,1 GB | mismos pesos base | no disponible | openmdw-1.1 | GGUF | IFEval 86,0%; GSM8K 88,9%; BFCL 90,0%; 16% mayor en disco |
+| Nemotron 3.5 Bolt E2B BF16 (original) | 4.647.450.147 totales | no disponible | openmdw-1.1 | BF16 | IFEval 88,9%; GSM8K 90,1%; BFCL 89,5% |
 
-No se dispone de datos de benchmarks frente a modelos de otras familias (Llama, Qwen, Phi) en la informacion proporcionada.
+No se dispone de datos en la informacion proporcionada para comparar con otros modelos de la misma categoria fuera de las cuantizaciones del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La model card no detalla sesgos conocidos del modelo base; al ser un modelo pequeno (4.65 B), es probable que presente limitaciones en razonamiento complejo y conocimiento factual, aunque no se cuantifican.
-- Riesgo de alucinacion: no evaluado explicitamente en la informacion disponible; los benchmarks reportados (IFEval, GSM8K, BFCL) no miden veracidad factual.
-- El fichero de 2.1 GB muestra un deterioro notable en aleman (KL 0.172 frente a 0.155 del Q4_K_M de NVIDIA), por lo que no es recomendable para cargas multilingues exigentes.
-- Los ficheros de 2.5 GB y 2.1 GB no han sido validados con conjuntos de prueba congelados antes de su construccion en todos los casos: para el de 2.1 GB, el autor selecciono un hiperparametro (amortiguacion de pesos de tabla) tras ver los datos, por lo que sus resultados en tareas son las comprobaciones no ajustadas.
-- La licencia openmdw-1.1 debe revisarse antes de uso comercial; la model card enlaza a https://openmdw.ai/license/1-1/ pero no se detallan las restricciones en la informacion proporcionada.
-- El modelo base es de diciembre de 2026; las evaluaciones de tareas se realizaron el 9 de diciembre y pueden no reflejar versiones posteriores.
-- Compatibilidad limitada a llama.cpp y ecosistema GGUF; no hay soporte documentado para vLLM, TGI o TensorRT-LLM.
-- El fichero mmproj F16 (1.0 GB) es necesario para imagen y audio; sin el, el modelo solo procesa texto.
+- Es una cuantizacion, no un modelo nuevo: hereda todas las limitaciones del modelo base, que no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion; los modelos pequenos de razonamiento con thinking activado pueden generar cadenas de razonamiento erroneas, y la model card indica que las tareas con thinking desactivado se evaluan en subconjuntos mas pequenos.
+- La cuantizacion de 2,1 GB (2 bits en la tabla por capas) pierde calidad en aleman (KL 0,172 frente a 0,155 del Q4_K_M de NVIDIA) y fue la unica variante con un ajuste elegido sobre los textos de prueba, por lo que sus cifras de tareas son el control no tocado.
+- La tabla de embeddings por capas se ejecuta en CPU; el rendimiento en entornos sin CPU con ancho de banda suficiente puede degradarse respecto a un despliegue totalmente en GPU.
+- Idiomas soportados no documentados; no hay garantia de calidad fuera de ingles y aleman.
+- Longitud de contexto no documentada; las evaluaciones usan ventanas de 2.048 tokens, por lo que no hay evidencia de comportamiento en contextos largos.
+- Licencia openmdw-1.1: es una licencia propia con condiciones que hay que revisar antes de uso comercial; el Hub la etiqueta como "other".
+- Compatibilidad multimodal solo con el archivo mmproj F16 adicional; sin el, el modelo opera solo texto.
+- Las cifras de benchmarks procedurales (IFEval, GSM8K, BFCL) son del autor o de NVIDIA segun la model card y no se han verificado de forma independiente.
 
 ## Enlaces
 
-- Hugging Face (este GGUF): https://huggingface.co/Me-Daniel/Nemotron-3.5-Bolt-E2B-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16
+- Repositorio Hugging Face: https://huggingface.co/Me-Daniel/Nemotron-3.5-Bolt-E2B-GGUF
+- Modelo base en BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16
 - Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- Repositorio llama.cpp: no disponible en la informacion proporcionada
-- Paper o blog de NVIDIA: no disponible en la informacion proporcionada
+- Figuras referenciadas en la model card: `figures/hero.png` y `figures/comparison.png` dentro del repositorio

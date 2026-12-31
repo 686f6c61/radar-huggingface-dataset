@@ -2,52 +2,51 @@
 
 ## Resumen
 
-CYBER-FROST-3.8-122726-GGUF es la distribucion en formato GGUF del modelo Blackfrost-AI/CYBER-FROST-3.8-122726, cuantizada y publicada por Zapdev-Labs para su uso con llama.cpp. El modelo subyacente es un transformer de tipo Mixture-of-Experts (`Qwen4ExpForConditionalGeneration`) con 48 capas (36 de atencion lineal y 12 de atencion completa), 512 expertos enrutados con top-10 mas un experto compartido, unos 180.000 millones de parametros totales y unos 6.000 millones activos por token, ademas de soporte multimodal con un codificador visual ViT-G/14 intacto de 27 bloques.
+CYBER-FROST-3.8-122726-GGUF es una escalera de cuantizaciones en formato GGUF para llama.cpp del modelo Blackfrost-AI/CYBER-FROST-3.8-122726, un modelo multimodal de tipo Mixture of Experts (MoE) orientado a ciberseguridad, ingenieria inversa, investigacion de seguridad y equipos rojos, azules y morados. Lo publica Zapdev-Labs y esta pensado para ejecutarse en hardware local o en un unico archivo GGUF, sin necesidad de sharding.
 
-La relevancia de esta publicacion radica en que el autor ofrece una escalera completa de cuantizaciones (8 rungs, de 45,2 GB a 137,5 GB) generadas con imatrix de 500 chunks sobre un backbone BF16 sin perdidas, con tensores de normalizacion, router, bias y convolucion preservados en F32. El contexto nativo es de 262.144 tokens, lo que permite aplicaciones de razonamiento extendido, analisis forense y tareas de seguridad (red team, blue team, purple team) sobre documentos y trazas muy largas. Los tags indican especializacion declarada en ciberseguridad, ingenieria inversa, investigacion de seguridad y tool use.
+El modelo base emplea la arquitectura Qwen4ExpForConditionalGeneration: 48 capas (36 de atencion lineal y 12 de atencion completa), 512 expertos enrutados con Top-10 mas 1 experto compartido, y una ventana de contexto nativa de 262.144 tokens. Los metadatos del Hub indican 51.200.245.760 parametros totales (unos 51,2 B), mientras que la model card del autor afirma "~180B totalparameters, ~6B active"; esta discrepancia debe tenerse en cuenta. Incluye una capa MTP nativa para decodificacion especulativa y un encoder de vision ViT-G/14 de 27 bloques.
 
-El modelo se distribuye bajo licencia Qwen Community License 1.0 y solo declara soporte de ingles. Incluye una capa MTP (Multi-Token Prediction) nativa en BF16 dentro de cada fichero de tronco, lo que habilita decodificacion especulativa sin ficheros auxiliares.
+Es relevante ahora porque ofrece una via practica de desplegar un MoE multimodal de contexto muy largo en GPU de 24 GB a 80 GB mediante cuantizacion agresiva con imatrix, manteniendo intacta la parte de vision y con licencia Qwen Community 1.0. El repo ocupa 863,7 GB por incluir todas las variantes de cuantizacion y las tablas n-gram compartidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (`Qwen4ExpForConditionalGeneration`), 48 capas: 36 de atencion lineal + 12 de atencion completa; 1 capa MTP nativa (EAGLE-style) |
-| Parametros totales | ~180B (tronco) + tabla n-gram compartida (`per_layer_token_embd.weight`, 320.001.536 filas x 160, 16 hash heads) |
-| Parametros activos | ~6B |
+| Arquitectura | Qwen4ExpForConditionalGeneration: transformer MoE hibrido con atencion lineal y completa (48 capas: 36 lineales + 12 completas), 512 expertos enrutados Top-10 + 1 experto compartido, 1 capa MTP nativa |
+| Parametros totales | 51.200.245.760 segun metadatos del Hub (la model card del autor indica "~180B total, ~6B active") |
+| Parametros activos | ~6B segun la model card del autor |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | Q8_0, UD-Q6_K_XL, UD-Q5_K_XL, Q4_K_M, UD-IQ4_XS, UD-IQ3_XXS, UD-Q2_K_XL, UD-IQ2_XS |
+| Tipos de cuantizacion | Q8_0, UD-Q6_K_XL, UD-Q5_K_XL, Q4_K_M, UD-IQ4_XS, UD-IQ3_XXS, UD-Q2_K_XL, UD-IQ2_XS, UD-IQ1_S |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Qwen Community License 1.0 (license: other) |
-| Formato de pesos | GGUF (llama.cpp); vision en `mmproj-CYBER-FROST-3.8-BF16.gguf`; tabla n-gram en `ple/` (Q8_0 / BF16) |
+| Formato de pesos | GGUF (llama.cpp), con mmproj BF16 para vision y tablas n-gram ple en Q8_0 o BF16 |
 
 ## Arquitectura y entrenamiento
 
-El tronco es un transformer Mixture-of-Experts de 48 capas, con arquitectura hibrida de atencion: 36 capas usan atencion lineal y 12 usan atencion completa, combinacion orientada a reducir el coste computacional en contextos largos de hasta 262.144 tokens. El enrutador selecciona top-10 de entre 512 expertos enrutados, con un experto compartido adicional, lo que explica la relacion entre parametros totales (~180B) y activos (~6B). La capa MTP nativa en BF16 actua como cabezal de borrador para decodificacion especulativa.
+El modelo base es un MoE hibrido de 48 capas que combina 36 capas de atencion lineal con 12 capas de atencion completa, 512 expertos enrutados con seleccion Top-10 y un experto compartido, lo que permite un coste de inferencia bajo (~6B activos) sobre un total de parametros mucho mayor. Incorpora una capa MTP (Multi-Token Prediction) nativa de estilo EAGLE que actua como cabeza de decodificacion especulativa, retenida y cuantizada junto con el tronco en cada rung, sin necesidad de sidecar separado. Incluye ademas un encoder de vision ViT-G/14 de 27 bloques intacto, exportado como `mmproj-CYBER-FROST-3.8-BF16.gguf` (0,91 GB).
 
-El proceso de cuantizacion lo documenta Zapdev-Labs en la ficha: cada cuantizacion del tronco se genero desde el backbone BF16 sin perdidas del modelo base usando llama.cpp `master` (commit `a08d6ab`, con soporte `qwen4exp`) y una imatrix de 500 chunks multicampo (razonamiento, codigo y seguridad) sobre el split `train` de WikiText-2, con flags `--parse-special`, `--process-output` y `--nextn`. Los tensores de norm, router, bias y convolucion de profundidad se conservaron en F32 exacto. La tabla n-gram de 102,4 GB en BF16 se exporta una sola vez a `ple/` y la comparten todas las cuantizaciones del tronco, asignandose mediante `--shard` / `--ple` con mapeo en memoria perezoso (aproximadamente 0 GB de VRAM).
-
-No se dispone de informacion sobre el dataset de entrenamiento original del modelo base (numero de tokens, composicion, uso de RLHF o DPO) en la informacion proporcionada.
+Las cuantizaciones se generaron con llama.cpp master (commit a08d6ab, con soporte qwen4exp) a partir del backbone BF16 nativo sin perdida (`--no-ple`) para los rungs Q8_0 a UD-IQ4_XS, y re-cuantizado desde el tronco Q8_0 (`--allow-requantize`) para los rungs UD-IQ3_XXS, UD-Q2_K_XL, UD-IQ2_XS y UD-IQ1_S. Todas usan una imatrix de WikiText-2 `train` (1.996 chunks de 512 tokens), recetas `--tensor-type-file` deterministas por rung y preservan en F32 exacto las normas, routers, bias y convoluciones depthwise. La tabla n-gram BF16 de 102,4 GB (`per_layer_token_embd.weight`, 16 cabezas hash, 320.001.536 filas de ancho 160) se exporta una sola vez a `ple/` y se comparte entre todos los rungs. No hay informacion disponible sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF/DPO en el material proporcionado.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `image-text-to-text`).
-- Razonamiento y generacion de codigo, con especializacion declarada en ciberseguridad, ingenieria inversa, red team, blue team y purple team.
-- Vision multimodal: codificador ViT-G/14 de 27 bloques intacto (333/333 tensores, patch 16, proyeccion a 2560, sin deepstack), verificado en vivo con `llama-mtmd-cli` y `llama-server` sobre la imagen banner del repositorio.
-- Tool use / function calling segun los tags del repositorio.
-- Decodificacion especulativa nativa mediante capa MTP incluida en cada fichero de tronco.
-- Contexto largo de 262.144 tokens para analisis de documentos extensos y trazas de seguridad.
-- Soporte linguistico limitado a ingles.
+- Generacion de texto en conversaciones multi-turno con contexto muy largo (262.144 tokens nativos).
+- Razonamiento multimodal: entrada image-text-to-text mediante el encoder ViT-G/14 de 27 bloques.
+- Especializacion en ciberseguridad: investigacion de seguridad, ingenieria inversa, roles de red team, blue team y purple team.
+- Soporte de tool calling y uso de herramientas (tag tool-use).
+- Decodificacion especulativa mediante capa MTP nativa (1 capa, integrada en el tronco).
+- Modo MoE con activacion Top-10 sobre 512 expertos, con ~6B parametros activos segun el autor.
+- Compatible con endpoints y llama.cpp (endpoints_compatible).
+- Capacidades multilingues limitadas: solo ingles.
 
 ## Casos de uso
 
-- Analisis de trazas y logs de seguridad: el modelo puede procesar ventanas de hasta 262.144 tokens para correlacionar eventos, detectar patrones de intrusion y resumir incidentes, aprovechando el contexto nativo sin troceado agresivo.
-- Asistente de red team en entornos controlados: generacion de hipotesis de ataque, tecnicas de reconocimiento y explicacion de vectores, con tool calling para orquestar scripts en un laboratorio propio.
-- Triaje de blue team: clasificacion y enriquecimiento de alertas SIEM, redaccion de informes de incidente y propuesta de reglas de deteccion, apoyandose en el contexto extendido para incluir telemetria historica.
-- Ingenieria inversa asistida: analisis de fragmentos de trazas, pseudocodigo y documentacion tecnica con vision para leer diagramas o capturas de herramienta, usando el codificador ViT-G/14 incluido.
-- Despliegue en estacion de trabajo con un solo fichero GGUF: con `UD-IQ2_XS` (45,2 GB) o `UD-Q2_K_XL` (50,9 GB) se puede servir el modelo en una GPU de 24 GB con offload de expertos a CPU, util para laboratorios de seguridad sin infraestructura de centro de datos.
-- Generacion de codigo en pipelines de CI/CD: el soporte de tool calling y la capacidad MTP para decodificacion especulativa permiten integraciones que reducen latencia en tareas de revision automatizada de codigo.
-- Investigacion con documentos extensos: el contexto de 262.144 tokens facilita resumen y preguntas sobre informes tecnicos, RFC o documentacion de arquitectura sin reordenar el material.
+- Analisis de ciberseguridad asistido por LLM: informes de vulnerabilidades, triaje de alertas y correlacion de logs con contexto largo, aprovechando la ventana de 262.144 tokens para ingerir incidentes completos.
+- Ingenieria inversa asistida: explicacion de binarios y trazas junto a capturas o diagramas de arquitectura, usando la entrada multimodal de vision.
+- Red team asistido: generacion de hipotesis de ataque y revisión de configuraciones en entornos controlados, aprovechando la especializacion del modelo y el soporte de tool calling para encadenar pasos con scripts.
+- Blue team y deteccion: resumen y clasificacion de hallazgos de sensores y SIEM con tool calling para consultar APIs internas; el contexto de 256K permite mantener historicos de sesion largos.
+- Investigacion de seguridad con documentación tecnica extensa: analisis de RFC, papers y manuales de producto con una ventana de contexto amplia y vision para diagramas.
+- Despliegue en entornos locales o air-gapped: ejecucion con llama.cpp en un solo GGUF, adecuado para laboratorios de seguridad sin acceso a la nube, con cuantizaciones desde UD-IQ1_S hasta Q8_0.
+- Agentes multi-paso para tareas de reconocimiento y clasificacion: la capa MTP nativa permite decodificacion especulativa que reduce la latencia en flujos de agente con tool calling.
 
 ## Benchmarks y rendimiento
 
@@ -55,45 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion del tronco (sin contar tabla n-gram, que se mapea en memoria perezosamente y no ocupa VRAM): de 45,2 GB (`UD-IQ2_XS`) a 137,5 GB (`Q8_0`).
-- `Q8_0` (137,5 GB): recomendado para 2x 80 GB (H100/A100) o Mac de 128-192 GB; alternativa con offload de expertos por streaming.
-- `UD-Q6_K_XL` (116,6 GB): 1x 48 GB mas KV en offload o Mac de 128 GB.
-- `UD-Q5_K_XL` (92,1 GB): 1x 48 GB con KV profundo o Mac de 96 GB.
-- `Q4_K_M` (86,3 GB): 1x 48 GB (RTX 6000 / L40) o Mac de 64-96 GB.
-- `UD-IQ4_XS` (76,9 GB): 1x 48 GB o Mac de 64 GB.
-- `UD-IQ3_XXS` (64,6 GB): 1x 32 GB (RTX 5090) con offload o Mac de 48-64 GB.
-- `UD-Q2_K_XL` (50,9 GB): 1x 24 GB con offload de expertos a CPU o Mac de 32 GB.
-- `UD-IQ2_XS` (45,2 GB): 1x 24 GB (RTX 3090/4090) o Mac de 32 GB.
-- Componentes auxiliares: `mmproj-CYBER-FROST-3.8-BF16.gguf` ocupa 0,90 GB; la tabla `ple/` en Q8_0 ocupa 54,40 GB y se carga con `--shard` / `--ple`.
-- Opciones de despliegue: llama.cpp (master `a08d6ab` con soporte `qwen4exp`), `llama-mtmd-cli` y `llama-server` para multimodal.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Rungs disponibles y tamano del tronco (sin la tabla `ple` compartida): UD-IQ1_S 39,11 GB, UD-IQ2_XS 44,77 GB, UD-Q2_K_XL 50,29 GB, UD-IQ3_XXS 64,29 GB, UD-IQ4_XS 76,45 GB, Q4_K_M 85,86 GB, UD-Q5_K_XL 91,58 GB, UD-Q6_K_XL 115,90 GB, Q8_0 136,60 GB.
+- Companions obligatorios: `mmproj-CYBER-FROST-3.8-BF16.gguf` (0,91 GB) y tabla `ple/` compartida en Q8_0 o BF16.
+- GPU de 24 GB (RTX 3090/4090): UD-IQ1_S (39,11 GB) y UD-IQ2_XS (44,77 GB) con offload de expertos a CPU; UD-Q2_K_XL (50,29 GB) con offload de expertos en GPU de 24 GB.
+- GPU de 32 GB (RTX 5090): UD-IQ3_XXS (64,29 GB) con offload.
+- GPU de 48 GB (RTX 6000, L40): Q4_K_M (85,86 GB) y UD-IQ4_XS (76,45 GB); UD-Q5_K_XL (91,58 GB) con KV profundo.
+- 2x GPUs de 80 GB (A100/H100) o Mac de 128-192 GB: Q8_0 (136,60 GB) y UD-Q6_K_XL (115,90 GB).
+- Mac de 32-64 GB: rungs UD-IQ1_S a UD-IQ3_XXS; Mac de 64-96 GB: Q4_K_M y UD-IQ5_K_XL.
+- Opciones de despliegue: llama.cpp master (commit a08d6ab, soporte qwen4exp); los tags incluyen compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni caracteristicas de modelos comparables; la tabla siguiente recoge solo los datos disponibles del propio modelo frente a alternativas de la misma categoria de MoE de gran tamano, con campos marcados como no disponibles cuando no se dispone de ellos.
+No hay datos de rendimiento en el material proporcionado para comparar contra modelos equivalentes; la comparativa se limita a datos estructurales.
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Datos de rendimiento |
-|---|---|---|---|---|---|
-| CYBER-FROST-3.8-122726-GGUF | ~180B / ~6B | 262.144 | Qwen Community License 1.0 | GGUF, mmproj BF16, ple Q8_0/BF16 | No disponible |
-| Alternativa MoE equivalente | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos concretos de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CYBER-FROST-3.8-122726-GGUF (este) | 51,2 B segun Hub / autor indica ~180B total y ~6B activos | 262.144 | Qwen Community 1.0 | GGUF en llama.cpp |
+| Blackfrost-AI/CYBER-FROST-3.8-122726 (base) | Segun model card del base: ~180B total, ~6B activos | 262.144 | Qwen Community 1.0 | Pesos originales del modelo base |
+| Modelos MoE de la familia Qwen4Exp | No disponible en la informacion | No disponible | Qwen Community 1.0 | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el rendimiento en otros idiomas, incluido el castellano, no esta documentado.
-- La licencia Qwen Community License 1.0 impone condiciones de atribucion y restricciones de uso; debe revisarse el documento `LICENSE` antes de cualquier despliegue comercial.
-- El modelo esta etiquetado para ciberseguridad y red team: su uso en produccion debe someterse a controles de acceso y politicas de uso responsable.
-- Riesgo de alucinacion inherente a modelos de lenguaje de gran tamano; no hay benchmarks publicados que cuantifiquen su fiabilidad.
-- Las cuantizaciones agresivas (`UD-IQ2_XS`, `UD-Q2_K_XL`) implican perdida de calidad respecto al backbone BF16, aunque el autor las haya verificado con imatrix.
-- La tabla n-gram `ple/` (54,4 GB en Q8_0) es un requisito funcional; omitirla o no pasarla con `--shard` / `--ple` degrada el comportamiento.
-- El modelo depende de llama.cpp `master` con soporte `qwen4exp`; versiones estables anteriores no cargaran la arquitectura.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad independientes.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad sobre esta distribucion GGUF.
+- Solo soporta ingles de forma oficial, por lo que no es adecuado para produccion en castellano sin evaluacion adicional.
+- Optimizado para dominios de ciberseguridad y seguridad; puede ofrecer respuestas de menor calidad en tareas generales o creativas.
+- Riesgo de alucinacion no medido: no hay benchmarks publicados.
+- La discrepancia entre los 51,2 B de parametros del Hub y los "~180B total" de la model card del autor debe aclararse antes de planificar presupuesto de memoria.
+- La cuantizacion UD-IQ1_S puede degradar notablemente la calidad respecto a Q8_0; las pruebas de evaluacion indican que los rungs bajos requieren offload de expertos y verificacion de calidad previa a produccion.
+- La tabla n-gram `ple/` compartida y el `mmproj` son obligatorios para el funcionamiento completo, por lo que hay que descargar al menos tres archivos.
+- Licencia Qwen Community 1.0: revisar los terminos de uso comercial del texto de licencia antes de desplegar en produccion.
+- Uso en ciberseguridad: revisar politicas legales y de responsabilidad antes de emplear el modelo en actividades ofensivas.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/Zapdev-Labs/CYBER-FROST-3.8-122726-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/Zapdev-Labs/CYBER-FROST-3.8-122726-GGUF
 - Modelo base: https://huggingface.co/Blackfrost-AI/CYBER-FROST-3.8-122726
-- Licencia: `LICENSE` en el repositorio de Hugging Face (Qwen Community License 1.0)
-- Ficheros auxiliares en el repositorio: `mmproj-CYBER-FROST-3.8-BF16.gguf`, `ple/CYBER-FROST-3.8-122726-ple-Q8_0.gguf`
+- Licencia: archivo LICENSE referenciado en la model card
+- Degradado de cuantizaciones en el repo: Q8_0/, UD-Q6_K_XL/, UD-Q5_K_XL/, Q4_K_M/, UD-IQ4_XS/, UD-IQ3_XXS/, UD-Q2_K_XL/, UD-IQ2_XS/, UD-IQ1_S/
+- Companions: `mmproj-CYBER-FROST-3.8-BF16.gguf` y tabla `ple/` en el raiz del repo

@@ -5,7 +5,7 @@
   "author": "Trecto",
   "url": "https://huggingface.co/Trecto/Qwen4-35B-A3B-Unbound-BCQ-M",
   "created_at": "2026-12-17T20:14:31.000Z",
-  "updated_at": "2026-12-28T16:36:15.000Z",
+  "updated_at": "2026-12-31T01:47:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 339,
+  "downloads_30d": 353,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",

@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Irodori-TTS-v5-Small es un modelo de texto a voz (TTS) en japones desarrollado originalmente por Aratako y convertido por litert-community a grafos LiteRT (`.tflite`) con pesos en fp16 para su ejecucion en dispositivos. Resuelve la sintesis de voz de alta fidelidad (48 kHz) con control fino mediante etiquetas de texto, descripciones de voz (voice caption), descripciones de estilo (style caption) e incluso clonacion de voz a partir de grabaciones de referencia. Es relevante ahora porque demuestra que un modelo TTS con transformer de difusion puede ejecutarse en un telefono Android moderno (Galaxy S26) usando aceleracion GPU via la API `CompiledModel` de LiteRT 2.4.1, con un consumo de memoria de 6.5 GiB y tiempos de inferencia de decenas de segundos por peticion.
+Irodori-TTS-v5-Small es un modelo de síntesis de voz (text-to-speech) en japonés que genera audio WAV a 48 kHz mediante descripción textual del timbre y del estilo de locución, o bien mediante clonación de voz a partir de grabaciones de referencia. El modelo original lo desarrolla Aratako; esta versión es una conversión comunitaria de litert-community a LiteRT/TFLite, orientada a ejecución on-device en Android y en CPU de escritorio.
 
-La arquitectura combina un transformer de difusion con un codec de audio, y el proceso completo se divide en varios grafos `.tflite`: el transformer de difusion, el predictor de duracion y el decodificador del codec. El modelo esta orientado exclusivamente al idioma japones (`ja`) y su licencia es MIT. El repositorio ocupa 2.5 GB e incluye tanto el runner Python para Linux x86-64 como el codigo fuente de una app Android en Kotlin.
+La relevancia de esta conversión está en el formato: los 11 grafos `.tflite` suman aproximadamente 2,43 GB y permiten ejecutar el pipeline completo de inferencia (codificación de texto, codificación de captions, predicción de duración, extracción de hablante y decodificación de audio) sin necesidad de GPU dedicada, con soporte de cuantización mediante la herramienta de conversión de LiteRT.
+
+El modelo se distribuye bajo licencia MIT, lo que facilita su integración en aplicaciones comerciales y prototipos, aunque su cobertura lingüística se limita al japonés y el consumo de memoria en inferencia es elevado (pico de 7,0 GiB en CPU con cuatro hilos según la documentación del repositorio).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion + codec de audio (grafos LiteRT `.tflite`) |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (pipeline de grafos TFLite: codificadores de texto y captions, predictor de duración, encoder de hablante, modelo de velocidad y decoder de audio) |
+| Parametros totales | no disponible (11 grafos `.tflite` con un total de 2.430.030.976 bytes) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens de texto y 128 tokens por caption (sin truncamiento) |
-| Tipos de cuantizacion | fp16 (pesos); grafos fp32 disponibles para verificacion |
-| Idiomas soportados | japones (`ja`) |
+| Longitud de contexto | 256 tokens de texto y 128 tokens por caption (voz y estilo) |
+| Tipos de cuantizacion | no disponible (el repo es una conversión cuantizada de LiteRT, sin detalle de esquemas en la model card) |
+| Idiomas soportados | japonés (`ja`) |
 | Licencia | MIT |
-| Formato de pesos | `.tflite` (LiteRT), fp16; `duration_layout.npz` y `tokenizer/` |
+| Formato de pesos | TFLite (`.tflite`) más `duration_layout.npz` y `tokenizer/tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion del original `Aratako/Irodori-TTS-v5-Small` (PyTorch) a grafos LiteRT ejecutables en dispositivo. La inferencia se reparte en varios grafos: un transformer de difusion (que puede ejecutarse en GPU o CPU), un predictor de duracion (opcional, se omite si se especifica `--seconds`) y un decodificador de codec que produce audio a 48 kHz mono float32. El sampler por defecto es de 40 pasos (`--meanflow` / `--no-meanflow`), y con guiado para texto, voz, estilo y etiquetas se realizan 104 llamadas al transformer de difusion por peticion.
+La model card no proporciona detalles sobre la arquitectura interna de la red, el volumen de datos de entrenamiento ni si hubo fases de RLHF o DPO. Lo que sí se documenta es la descomposición práctica del modelo en 11 grafos independientes ejecutables en LiteRT: `tokens.tflite` (codificación de texto a 32, 64, 128 o 256 tokens), `duration.tflite` (predicción de duración con cuatro tamaños de entrada), `caption_encoder.tflite` (codificación de captions de voz y estilo), `dacvae_encoder.tflite` (codificación de audio de referencia de hasta 30 segundos) y `speaker_encoder.tflite` (extracción del hablante). Los grafos `kv_text`, `kv_voice`, `kv_style` y `kv_speaker` preparan las condiciones de atención, mientras que `velocity.tflite` refina la señal de ruido a 64, 128, 250, 750 o 1.500 frames y `decoder.tflite` convierte 64, 96, 128, 176 o 250 frames en audio a 48 kHz.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La model card no detalla innovaciones de entrenamiento; si documenta la conversion a fp16 y una verificacion numerica exhaustiva frente a la referencia PyTorch: el latent final presenta un coseno >= 0.9999999998, longitudes identicas y una SNR de forma de onda de 87.7 a 106.8 dB en cuatro peticiones de prueba (texto plano, texto con etiquetas, clonacion de voz y estilo). Los grafos fp16 frente a los fp32 mantienen un coseno >= 0.99997.
+Un frame representa 40 milisegundos de habla, por lo que el tamaño máximo de un grafo de velocidad (1.500 frames) cubre 60 segundos de audio. El runner de Python selecciona automáticamente la firma de tamaño más pequeña que encaja con la petición y mantiene una única firma abierta por archivo; para locuciones largas, el decoder procesa ventanas solapadas.
 
 ## Capacidades
 
-- Sintesis de texto a voz en japones con calidad de 48 kHz mono.
-- Control mediante etiquetas incrustadas en el texto (por ejemplo, `<whisper>`).
-- Control de voz mediante `--voice-caption` (descripcion textual de la voz, por ejemplo "落ち着いた低めの声の大人の男性。").
-- Control de estilo mediante `--style-caption` (descripcion de la entrega global de la locucion).
-- Clonacion de voz mediante `--ref-wav`: una o varias grabaciones de referencia, cada una hasta 30 s, con un total combinado de hasta 30 s.
-- Control de longitud fija mediante `--seconds` (de 0.5 a 60 s), que omite el predictor de duracion.
-- Reproducibilidad mediante `--seed` (ruido inicial) y numero de pasos configurable (`--num-steps`, por defecto 40).
-- Ejecucion en dispositivo: app Android sobre la API `CompiledModel` de LiteRT 2.4.1 (arm64-v8a, Android 8.0 / API 26 o superior), con el transformer en GPU si pasa la verificacion frente a CPU.
-- No se documenta soporte de tool calling, agentes, vision ni audio de entrada.
+- Síntesis de voz en japonés con salida en WAV de 48 kHz, 32 bits float y un solo canal.
+- Control del timbre mediante `voice_caption` en lenguaje natural (por ejemplo, "落ち着いた低めの声の大人の男性").
+- Control del estilo de locución de la frase completa mediante `style_caption` (por ejemplo, "落ち着いた、ゆっくりした話し方").
+- Clonación de voz mediante `ref_wav`: admite una o varias grabaciones, hasta 30 segundos por archivo y 30 segundos en total.
+- Etiquetas de control dentro del texto de entrada, como `<whisper>`, para matices de pronunciación.
+- Predicción automática de duración, o duración forzada mediante `--seconds` en un rango de 0,5 a 60 segundos.
+- Control reproducible mediante semilla (`--seed`), número de pasos de muestreo configurable (por defecto 40) y número de hilos de CPU (por defecto 2).
+- Ejecución en CPU de escritorio vía script Python y conversión a aplicación Android mediante LiteRT.
+- No soporta continuación de una grabación existente, ni capacidades de visión, tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- **Locucion en apps Android**: integrar el modelo en una app Kotlin con LiteRT 2.4.1 para generar voz en japones directamente en el telefono, sin enviar texto a la nube; el transformer se ejecuta en GPU y el resto de grafos en CPU, con 36.4 s totales por peticion en Galaxy S26.
-- **Audiolibros y narracion**: usar `--style-caption` para fijar un tono de narracion calmado y `--text` con etiquetas para cambios puntuales (por ejemplo, susurros), con salida de 48 kHz apta para publicacion.
-- **Clonacion de voz con consentimiento**: emplear `--ref-wav` con hasta 30 s de grabaciones de un locutor para reproducir su timbre en locuciones nuevas, util en doblaje o accesibilidad.
-- **Generacion por lotes en servidor Linux**: ejecutar `irodori_tts_litert.py` en CPU x86-64 con 8 hilos para producir audios de forma reproducible (fijando `--seed`), por ejemplo para pruebas de regresion o generacion de contenidos en japones.
-- **Duracion fija para sincronizacion**: usar `--seconds` para forzar una longitud exacta (0.5 a 60 s) y encajar la locucion en un hueco de video o en una animacion, omitiendo el predictor de duracion.
-- **Prototipado de interfaces conversacionales en japones**: combinar texto con etiquetas y captions de voz para evaluar variantes de personajes o estilos antes de llevarlos a produccion.
-- **Investigacion en TTS en dispositivo**: usar los grafos fp32 y fp16 incluidos, junto con la verificacion numerica contra PyTorch, como banco de pruebas para medir latencia y memoria en hardware movil.
+- Lectura de artículos y documentos largos en japonés: el modelo procesa textos de hasta 256 tokens por petición y el runner selecciona firmas de hasta 1.500 frames (60 segundos); para documentos más extensos se trocea el texto y se reutiliza la instancia `Runner`, lo que evita recargar los grafos en cada frase.
+- Aplicaciones Android de accesibilidad con sínteis on-device: la conversión LiteRT permite ejecutar los grafos en el dispositivo sin conexión, y el control por `voice_caption` permite ofrecer perfiles de voz ajustados a las preferencias del usuario sin depender de servicios en la nube.
+- Audiolibros y contenidos educativos con narrador configurable: combinando `voice_caption` y `style_caption` se pueden generar capítulos completos con voces diferenciadas por personaje o por tipo de contenido, manteniendo la coherencia mediante semilla fija.
+- Doblaje y locución de videojuegos o animación con clonación de voz: con `ref_wav` se extrae el timbre de un actor a partir de hasta 30 segundos de grabación y se generan nuevas líneas de diálogo en japonés con la misma identidad sonora, siempre con consentimiento explícito del hablante.
+- Generación de avisos y notificaciones de voz en aplicaciones de movilidad o comercio: el ajuste por duración (`--seconds`) permite encajar un mensaje en un hueco de tiempo determinado, por ejemplo, un aviso de 3,5 segundos antes de una llegada estimada.
+- Prototipado e investigación en síntesis de voz: los grafos separados (encoder de texto, encoder de captions, decoder) permiten sustituir o medir componentes individuales y experimentar con el número de pasos (`--num-steps`) para estudiar el compromiso entre calidad y latencia.
+- Sistemas de altavoz inteligente o kioscos con privacidad de datos: al ejecutarse en local, el texto y las grabaciones de referencia no salen del dispositivo, lo que encaja con requisitos de privacidad de entornos sanitarios o educativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (tipo MMLU, HumanEval o GSM8K) en la informacion disponible. La model card si incluye mediciones de rendimiento y verificacion numerica:
-
-| Medicion | Valor |
-|---|---|
-| Peticion de referencia | Texto con etiquetas + Voice caption + Style caption, 96 frames = 3.84 s de audio |
-| Transformer de difusion en GPU (Galaxy S26) | 36.4 s totales; carga de grafos 14.4 s; difusion 16.5 s (mediana 157 ms por llamada); decodificador 4.0 s; pico 6.5 GiB (VmHWM) |
-| Transformer de difusion en CPU, 4 hilos (Galaxy S26) | 52.8 s totales; carga 6.0 s; difusion 40.8 s (mediana 385 ms por llamada); decodificador 4.6 s; pico 5.4 GiB |
-| Runner Python en Linux x86-64 (Core Ultra 9 386H, 8 hilos) | 3.64 s de audio a 48 kHz en 63 s; pico 5.9 GiB de memoria residente |
-| Fidelidad grafos fp32 frente a PyTorch (4 peticiones) | Coseno del latent final >= 0.9999999998; longitudes identicas; SNR de forma de onda 87.7-106.8 dB |
-| Fidelidad grafos fp16 frente a fp32 (4 peticiones) | Coseno >= 0.99997; longitudes identicas |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Memoria**: el runner Python alcanza un pico de 5.9 GiB de memoria residente para 3.6-3.8 s de audio; la app Android, entre 6.5 y 6.7 GiB (VmHWM). Un telefono con menos memoria libre puede cerrar la app.
-- **Android**: arm64-v8a, Android 8.0 (API 26) o superior; verificado en Galaxy S26 (SM-S942Q). El transformer de difusion usa GPU si su salida pasa la comprobacion frente a CPU al cargar.
-- **Linux x86-64**: probado en WSL2 con Intel Core Ultra 9 386H, Python 3.12, `ai-edge-litert` 2.4.1, `numpy` 2.5.5, `soundfile` 0.14.0 y `tokenizers` 0.23.3.
-- **GPU de escritorio**: no disponible; la model card no documenta ejecucion en A100, H100 ni RTX 4090, solo CPU en x86-64 y GPU/CPU en Android.
-- **Opciones de despliegue**: LiteRT (`ai-edge-litert` en Python, `CompiledModel` en Android). No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el artefacto son grafos `.tflite`, no pesos de transformer generativo estandar.
-- **Latencia y throughput**: en Galaxy S26 con GPU, 157 ms medianos por llamada al transformer de difusion y 36.4 s por peticion de 3.84 s de audio; en CPU x86-64, 63 s para 3.64 s de audio con 8 hilos.
+- Memoria pico en inferencia: 7,0 GiB en CPU Linux con cuatro hilos para una locución de 3,64 segundos, según la model card. Un runner Python anterior alcanzó 5,9 GiB.
+- Memoria pico en Android: 6,5 GiB en la prueba con GPU del Galaxy S26 citada en la documentación.
+- Memoria en disco: 4,1 GB de tamaño de repositorio y 2.430.030.976 bytes para los 11 grafos `.tflite`.
+- GPU recomendadas: no disponible; el pipeline se ejecuta en CPU de escritorio (Linux o macOS con Apple silicon) y en Android, sin requisito de GPU dedicada documentado.
+- Compatibilidad con GPU de consumo: no disponible. El pico de 7 GiB de memoria indica que la inferencia completa no cabe en tarjetas con menos de 8 GB si se reservara todo el proceso en VRAM, pero el modelo no está pensado para ejecutarse en CUDA.
+- Opciones de despliegue: LiteRT (`ai-edge-litert==2.5.0`), script `irodori_tts_litert.py` para CPU, aplicación Android con LiteRT. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI, al tratarse de un modelo TTS en formato TFLite.
+- Latencia y throughput: no disponible en la información proporcionada, más allá del número de hilos configurable y de los 40 pasos de muestreo por defecto.
+- Dependencias del entorno Python: Python 3.12, `numpy`, `soundfile`, `tokenizers<1`, `huggingface_hub`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada; la model card no incluye comparativas con otras alternativas de TTS.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Irodori-TTS-v5-Small (LiteRT) | no disponible | 256 tokens de texto / 128 por caption | 36.4 s por 3.84 s de audio en Galaxy S26 (GPU) | MIT | Hugging Face, `.tflite` |
-| Alternativas TTS en dispositivo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Formato | Idioma | Contexto | Licencia | Ejecución | Nota |
+|---|---|---|---|---|---|---|
+| Irodori-TTS-v5-Small (LiteRT) | TFLite | Japonés | 256 tokens de texto y 128 por caption | MIT | On-device (Android y CPU) | Objeto de esta ficha |
+| Irodori-TTS-v5-Small (original) | No disponible | Japonés | No disponible | No disponible | No disponible | Modelo base de Aratako, del que proviene esta conversión cuantizada |
+| Otras alternativas japonesas de TTS | No disponible | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- **Idioma**: solo japones (`ja`); no se documenta soporte multilingue.
-- **Limites de longitud**: el texto esta limitado a 256 tokens y cada caption a 128 tokens, contando el token de inicio y el prefijo `Voice: ` o `Style: `, sin truncamiento; si se excede, se produce un error (`tokens outside [1,256]` o `[1,128]`).
-- **Exclusion mutua**: no se puede proporcionar a la vez una grabacion de referencia (`--ref-wav`) y una descripcion de voz (`--voice-caption`).
-- **Consumo de memoria elevado**: 5.9 GiB en Python y 6.5-6.7 GiB en Android para audios de ~3.6-3.8 s; telefonos con poca memoria libre pueden matar el proceso.
-- **Velocidad**: la propia model card indica que la velocidad sigue en optimizacion; 36.4 s para 3.84 s de audio en un Galaxy S26 no es apto para tiempo real.
-- **Verificacion sin escucha humana**: todas las comprobaciones de precision son numericas (latenes y formas de onda frente a la referencia PyTorch); nadie escucho la salida como prueba.
-- **Clonacion de voz**: el modelo permite clonar voces a partir de grabaciones; es responsabilidad del usuario contar con consentimiento y cumplir la normativa aplicable.
-- **Licencia MIT**: permite uso comercial, pero el modelo base es de Aratako y la conversion de litert-community; conviene conservar los avisos de licencia.
-- **Alucinacion y sesgos**: no se documentan sesgos conocidos ni tasas de error en la informacion disponible.
+- Idioma: solo japonés; no se documenta soporte multilingüe ni detección de idioma.
+- Límite de tokens: 256 tokens de texto y 128 tokens por caption, contando el token de inicio y el prefijo `Voice: ` o `Style: `. Los textos más largos deben recortarse.
+- Clonación de voz: cada archivo de referencia admite hasta 30 segundos y el total también está limitado a 30 segundos; no es posible continuar una grabación existente. Es obligatorio contar con el consentimiento explícito del hablante.
+- Memoria: el pico de 7 GiB en CPU limita el despliegue en dispositivos con poca RAM; la model card advierte de que si el proceso se detiene o la aplicación se cierra en el móvil, se compruebe la memoria libre.
+- Duración: `--seconds` acepta valores entre 0,5 y 60 segundos y los valores fuera de rango se ajustan al límite más cercano; el script puede recortar finales silenciosos.
+- Salida: los archivos `.wav` existentes se sobrescriben sin aviso, y se recomienda guardarlos en una carpeta distinta de las grabaciones y de los archivos del modelo.
+- Reproducibilidad: la semilla es aleatoria por defecto en la CLI, mientras que el método `synthesize` de Python usa semilla 0; si se requiere reproducibilidad hay que fijar `--seed` explícitamente.
+- Riesgo de alucinación y sesgos: no hay evaluación publicada en la model card; al tratarse de una conversión cuantizada del modelo original, no se documentan degradaciones de calidad respecto al original.
+- Estado del repositorio: 850 descargas y 0 likes en el momento de la consulta, lo que indica un ecosistema de usuarios todavía pequeño.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Irodori-TTS-v5-Small
-- Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
-- Repositorio del modelo original: https://github.com/Aratako/Irodori-TTS
-- Guia de inferencia y control: https://github.com/Aratako/Irodori-TTS/blob/main/docs/inference.md
-- App Android (carpeta `android/` del repositorio en Hugging Face): https://huggingface.co/litert-community/Irodori-TTS-v5-Small/tree/main/android
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/Irodori-TTS-v5-Small
+- Modelo original: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
+- Guía de inferencia y control: https://github.com/Aratako/Irodori-TTS/blob/main/docs/inference.md
+- Repositorio de Irodori-TTS: https://github.com/Aratako/Irodori-TTS

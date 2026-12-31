@@ -1,85 +1,90 @@
 # alibayram/magibu-melez
 
 ## Resumen
-Magibu Melez es un modelo multimodal de tipo híbrido (Mamba-3 + partes tipo transformer) distribuido en Hugging Face bajo el identificador `alibayram/magibu-melez`. Lo desarrolla el usuario alibayram y está orientado a generación de texto y a tareas image-text-to-text, con soporte declarado de tool calling y conversación. Su relevancia actual reside en que combina una arquitectura de espacio de estados (Mamba-3) con componentes de atención, un patrón que busca escalar la longitud de contexto manteniendo coste computacional lineal en lugar del cuadrático típico de los transformers clásicos.
 
-Los metadatos del Hub indican 34.294.245.932 parámetros totales y un repositorio de 68,6 GB en formato safetensors, con pipeline `image-text-to-text`. El modelo está etiquetado como multilingüe en turco (tr) e inglés (en), con licencia Apache 2.0 y acceso restringido (gated), de modo que cualquier descarga requiere aceptar previamente las condiciones en la página de Hugging Face.
+Magibu Melez es un modelo multimodal de generacion de texto e imagen-texto a texto desarrollado por el usuario alibayram en Hugging Face. Se presenta como una arquitectura hibrida basada en Mamba-3, una familia de modelos de espacio de estados (SSM) con atencion hibrida, orientada a generacion de texto, conversacion y tool calling. El modelo esta etiquetado para los idiomas turco (tr) e ingles (en), y su nombre remite a un proyecto turco ("magibu melez", donde "melez" significa hibrido en turco).
 
-La información pública disponible es escasa: no se documentan en los datos proporcionados la longitud de contexto, el número de tokens de entrenamiento ni resultados de benchmarks, por lo que esas filas se marcan como no disponibles.
+Con 34.294.245.932 parametros totales y un tamano de repositorio de 68,6 GB, se trata de un modelo de gran escala que combina la eficiencia de los SSM con capacidades conversacionales y multimodales. Es relevante ahora porque Mamba-3 es una arquitectura reciente que compite con los transformers clasicos en eficiencia de inferencia y manejo de contextos largos, y porque el modelo incorpora tool calling y multimodalidad en un unico checkpoint bajo licencia Apache 2.0, aunque su acceso esta restringido (gated) y la documentacion publica disponible es escasa.
 
-## Especificaciones técnicas
+El modelo se distribuye en formato safetensors con codigo personalizado (`custom_code`) para transformers, lo que implica que requiere confianza en codigo remoto para su carga.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-3 (Mamba-3 + componentes de atención/transformer); código personalizado (`custom_code`) |
-| Parámetros totales | 34.294.245.932 |
-| Parámetros activos | No disponible (no se declara que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (repo en safetensors; sin GGUF publicado en los datos) |
-| Idiomas soportados | Turco (tr) e inglés (en) |
+| Arquitectura | Hibrida basada en Mamba-3 (SSM + atencion), multimodal imagen-texto |
+| Parametros totales | 34.294.245.932 (~34,3 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Turco (tr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors (repo de 68,6 GB) |
 | Pipeline | image-text-to-text (multimodal) |
-| Tipo de tarea | text-generation, conversational, tool-calling |
-| Biblioteca | transformers |
-| Acceso | Restringido (gated) |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Libreria | transformers (custom_code) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura híbrida basada en Mamba-3, combinada con capas de atención, según las etiquetas del repositorio (`mamba`, `mamba-3`, `hybrid`). Los modelos Mamba son modelos de espacio de estados (SSM) selectivos que procesan secuencias con coste lineal en la longitud, y su hibridación con atención es una estrategia habitual para recuperar capacidades de recall asociativo a longitudes largas sin incurrir en el coste cuadrático completo de un transformer denso.
 
-El modelo es multimodal, con soporte de entrada imagen-texto (etiquetas `multimodal`, `image-text-to-text`) y de tool calling. No hay en la información proporcionada datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF, DPO o alguna etapa de ajuste por refuerzo. Tampoco se documenta ninguna innovación técnica específica más allá de la propia hibridación Mamba-3. El repositorio incluye pesos en safetensors y requiere `custom_code`, lo que implica cargar código propio del repositorio con `trust_remote_code=True`.
+Magibu Melez se describe mediante etiquetas como `mamba`, `mamba-3` y `hybrid`, lo que indica una arquitectura hibrida que combina capas de espacio de estados (Mamba-3) con mecanismos de atencion. Los modelos híbridos SSM-atencion buscan reducir el coste computacional de la atencion cuadratica clasica mientras mantienen capacidad de recuperacion de informacion en contextos largos. El modelo incluye componentes multimodales (pipeline image-text-to-text), por lo que integra un codificador de vision junto al tronco de lenguaje, aunque no se detalla el tipo de encoder visual ni la estrategia de fusion.
+
+No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas adicionales como decodificacion especulativa. La presence de `custom_code` sugiere que la implementacion de Mamba-3 no esta integrada por defecto en transformers y se distribuye con el checkpoint. El soporte de tool calling y conversacion esta indicado en las etiquetas, pero no hay detalles sobre el formato de plantilla o el entrenamiento especifico para agentes.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno (etiquetas `conversational`, `text-generation`).
-- Razonamiento multimodal imagen-texto: entrada de imágenes junto con texto y salida de texto (`image-text-to-text`).
-- Soporte de tool calling / function calling.
-- Capacidades multilingües limitadas a turco e inglés.
-- Integración con la biblioteca `transformers` y pipeline multimodal.
-- Arquitectura de espacio de estados (Mamba-3) que ofrece coste lineal por token en las capas SSM.
-- No se documentan modo "thinking" explícito, entrada de audio ni decodificación especulativa.
+
+- Generacion de texto conversacional en turco e ingles.
+- Procesamiento multimodal imagen-texto a texto (pipeline image-text-to-text): el modelo acepta imagenes junto a texto como entrada.
+- Soporte de tool calling / function calling (segun etiquetas del Hub).
+- Capacidad de conversacion multi-turno (etiqueta `conversational`).
+- Razonamiento y generacion de codigo: no hay evidencia explicita en la informacion disponible, por lo que no se puede confirmar.
+- Capacidades multilingues limitadas a turco e ingles segun las etiquetas.
+- Arquitectura hibrida Mamba-3 orientada a eficiencia en inferencia y contextos largos, aunque la longitud de contexto concreta no esta disponible.
 
 ## Casos de uso
-- Atención multilingüe turco-inglés: el modelo puede gestionar diálogos conversacionales en ambos idiomas, adecuado para productos orientados a mercados turco y angloparlante con un único modelo.
-- Descripción y análisis de imágenes: al ser image-text-to-text, permite generar descripciones, responder preguntas sobre imagen o extraer texto, útil en herramientas de accesibilidad o clasificación visual conversacional.
-- Asistentes dentro de la aplicación con herramientas: su soporte de tool calling permite conectar el modelo a APIs (consulta de bases de datos, búsqueda, acciones) mediante function calling.
-- Prototipado de investigación en SSM: sirve para estudiar el comportamiento de arquitecturas híbridas Mamba-3 + atención en tareas de generación y multimodalidad, comparando frente a transformers equivalentes.
-- Generación de texto para documentación y resúmenes en inglés y turco, con peticiones por lotes en entornos de baja latencia.
-- Pipelines de análisis de imagen y texto combinados en investigación: por ejemplo, análisis de capturas o ilustraciones junto con contextos de texto en entornos experimentales.
+
+- Asistente conversacional en turco: el modelo esta entrenado y etiquetado para turco e ingles, lo que permite desplegar chatbots en turco con conversaciones multi-turno, un idioma con menor cobertura en modelos open source de gran escala.
+- Atencion al cliente con soporte multimodal: gracias al pipeline image-text-to-text, puede recibir capturas o fotos del cliente (por ejemplo, de un producto defectuoso) junto con texto para generar respuestas contextualizadas.
+- Automatizacion con tool calling: la etiqueta de tool calling permite integrar el modelo en agentes que invocan funciones externas (consultas a bases de datos, APIs) en flujos de atencion o back-office.
+- Analisis de documentos con imagenes: extraccion de informacion de facturas, formularios o tickets escaneados combinando vision y lenguaje, en ingles o turco.
+- Prototipado de agentes multi-paso: el modelo puede usarse como cerebro de agentes que planifican y ejecutan llamadas a herramientas en entornos de investigacion, sujeto a validacion empirica.
+- Investigacion en arquitecturas SSM hibridas: al ser un checkpoint Mamba-3 de 34,3 mil millones de parametros, es util para estudiar el rendimiento de SSM hibridos frente a transformers en tareas de lenguaje e imagen-texto.
+- Generacion de codigo y razonamiento matematico: no confirmado por la informacion disponible; solo recomendable tras evaluacion propia.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: con 34.294 millones de parámetros, en FP16/BF16 serían necesarios aproximadamente 68 GB solo de pesos, lo que exige al menos una GPU con 80 GB (A100/H100) o varias GPUs en paralelo. En cuantización de 8 bits, unos 34-40 GB; en 4 bits, unos 18-22 GB, más overhead de activaciones y caché de estado.
-- GPU recomendadas: A100 80GB o H100 80GB para BF16; configuraciones multi-GPU para mayor throughput. En consumer, solo viable con cuantización agresiva (4 bits) en GPUs de 24 GB (RTX 3090/4090) con margen ajustado.
-- No se garantiza que quepa en GPUs consumer sin cuantizar.
-- Opciones de despliegue: al ser Mamba-3 híbrido y con `custom_code`, el soporte en vLLM/TGI puede ser limitado; la vía más segura es `transformers` con `trust_remote_code=True`. No se indica disponibilidad de GGUF ni recetas para llama.cpp/Ollama.
-- Latencia y throughput: no disponibles.
-- El repositorio ocupa 68,6 GB; el espacio en disco y de red para descarga debe preverse en consecuencia.
-- Acceso gated: es necesario autenticarse con un token de Hugging Face que haya aceptado las condiciones.
+
+- VRAM estimada para inferencia: con 34,3 mil millones de parametros en safetensors (probablemente bf16/fp16), se requieren del orden de 68 GB de VRAM solo para pesos en precision completa, mas memoria para el codificador visual y el KV cache/estado SSM. En cuantizacion int8 se estimarian ~34 GB y en int4 ~17-20 GB, aunque no se distribuyen cuantizaciones oficiales.
+- GPU recomendadas: para precision completa, GPUs de 80 GB como A100 80GB o H100 80GB, o sharding multi-GPU. Para cuantizacion int4, una RTX 4090 (24 GB) podria ser insuficiente o muy justa segun el overhead del codificador visual y el contexto; GPUs de 48 GB (A6000, L40S) serian mas seguras.
+- Cabe en consumer GPU: solo con cuantizacion agresiva (int4) y posiblemente con contexto reducido; no esta garantizado sin datos de cuantizacion oficiales.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por `custom_code`). No se confirma soporte en vLLM, llama.cpp, Ollama o TGI, dado que Mamba-3 hibrido con vision y codigo personalizado suele requerir integracion especifica.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Magibu Melez | 34,29B | No disponible | Híbrida Mamba-3 + atención, multimodal | Apache 2.0 | Gated |
-| Alternativas Mamba híbridas de ~30B | No disponible en los datos | No disponible | SSM/atención | Variable | Público en muchos casos |
-| Transformers densos de ~34B | ~34B | Depende del modelo | Atención completa | Variable | Público |
+| Magibu Melez | ~34,3 B | no disponible | Hibrida Mamba-3 + vision | Apache 2.0 | Gated en HF |
+| Modelos Mamba-3 hibridos de referencia | no disponible | no disponible | SSM hibrido | no disponible | no disponible |
+| Alternativas multimodales open source de ~30-35 B | no disponible | no disponible | Transformer + vision | no disponible | no disponible |
 
-No se dispone de información detallada de modelos comparables concretos en los datos proporcionados, por lo que la comparación cuantitativa queda como no disponible. En términos generales, frente a un transformer denso de tamaño similar, la arquitectura híbrida Mamba-3 busca reducir el coste de atención a longitudes largas; sin benchmarks publicados no es posible verificar la ganancia práctica.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa fiable con modelos concretos de la misma categoria.
 
 ## Limitaciones y advertencias
-- No hay benchmarks publicados: no es posible validar su calidad frente a modelos equivalentes; se recomienda evaluación propia antes de producción.
-- Riesgo de alucinación propio de modelos generativos de texto; sin datos de ajuste (RLHF/DPO) no documentados, este riesgo es difícil de acotar.
-- Idiomas limitados a turco e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Requiere `trust_remote_code=True` por el uso de `custom_code`; conviene revisar el código del repositorio antes de ejecutarlo por implicaciones de seguridad.
-- Acceso restringido (gated): hay que aceptar condiciones en Hugging Face y usar un token autenticado.
-- Licencia Apache 2.0: permite uso comercial con obligaciones habituales (incluir aviso de licencia y cambios); aun así, conviene verificar los términos específicos del repositorio.
-- El tamaño (68,6 GB) y los 34B parámetros implican infraestructura de GPU de gama alta; no es un modelo desplegable directamente en estaciones de trabajo sin cuantizar.
-- Posible limitación de soporte en motores de inferencia populares (vLLM, TGI, llama.cpp) por la arquitectura Mamba-3 personalizada.
+
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Requiere `custom_code` y `trust_remote_code=True`: implica ejecutar codigo remoto no auditado por defecto en transformers, con el riesgo de seguridad asociado.
+- Cobertura linguistica limitada a turco e ingles; el rendimiento en castellano no esta documentado.
+- Longitud de contexto desconocida: no se puede planificar el uso en tareas de contexto largo sin medirla.
+- Riesgo de alucinacion: como cualquier LLM generativo, no se han publicado evaluaciones de fiabilidad ni tasas de alucinacion.
+- Sesgos conocidos: no disponibles; no hay documentacion sobre composicion del dataset ni evaluaciones de sesgo.
+- Capacidades multimodales y de tool calling solo respaldadas por etiquetas del Hub, sin benchmarks ni ejemplos verificables.
+- Sin cuantizaciones oficiales publicadas: el despliegue en hardware consumer requiere cuantizacion propia y validacion.
+- Repositorio de 68,6 GB: coste significativo de almacenamiento y descarga.
+- Uso comercial permitido por Apache 2.0, pero la ausencia de evaluaciones y documentacion tecnica desaconseja su uso en produccion sin validacion previa.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/alibayram/magibu-melez
-- Repositorio de código / pesos: https://huggingface.co/alibayram/magibu-melez/tree/main
-- Datasets o demos asociados: no disponibles en la información proporcionada.
-- Paper o blog: no disponibles en la información proporcionada.

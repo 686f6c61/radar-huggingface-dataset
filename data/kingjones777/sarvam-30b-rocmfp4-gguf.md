@@ -1,85 +1,112 @@
 # kingjones777/Sarvam-30B-ROCmFP4-GGUF
 
 ## Resumen
-`kingjones777/Sarvam-30B-ROCmFP4-GGUF` es una recopilación de cuantizaciones GGUF en formato ROCmFP4/ROCmFPX del modelo base `sarvamai/sarvam-30b`, publicada por el usuario kingjones777. El modelo original es un MoE de 128 expertos (top-6 con experto compartido) y 19 capas, con 32.152.650.368 parámetros en los metadatos del Hub, vocabulario de 262 144 tokens y `rope_theta` de 8e6, orientado a idiomas índicos, razonamiento y llamadas a herramientas.
 
-La publicación resuelve un problema de despliegue muy concreto: llevar el modelo a GPUs AMD Strix Halo (gfx1151, Ryzen AI Max+ 395 con 128 GB de memoria unificada) mediante tipos tensoriales ROCmFP4 de 4,25 a 4,5 bits por peso, con soporte tanto en backend HIP/ROCm como en Vulkan. Se ofrecen cuatro archivos: tres cuantizaciones de 4 bits (16,24 a 17,40 GiB) y una de 8 bits (31,41 GiB), con rendimiento medido sobre esas mismas piezas.
+Sarvam-30B-ROCmFP4-GGUF es una colección de cuantizaciones en formato GGUF del modelo sarvamai/sarvam-30b, publicada por el usuario kingjones777 y orientada específicamente a GPUs AMD con arquitectura gfx1151 (Strix Halo, Radeon 8060S integrada en el Ryzen AI Max+ 395). El repositorio ofrece cuatro niveles de cuantización (tres en 4 bits con el formato propietario ROCmFP4 y uno en 8 bits con ROCmFPX) construidos desde la release en fp32 del modelo base.
 
-Es relevante porque el autor mapea la arquitectura declarada `SarvamMoEForCausalLM` / `model_type: sarvam_moe`, que ningún runtime implementa, al grafo `bailingmoe2` de BailingMoeV2 (solo difieren en rotary completo y un sesgo de expertos normalizado a media cero), haciendo cargables los archivos en cualquier build de ROCmFPX sin modificar.
+El modelo original es un transformer de mezcla de expertos (MoE) con 128 expertos, top-6 más un experto compartido, 19 capas, vocabulario de 262 144 tokens y rope_theta de 8e6, con unos 32 152 650 368 parámetros totales según los metadatos del Hub. Destaca por su cobertura de lenguas índicas, su razonamiento nativo y el soporte de tool calling.
+
+La relevancia de esta ficha radica en que las cuantizaciones emplean tipos de tensor ROCmFP4/ROCmFPX (tipos ggml 100-119) que upstream llama.cpp no reconoce, por lo que requieren un build específico (ROCmFPX). Todas las cifras de rendimiento publicadas en la model card fueron medidas sobre estos archivos concretos en hardware Ryzen AI Max+ 395 con ROCm 7.2.4, sin estimaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (conversión a `bailingmoe2` en el GGUF); 128 expertos, top-6, experto compartido, 19 capas |
-| Parametros totales | 32.152.650.368 (según metadatos del Hub) |
+| Arquitectura | Transformer MoE (bailingmoe2 en GGUF; modelo base declarado como SarvamMoEForCausalLM / sarvam_moe) |
+| Parametros totales | 32 152 650 368 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la ficha del repo; la configuración de ejemplo usa `-c 8192` |
-| Tipos de cuantizacion | ROCmFP4 (4,25 y 4,5 bits), Q5_K, Q6_K, Q8_0 y ROCmFPX (8,25 bits); routers, norms y scales en FP32 |
-| Idiomas soportados | no disponible de forma explícita; la model card del repo cita amplia cobertura de idiomas índicos y etiqueta `multilingual` |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible en la informacion proporcionada (la model card usa -c 8192 en las mediciones) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 y 4,5 bits/peso), ROCmFPX (8,25 bits), Q6_K, Q5_K, Q8_0; routers, norms y scales en FP32 |
+| Idiomas soportados | Multilingue con cobertura destacada de lenguas indicas (según tags); lista explicita no disponible |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (tipos ggml 100-119 para ROCmFP4/ROCmFPX) |
 
-## Arquitectura y entrenamiento
-El modelo base es un transformer de mezcla de expertos con 128 expertos, selección top-6 y un experto compartido, distribuido en 19 capas, con `rope_theta` de 8e6 y un vocabulario de 262 144 tokens. La model card del repositorio no incluye detalles del entrenamiento del modelo original (número de tokens, composición del dataset ni si hubo RLHF o DPO), por lo que esos datos deben consultarse en `sarvamai/sarvam-30b`.
+Detalle de los cuatro archivos publicados:
 
-La innovación técnica de esta publicación está en la conversión y la cuantización: el convertidor mapea `SarvamMoEForCausalLM` a `MODEL_ARCH.BAILINGMOE2` y escribe en el GGUF los dos ajustes necesarios (rotación completa y sesgo de expertos normalizado a media cero). ROCmFP4 se definió para GPU AMD y usa una escala por cada 32 pesos (4,25 bits) o dos escalas por cada 32 pesos (4,5 bits). Los cuatro archivos combinan bloques ROCmFP4 o Q8_0/ROCmFPX con Q6_K en la capa de salida (y Q5_K en el embedding de entrada en la variante STRIX_LEAN).
+| Archivo | Tipo ftype | Cuantizacion | Tamano | Decode HIP | Prefill HIP |
+|---|---|---|---|---|---|
+| Sarvam-30B-Q4_0_ROCMFP4_FAST.gguf | 103 | 4 bits, 4,34 bits/peso | 16,24 GiB (17,42 GB) | 81,6 t/s | 1696 t/s |
+| Sarvam-30B-Q4_0_ROCMFP4_STRIX_LEAN.gguf | 106 | 4 bits, 4,38 bits/peso | 16,41 GiB (17,6 GB) | 81,1 t/s | 1654 t/s |
+| Sarvam-30B-Q4_0_ROCMFP4_COHERENT.gguf | 102 | 4 bits, 4,65 bits/peso | 17,40 GiB (18,67 GB) | 74,3 t/s | 1497 t/s |
+| Sarvam-30B-Q8_0_ROCMFPX_AGENT.gguf | 115 | 8 bits, 8,39 bits/peso | 31,41 GiB (33,71 GB) | 54,4 t/s | 1474 t/s |
+
+## Arquitectura y entrenamiento
+
+El modelo base es un MoE de 128 expertos con enrutado top-6 más un experto compartido, 19 capas, rope_theta de 8e6 y un vocabulario de 262 144 tokens. La model card indica que sarvamai/sarvam-30b declara la clase SarvamMoEForCausalLM y model_type sarvam_moe, que ningún runtime implementa de forma nativa. El cuantizador resuelve esto mapeando el grafo a BailingMoeV2 (general.architecture = bailingmoe2), que comparte estructura salvo dos diferencias: rotary completo (sin partial_rotary_factor) y un sesgo de experto normalizado de media cero. Ambas adaptaciones se escriben dentro del GGUF, de modo que los archivos cargan en cualquier build de ROCmFPX con soporte de bailingmoe2.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF, DPO u otras. La model card menciona que el modelo es un razonador (reasoner) con modo de pensamiento, pero el texto disponible se corta antes de detallar el mecanismo. Los formatos ROCmFP4 (4,25 bits con una escala por cada 32 pesos; 4,5 bits con dos escalas por cada 32 pesos) y ROCmFPX (8,25 bits) están diseñados para GPUs AMD.
 
 ## Capacidades
-- Generación de texto y razonamiento con modo de pensamiento nativo; la etiqueta `reasoning` figura entre las del repo.
-- Cobertura amplia de idiomas índicos y multilingüismo declarado.
-- Llamada a herramientas (native tool calling) y enrutamiento de agentes, comprobados en las pruebas del autor (hechos y tool calling superados en las ocho celdas tier × backend).
-- Enrutamiento MoE con 128 expertos top-6, adecuado para cargas de trabajo de agentes y RAG.
-- Compatibilidad con endpoints conversacionales (`endpoints_compatible`, etiqueta `conversational`).
-- No se declara soporte de visión ni audio.
+
+- Generación de texto conversacional multi-turno (pipeline text-generation, tag conversational).
+- Razonamiento nativo con modo de pensamiento extendido; la model card advierte de que el modelo no deja de pensar por sí solo.
+- Tool calling y function calling nativos según el modelo base.
+- Soporte multilingüe con énfasis en lenguas índicas.
+- Capacidad de agente y enrutado de llamadas a herramientas (el tier Q8 está etiquetado AGENT).
+- Carga compatible con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
-- Agentes autónomos con tool calling en local: el modelo soporta llamadas a herramientas nativas y el tier Q8_AGENT está orientado a enrutamiento de tool-calls; en Strix Halo el tier 4-bit FAST exporta 81,6 t/s en decode y 1696 t/s en prefill en HIP.
-- RAG y prompts largos en equipos AMD: el autor recomienda el backend HIP precisamente por el prefill (entre 42 y 51 % más rápido que Vulkan), relevante cuando cada turno reprocesa una conversación creciente; con `-c 8192` y prompt de ~7800 tokens se midió el prefill.
-- Asistencia en idiomas índicos (hindi, tamil, etc.): el modelo base tiene cobertura amplia de idiomas índicos; el tier FAST de 16,24 GiB cabe en una iGPU Strix Halo con memoria unificada.
-- Inferencia en portátiles/mini-PC con Ryzen AI Max+ 395 (128 GB de memoria unificada): los archivos se midieron en exactamente esa configuración (gfx1151, Radeon 8060S, ROCm 7.2.4).
-- Investigación de formatos de cuantización de baja precisión en GPU AMD: la publicación incluye tabla de precisión por archivo, resultados de prefill/decode por backend y una prueba de truncado silencioso (32 generaciones, 0 truncadas).
-- Despliegue mixto HIP/Vulkan: el mismo archivo funciona con `-dev ROCm0` o `-dev Vulkan0`; útil para comparar rendimiento de backend sin reconvertir pesos.
+
+- Asistentes de razonamiento largo en producción local: con 16-17 GB de pesos en 4 bits y 81,6 t/s de decode, el tier FAST permite generar respuestas razonadas con modo de pensamiento en una GPU integrada Strix Halo, evitando el coste de la nube.
+- RAG y preprocesado de documentos extensos: el prefill de 1696 t/s con HIP sobre un prompt de 7800 tokens hace viable re-codificar contextos de varios miles de tokens en cada consulta.
+- Agentes con enrutado de herramientas: el tier Q8 (31,41 GiB) mantiene 1474 t/s de prefill y 54,4 t/s de decode con pesos en 8 bits para escenarios de tool calling con miles de llamadas.
+- Aplicaciones multilingües indicas: el vocabulario de 262 144 tokens y la cobertura declarada de lenguas índicas lo hacen adecuado para asistentes o traducción en hindi, bengalí, tamil y lenguas relacionadas.
+- Despliegue en servidores con memoria unificada AMD: configurando llama-server con -dev ROCm0 -ngl 999 y un solo slot (-np 1), el modelo cabe holgadamente en 128 GB de memoria unificada del Ryzen AI Max+ 395.
+- Evaluación comparativa de cuantizaciones: los cuatro tiers permiten medir la pérdida de calidad entre 4 bits y 8 bits en un mismo hardware con controles de coherencia y tool calling documentados.
+- Integración backend mediante API OpenAI-compatible: el tag endpoints_compatible permite exponer el modelo a través de llama-server y consumirlo desde clientes existentes.
+- Selección de backend según la carga: para tareas agénticas con re-prefill constante se recomienda habitualmente HIP (-dev ROCm0, 42-51% más rápido en prefill que Vulkan), mientras que Vulkan sirve como alternativa portable con el mismo archivo.
 
 ## Benchmarks y rendimiento
-No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí se publican mediciones de rendimiento del autor sobre los cuatro archivos en un Ryzen AI Max+ 395:
 
-| Archivo | ftype | Tamano | decode HIP (t/s) | prefill HIP (t/s) | decode Vulkan (t/s) | prefill Vulkan (t/s) |
-|---|---:|---:|---:|---:|---:|---:|
-| `Sarvam-30B-Q4_0_ROCMFP4_FAST.gguf` | 103 | 16,24 GiB | 81,6 | 1696 | 79,6 | 1167 |
-| `Sarvam-30B-Q4_0_ROCMFP4_STRIX_LEAN.gguf` | 106 | 16,41 GiB | 81,1 | 1654 | 78,2 | 1155 |
-| `Sarvam-30B-Q4_0_ROCMFP4_COHERENT.gguf` | 102 | 17,40 GiB | 74,3 | 1497 | 76,4 | 1162 |
-| `Sarvam-30B-Q8_0_ROCMFPX_AGENT.gguf` | 115 | 31,41 GiB | 54,4 | 1474 | 52,1 | 976 |
+Rendimiento medido en Ryzen AI Max+ 395 (Radeon 8060S, gfx1151, 128 GB unificados, ROCm 7.2.4), mediana de 3 generaciones, temperature 0, -c 8192, un slot, prefill con prompt de ~7800 tokens y caché desactivada.
 
-Metodología declarada: mediana de 3 generaciones cronometradas tras un warm-up descartado, `temperature 0`, `-c 8192`, un solo slot; prefill medido con un prompt de ~7800 tokens y caché desactivada. El tier de 8 bits cuesta un 33 % de decode (54,4 frente a 81,6 t/s) sin ganancia de capacidad medida. Todos los tier puntúan igual en las comprobaciones de capacidad del autor.
+| Tier | ftype | Decode HIP | Decode Vulkan | Prefill HIP | Prefill Vulkan |
+|---|---|---|---|---|---|
+| FAST | 103 | 81,6 t/s | 79,6 t/s | 1696 t/s | 1167 t/s |
+| STRIX_LEAN | 106 | 81,1 t/s | 78,2 t/s | 1654 t/s | 1155 t/s |
+| COHERENT | 102 | 74,3 t/s | 76,4 t/s | 1497 t/s | 1162 t/s |
+| Q8_AGENT | 115 | 54,4 t/s | 52,1 t/s | 1474 t/s | 976 t/s |
+
+Pruebas de capacidad asociadas:
+- Gate de truncación silenciosa: 32 generaciones, 0 truncadas (0/4 en las 8 celdas tier × backend).
+- Hechos y tool calling: superados en las 8 celdas.
+
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-- GPU objetivo declarada: Ryzen AI Max+ 395 / Radeon 8060S (gfx1151) con 128 GB de memoria unificada y ROCm 7.2.4.
-- Tamaño en disco/dispositivo: de 16,24 GiB (FAST) a 31,41 GiB (Q8_AGENT); el repo completo ocupa 87,5 GB.
-- Es razonable esperar que los archivos de 4 bits quepan en GPUs consumer discretas con 24 GB de VRAM; el autor no proporciona mediciones en GPU discretas.
-- Despliegue: requiere un build de ROCmFPX (los tipos ggml 100-119 no existen en llama.cpp upstream). Los archivos se verificaron con `llama-server` de ROCmFPX, compilado con `-DGGML_HIP=ON -DGGML_VULKAN=ON -DAMDGPU_TARGETS=gfx1151 -DGGML_NATIVE=ON`.
-- Parámetros de servidor recomendados por el autor: `-dev ROCm0 -fa on -ngl 999 --no-mmap -fit off -np 1 -b 2048 -ub 1024 -t 16 --poll 100 -c 8192 --jinja`.
-- Rendimiento medido: hasta 81,6 t/s decode y 1696 t/s prefill en HIP; hasta 79,6 t/s decode y 1167 t/s prefill en Vulkan.
+
+- VRAM/memoria unificada: los archivos FAST y STRIX_LEAN ocupan 16,24 y 16,41 GiB; COHERENT, 17,40 GiB; Q8_AGENT, 31,41 GiB. Al cargar con -ngl 999 y sin mmap, se necesita memoria suficiente para el fichero completo más la caché KV.
+- Hardware de referencia: Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada bajo ROCm 7.2.4.
+- GPUs AMD: arquitectura gfx1151 es el objetivo declarado; no se documentan resultados en A100, H100 ni RTX 4090, y los tipos de tensor ROCmFP4/ROCmFPX están orientados a AMD.
+- Despliegue: llama-server de un build ROCmFPX (repositorio github.com/ROCmFPX/ROCmFPX) con -DGGML_HIP=ON -DGGML_VULKAN=ON -DAMDGPU_TARGETS=gfx1151. Upstream llama.cpp no carga estos tipos. Vulkan funciona con el mismo archivo cambiando solo -dev.
+- Línea de comandos documentada: -dev ROCm0 -fa on -ngl 999 --no-mmap -fit off -np 1 -b 2048 -ub 1024 -t 16 --poll 100 -c 8192 --jinja.
+- Latencia y throughput: decode 81,6 t/s y prefill 1696 t/s en el mejor tier (FAST, HIP); el tier Q8 reduce el decode un 33% respecto a FAST sin ganancia de capacidad medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| `kingjones777/Sarvam-30B-ROCmFP4-GGUF` | 32.152.650.368 | no disponible | Apache 2.0 | GGUF (ROCmFP4/ROCmFPX) | Cuantizaciones optimizadas para gfx1151 |
-| `sarvamai/sarvam-30b` | no disponible en esta ficha | no disponible | no disponible en esta ficha | fp32 y pesos originales | Modelo base, `SarvamMoEForCausalLM` |
-| Otros modelos MoE de 30B de la categoría | no disponible | no disponible | no disponible | GGUF estándar | No hay datos de rendimiento comparables en la información disponible |
+| Sarvam-30B-ROCmFP4-GGUF (esta ficha) | 32,15 B totales | no disponible | Apache-2.0 | GGUF con tipos ggml 100-119 | Repositorio HF, 799 descargas |
+| sarvamai/sarvam-30b (modelo base) | 32,15 B totales | no disponible | Apache-2.0 | fp32 (release original) | Modelo base en HF |
+| Otros modelos de 30 B de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos de benchmarks frente a alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo estándar de llama.cpp: los tipos ROCmFP4/ROCmFPX (ggml 100-119) no existen en upstream; sin un build de ROCmFPX los archivos no cargan.
-- Etiquetas del Hub pueden mostrar un número distinto de bits por peso porque Hugging Face no reconoce estos tipos tensoriales; la referencia son los encabezados de los archivos.
-- La arquitectura original `sarvam_moe` no está implementada en ningún runtime; la carga depende de la conversión a `bailingmoe2` con los dos ajustes descritos.
-- La model card advierte explícitamente de que el modelo es un razonador y no deja de pensar por sí mismo; hay que revisar la nota de serving del repo antes de desplegar.
-- El tier de 8 bits (Q8_AGENT) cuesta un 33 % de decode sin ganancia medible de capacidad.
-- El ranking de backends no es transferible entre modelos: en este caso HIP gana prefill (42-51 %) y decode en tres de cuatro tiers, mientras que en Ornith-1.5 el autor observó lo contrario.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas oficialmente soportados ni parámetros activos en la información disponible.
-- Restricción de licencia: Apache 2.0 en el repo de cuantización; debe verificarse la licencia del modelo base (`sarvamai/sarvam-30b`) antes de uso comercial.
+
+- No compatible con llama.cpp estándar: requiere compilar ROCmFPX desde el repositorio oficial. Los tipos ggml 100-119 no existen en upstream.
+- Etiquetado de HF poco fiable: el Hub no reconoce los tipos de tensor ROCmFP4/ROCmFPX, por lo que su etiqueta de precisión puede mostrar cifras distintas a las reales (4,34 a 8,39 bits/peso según archivo).
+- El modelo no deja de pensar por sí solo; según la model card, es un reasoner cuya generación de razonamiento no se detiene automáticamente, lo que exige controlar los límites de tokens o el bucle de pensamiento.
+- Riesgo de alucinación: no se documentan evaluaciones académicas de fidelidad; las pruebas publicadas solo cubren hechos y tool calling en 4 generaciones por celda.
+- La cuantización a 4 bits puede reducir calidad en tareas no evaluadas; el propio autor afirma que los cuatro tiers puntúan igual en las comprobaciones de capacidad, pero no hay benchmarks de razonamiento comparativos entre ellos.
+- Rendimiento no extrapolable: la model card advierte de que el ranking de backends (HIP vs Vulkan) varía entre modelos; las cifras son para esta GPU y este modelo concretos.
+- Sesgos e idiomas: no se publican listas explícitas de idiomas ni análisis de sesgo; la cobertura indic consta solo como tag.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y cumplimiento de la licencia, pero debe verificarse la licencia del modelo base sarvamai/sarvam-30b.
+- Contexto: no se confirma en la documentación la ventana máxima de contexto; las mediciones se hicieron con -c 8192 y rope_theta 8e6 implica posible extensión, pero no está cuantificada.
+- El tamaño total del repositorio (87,5 GB) condiciona el espacio de disco antes de descargar.
 
 ## Enlaces
-- Repositorio: https://huggingface.co/kingjones777/Sarvam-30B-ROCmFP4-GGUF
+
+- Hugging Face: https://huggingface.co/kingjones777/Sarvam-30B-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/sarvamai/sarvam-30b
-- Backend ROCmFPX: https://github.com/ROCmFPX/ROCmFPX
+- Repositorio ROCmFPX: https://github.com/ROCmFPX/ROCmFPX

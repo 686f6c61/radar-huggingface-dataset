@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "Luni/Qwen3.8-Flash-Next-Blacklight-LoRA",
+  "slug": "luni-qwen3-8-flash-next-blacklight-lora",
+  "author": "Luni",
+  "url": "https://huggingface.co/Luni/Qwen3.8-Flash-Next-Blacklight-LoRA",
+  "created_at": "2026-12-31T07:12:14.000Z",
+  "updated_at": "2026-12-31T07:40:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "basalt",
+  "languages": [
+    "en",
+    "de"
+  ],
+  "tags": [
+    "basalt",
+    "safetensors",
+    "gguf",
+    "qwen3.8",
+    "qwen3.8-flash-next",
+    "lora",
+    "roleplay",
+    "creative-writing",
+    "fiction",
+    "uncensored",
+    "image-text-to-text",
+    "en",
+    "de",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:adapter:Qwen/Qwen3.8-Flash-Next",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66560,
+  "parameters_human": "66560",
+  "storage_bytes": 606103204,
+  "storage_human": "606 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lunii | Conteuses et livres audio pour 0-14 ans",
+      "url": "https://lunii.com/fr-fr",
+      "snippet": "Avec les conteuses Ma 1ère Lunii, Ma Fabrique à Histoires & FLAM, Lunii réveille l'imaginaire et développe la créativité des enfants …"
+    },
+    {
+      "title": "Application Mobile ou Web | Lunii",
+      "url": "https://lunii.com/fr-fr/application-lunii",
+      "snippet": "Téléchargez en quelques clics l'application Lunii, indispensable pour associer votre compte Lunii à Ma Fabrique à Histoires ou FLAM …"
+    },
+    {
+      "title": "Mon compte – Lunii",
+      "url": "https://support.lunii.com/hc/fr/categories/360000273657-Mon-compte",
+      "snippet": "Mon compte 📜 Retrouvez ici toutes les informations pour créer votre compte et le paramétrer"
+    },
+    {
+      "title": "Lunii",
+      "url": "https://support.lunii.com/hc/fr",
+      "snippet": "FLAM 🔥 Retrouvez ici toutes les réponses pour l'utiliser, transférer vos histoires et vous dépanner à domicile Ma Fabrique à Histoires …"
+    },
+    {
+      "title": "Lunii : tous les produits de la marque Lunii (Enfant, Jouet ... - Fnac",
+      "url": "https://www.fnac.com/Lunii/m367853/w-4",
+      "snippet": "Retrouvez tous les produits Lunii au meilleur prix à la FNAC. En quelques clics, achetez en ligne ou commandez dans un magasin …"
+    }
+  ]
+}

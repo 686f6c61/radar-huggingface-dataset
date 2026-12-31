@@ -1,99 +1,83 @@
 # Maxkuo/Qwen3-ASR-1.7B-mlx-q8
 
 ## Resumen
+Qwen3-ASR-1.7B-mlx-q8 es una cuantizacion en 8 bits del modelo de reconocimiento automatico del habla Qwen/Qwen3-ASR-1.7B, publicada por el usuario Maxkuo para la libreria MLX de Apple. El artefacto convierte cada capa lineal y de embedding del decodificador de texto y del codificador de audio a enteros de 8 bits con tamano de grupo 64, manteniendo el resto de tensores flotantes en float16. El resultado reduce el peso de descarga de 4,4 GB (fp16) a 2,0 GB sin perdida de calidad medible en la evaluacion aportada.
 
-Qwen3-ASR-1.7B-mlx-q8 es una cuantización de 8 bits del modelo de reconocimiento automático del habla Qwen/Qwen3-ASR-1.7B, publicada por el usuario Maxkuo para la librería MLX de Apple. El artefacto está pensado para ejecutarse de forma nativa en Apple Silicon (familias M1, M2, M3, M4) sin depender de PyTorch ni del stack de transformers, mediante la reimplementación `mlx-qwen3-asr`. El modelo base es un sistema ASR multilingüe de 1.700 millones de parámetros desarrollado por el equipo Qwen (Alibaba).
+El modelo esta pensado para inferencia en Apple Silicon a traves del paquete mlx-qwen3-asr (version 0.4.1 o superior), que reimplementa Qwen3-ASR desde cero en MLX sin depender de PyTorch ni de transformers. Esta orientado a transcripcion de voz multilingue (diez idiomas: ingles, chino, japones, coreano, aleman, frances, espanol, ruso, arabe e hindi) en equipos Mac, tanto en linea de comandos como en modo servidor HTTP. Su relevancia actual radica en que permite ejecutar un modelo ASR de 1.700 millones de parametros en hardware de consumo con marcas de tiempo por palabra y decodificacion especulativa opcional.
 
-La relevancia de esta ficha radica en que demuestra que es posible cuantizar a 8 bits tanto el encoder de audio como el decoder de texto de un modelo ASR sin degradación medible en la calidad de transcripción: según la model card, el WER y el CER en LibriSpeech test-clean son idénticos a los del modelo fp16 original (1,94% WER y 0,57% CER sobre 100 clips). Además, reduce el tamaño de descarga de 4,4 GB a 2,0 GB y acelera la inferencia aproximadamente 2,4 veces frente a fp16 en un clip de 10 segundos.
+## Especificaciones tecnicas
 
-Se trata, por tanto, de una pieza de infraestructura más que de un modelo nuevo: un artefacto de despliegue orientado a transcripción local, privada y de baja latencia en hardware de consumo de Apple, con soporte para diez idiomas (inglés, chino, japonés, coreano, alemán, francés, español, ruso, árabe e hindi) y licencia Apache-2.0.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de audio + decoder de texto transformer (Qwen3-ASR); cuantización afín de 8 bits con group size 64 en capas Linear y Embedding |
-| Parámetros totales | 1,7 mil millones (modelo base Qwen3-ASR-1.7B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits, group size 64 (MLX); tensores restantes en float16 |
-| Idiomas soportados | en, zh, ja, ko, de, fr, es, ru, ar, hi |
+| Arquitectura | No disponible (modelo ASR con codificador de audio y decodificador de texto, segun la model card) |
+| Parametros totales | 1,7 mil millones (segun el identificador del modelo base) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits, cuantizacion afin con group size 64 (mlx.nn.quantize); tensores flotantes en float16 |
+| Idiomas soportados | en, zh, ja, ko, de, fr, es, ru, ar, hi (10 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX (cuantizado, safetensors); tamaño del repo 2,2 GB, descarga 2,0 GB |
+| Formato de pesos | Pesos MLX cuantizados (libreria mlx); tamano del repo 2,2 GB; descarga 2,0 GB |
 
 ## Arquitectura y entrenamiento
+El artefacto deriva del modelo base Qwen/Qwen3-ASR-1.7B, que combina un codificador de audio y un decodificador de texto; la model card no detalla la arquitectura interna del modelo original, ni el volumen de tokens de entrenamiento, ni la composicion del dataset, ni si se aplico RLHF o DPO.
 
-El modelo base Qwen3-ASR-1.7B sigue una arquitectura de dos torres: un encoder de audio que procesa la señal acústica y un decoder de texto autorregresivo que genera la transcripción. Esta versión no modifica la topología, sino que aplica cuantización afín de 8 bits con group size 64 (`mlx.nn.quantize`) a todas las capas `Linear` y `Embedding` del decoder de texto y del encoder de audio. Los tensores que no se cuantizan (escalas, sesgos, capas de normalización y el stem convolucional) se almacenan en float16, de modo que la inferencia se ejecuta de extremo a extremo en float16. La `lm_head` está atada a la embedding de tokens del modelo fuente y no se duplica; el cargador la vuelve a atar en tiempo de carga.
-
-No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, uso de RLHF o DPO) en la documentación proporcionada. La innovación técnica destacable de este artefacto es la conversión reproducible sin paso de conversión por parte del usuario: el script `scripts/convert.py` del repositorio `mlx-qwen3-asr` genera el artefacto directamente desde el modelo original de Hugging Face con los parámetros `--quantize 8 --encoder-bits 8 --group-size 64 --dtype float16`. El proceso de evaluación también está versionado (`scripts/eval_librispeech.py`), lo que permite auditar la equivalencia funcional con fp16.
+La innovacion de esta variante es el proceso de cuantizacion: se aplica cuantizacion afin a 8 bits con group size 64 sobre todas las capas `Linear` y `Embedding` del decodificador de texto y del codificador de audio. El resto de tensores (escalas, sesgos, normalizaciones y el stem convolucional) permanece en float16, de modo que la inferencia se ejecuta de principio a fin en float16. La matriz `lm_head` esta atada a los embeddings de tokens del modelo fuente y no se almacena duplicada; el cargador la vuelve a atar en tiempo de carga. La decodificacion especulativa es posible mediante el modelo borrador Qwen3-ASR-1.7B-EchoDraft, que segun la model card acelera la decodificacion 2,1 veces en un Apple M5.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (ASR) en diez idiomas: inglés, chino, japonés, coreano, alemán, francés, español, ruso, árabe e hindi.
-- Transcripción de audio a texto con salida de texto plano.
-- Generación de marcas de tiempo a nivel de palabra mediante la opción `--timestamps` de la CLI.
-- Servidor HTTP integrado (`mlx-qwen3-asr serve`) para despliegue como servicio de transcripción.
-- Inferencia nativa en Apple Silicon mediante MLX, sin PyTorch ni conversión previa por parte del usuario.
-- Ejecución en float16 de extremo a extremo tras la carga de los pesos cuantizados.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada adicional ni modo de razonamiento explícito.
+- Reconocimiento automatico del habla multilingue en 10 idiomas (en, zh, ja, ko, de, fr, es, ru, ar, hi).
+- Generacion de marcas de tiempo a nivel de palabra mediante la opcion `--timestamps`.
+- Ejecucion en modo servidor HTTP con `mlx-qwen3-asr serve`.
+- Compatibilidad con el paquete `mlx-qwen3-asr` (Python) y con su interfaz de linea de comandos.
+- Decodificacion especulativa opcional con el modelo borrador EchoDraft.
+- No se describen en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento explicito.
+- No disponible: capacidades de diarizacion de locutores, puntuacion o traduccion automatica.
 
 ## Casos de uso
-
-- Transcripción local de reuniones y notas de voz: el modelo puede procesar audio en el propio Mac del usuario sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad y para cumplir con el RGPD en el contexto español y europeo.
-- Subtitulado automático de vídeo: la generación de marcas de tiempo por palabra (`--timestamps`) permite producir ficheros de subtítulos sincronizados para contenido en español, inglés, francés o alemán, integrándose en pipelines de postproducción.
-- Servicio HTTP de transcripción en infraestructura Apple: el comando `mlx-qwen3-asr serve` expone el modelo como endpoint, lo que permite desplegarlo en un Mac mini o Mac Studio como servicio interno para equipos de desarrollo.
-- Prototipado rápido de aplicaciones de voz: la instalación con `pip install -U mlx-qwen3-asr` y una única llamada a `m.transcribe()` reducen el tiempo de integración en aplicaciones de dictado, asistentes o análisis de llamadas.
-- Investigación en ASR multilingüe: el artefacto permite reproducir experimentos de cuantización con el script de evaluación incluido y comparar WER y CER frente a fp16 en LibriSpeech test-clean.
-- Procesamiento por lotes en portátiles de desarrollo: con 2,0 GB de descarga y una aceleración de aproximadamente 2,4 veces frente a fp16 en clips de 10 segundos, es viable transcribir lotes de audio en un MacBook con chip M4 Pro sin GPU dedicada.
-- Análisis de contenido audiovisual en árabe, hindi o ruso: el soporte de diez idiomas permite cubrir casos de transcripción que muchos modelos ASR pequeños no abordan.
+- Transcripcion de reuniones en un Mac: el modelo puede transcribir audio en diez idiomas y devolver marcas de tiempo por palabra, lo que permite generar actas segmentadas y subtitulos sin servicios en la nube.
+- Subtitulacion de video con marcas de tiempo: la opcion `--timestamps` genera alineaciones palabra a palabra aptas para archivos SRT en flujos de edicion sobre Apple Silicon.
+- Servicio de transcripcion interno: el modo servidor HTTP expone el modelo como API local, adecuado para integrar requisitos de soberania de datos en pipelines de documentacion.
+- Procesamiento por lotes de notas de voz: al pesar 2,0 GB y ejecutarse en MLX, se puede automatizar la transcripcion de conjuntos de audios archivados en un Mac de escritorio.
+- Evaluacion comparativa de calidad ASR: el artefacto sirve como referencia cuantizada frente a fp16 para reproducir las metricas WER/CER en LibriSpeech test-clean (1,94 % WER y 0,57 % CER identicos al modelo original en 100 clips equilibrados por locutor).
+- Prototipado de aplicaciones de voz en local: la API de Python (`mlx_qwen3_asr.transcribe`) permite integrar el modelo en asistentes o prototipos sin enviar audio a servidores externos.
+- Decodificacion acelerada en tiempo real: combinado con EchoDraft, la decodificacion 2,1 veces mas rapida en M5 facilita transcripcion casi en directo en equipos portatiles.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre LibriSpeech test-clean, 100 clips balanceados por hablante (`speaker_round_robin`), decodificación greedy, Apple M4 Pro, MLX 0.30.6:
-
 | Modelo | WER | CER |
 |---|---:|---:|
-| Qwen/Qwen3-ASR-1.7B fp16 | 1,94% | 0,57% |
-| Este artefacto (8-bit g64) | 1,94% | 0,57% |
+| Qwen/Qwen3-ASR-1.7B (fp16) | 1,94 % | 0,57 % |
+| Qwen3-ASR-1.7B-mlx-q8 (8 bits, group size 64) | 1,94 % | 0,57 % |
 
-Las hipótesis generadas son idénticas a las de fp16 en los 100 clips evaluados. La matriz de cuantización del repositorio (medida sobre la variante de 0,6B) indica que 8 bits es aproximadamente 2,4 veces más rápido que fp16 y 4 bits aproximadamente 2,7 veces más rápido en un clip de 10 segundos. El JSON por muestra de esta evaluación está versionado en `docs/benchmarks/2026-09-19-quantized-artifacts-librispeech-test-clean-100-1.7B_8bit.json`.
+Datos medidos en LibriSpeech test-clean con 100 clips equilibrados por locutor, decodificacion voraz, en Apple M4 Pro con MLX 0.30.6. Segun la model card, las hipotesis son identicas a fp16 en los 100 clips. En la matriz de cuantizacion del repositorio para el modelo 0.6B, la variante de 8 bits es aproximadamente 2,4 veces mas rapida que fp16 en un clip de 10 segundos. No se han publicado mas resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Inferencia exclusivamente en Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max, Ultra) mediante MLX; no hay soporte para CUDA ni ROCm en este artefacto.
-- VRAM/memoria unificada estimada: en torno a 2 GB para los pesos cuantizados más el overhead de activaciones y del encoder de audio; se recomienda un mínimo de 8 GB de memoria unificada para operar con comodidad.
-- GPU recomendadas: no aplica en el sentido tradicional; el hardware objetivo son los chips de Apple. En un M4 Pro se ha medido la latencia de referencia citada en la model card.
-- Cabe en cualquier Mac con chip de Apple Silicon y 8 GB o más de memoria unificada.
-- Opciones de despliegue: CLI `mlx-qwen3-asr`, API Python `mlx_qwen3_asr.transcribe()` y servidor HTTP `mlx-qwen3-asr serve`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Requiere `mlx-qwen3-asr >= 0.4.1`; la reproducción de la evaluación se realizó con la etiqueta `v0.4.3` del repositorio y MLX 0.30.6.
-- Latencia y throughput: aproximadamente 2,4 veces más rápido que fp16 en un clip de 10 segundos según la matriz de cuantización del repositorio (medida sobre la variante de 0,6B, no sobre este artefacto de 1,7B).
+- Descarga de 2,0 GB (frente a 4,4 GB en fp16), ejecutable en memoria unificada de Apple Silicon.
+- Requiere Apple Silicon y la libreria MLX; no se describe compatibilidad con GPU CUDA, ROCm ni CPU de otras plataformas.
+- El paquete `mlx-qwen3-asr` debe ser version 0.4.1 o superior.
+- Opciones de despliegue: linea de comandos `mlx-qwen3-asr`, API de Python `mlx_qwen3_asr`, y servidor HTTP `mlx-qwen3-asr serve`.
+- Latencia: en M4 Pro, la versiOn de 8 bits es unas 2,4 veces mas rapida que fp16 para un clip de 10 s (dato de la matriz de cuantizacion con el modelo 0.6B); con EchoDraft se indica una decodificacion 2,1 veces mas rapida en M5.
+- VRAM: no disponible (no se publican cifras de memoria en uso).
+- No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / plataforma |
-|---|---|---|---|---|---|
-| Este artefacto (Qwen3-ASR-1.7B-mlx-q8) | 1,7B | no disponible | 10 | Apache-2.0 | MLX, Apple Silicon |
-| Qwen/Qwen3-ASR-1.7B (fp16) | 1,7B | no disponible | 10 | Apache-2.0 | safetensors, multiplataforma |
-| whisper-large-v3 (referencia de la categoría) | 1,55B | 30 s de audio | ~99 | MIT | safetensors, GGUF, multiplataforma |
-| whisper-small | 244M | 30 s de audio | ~99 | MIT | safetensors, GGUF, multiplataforma |
-
-La comparación con Whisper se ofrece como referencia de categoría; no se dispone de datos de benchmarks comparativos directos entre Qwen3-ASR y Whisper en la información proporcionada. La ventaja diferencial de este artefacto frente a fp16 es el menor tamaño (2,0 GB frente a 4,4 GB) y la mayor velocidad en Apple Silicon, con calidad de transcripción idéntica en la evaluación publicada.
+| Modelo | Parametros | Formato | Contexto | Licencia | Calidad ASR | Hardware |
+|---|---|---|---|---|---|---|
+| Qwen3-ASR-1.7B-mlx-q8 | 1,7 M | MLX 8 bits | No disponible | Apache-2.0 | 1,94 % WER (LibriSpeech test-clean, 100 clips) | Apple Silicon |
+| Qwen/Qwen3-ASR-1.7B (fp16) | 1,7 M | fp16 | No disponible | Apache-2.0 | 1,94 % WER (mismos 100 clips) | GPU con soporte PyTorch/transformers |
+| Qwen3-ASR-1.7B-EchoDraft | No disponible (borrador) | No disponible | No disponible | No disponible | Modelo auxiliar para decodificacion especulativa | Apple Silicon |
 
 ## Limitaciones y advertencias
-
-- El artefacto solo funciona en Apple Silicon a través de MLX; no es desplegable en GPUs NVIDIA, AMD ni en CPU convencional sin una conversión adicional no documentada.
-- La evaluación de calidad se limita a LibriSpeech test-clean en inglés con 100 clips; no hay datos publicados de WER o CER para los otros nueve idiomas ni para audio con ruido, acentos marcados o solapamiento de hablantes.
-- No se documentan sesgos específicos del modelo base ni del proceso de cuantización; al tratarse de un modelo ASR, puede heredar sesgos acústicos y léxicos del corpus de entrenamiento original, no disponible en la información proporcionada.
-- Riesgo de alucinación en pasajes de audio ambiguos, silencios largos o ruido de fondo, comportamiento habitual en modelos ASR autorregresivos; no hay métricas publicadas al respecto para este artefacto.
-- La licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen/Qwen3-ASR-1.7B y de la librería `mlx-qwen3-asr` por separado.
-- El artefacto tiene un número muy bajo de descargas (31) y ningún "like", lo que implica escasa validación por parte de la comunidad; conviene tratarlo como un artefacto de nicho y validar su comportamiento en el dominio concreto antes de usarlo en producción.
-- No se dispone de información sobre la longitud máxima de audio procesable ni sobre el contexto del decoder de texto.
+- La evaluacion de calidad se limita a LibriSpeech test-clean con 100 clips y decodificacion voraz; no hay datos publicados en otros dominios (ruido, acentos, conversacional) ni en los otros nueve idiomas.
+- No se proporcionan resultados de WER/CER por idioma, por lo que el rendimiento en zh, ja, ko, de, fr, es, ru, ar o hi no esta verificado en la informacion disponible.
+- El artefacto esta restringido a MLX/Apple Silicon; no funcionara directamente en GPU NVIDIA o CPU Linux.
+- No se describen sesgos, riesgo de alucinacion ni limitaciones de contexto en la model card.
+- Licencia Apache-2.0 heredada del modelo fuente, sin restricciones adicionales declaradas para uso comercial.
+- El repositorio tiene solo 45 descargas y 0 me gusta; su ecosistema de mantenimiento depende del proyecto `mlx-qwen3-asr` de terceros.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-mlx-q8
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Repositorio de la librería MLX: https://github.com/moona3k/mlx-qwen3-asr
-- Artefacto de referencia citado en la model card: https://huggingface.co/moona3k/mlx-qwen3-asr-1.7b-8bit
-- Evaluación por muestra: `docs/benchmarks/2026-09-19-quantized-artifacts-librispeech-test-clean-100-1.7B_8bit.json` (en el repositorio de GitHub)
-- Matriz de cuantización: `docs/benchmarks/2026-09-07-quant-matrix-test-clean-speaker100.md` (en el repositorio de GitHub)
+- Modelo borrador EchoDraft: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-EchoDraft
+- Repositorio mlx-qwen3-asr: https://github.com/moona3k/mlx-qwen3-asr
+- Referencia de artefacto fuente: https://huggingface.co/moona3k/mlx-qwen3-asr-1.7b-8bit

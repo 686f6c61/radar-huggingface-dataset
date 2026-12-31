@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "mradermacher/MiniCPM5-15B-A2.5B-RP-Uncensored-Abliterated-i1-GGUF",
+  "slug": "mradermacher-minicpm5-15b-a2-5b-rp-uncensored-abliterated-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/MiniCPM5-15B-A2.5B-RP-Uncensored-Abliterated-i1-GGUF",
+  "created_at": "2026-12-31T10:23:13.000Z",
+  "updated_at": "2026-12-31T10:48:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15002556640,
+  "parameters_human": "15.00B",
+  "storage_bytes": 51770164032,
+  "storage_human": "51.8 GB",
+  "context_length": 524288,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

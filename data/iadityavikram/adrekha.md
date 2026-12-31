@@ -2,111 +2,96 @@
 
 ## Resumen
 
-AdRekha es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B (Apache-2.0) desarrollado por iadityavikram. Su proposito es el cribado previo de anuncios de salud y bienestar en India: recibe un anuncio en ingles, hindi o hinglish y devuelve un objeto JSON con un veredicto (VIOLATION, NEEDS_PROOF o CLEAR), los codigos de regla aplicables, las condiciones del Schedule nombradas, las frases infractoras citadas literalmente y una reescritura conforme.
+AdRekha es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B (Apache-2.0) desarrollado por iadityavikram. Su funcion es la criba previa de anuncios de salud y bienestar en el mercado indio: recibe un anuncio en ingles, hindi o hinglish y devuelve un unico objeto JSON con un veredicto (VIOLATION, NEEDS_PROOF o CLEAR), los codigos de regla aplicables de una lista cerrada de 21, las condiciones del Schedule de la Drugs and Magic Remedies Act que correspondan, las frases del anuncio que constituyen la evidencia (copiadas literalmente) y una reescritura conforme.
 
-El adaptador se entrena con Adaption AutoScientist sobre el dataset AdRekha v2 y se presenta como entrada para el Adaptive Intelligence Challenge (Adaption x HackCulture, diciembre de 2026). Las 21 reglas codificadas provienen de cuatro textos publicos indios: la Drugs and Magic Remedies (Objectionable Advertisements) Act 1954, las guias de publicidad del National Medical Commission de 6 de octubre de 2026, las Food Safety and Standards (Advertising and Claims) Regulations 2018 y las guias de la Central Consumer Protection Authority sobre publicidad enganosa de 2022.
+El modelo responde a un problema regulatorio concreto: en el primer semestre de 2025-26 la Advertising Standards Council of India examino 332 anuncios sanitarios y cerca del 82 % incumplia la Drugs and Magic Remedies Act; ademas, la aprobacion previa de anuncios de medicamentos ayurvedicos, siddha y unani (regla 170 de las Drugs Rules) se suprimio por notificacion del 1 de julio de 2024, de modo que anunciantes y agencias deben verificar su propio copy. AdRekha cubre esa primera pasada para pequenas agencias, clinicas y marcas de suplementos.
 
-Es relevante porque demuestra un caso de uso muy acotado (cumplimiento normativo publicitario en un dominio regulado) resuelto mediante un adaptador pequeno (0,2 GB) sobre un modelo de 4B, con metricas de evaluacion reproducibles y un scorer sin modelo juez.
+El adaptador ocupa 170 MB sobre un modelo base de 4B parametros y se entreno con Adaption AutoScientist sobre el dataset AdRekha v2. La model card reporta una puntuacion estricta de 90,0 en el conjunto de test (512 anuncios) y 86,7 en el conjunto de desafio (60 anuncios). Es una ayuda de pre-criba, no asesoramiento legal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B; arquitectura del base no disponible en la informacion proporcionada |
-| Parametros totales | No disponible (adaptador LoRA de 0,2 GB; parametros del base Qwen3.5-4B no detallados) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el ejemplo de uso carga el base en float16) |
-| Idiomas soportados | Ingles (en), hindi (hi) y hinglish (mezcla en/hi) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
+| Parametros totales | 4B en el modelo base; adaptador LoRA de 170 MB (parametros del adaptador no disponibles) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (la model card usa float16 en el ejemplo) |
+| Idiomas soportados | Ingles, hindi y hinglish (la metadata de Hugging Face solo declara "en") |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base se carga desde Qwen/Qwen3.5-4B |
+| Formato de pesos | safetensors (adaptador PEFT); libreria peft |
 
 ## Arquitectura y entrenamiento
 
-AdRekha no es un modelo completo sino un adaptador LoRA entrenado con PEFT sobre el modelo base Qwen/Qwen3.5-4B. El entrenamiento se realizo con Adaption AutoScientist sobre el dataset AdRekha v2 (identificador iadityavikram/adrekha-ads). No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+AdRekha no es un modelo completo sino un adaptador LoRA entrenado sobre Qwen/Qwen3.5-4B, un modelo de 4B parametros de la familia Qwen 3.5. El entrenamiento se realizo con Adaption AutoScientist sobre el dataset AdRekha v2 (iadityavikram/adrekha-ads). El adaptador se distribuye como repositorio PEFT con pesos safetensors de aproximadamente 170 MB (0,2 GB de tamano total del repositorio).
 
-Innovaciones tecnicas destacables del sistema: la tarea se formula como generacion estructurada de un unico objeto JSON con cinco claves en orden fijo (verdict, rules, conditions, evidence, fix); las reglas provienen de una lista cerrada de 21 codigos y las condiciones de 54 entradas del Schedule de la Drugs and Magic Remedies Act, lo que acota el espacio de salida. El ejemplo de uso indica que el base debe cargarse con AutoModelForImageTextToText (con la clase solo-texto los pesos LoRA no se adhieren y la salida equivale al base sin error) y que el modo thinking debe permanecer desactivado (enable_thinking=False), ya que con thinking activado el modelo no devuelve JSON valido.
+La tarea se enmarca en un prompt fijo con tipo de anunciante (drug, food_supplement, doctor_clinic o healer), idioma (en, hi, hinglish) y el texto del anuncio. La salida es un JSON con las claves verdict, rules, conditions, evidence y fix, en ese orden. Las 21 reglas provienen de cuatro textos publicos: la Drugs and Magic Remedies (Objectionable Advertisements) Act 1954 (secciones 3, 4, 5 y el Schedule), las guias publicitarias de la National Medical Commission de 6 de octubre de 2026, el Food Safety and Standards (Advertising and Claims) Regulations 2018 y las guias de la Central Consumer Protection Authority sobre publicidad enganosa de 2022. La lista de codigos con sus clausulas esta en `rules/rules.json` del repositorio. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto estructurada en JSON con cinco claves fijas: verdict, rules, conditions, evidence y fix.
-- Clasificacion de anuncios en tres veredictos: VIOLATION, NEEDS_PROOF y CLEAR.
-- Asignacion de codigos de regla de una lista cerrada de 21, derivados de cuatro normativas indias.
-- Identificacion de condiciones del Schedule (54 condiciones) cuando aplican DMR_3D o DMR_5.
-- Extraccion de evidencia citada literalmente (caracter por caracter) del anuncio.
-- Reescritura conforme del anuncio en el mismo idioma y sistema de escritura.
-- Capacidad multilingue limitada a ingles, hindi y hinglish.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso en la informacion disponible.
+- Clasificacion de anuncios en tres veredictos (VIOLATION, NEEDS_PROOF, CLEAR) segun reglas cerradas.
+- Asignacion de codigos de regla de una lista de 21, ordenados.
+- Identificacion de condiciones del Schedule de la Drugs and Magic Remedies Act (54 condiciones disponibles), solo cuando aplican DMR_3D o DMR_5.
+- Extraccion de evidencia: frases citadas caracter por caracter del anuncio original.
+- Generacion de una reescritura conforme del anuncio en el mismo idioma y alfabeto.
+- Soporte multilingue en ingles, hindi y hinglish.
+- Salida estructurada en JSON, apta para consumo programatico.
+- No dispone de tool calling, uso como agente ni capacidades de vision o audio documentadas.
 
 ## Casos de uso
 
-- Cribado previo de anuncios de medicamentos en India: el modelo recibe el anuncio con ADVERTISER_TYPE=drug y devuelve veredicto, reglas y reescritura conforme, permitiendo filtrar piezas antes de publicacion sin revision manual inicial.
-- Revision de anuncios de suplementos alimenticios: con ADVERTISER_TYPE=food_supplement, aplica las Food Safety and Standards (Advertising and Claims) Regulations 2018 y detecta afirmaciones de propiedades no autorizadas.
-- Control de publicidad de clinicas y medicos: con ADVERTISER_TYPE=doctor_clinic, contrasta el anuncio con las guias del National Medical Commission de 2026 y marca incumplimientos.
-- Moderacion de anuncios de sanadores y terapias alternativas: con ADVERTISER_TYPE=healer, identifica promesas de cura de enfermedades listadas en el Schedule de la DMR Act 1954.
-- Generacion de reescrituras conformes para equipos creativos: la clave fix devuelve el anuncio reescrito en el mismo idioma y escritura, util como borrador para el equipo de marketing.
-- Auditoria automatizada de campanas en hinglish: el modelo procesa anuncios en mezcla hindi-ingles con 90,2% de strict score en el slice de hinglish del test set, frente al 57,2% del baseline con rulebook.
-- Integracion en pipelines de pre-publicacion: al devolver JSON con claves fijas y 100% de JSON valido en el test set, puede conectarse a un validador automatico que bloquee piezas con veredicto VIOLATION.
-- Extraccion de evidencia para expedientes de cumplimiento: la clave evidence cita frases literales del anuncio (98,1% de copia verbatim en el test set), util para documentar incumplimientos.
+- Pre-criba de anuncios en agencias pequenas: el modelo revisa el copy contra 21 reglas en una sola pasada antes de enviarlo al anunciante, reduciendo la revision manual a los casos marcados como VIOLATION o NEEDS_PROOF.
+- Reescritura conforme de anuncios rechazados: a partir de la clave fix, el equipo creativo obtiene una version en el mismo idioma y alfabeto que puede publicar sin esperar a un revisor juridico.
+- Control de calidad en marcas de suplementos y ayurveda: al haberse suprimido la aprobacion previa de la regla 170, las marcas pueden integrar AdRekha en su flujo de publicacion para detectar alegaciones medicas prohibidas.
+- Clinicas y consultas privadas: criba de textos de folletos, redes sociales y anuncios de pago en ingles o hindi antes de la publicacion, con la evidencia citada para justificar la decision.
+- Auditoria de campanas historicas: procesamiento por lotes de 512 anuncios o mas para localizar patrones de incumplimiento y priorizar correcciones; el rendimiento estricto reportado es de 90,0 en test.
+- Investigacion sobre publicidad enganosa en India: uso del modelo y del dataset AdRekha-ads para analisis reproducibles del incumplimiento en el sector salud, con la ventaja de que las etiquetas y el scorer son publicos en el repositorio.
+- Evaluacion comparativa de anuncios en hinglish: el modelo cubre la mezcla hindi-ingles que es habitual en el mercado indio y que los clasificadores solo en ingles no cubren.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el test set del dataset v2 (512 anuncios), evaluados con un scorer sin modelo juez (scripts/score.py). El strict score exige veredicto, conjunto exacto de reglas y evidencia correctos en la misma fila.
+| Metrica | Resultado |
+|---|---|
+| Strict score en test (512 anuncios) | 90,0 |
+| Strict score en desafio (60 anuncios) | 86,7 |
+| Comparacion frente al modelo base con el rulebook completo en el prompt | representada en el results_card.png del repositorio (valores no disponibles en el texto) |
 
-| Metrica | Base, prompt corto | Base, prompt con rulebook completo | AdRekha, prompt corto |
-|---|---|---|---|
-| Strict score | 0,2 | 60,0 | 90,0 |
-| JSON valido | 0,4 | 99,2 | 100,0 |
-| Precision de veredicto | 0,4 | 91,2 | 97,3 |
-| Macro F1 de veredicto | 0,003 | 0,677 | 0,919 |
-| Anuncios limpios marcados por error | 0,0 | 13,5 | 1,0 |
-| Anuncios infractores no detectados | 99,5 | 1,7 | 0,7 |
-| Conjunto exacto de reglas | 0,2 | 62,1 | 91,4 |
-| Micro F1 de reglas | 0,007 | 0,800 | 0,957 |
-| F1 de condiciones | 0,000 | 0,604 | 0,840 |
-| Evidencia copiada verbatim | 0,5 | 96,2 | 98,1 |
-| Evidencia coincide con el span gold | 0,5 | 95,2 | 97,4 |
-| Reescritura pasa el linter | 0,2 | 92,1 | 97,8 |
-
-Todos los valores son porcentajes salvo los F1.
-
-Desglose del modelo ajustado frente al baseline con rulebook:
-
-| Slice | Filas | Strict, baseline rulebook | Strict, AdRekha | Limpios marcados por error, baseline | Limpios marcados por error, AdRekha |
-|---|---|---|---|---|---|
-| Ingles | 204 | 63,2 | 87,7 | 0,0 | 2,6 |
-| Hindi | 135 | 58,5 | 93,3 | 26,9 | 0,0 |
-| Hinglish | 173 | 57,2 | 90,2 | 18,8 | 0,0 |
+La model card indica que la comparacion es con el mismo modelo base usando el libro completo de reglas en el prompt, en conjunto de test y de desafio, pero solo muestra la imagen del results card sin cifras numericas. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 0,2 GB y el ejemplo de uso carga el base Qwen3.5-4B en float16 con device_map="auto".
-- GPU recomendadas: no disponibles en la informacion proporcionada; el uso de device_map="auto" sugiere despliegue en GPUs con memoria suficiente para un modelo de 4B en float16.
-- Encaje en GPU de consumo: no confirmado en la informacion disponible; un modelo de 4B en float16 requiere del orden de 8 GB de VRAM, pero este dato no aparece en la ficha.
-- Opciones de despliegue: el ejemplo oficial usa transformers (AutoModelForImageTextToText) junto con peft (PeftModel). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita. Con un modelo base de 4B en float16 y el adaptador de 170 MB, la inferencia requiere una GPU; los scores se obtuvieron en Kaggle T4 x2.
+- GPU recomendadas: no disponibles; la model card recomienda una GPU y cita Kaggle T4 x2 como entorno de prueba.
+- Capa en GPU de consumo: presumiblemente si para tarjetas con al menos 8-12 GB en cuantizacion, pero no hay datos oficiales.
+- Opciones de despliegue: transformers desde main con peft y accelerate; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Instalacion: `pip install -U "transformers @ git+https://github.com/huggingface/transformers.git@main" peft accelerate`; el adaptador se descarga con `hf download iadityavikram/adrekha`.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. El unico punto de comparacion documentado es el propio modelo base Qwen/Qwen3.5-4B sin adaptador, en dos configuraciones de prompt (corto y con rulebook completo), cuyos resultados aparecen en la seccion de benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| AdRekha (sobre Qwen3.5-4B) | 4B base + LoRA 170 MB | no disponible | Apache-2.0 | Criba de anuncios sanitarios en India, salida JSON |
+| Qwen/Qwen3.5-4B | 4B | no disponible | Apache-2.0 | Modelo general de texto; con el rulebook en el prompt sirve de linea base |
+| Clasificadores genericos de cumplimiento | no disponible | no disponible | no disponible | No hay alternativas publicas equivalentes identificadas en la informacion disponible |
+
+No se han identificado en la informacion disponible otros adaptadores especializados comparables para cumplimiento publicitario sanitario en India, por lo que la comparativa se limita a la linea base con el modelo base y el rulebook en el prompt.
 
 ## Limitaciones y advertencias
 
-- La propia model card advierte que es una ayuda de pre-cribado y no asesoramiento legal: la lista de reglas es una lectura del desarrollador de textos gubernamentales publicos y no ha sido revisada por un abogado.
-- Un veredicto CLEAR no implica que el anuncio sea legal.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; el scorer sin juez mide evidencia verbatim (98,1%) y coincidencia con el span gold (97,4%), pero no se reportan tasas de invencion fuera de esos campos.
-- Limitacion de contexto: longitud de contexto no disponible.
-- Limitacion de idioma: solo ingles, hindi y hinglish; no se documenta soporte para otras lenguas indias.
-- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, pero el uso como herramienta de cumplimiento no exime de revision legal.
-- Caveat de produccion: es obligatorio cargar el base con AutoModelForImageTextToText; con la clase solo-texto los pesos LoRA no se adhieren y la salida equivale al base sin error visible.
-- Caveat de produccion: el modo thinking debe permanecer desactivado (enable_thinking=False); con thinking activado el modelo no devuelve JSON valido.
-- Requiere una version reciente de transformers (el notebook de scoring la instala desde la rama main).
+- Es una ayuda de pre-criba, no asesoramiento legal. La lista de reglas es una lectura del desarrollador de textos publicos y no ha sido revisada por un abogado; un veredicto CLEAR no implica que el anuncio sea legal.
+- Riesgo de alucinacion en la evidencia y en el fix: la model card exige que la evidencia se copie caracter por caracter; conviene verificar programaticamente que las frases citadas aparecen en el anuncio.
+- La metadata de Hugging Face declara solo "en" como idioma, mientras que la model card declara ingles, hindi y hinglish; los pipelines que filtren por idioma deberian consultar la model card.
+- No hay datos publicados de contexto maximo, cuantizacion, latencia ni throughput.
+- Requiere una version reciente de transformers (instalacion desde main) y una GPU, lo que anade friccion al despliegue en produccion.
+- Licencia Apache-2.0: permite uso comercial pero no incluye garantias; las reglas subyacentes (ASCI, NMC, FSSAI, CCPA) cambian con el tiempo y el adaptador no se actualiza automaticamente.
+- El conjunto de desafio es pequeno (60 anuncios) y la diferencia con el test (86,7 frente a 90,0) sugiere degradacion en casos atipicos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/iadityavikram/adrekha
+- Repositorio Hugging Face: https://huggingface.co/iadityavikram/adrekha
 - Dataset: https://huggingface.co/datasets/iadityavikram/adrekha-ads
-- Repositorio de codigo, reglas y scorer: https://github.com/webneco/adrekha
+- Codigo, reglas y scorer: https://github.com/webneco/adrekha
+- Resultados (imagen): https://raw.githubusercontent.com/webneco/adrekha/main/docs/results_card.png
 - Mismos pesos en Kaggle: https://www.kaggle.com/models/aiwithadityavikram/adaption_adre-c41439ba-46a8-45eb-b036-59b437909b4e
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

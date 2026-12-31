@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Search and Rescue Specialist es un modelo especializado en planificación de búsqueda y rescate, derivado del modelo base HuggingFaceTB/SmolLM3-3B-Base mediante la fusión de un adaptador específico de dominio y su posterior cuantización a GGUF Q4_K_M. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo licencia Apache-2.0. El modelo cubre áreas como la planificación de búsqueda desde el último punto conocido, la estimación de la probabilidad de detección (POD) en búsqueda por rejilla, la lectura de rastros e indicios y los sistemas de rescate.
+Search and Rescue Specialist es un modelo especializado en planificación de búsqueda y rescate, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) y publicado en Hugging Face bajo el identificador `ambitionmagician/drbrentallenjensen-search-and-rescue`. Se trata de un ajuste fino del modelo base SmolLM3-3B-Base de Hugging Face TB, con un adaptador especializado fusionado y cuantizado a GGUF Q4_K_M, orientado a tareas de planificación de búsqueda, estimación de probabilidad de área y detección (POD), lectura de rastros y sistemas de rescate.
 
-El modelo tiene 3.075.098.624 parámetros (aproximadamente 3B) y se distribuye en formato GGUF cuantizado Q4_K_M con un tamaño de repositorio de 1,9 GB. Su orientación es el uso totalmente offline en hardware convencional, sin dependencia de servicios en la nube ni cuentas, lo que resulta relevante para escenarios de campo, entornos aislados o despliegues locales donde la conectividad no está garantizada.
+El modelo resuelve el problema de disponer de un asistente técnico de dominio específico que funcione íntegramente en local, sin conexión a la nube ni cuentas de terceros, sobre hardware convencional. Su relevancia radica en el enfoque de "un tema por modelo": especialistas compactos y cuantizados que pueden ejecutarse en equipos modestos con llama.cpp u Ollama, manteniendo un tamaño de repositorio de 1,9 GB y 3.075.098.624 parámetros totales.
 
-Se trata de un modelo muy reciente (publicado el 25 de diciembre de 2026) con una adopción mínima (1 descarga, 0 likes), por lo que debe considerarse una propuesta experimental de nicho. El propio autor advierte de que es un modelo compacto que puede ser fluido y equivocado, y que su evaluación se basa en un examen sintético sellado, no en dominio del mundo real.
+La ficha se basa exclusivamente en la información disponible en Hugging Face y en la model card del autor; los datos no publicados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM3-3B-Base; detalles finos no disponibles) |
-| Parametros totales | 3.075.098.624 (~3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (derivada de SmolLM3-3B-Base; detalles internos no disponibles) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a SmolLM3-3B-Base, un transformer de aproximadamente 3B parámetros. Sobre ese modelo base se ha fusionado un adaptador especializado en búsqueda y rescate (search and rescue specialist adapter merged in) y el resultado se ha cuantizado a GGUF Q4_K_M. No se dispone de información adicional sobre la configuración exacta de la arquitectura del modelo base ni sobre el número de capas, dimensiones ocultas o mecanismos de atención específicos en la información proporcionada.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B-Base`, un transformer de 3.075.098.624 parámetros, sobre el que se ha fusionado un adaptador especializado en búsqueda y rescate. El resultado se ha cuantizado a GGUF en formato Q4_K_M, con un tamaño de repositorio de 1,9 GB. No se dispone de información detallada sobre la arquitectura interna (número de capas, dimensión de atención, tipo de atención o posición) más allá de su origen en SmolLM3-3B-Base.
 
-El entrenamiento del adaptador se realizó con datos sintéticos variados de preguntas y respuestas (varied synthetic Q&A) sobre el dominio de búsqueda y rescate. El autor reporta una evaluación sobre un examen sellado y congelado antes del entrenamiento: la F1 (media de token-set F1) pasó de 0,1713 en el modelo base a 0,2867 en el modelo ajustado, una delta de +0,1154, superando el umbral de +0,05 establecido. El propio autor advierte de que esta delta demuestra aprendizaje sobre esa distribución sintética, no dominio real del dominio. No se mencionan técnicas de RLHF, DPO ni decodificación especulativa.
+El entrenamiento del adaptador se evaluó mediante un examen "sellado" (sealed exam) con datos sintéticos variados de preguntas y respuestas, no plantillas repetitivas. El autor reporta una mejora de F1 de 0,1713 en el modelo base a 0,2867 en el modelo ajustado, con un delta medio de +0,1154 en F1 de conjuntos de tokens sobre el examen sellado de búsqueda y rescate (umbral exigido: delta mayor o igual a +0,05). El propio autor advierte que este delta demuestra aprendizaje sobre la distribución sintética del examen, no dominio del tema en el mundo real. No se indica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre temáticas de búsqueda y rescate.
-- Planificación de búsqueda a partir del último punto conocido (last known point outward).
-- Estimación de probabilidad de detección (POD) para búsquedas por rejilla (grid search).
-- Orientación sobre lectura de rastros e indicios sin destruirlos, incluyendo el trabajo con perros de búsqueda en función del viento.
-- Respuesta a preguntas de campo como distancias típicas recorridas por excursionistas perdidos o diferencias entre búsqueda rápida (hasty search) y búsqueda por rejilla.
-- Ejecución totalmente offline en hardware convencional mediante GGUF/llama.cpp.
-- Compatibilidad con endpoints (tag "endpoints_compatible") y ejecución con Ollama.
-- Soporte de tool calling, agentes, visión, audio o razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto en inglés orientada a planificación de búsqueda y rescate.
+- Construcción de planes de búsqueda desde el último punto conocido hacia el exterior.
+- Estimación de probabilidad de área y detección (POD) para búsquedas en cuadrícula.
+- Lectura e interpretación de rastros y pistas sin dañarlos.
+- Conocimiento sobre técnicas de búsqueda (búsqueda apresurada frente a búsqueda en cuadrícula) y trabajo con perros de búsqueda en función del viento.
+- Ejecución completamente offline en hardware convencional, sin nube ni cuentas.
+- Compatible con endpoints y con runners de llama.cpp y Ollama.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Formación y estudio de protocolos de búsqueda y rescate: el modelo responde preguntas conceptuales sobre planificación de búsqueda, POD y procedimientos, útil como material de repaso para voluntarios o estudiantes.
-- Asistencia en la planificación de búsquedas: genera borradores de planes de búsqueda desde el último punto conocido hacia el exterior, que el equipo de incidente puede revisar y ajustar antes de ejecutarlos.
-- Apoyo a la lectura de rastros e indicios: ofrece orientación sobre cómo aproximarse a indicios sin destruirlos, útil como recordatorio en campo para personal poco experimentado.
-- Estimación orientativa de POD en búsquedas por rejilla: ayuda a razonar sobre cobertura y probabilidad de detección como apoyo educativo, siempre con verificación humana.
-- Operación en entornos sin conectividad: al ejecutarse offline en GGUF/llama.cpp u Ollama, puede desplegarse en portátiles o equipos de campo sin acceso a la nube ni cuentas externas.
-- Base para investigadores que quieran estudiar adaptadores de dominio sobre SmolLM3: el ejemplo ofrece un caso reproducible de fusión de adaptador especializado y cuantización Q4_K_M con evaluación sellada.
-- Integración en asistentes locales de nicho: al ser compatible con endpoints y runners llama.cpp, puede embeberse en aplicaciones de escritorio o internas para consultas sobre búsqueda y rescate.
+- Formación y estudio de técnicas de búsqueda y rescate: el modelo responde preguntas técnicas sobre desplazamiento de excursionistas perdidos, diferencias entre tipos de búsqueda y manejo de perros de búsqueda, sirviendo como apoyo educativo offline para equipos en formación.
+- Planificación preliminar de búsquedas: genera esbozos de plan de búsqueda desde el último punto conocido, útil como borrador que un coordinador de incidente revisa y valida con fuentes primarias.
+- Estimación de POD en búsquedas en cuadrícula: apoya el cálculo honesto de probabilidad de detección por sector, integrándose en hojas de cálculo o flujos de trabajo de planificación.
+- Apoyo a la lectura de rastros y pistas: ofrece recordatorios y criterios sobre cómo interpretar rastros sin destruirlos, como material de consulta rápida en campo sin conectividad.
+- Despliegue en entornos sin red: al ejecutarse con Ollama o llama.cpp en un portátil, puede usarse en bases de operaciones remotas donde no hay cobertura ni acceso a servicios en la nube.
+- Prototipado de asistentes de dominio: sirve como base para desarrolladores que quieran construir asistentes especializados offline con el patrón de "un tema por modelo" sobre SmolLM3-3B.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Metrica | Resultado |
-|---|---|---|
-| Search and Rescue Specialist (tuned) | F1 (token-set medio) en examen sellado | 0,2867 |
-| SmolLM3-3B-Base (base) | F1 (token-set medio) en examen sellado | 0,1713 |
-| Delta (tuned - base) | F1 en examen sellado | +0,1154 |
+El único dato de rendimiento publicado en la información disponible es el resultado del examen sellado del autor:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica reportada es la F1 sobre el examen sintético sellado de búsqueda y rescate, que el autor advierte que no equivale a dominio del mundo real.
+| Metrica | Modelo base | Modelo ajustado | Delta |
+|---|---|---|---|
+| F1 (token-set medio, examen sellado de busqueda y rescate) | 0,1713 | 0,2867 | +0,1154 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa unas 1,9 GB, por lo que se estima un requisito de VRAM/ memoria en torno a 2-3 GB con overhead de contexto (estimación basada en el tamaño del archivo; no confirmada por el autor).
-- Cabe en GPUs de consumo: por el tamaño de 1,9 GB, debería ejecutarse en GPUs de consumo con 4 GB o más (por ejemplo, GTX 1650, RTX 3050 o superiores); no se dispone de confirmación oficial.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Opciones de despliegue: llama.cpp (cualquier runner compatible), Ollama (`ollama run ambitionmagician/drbrentallenjensen-search-and-rescue`), y compatibilidad con endpoints. No se menciona vLLM ni TGI.
+- VRAM estimada para inferencia: alrededor de 2 GB para el archivo GGUF Q4_K_M de 1,9 GB, más overhead de contexto y runtime (no se publica una cifra oficial).
+- GPU recomendadas: no disponible; el autor indica que funciona en hardware convencional y de forma offline.
+- Compatibilidad con GPU de consumo: por el tamaño de 1,9 GB en Q4_K_M, es esperable que quepa en la mayoría de GPU de consumo con 4 GB o más de VRAM, aunque no hay datos oficiales confirmados.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-search-and-rescue`), cualquier runner compatible con llama.cpp, y carga directa del GGUF desde Hugging Face.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Search and Rescue Specialist | ~3B (3.075.098.624) | No disponible | F1 0,2867 en examen sintetico propio | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM3-3B-Base | ~3B | No disponible | F1 0,1713 en el mismo examen | Apache-2.0 | Hugging Face |
-| Otros especialistas de nicho sobre SmolLM3 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Search and Rescue Specialist (este modelo) | 3.075.098.624 | no disponible | F1 0,2867 en examen sellado propio | Apache-2.0 | GGUF en Hugging Face y Ollama |
+| SmolLM3-3B-Base (modelo base) | aproximadamente 3B | no disponible en esta ficha | F1 0,1713 en el mismo examen sellado | Apache-2.0 (modelo base) | Hugging Face |
+| Otros especialistas del mismo autor | no disponible | no disponible | no disponible | Apache-2.0 (segun la model card) | Hugging Face y Ollama |
 
-La comparación directa más informativa es con su propio modelo base, SmolLM3-3B-Base, sobre el que se observa la mejora en la métrica sellada. No se dispone de datos sobre otros modelos especializados comparables en la información proporcionada.
+No se dispone de información sobre otros modelos comparables de dominio específico en búsqueda y rescate.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: el autor advierte explícitamente de que el modelo puede ser fluido y equivocado; cualquier dato crítico debe verificarse contra fuentes primarias.
-- Evaluación limitada: la delta de F1 se mide sobre un examen sintético sellado; el propio autor indica que no demuestra dominio real del tema.
-- Uso previsto: educación y estudio únicamente; no debe usarse para operaciones de búsqueda y rescate reales, que requieren equipos entrenados y mando de incidente. En emergencias debe contactarse con los servicios de emergencia locales.
-- Idiomas: solo inglés; no hay soporte multilingüe documentado.
-- Contexto: la longitud de contexto no está disponible, lo que limita planificar usos con conversaciones extensas.
-- Cuantización única: solo se ofrece Q4_K_M, con la posible pérdida de calidad asociada frente a pesos sin cuantizar.
-- Licencia: Apache-2.0 permite uso comercial con las obligaciones habituales de atribución y aviso; no obstante, el uso operativo en salvamento real queda fuera del ámbito previsto por el autor.
-- Adopción mínima: 1 descarga y 0 likes en el momento de la consulta; es un modelo muy reciente y sin validación comunitaria.
+- El propio autor advierte que el modelo es compacto y puede ser fluido pero incorrecto; cualquier dato crítico debe verificarse contra fuentes primarias.
+- El delta de rendimiento se midió sobre un examen sintético; demuestra aprendizaje en esa distribución sintética, no dominio del tema en el mundo real.
+- Uso previsto como apoyo educativo y de estudio; las operaciones de búsqueda y rescate requieren equipos entrenados y mando de incidente, y en una emergencia hay que llamar a los servicios de emergencia locales.
+- Solo soporta inglés; no se documenta multilingüismo.
+- La longitud de contexto no está publicada, lo que limita la planificación de conversaciones largas.
+- Riesgo de alucinación en cifras, procedimientos y terminología técnica propia del dominio.
+- Licencia Apache-2.0: permite uso comercial con atribución y avisos correspondientes, según los términos estándar de esa licencia.
+- No se documentan sesgos específicos conocidos más allá de los inherentes al modelo base.
+- La model card incluye direcciones de donación en criptomonedas; no afectan al uso técnico del modelo, pero conviene tratarlas como contenido del autor y no como parte de la licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-search-and-rescue
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-search-and-rescue
-- Pro kits del autor: https://drbrentallenjensen.gumroad.com
+- Kits del autor: https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base

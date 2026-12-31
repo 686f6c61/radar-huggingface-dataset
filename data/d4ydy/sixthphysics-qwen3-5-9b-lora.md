@@ -2,106 +2,107 @@
 
 ## Resumen
 
-SixthPhysics-Qwen3.5-9B-LoRA (v3 CEFR) es un adaptador LoRA de tipo PEFT desarrollado por el usuario independiente d4ydy sobre el modelo base Qwen/Qwen3.5-9B. Su propósito no es la generación de texto generalista, sino la autoría de preguntas de examen de física preuniversitaria dentro de un harness neuro-simbólico determinista de dos turnos. El adaptador propone escenarios físicos en un primer turno, un solver determinista en TypeScript valida las magnitudes, y un segundo turno redacta el enunciado final, el esquema de corrección y el diagrama SVG.
+SixthPhysics-Qwen3.5-9B-LoRA (v3 CEFR) es un adaptador LoRA desarrollado por el usuario d4ydy que especializa el modelo base Qwen/Qwen3.5-9B en la generacion autorizada de preguntas de fisica preuniversitaria. El adaptador se integra en un arnes neuro-simbolico de dos turnos que combina el modelo con un solucionador deterministico en TypeScript, capaz de validar 253 tipos de problemas repartidos en 11 dominios. Este diseno permite que las preguntas generadas incluyan enunciado, figuras SVG y solucionario con cantidades verificadas numericamente antes de su publicacion.
 
-El modelo cubre simultáneamente tres especificaciones: IB Physics (primera evaluación 2025, SL y HL, temas A-E), UK A-Level Physics (DfE Core, AQA 7407/7408, OCR y Edexcel, incluyendo prácticas obligatorias RP1-RP12) y NCUK International Foundation Year (IFYPH005, módulos AC1-AC8). El adaptador tiene 58.195.968 parámetros entrenables, un 0,6147 % del modelo base de 9,47B, con rango LoRA 32 y alpha 64.
+El proyecto cubre de forma simultanea tres especificaciones: IB Physics (First Assessment 2025, SL y HL), UK A-Level Physics (AS y Year 13, incluyendo modulos opcionales RP1–RP12) y NCUK International Foundation Year (IFYPH005, modulos AC1–AC8). El adaptador se entrena sobre el split v3 CEFR B1/B2 de 8.531 trazas con 349 grupos familiares, 1.0 epoca y 533 pasos. Su relevancia actual radica en que demuestra un patron reproducible de adaptacion de un LLM generalista a un dominio educativo acotado con verificacion simbolica, en lugar de depender unicamente de la generacion libre del modelo.
 
-Es relevante porque ejemplifica un patrón de despliegue muy concreto: un modelo pequeño-medio ajustado con LoRA para una tarea estrecha y verificable, donde la calidad no depende solo del LLM sino de un verificador simbólico externo. El proyecto es independiente y declara no haber usado materiales con copyright de las organizaciones examinadoras. La licencia del adaptador es Apache 2.0.
+El modelo es relevante para desarrolladores de edtech y equipos docentes que necesitan generar bancos de ejercicios alineados con curriculos oficiales, evitando errores numericos tipicos de los LLM en problemas cuantitativos de fisica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3_5ForConditionalGeneration) con adaptador LoRA; torre de visión congelada; modo thinking desactivado |
-| Parametros totales | 9,47B en el modelo base; 58.195.968 parámetros entrenables en el adaptador (0,6147 %) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Adaptador en bf16; cuantizaciones GGUF publicadas en repo separado (d4ydy/sixthphysics-qwen3.5-9b-GGUF) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer autoregresivo multimodal (Qwen3_5ForConditionalGeneration), adaptado con LoRA sobre Qwen/Qwen3.5-9B |
+| Parametros totales | 9.470 millones en el modelo base (9.47B); adaptador LoRA de 58.195.968 parametros entrenables (0,6147 % del total) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el modelo base Qwen3.5-9B no la declara en la informacion proporcionada) |
+| Tipos de cuantizacion | LoRA en bf16; cuantizaciones GGUF publicadas en d4ydy/sixthphysics-qwen3.5-9b-GGUF (Ollama / llama.cpp), formatos exactos no disponibles |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF en repo aparte |
+| Formato de pesos | PEFT / safetensors (adaptador LoRA, libreria peft); GGUF disponible en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-9B, un transformer decoder-only de 9,47B parámetros con torre de visión que permanece congelada durante el ajuste y con el modo de razonamiento extendido desactivado. La innovación principal no está en el LLM sino en el harness de dos turnos: el primer turno genera una propuesta de escenario físico, un solver determinista en TypeScript con 253 tipos de solver sobre 11 dominios calcula y verifica las magnitudes, y el segundo turno redacta el paquete final (enunciado, esquema de corrección y SVG) a partir de los recibos verificados.
+El adaptador LoRA se aplica sobre Qwen/Qwen3.5-9B, un transformer multimodal con torre de vision congelada y modo `enable_thinking=False`. La configuracion LoRA emplea r=32, alpha=64 y dropout=0,10, sumando 58.195.968 parametros entrenables, lo que representa el 0,6147 % del modelo base. El adaptador fue entrenado con la tecnica de dos turnos del arnes SixthPhysics: en el primer turno el modelo emite la accion `propose_scenario`, que pasa por un solucionador deterministico en TypeScript que valida 253 tipos de problemas; en el segundo turno emite `author_package` con las cantidades verificadas que devuelve el solucionador. Un "Student SVG Guard" y un "3-SF + Inline Arithmetic + Prose-Diagram + 3-Syllabus Gate" validan la salida antes de aceptarla.
 
-El entrenamiento usó el split v3 CEFR B1/B2 consolidado de 8.531 trazas, agrupadas en 349 familias, durante 1,0 época (533 pasos). La configuración LoRA es r=32, alpha=64, dropout=0,10. El checkpoint promocionado (ckpt-1.0ep) se seleccionó exclusivamente sobre el conjunto de validación retenido (N = 645), comparándolo con ckpt-best-val-nll (paso 100) y ckpt-0.5ep (paso 267), sin consultar el conjunto de test. El adaptador tiene SHA-256 e01677e3b702e884bdbd57c887ff9397ca3477c355f0b65aafa579b42a50c2b1. No se detalla en la información disponible la composición exacta del dataset ni si hubo RLHF o DPO.
+El entrenamiento utilizo el split v3 CEFR B1/B2 de 8.531 trazas con 349 grupos familiares, durante 1.0 epoca y 533 pasos. El checkpoint final promocionado (`ckpt-1.0ep`) se selecciono unicamente sobre el split de validacion `val.jsonl` (N=645) frente a los checkpoints intermedios `ckpt-best-val-nll` (paso 100) y `ckpt-0.5ep` (paso 267), sin inspeccionar `test.jsonl`. El SHA-256 del adaptador es `e01677e3b702e884bdbd57c887ff9397ca3477c355f0b65aafa579b42a50c2b1`.
 
 ## Capacidades
 
-- Generación de preguntas de física preuniversitaria verificadas por solver, en formato MCQ y multiparte.
-- Razonamiento físico estructurado en dos turnos con propuesta de escenario y autoría final.
-- Uso de herramientas (tool-use) a través del harness determinista de solvers.
-- Generación de diagramas SVG asociados al enunciado, con guardas de validación.
-- Producción de esquemas de corrección y formateo a 3 cifras significativas con aritmética en línea.
-- Alineación curricular con tres especificaciones simultáneas (IB 2025, A-Level UK, NCUK IFY).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades de visión: la torre existe en el modelo base pero está congelada; no se declara uso de visión en esta tarea.
+- Generacion de preguntas de fisica preuniversitaria de tipo multiple choice y multi-apartado, con enunciado, solucionario y figura SVG integrada.
+- Generacion asistida por herramienta: el flujo de dos turnos implica un uso de herramientas de tipo propuesta/validacion (tool-use) con el solucionador deterministico del arnes.
+- Verificacion simbolica interna: 253 tipos de problemas resueltos de forma determinista, emitiendo cantidades con notacion 3-SF (tres cifras significativas) y aritmetica en linea.
+- Alineacion curricular con IB Physics 2025 (SL y HL, temas A–E), UK A-Level Physics (AQA 7407/7408, OCR, Edexcel, Year 12 y 13, RP1–RP12) y NCUK IFY Physics (AC1–AC8).
+- Adaptacion por nivel CEFR B1/B2 en la redaccion del enunciado.
+- Razonamiento multi-paso cerrado: el arnes permite un reintento ("1-Retry Closed-Loop") que recupera y corrige el primer intento.
+- Capacidad multimodal heredada del modelo base (torre de vision congelada), aunque no se documenta su uso en las tareas objetivo del adaptador.
+- Generacion conversacional en ingles.
 
 ## Casos de uso
 
-- Generación de bancos de preguntas para academias y editoriales: el modelo produce enunciados con solución verificada por solver, lo que reduce la revisión manual a la alineación curricular y el estilo.
-- Plataformas de práctica adaptativa: integrado en el harness de dos turnos, permite crear preguntas nuevas por tema y dificultad bajo demanda, con esquema de corrección incluido.
-- Evaluación formativa en centros de bachillerato: genera ejercicios alineados a IB, A-Level o NCUK para deberes y simulacros, con diagramas SVG listos para renderizar.
-- Preparación de exámenes con feedback automático: el esquema de corrección y el formateo a 3 cifras significativas facilitan la corrección automática de respuestas numéricas.
-- Investigación en neuro-simbólico aplicado a educación: sirve como caso de estudio de acoplamiento entre un LLM ajustado con LoRA y un verificador simbólico determinista.
-- Prototipado de asistentes docentes: el modelo puede redactar borradores de problemas que el profesorado revisa y ajusta, reduciendo el tiempo de autoría.
-- Generación de contenido para apps móviles de estudio: las cuantizaciones GGUF permiten desplegar el modelo en infraestructura modesta para servir preguntas en línea.
+- Generacion automatica de bancos de ejercicios para editoriales y plataformas de edtech: el modelo produce preguntas verificadas numericamente con solucionario paso a paso, lo que reduce la revision manual al usar el arnes con el solucionador deterministico.
+- Preparacion de examenes IB Physics SL y HL: el adaptador cubre los temas A–E de la especificacion 2025 y respeta la convencion g = 9,8 m s^-2.
+- Material para A-Level britanico (AS y Year 13): genera preguntas alineadas con los requerimientos de AQA 7407/7408, OCR y Edexcel, incluyendo practicas requeridas RP1–RP12 y opciones 3.9–3.13.
+- Preparacion de NCUK International Foundation Year: cubre los modulos AC1–AC8 con g = 9,81 m s^-2, lo que permite usarlo como plataforma de estudios para estudiantes internacionales.
+- Creacion de figuras SVG didacticas: el modelo emite el SVG en linea junto con la pregunta, util para plataformas que no dispongan de un generador grafico externo.
+- Correccion asistida con reintento: gracias al flujo "1-Retry Closed-Loop" el sistema puede regenerar una pregunta si la verificacion inicial falla, algo util en pipelines de publicacion automatica.
+- Adaptacion curricular multilingue: aunque solo soporta ingles, las trazas pueden traducirse a posteriori con otro componente de la cadena.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) para el checkpoint v3 ckpt-1.0ep:
+Resultados declarados por el autor del modelo sobre el evaluador v3 en TypeScript:
 
-| Conjunto | Metrica | Valor |
+| Benchmark | Metrica | Valor (%) |
 |---|---|---|
-| Locked Val (family-disjoint) | End-to-End Verified (0 reintentos) | 75,81 |
-| Locked Val (family-disjoint) | End-to-End Verified (1 reintento, bucle cerrado) | 82,02 |
-| Locked Val (family-disjoint) | Teacher-Forced Step 2 Verified | 88,99 |
-| Locked Test (family-disjoint) | End-to-End Verified (0 reintentos) | 55,12 |
-| Locked Test (family-disjoint) | End-to-End Verified (1 reintento, bucle cerrado) | 68,09 |
-| Locked Test (family-disjoint) | Syllabus Alignment (1 reintento) | 86,35 |
-| Locked Test (family-disjoint) | Teacher-Forced Step 2 Verified | 85,32 |
-| Novel-1500 (IB / A-Level / NCUK) | End-to-End Verified (0 reintentos) | 72,47 |
-| Novel-1500 (IB / A-Level / NCUK) | End-to-End Verified (1 reintento, bucle cerrado) | 78,00 |
-| Novel-1500 (IB / A-Level / NCUK) | Syllabus Alignment (1 reintento) | 89,40 |
+| SixthPhysics-Bench Locked Val (Family-Disjoint) | End-to-End Verified (0-Retry) | 75,81 |
+| SixthPhysics-Bench Locked Val (Family-Disjoint) | End-to-End Verified (1-Retry Closed-Loop) | 82,02 |
+| SixthPhysics-Bench Locked Val (Family-Disjoint) | Teacher-Forced Step 2 Verified | 88,99 |
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | End-to-End Verified (0-Retry) | 55,12 |
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | End-to-End Verified (1-Retry Closed-Loop) | 68,09 |
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | Syllabus Alignment (1-Retry Closed-Loop) | 86,35 |
+| SixthPhysics-Bench Locked Test (Family-Disjoint) | Teacher-Forced Step 2 Verified | 85,32 |
+| SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK) | End-to-End Verified (0-Retry) | 72,47 |
+| SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK) | End-to-End Verified (1-Retry Closed-Loop) | 78,00 |
+| SixthPhysics-Bench Novel-1500 (IB / A-Level / NCUK) | Syllabus Alignment (1-Retry Closed-Loop) | 89,40 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card cita ademas una comparativa "apples-to-apples" frente a `round1_sft_core` y frente al modelo base sin adaptar, pero los valores numericos de esa comparativa no aparecen en la informacion disponible. El dataset asociado es d4ydy/sixthphysics-bench-and-bank.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 9,47B en bf16 se requiere aproximadamente 19-20 GB, y en cuantización de 4 bits alrededor de 6-7 GB, aunque estas cifras son estimaciones generales y no datos del autor.
-- GPU recomendadas: A100 o H100 para bf16 con holgura; RTX 4090 (24 GB) puede alojar el modelo en bf16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090 en bf16 y en GPUs de 8-12 GB usando las cuantizaciones GGUF publicadas.
-- Opciones de despliegue: llama.cpp y Ollama mediante el repo GGUF; vLLM o TGI para servir el adaptador PEFT sobre el modelo base; la librería PEFT es la vía nativa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Modelo base: Qwen3.5-9B, con un tamano de referencia de 9,47B parametros. A bf16 ocupa aproximadamente 19 GB, por lo que se recomienda GPU con al menos 24 GB de VRAM.
+- Cuantizacion: el adaptador se distribuye en bf16, pero existe un repositorio GGUF separado (d4ydy/sixthphysics-qwen3.5-9b-GGUF) que permite ejecucion en consumer GPUs. Los tamanos exactos de las cuantizaciones no estan disponibles.
+- GPU recomendadas: A100 40/80 GB, H100, L40S, RTX A6000 o RTX 6000 Ada para bf16 con holgura; RTX 4090 para bf16 justo; RTX 3090, 4080, 4070 Ti o inferiores via GGUF Q4/Q5.
+- Consumer GPU: cabe en GPUs con 8 GB o mas usando cuantizaciones GGUF de baja precision combinadas con el adaptador.
+- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama (este ultimo via el repo GGUF). El flujo neuro-simbolico requiere ademas el arnes TypeScript del proyecto para obtener los resultados de benchmark publicados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en SixthPhysics-Bench (Locked Test, 1-Retry) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SixthPhysics-Qwen3.5-9B-LoRA | 9,47B base + adaptador LoRA | no disponible | Generación de preguntas de física verificadas por solver | Apache 2.0 | Hugging Face (adaptador y GGUF) |
-| Qwen3.5-9B (base) | 9,47B | no disponible | Modelo generalista multilingüe | según modelo base | Hugging Face |
-| Alternativas especializadas en educación física | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SixthPhysics-Qwen3.5-9B-LoRA | 9,47B (adaptador 58,2M) | no disponible | 68,09 % E2E; 85,32 % Teacher-Forced Step 2 | Apache 2.0 | HF (d4ydy/sixthphysics-qwen3.5-9b-lora + GGUF) |
+| Qwen/Qwen3.5-9B (base sin adaptar) | 9,47B | no disponible | no disponible | Apache 2.0 | HF oficial Qwen |
+| round1_sft_core (checkpoint previo del autor) | 9,47B (adaptado) | no disponible | no disponible | no disponible | no disponible en la info |
 
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+No se han documentado comparativas contra otros modelos especializados en generacion verificada de problemas de fisica en la informacion proporcionada. Los resultados frente a Qwen3.5-9B sin adaptar y frente a `round1_sft_core` se mencionan en la model card, pero los valores concretos no se han facilitado.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente en inglés; no se declara soporte de otros idiomas.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- La caída entre validación (75,81) y test (55,12) en modo sin reintentos sugiere sensibilidad a la distribución y posible sobreajuste al split de validación.
-- El modelo depende del harness determinista de dos turnos; usarlo fuera de ese pipeline puede degradar mucho la calidad de las preguntas generadas.
-- Riesgo de alucinación en magnitudes físicas si se usa sin el verificador simbólico.
-- El proyecto es independiente y no está afiliado a IBO, AQA, OCR, Edexcel, WJEC ni NCUK; las marcas mencionadas pertenecen a sus titulares.
-- La licencia Apache 2.0 permite uso comercial, pero debe respetarse la licencia del modelo base Qwen3.5-9B.
-- No se documenta la longitud de contexto soportada, lo que dificulta planificar despliegues con prompts largos.
-- El adaptador tiene un tamaño de repo de 0,5 GB, coherente con un LoRA, pero requiere descargar el modelo base completo para su uso.
+- Idiomas: el adaptador solo esta alineado para ingles; no se garantiza la calidad en castellano ni en otros idiomas.
+- Dependencia del arnes neuro-simbolico: los resultados publicados se obtienen dentro del pipeline TypeScript de SixthPhysics; usar el adaptador de forma aislada, sin el solucionador deterministico, puede degradar notablemente la verificabilidad numerica.
+- Separacion train/test: la caida de 75,81–82,02 % en validacion a 55,12–68,09 % en test sugiere sobreajuste al split de validacion o una distribucion de test mas exigente. Conviene validar en el propio dominio antes de desplegar.
+- Sesgos y alucinacion: como cualquier LLM de ~9,5B, puede inventar valores o figuras no verificadas si se omite el guard. El arnes esta disenado para mitigarlo, pero no lo elimina completamente.
+- Cobertura curricular: el alcance se limita a las especificaciones IB 2025, A-Level (DfE Core + AQA 7407/7408 + OCR/Edexcel) y NCUK IFYPH005. No cubre otras titulaciones ni temarios de pais.
+- Restricciones de licencia: el adaptador se publica bajo Apache 2.0, pero el aviso de marca indica que el proyecto es independiente y no esta afiliado ni avalado por IBO, AQA, Pearson Edexcel, OCR, WJEC/Eduqas ni NCUK, y que no se usaron materiales con copyright de esas entidades.
+- Uso comercial: Apache 2.0 permite uso comercial del codigo y los pesos publicados. El disclaimer de marca no impide el uso comercial del adaptador, pero si el uso de marcas registradas ajenas en material derivado.
+- Ventana de contexto y coste de inferencia: la informacion disponible no detalla la longitud de contexto del modelo base ni el coste de los dos turnos del arnes, algo a medir antes de poner el sistema en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Cuantizaciones GGUF: https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-GGUF
-- Dataset: https://huggingface.co/datasets/d4ydy/sixthphysics-bench-and-bank
-- Aplicación de práctica: https://sixthphysics.co.uk
-- Código fuente: https://github.com/sixthphysics/sixthphysics
+- [Hugging Face: d4ydy/sixthphysics-qwen3.5-9b-lora](https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-lora)
+- [Hugging Face: d4ydy/sixthphysics-qwen3.5-9b-GGUF](https://huggingface.co/d4ydy/sixthphysics-qwen3.5-9b-GGUF)
+- [Hugging Face: Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
+- [Hugging Face Dataset: d4ydy/sixthphysics-bench-and-bank](https://huggingface.co/datasets/d4ydy/sixthphysics-bench-and-bank)
+- [Aplicacion de practica: sixthphysics.co.uk](https://sixthphysics.co.uk)
+- [Codigo fuente: github.com/sixthphysics/sixthphysics](https://github.com/sixthphysics/sixthphysics)
+- [Contacto legal (IP): legal@sixthphysics.co.uk](mailto:legal@sixthphysics.co.uk)

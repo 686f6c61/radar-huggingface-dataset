@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Agent-Venus-35B-A3B-Loom es un paquete de inferencia para el modelo Agent-Venus-35B-A3B, un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token, portado al runtime Loom y servido a traves de Lemonade. El autor del repositorio es lwa111 y los pesos subyacentes proceden de la cuantizacion Q4_K_M de bartowski publicada en Hugging Face.
+Agent-Venus-35B-A3B-loom es un paquete de despliegue del modelo Agent-Venus-35B-A3B, un modelo de lenguaje de tipo Mixture of Experts (MoE) con 35 000 millones de parámetros totales y 3 000 millones activos por token, publicado por el usuario lwa111 en Hugging Face. No contiene pesos: es un port al runtime Loom de Lemonade del checkpoint Q4_K_M cuantizado por bartowski, que Lemonade descarga en tiempo de carga desde el repositorio original.
 
-El repositorio no contiene los pesos: solo incluye los artefactos Loom (programas `.loom`, politicas de pesos, tokenizador y ficheros de configuracion). En tiempo de carga, Lemonade descarga el GGUF original de `bartowski/Agent-Venus-35BA3B-GGUF` (revision `c851f85043b1b617f42638578c31ad9e7c210896`) y el runtime Loom compila los programas contra el.
+El modelo emplea la arquitectura qwen4exp, con 40 capas de tronco (30 recurrentes Gated-Delta-Net y 10 de atención) y un bloque MTP (NextN) integrado que se usa como decodificador especulativo. Su ventana de contexto nativa es de 1 048 576 tokens, aunque el paquete sirve un máximo de 262 144 tokens (256k), y expone control de razonamiento mediante un interruptor de thinking y niveles de esfuerzo (low, high, xhigh).
 
-Su relevancia radica en que expone una ventana de contexto servida de 262.144 tokens (frente a los 1.048.576 nativos del checkpoint), un bloque MTP (NextN) integrado para decodificacion especulativa y controles de razonamiento (interruptor de pensamiento y niveles de esfuerzo) accesibles desde una API compatible con OpenAI, lo que facilita su integracion en agentes y pipelines existentes. La arquitectura es `qwen4exp`, con 40 capas de tronco (30 Gated-Delta-Net recurrentes y 10 de atencion), hidden size 2048, 256 expertos (8 activos) y vocabulario de 248.320 tokens. Solo procesa texto.
+Es relevante ahora porque muestra una vía de empaquetado reproducible (artefactos .loom versionados con checksums del checkpoint upstream) para servir modelos MoE de gran contexto sobre un stack local compatible con OpenAI, con un bloque especulativo MTP ya presente en el GGUF. Aun así, el propio autor documenta que la ganancia medida de la decodificación especulativa es mínima, y el repositorio tiene un alcance muy reducido (0 descargas, 1 like) y sin resultados de benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp` (familia Qwen4-expert), MoE con 40 capas de tronco: 30 Gated-Delta-Net recurrentes + 10 de atencion |
+| Arquitectura | qwen4exp (familia Qwen4-expert), MoE híbrida: 30 capas Gated-Delta-Net recurrentes + 10 de atención |
 | Parametros totales | 35B |
-| Parametros activos | 3B (256 expertos, 8 activos, FFN compartida de 512) |
-| Longitud de contexto | 262.144 tokens servidos (1.048.576 nativos) |
-| Tipos de cuantizacion | Q4_K_M (GGUF, upstream); cabeza de propuesta MTP en Q4_0 |
+| Parametros activos | 3B (MoE, 256 expertos, 8 activos, FFN compartida de 512) |
+| Longitud de contexto | 1 048 576 tokens nativa; 262 144 tokens servidos (256k) |
+| Tipos de cuantizacion | Q4_K_M (GGUF upstream); cabecera de propuesta MTP en Q4_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (no incluido en el repo; se descarga en carga); artefactos Loom `.loom` |
-
-Specs adicionales: hidden size 2048, atencion con 16 cabezas y 2 cabezas KV (GQA) con head_dim 256, vocabulario 248.320, bloque MTP en `blk.40`, `draft_depth` 2 por defecto, entrada solo texto (sin vision en esta build).
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (Q4_K_M) referenciado por origen, no alojado en este repositorio; políticas de pesos .loom (weights.loom, head_weights.loom) |
+| Otras especificaciones | Hidden size 2048; atención con 16 cabezas y 2 KV heads (GQA), head_dim 256; vocabulario 248 320; bloque MTP blk.40; draft_depth 2; entrada solo texto (sin visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos mecanismos: un tronco hibrido con 30 capas Gated-Delta-Net (recurrentes, de estado lineal) y 10 capas de atencion completa, y una capa MoE con 256 expertos de los que se activan 8 por token mas una FFN compartida de dimension 512. La atencion usa 16 cabezas de consulta y 2 cabezas KV (GQA) con head_dim 256. El checkpoint incorpora un bloque NextN/MTP (`blk.40`) en el mismo GGUF, que actua como drafter para decodificacion especulativa con profundidad 2.
+El tronco del modelo es una MoE de 40 capas que combina 30 capas recurrentes Gated-Delta-Net (un mecanismo de estado lineal que reduce el coste del contexto largo) con 10 capas de atención clásica con GQA (16 cabezas de consulta y 2 de clave-valor, head_dim 256). El ancho oculto es 2048. El enrutamiento MoE selecciona 8 expertos de 256 por token, con una FFN compartida de dimensión 512, lo que da 35B de parámetros totales y unos 3B activos por token. El vocabulario es de 248 320 tokens.
 
-La cuantizacion Q4_K_M la produce bartowski a partir del checkpoint Agent-Venus-35B-A3B; este repositorio solo aporta la politica de carga de pesos (`weights.loom`, `head_weights.loom`) y los programas de computo, control, almacenamiento KV y servicio (`program/*.loom`). No se dispone en la informacion proporcionada de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si se aplicaron RLHF o DPO.
+El checkpoint incorpora un bloque NextN/MTP (multi-token prediction) en la capa blk.40 dentro del mismo archivo GGUF; Loom lo habilita como decodificador especulativo con `--draft mtp --draft-depth 2`, generando head_weights.loom (cabeza de propuesta cuantizada en Q4_0). No se aporta información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se usó RLHF o DPO. Sí se documenta el control dinámico de razonamiento en la plantilla de chat: un interruptor de thinking activado por defecto y niveles de esfuerzo low, high y xhigh (por defecto xhigh).
 
 ## Capacidades
 
-- Generacion de texto en modo solo texto (sin vision, audio ni otras modalidades).
-- Razonamiento controlable: interruptor de pensamiento (`enable_thinking`, activado por defecto) y niveles de esfuerzo `low`, `high` y `xhigh` (por defecto `xhigh`).
-- Decodificacion especulativa mediante bloque MTP (`--draft mtp --draft-depth 2`).
-- Contexto largo verificado: un prompt de 150.024 tokens se preproceso y genero correctamente con `capacity_tokens: 262144`.
-- Exposicion via API compatible con OpenAI a traves de Lemonade (`lemond`), con capacidades anunciadas en `info.json` para que las herramientas MCP de Lemonade las descubran.
-- Uso en agentes: la combinacion de niveles de razonamiento y anuncio de capacidades esta pensada para orquestadores de agentes.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
-- Capacidades multilingues: no disponible (idiomas no listados).
+- Generación de texto en modo conversacional, servido mediante API compatible con OpenAI a través de Lemonade.
+- Razonamiento controlable: interruptor de thinking y cuatro niveles de esfuerzo (desactivado, low, high, xhigh) declarados como capacidades en info.json.
+- Auto-atenciones de contexto muy largo: hasta 262 144 tokens servidos; verificado un prefill y una generación con un prompt de 150 024 tokens.
+- Decodificación especulativa con MTP (draft_depth 2) integrada en el runtime Loom.
+- Capacidades de agente declaradas a nivel de metadatos (thinking y reasoning_effort expuestos como features para herramientas MCP y APIs de modelos de Lemonade).
+- No incluye visión en esta build; la entrada es solo texto.
+- No se documentan capacidades de tool calling, function calling ni de código y matemáticas con datos específicos.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con un historial muy largo gracias a la ventana de 262.144 tokens, lo que permite incluir manuales, politicas y tickets previos sin truncar.
-- Analisis de documentos extensos: con contexto de 256k tokens se pueden cargar informes, contratos o bases de codigo completas y hacer preguntas sobre ellos en una sola peticion.
-- Agentes de investigacion multi-paso: los niveles de esfuerzo de razonamiento (`low`/`high`/`xhigh`) permiten ajustar el coste de cada subtarea; las tareas triviales se resuelven con pensamiento desactivado y las complejas con `xhigh`.
-- Asistente de codigo integrado en IDE: el modelo se sirve como API compatible con OpenAI desde Lemonade en `http://localhost:13305/v1/chat/completions`, de modo que extensiones que hablen el protocolo OpenAI pueden conectarse sin cambios.
-- Despliegue en entornos locales con recursos moderados: al ser MoE de solo 3B activos, el coste de computo por token es bajo comparado con un denso de 35B, lo que lo hace viable en GPU de consumo con la cuantizacion Q4_K_M.
-- Evaluacion de tecnicas de decodificacion especulativa: el repositorio incluye el bloque MTP y la politica `head_weights.loom`, util para experimentar con `draft_depth` y medir ganancias de rendimiento.
-- Generacion de resumenes y sintesis largas: con 262k de contexto servido, se puede condensar corpus de libros o logs de eventos completos sin fragmentacion.
+- Despliegue local de un MoE grande en cuantización Q4_K_M: el paquete descarga el GGUF upstream en tiempo de carga y lo sirve con Lemonade y Loom, útil para equipos que quieren un endpoint compatible con OpenAI sin gestionar manualmente el checkpoint.
+- Procesado de contexto largo sobre documentos extensos: los 262 144 tokens servidos permiten analizar libros completos, expedientes o repositorios en una sola pasada; el autor confirma un prefill correcto con 150 024 tokens.
+- Asistentes conversacionales con control de coste: apagar el thinking (enable_thinking: false) en consultas triviales evita tokens de razonamiento innecesarios, y subir reasoning_effort en tareas complejas.
+- Agentes y orquestación vía herramientas MCP de Lemonade: las capacidades de thinking y reasoning_effort se anuncian en info.json, permitiendo que un orquestador decida automáticamente el nivel de esfuerzo.
+- Investigación sobre decodificación especulativa: el paquete expone MTP con draft_depth 2 y permite comparar experimentos con el drafter apagado (draft_depth 0) sobre el mismo checkpoint.
+- Prototipado reproducible: los artefactos .loom con model.json y model.json.lock fijan checksums del upstream, lo que facilita reproducir exactamente el mismo modelo en distintos entornos.
+- Integración en pipelines internos con cliente OpenAI: cualquier librería que apunte a http://localhost:13305/v1/chat/completions funciona sin cambios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Unica medida de rendimiento reportada por el autor (generacion de 500 tokens en estado estacionario):
+No se han publicado resultados de benchmarks en la informacion disponible (ni MMLU, HumanEval ni GSM8K). El único dato medido por el autor es de throughput en generación de 500 tokens en estado estable:
 
 | Modo | Throughput |
 |---|---|
-| `draft_depth: 0` (MTP desactivado) | ~68,4 tok/s |
-| `draft_depth: 2` (MTP activado) | ~68,6 tok/s |
+| draft_depth: 0 (MTP desactivado) | ~68,4 tok/s |
+| draft_depth: 2 (MTP activado) | ~68,6 tok/s |
 
-La ganancia neta de la decodificacion especulativa en este checkpoint es minima segun el propio autor.
+El autor indica que el drafter carga y ejecuta correctamente, pero la ganancia neta de velocidad es pequeña en este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con cuantizacion Q4_K_M supone aproximadamente 17-19 GB para los pesos (estimacion basada en 35B a ~4 bits, no confirmada en la fuente).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano de los pesos a Q4_K_M podria encajar en GPUs con 24 GB o mas, pero no hay datos oficiales.
-- Opciones de despliegue: Lemonade (`lemonade load Agent-Venus-35B-A3B-Loom`), runtime Loom (`loom-serve v0.3.0`, SDK `hrx_loom 0.3.0` desde PyPI) y API compatible con OpenAI en el puerto 13305. Soporte de llama.cpp, vLLM, Ollama o TGI: no disponible (el formato GGUF es compatible teoricamente con llama.cpp, pero no se documenta en esta ficha).
-- Latencia y throughput: ~68,4-68,6 tok/s en generacion de 500 tokens segun la fuente, en hardware no especificado.
+- VRAM estimada: no disponible en la documentación. Como referencia, un MoE de 35B en Q4_K_M suele requerir del orden de 20 GB de pesos, pero esa cifra no está publicada por el autor.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue: Lemonade (lemond) como servidor con API compatible con OpenAI en el puerto 13305; runtime Loom 0.3.0 (hrx_loom, wheel de PyPI) y loom-serve v0.3.0 como servidor de inferencia; los artefactos son programas .loom compilados contra el GGUF.
+- Latencia y throughput: ~68,4 tok/s con MTP desactivado y ~68,6 tok/s con MTP activado (draft_depth 2), medidos sobre una generación de 500 tokens; la latencia no se reporta.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no incluye datos de modelos comparables (mismo tamano o misma tarea) ni resultados de benchmarks que permitan una tabla comparativa.
+No se han proporcionado datos de rendimiento ni de contexto de modelos comparables, por lo que la comparación cuantitativa no está disponible. A nivel descriptivo, este paquete se posiciona frente a dos referencias:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Agent-Venus-35B-A3B-loom | 35B totales / 3B activos | 262 144 servidos (1 048 576 nativos) | Apache-2.0 | Paquete Loom sin pesos; GGUF Q4_K_M por origen | Publicado (0 descargas) |
+| bartowski/Agent-Venus-35BA3B-GGUF | 35B / 3B (misma base) | no disponible | Apache-2.0 | GGUF Q4_K_M | Upstream del paquete |
+| Modelos Qwen4-expert de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo texto: esta build no incluye vision ni audio.
-- El repo no contiene pesos; la carga depende de la disponibilidad de `bartowski/Agent-Venus-35BA3B-GGUF` en la revision fijada `c851f85043b1b617f42638578c31ad9e7c210896`. Si se elimina o cambia esa revision upstream, el paquete deja de funcionar.
-- La decodificacion especulativa MTP apenas aporta mejora (~0,2 tok/s en las mediciones del autor); no debe asumirse una aceleracion relevante.
-- El contexto servido (262.144) es mucho menor que el nativo (1.048.576); los casos que necesiten mas de 256k no estan soportados en esta configuracion.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingue.
-- No se menciona soporte de tool calling ni function calling; la integracion en agentes con herramientas puede requerir capas adicionales.
-- Riesgo de alucinacion y sesgos conocidos: no disponibles en la fuente; como todo LLM generativo, debe tratarse con precauciones estandar en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero verificar que la licencia aplique igualmente a los pesos upstream de Agent-Venus-35B-A3B y a la cuantizacion de bartowski.
-- Fecha de creacion muy reciente (2026-12-27) y cero descargas/likes: el paquete es nuevo y poco validado por la comunidad.
-- El modelo se apoya en el SDK `hrx_loom 0.3.0` y `loom-serve v0.3.0`, dependencias jovenes en version 0.x, con riesgo de cambios incompatibles.
+- El repositorio no aloja los pesos: la carga de Lemonade depende de descargar el GGUF de bartowski en el commit fijado; si el upstream cambia o desaparece, el paquete deja de cargar.
+- Sin datos de sesgo ni de evaluación de calidad: no hay benchmarks publicados, por lo que no se puede verificar el rendimiento real frente a modelos de tamaño similar.
+- Riesgo de alucinación no cuantificado: al no haber evaluación publicada, no hay tasas de error de referencia.
+- Idiomas soportados no disponibles: la model card no enumera lenguas; la evaluación multilingüe queda sin respaldo.
+- La decodificación especulativa MTP aporta una ganancia marginal (0,2 tok/s en la medición del autor, del orden del 0,3 %), lo que conviene considerar si el objetivo del despliegue es reducir latencia.
+- Contexto servido limitado a 262 144 tokens frente a los 1 048 576 nativos: el techo está fijado en program/prepare.loom y en el tamaño del pool de KV al cargar, de modo que no se puede superar sin modificar el paquete.
+- Solo texto: no hay visión en esta build.
+- Dependencias de versión concreta: hrx_loom 0.3.0 y loom-serve v0.3.0, lo que introduce riesgo de incompatibilidad con versiones posteriores del runtime.
+- Licencia Apache-2.0 en el paquete y en el GGUF upstream: es permisiva para uso comercial, aunque conviene revisar las condiciones del checkpoint base del que procede Agent-Venus.
+- Repositorio con 0 descargas y 1 like, creado el 27 de diciembre de 2026: no existe evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/lwa111/Agent-Venus-35B-A3B-loom
-- Checkpoint cuantizado upstream: https://huggingface.co/bartowski/Agent-Venus-35BA3B-GGUF
-- Revision fijada: c851f85043b1b617f42638578c31ad9e7c210896
-- Lemonade (front-end compatible con OpenAI): https://github.com/lemonade-sdk/lemonade
+- Hugging Face: https://huggingface.co/lwa111/Agent-Venus-35B-A3B-loom
+- Checkpoint base (GGUF cuantizado): https://huggingface.co/bartowski/Agent-Venus-35BA3B-GGUF
+- Lemonade (SDK y servidor): https://github.com/lemonade-sdk/lemonade
+- Rev del checkpoint upstream citada en la model card: c851f85043b1b617f42638578c31ad9e7c210896

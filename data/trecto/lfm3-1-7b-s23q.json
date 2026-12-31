@@ -5,7 +5,7 @@
   "author": "Trecto",
   "url": "https://huggingface.co/Trecto/LFM3-1.7B-S23Q",
   "created_at": "2026-12-28T17:02:43.000Z",
-  "updated_at": "2026-12-28T20:45:34.000Z",
+  "updated_at": "2026-12-31T01:47:19.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

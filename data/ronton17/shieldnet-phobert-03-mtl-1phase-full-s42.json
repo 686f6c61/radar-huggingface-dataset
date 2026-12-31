@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "RonTon17/shieldnet-phobert-03-mtl-1phase-full-s42",
+  "slug": "ronton17-shieldnet-phobert-03-mtl-1phase-full-s42",
+  "author": "RonTon17",
+  "url": "https://huggingface.co/RonTon17/shieldnet-phobert-03-mtl-1phase-full-s42",
+  "created_at": "2026-12-31T07:18:55.000Z",
+  "updated_at": "2026-12-31T07:19:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "shieldnet",
+    "phobert",
+    "domain-security",
+    "mtl",
+    "vi",
+    "base_model:vinai/phobert-base-v2",
+    "base_model:finetune:vinai/phobert-base-v2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 136385033,
+  "parameters_human": "136.4M",
+  "storage_bytes": 545570181,
+  "storage_human": "546 MB",
+  "context_length": null,
+  "base_model": "vinai/phobert-base-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

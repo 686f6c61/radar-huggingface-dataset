@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Merlin text encoder es la mitad textual de Merlin, un modelo contrastivo entrenado por Louis Blankemeier, Ashwin Kumar y colegas de Stanford para alinear volumenes de tomografia computarizada (CT) con sus informes radiologicos. Este repositorio de MedMLX contiene unicamente el codificador de texto en FP32 junto con las proyecciones de imagen y texto del checkpoint original, convertidos a MLX para ejecutarse en Apple Silicon.
+Merlin text encoder es el codificador de texto del modelo multimodal Merlin, desarrollado por Louis Blankemeier, Ashwin Kumar y colegas en la Universidad de Stanford, y convertido a MLX para Apple Silicon por MedMLX. El sistema original se entrenó para emparejar cada tomografía computarizada (CT) con su informe radiológico dentro de un espacio latente compartido de 512 valores; este repositorio contiene únicamente el codificador de texto en FP32 junto con las proyecciones de imagen y texto necesarias para el cálculo de similitudes.
 
-El modelo proyecta informes radiologicos y caracteristicas de imagen Merlin a un mismo espacio vectorial de 512 dimensiones, de modo que la similitud coseno entre un texto y un estudio CT refleja la coherencia en el espacio aprendido por Merlin. La arquitectura del codificador es un Longformer base con ventana de atencion y un limite explicito de 1.024 tokens, adecuado para informes clinicos largos.
+El modelo resuelve el problema de la recuperación y alineamiento semántico entre informes radiológicos en texto libre y características visuales extraídas de volúmenes CT 3D. Al proyectar ambos dominios a un mismo espacio, permite puntuar términos clínicos concretos (por ejemplo, "cirrhosis", "normal liver" o "ascites") frente a un escaneo determinado y comparar resultados dentro de la misma muestra.
 
-Es relevante porque ofrece, con licencia MIT y en un formato ligero (0,5 GB de pesos), la parte textual de un modelo medico contrastivo publicado en Nature (2026), lo que permite recuperar informes por imagen, buscar estudios por descripcion textual o construir pipelines de analisis radiologico en equipos Apple sin GPU dedicada. El pipeline declarado es `feature-extraction` y no genera texto.
+Su relevancia actual radica en que facilita la investigación en radiología asistida por IA sobre hardware de consumo Apple Silicon, sin necesidad de GPU dedicada, mediante la librería MLX. Se distribuye con licencia MIT, pesa 0.5 GB en FP32 y depende de la arquitectura Longformer con una ventana de atención de hasta 1.024 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Longformer (transformer con atencion de ventana deslizante) para texto + proyecciones contrastivas a espacio de 512 dimensiones |
-| Parametros totales | no disponible (repo de 0,5 GB en FP32; el fichero `text.safetensors` ocupa 507 MB) |
+| Arquitectura | Longformer (encoder transformer con atención de ventana deslizante) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (limite declarado en `config.json`) |
-| Tipos de cuantizacion | no disponible (pesos liberados en FP32) |
-| Idiomas soportados | no disponible en la model card; tokenizer BPE byte-level de Longformer base |
-| Licencia | MIT (pesos y codigo original de Stanford MIMI); tokenizer bajo Apache 2.0 |
-| Formato de pesos | safetensors (MLX): `text.safetensors` y `projection.safetensors`, FP32 |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | FP32 (sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponibles |
+| Licencia | MIT (tokenizer bajo Apache 2.0) |
+| Formato de pesos | safetensors (MLX), tokenizer en tokenizer.json |
+| Dimension de embedding | 512 valores en el espacio compartido imagen-texto |
+| Tarea (pipeline) | feature-extraction |
+| Biblioteca | mlx |
+| Tamano del repositorio | 0.5 GB |
 
 ## Arquitectura y entrenamiento
 
-El codificador de texto es un Longformer base con ventana de atencion deslizante, extraido del checkpoint `i3_resnet_clinical_longformer_best_clip_04-02-2024_23-21-36_epoch_99.pt` de Stanford MIMI. La conversion a MLX selecciona las subredes `encode_text` y las dos proyecciones contrastivas (imagen y texto), reordena los tensores para MLX y conserva los pesos en FP32. El tokenizer proviene sin cambios de `allenai/longformer-base-4096` (Apache 2.0), con vocabulario y merges equivalentes al tokenizer de Clinical-Longformer que carga Merlin.
+El encoder de texto es un Longformer base con tokenizador BPE byte-level heredado de `allenai/longformer-base-4096` (Apache 2.0), cuya ventana de atención y vocabulario coinciden con los del tokenizador Clinical-Longformer que carga el modelo original. El checkpoint procede de `i3_resnet_clinical_longformer_best_clip_04-02-2024_23-21-36_epoch_99.pt` de Stanford MIMI, que combina un ResNet 3D para imagen y este Longformer clínico para texto. La conversión a MLX selecciona el subgrafo `encode_text` y las dos proyecciones contrastivas (imagen y texto), adaptando el layout de tensores para Apple Silicon.
 
-Merlin se entreno con objetivo contrastivo tipo CLIP para emparejar cada CT con su informe radiologico, de forma que imagen y texto quedan en un espacio compartido de 512 valores. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF/DPO; el objetivo reportado es puramente contrastivo. La innovacion del repositorio es practica: permite ejecutar el lado textual de Merlin en Apple Silicon mediante MLX y puntuar textos contra caracteristicas de imagen ya extraidas.
+El entrenamiento original sigue un esquema contrastivo tipo CLIP para alinear representaciones de CT e informes radiológicos. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO. La innovación técnica principal es el alineamiento cross-modal en un espacio de 512 dimensiones que permite consultar un escaneo con texto libre en lenguaje clínico.
 
 ## Capacidades
 
-- Extraccion de embeddings de texto clinico (informes radiologicos, etiquetas diagnosticas, frases cortas) en un espacio de 512 dimensiones.
-- Calculo de similitud coseno entre textos y caracteristicas de imagen Merlin extraidas de CT, si se proporciona `features_path`.
-- Recuperacion de informes o hallazgos por similitud semantica: ordenar textos candidatos frente a un estudio CT concreto.
-- Procesamiento de textos largos hasta 1.024 tokens, suficiente para informes radiologicos estructurados.
-- Inferencia local en Apple Silicon mediante MLX y el paquete `merlin-mlx` (>= 0.2.2) o `medmlx` (>= 0.15.0, con soporte MCP).
-- Funciona como extractor de caracteristicas independiente: sin `features_path`, devuelve solo los embeddings de texto.
-- No es un modelo generativo: no produce texto, no razona en varios pasos, no hace tool calling ni soporta agentes.
+- Extracción de embeddings de texto clínico (informes radiológicos, términos diagnósticos) en un espacio compartido con características de imagen CT.
+- Cálculo de similitud coseno entre textos y un escaneo concreto para recuperación semántica y ranking de hallazgos.
+- Procesamiento de textos largos de hasta 1.024 tokens, adecuado para informes radiológicos completos.
+- Integración con el pipeline de características de imagen de Merlin (`merlin-mlx`) para obtener el embedding de imagen y cruzarlo con el de texto.
+- Uso como base para clasificación zero-shot de hallazgos mediante prompting con etiquetas textuales.
+- Funcionamiento en Apple Silicon mediante MLX, sin GPU dedicada.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión directa ni audio.
 
 ## Casos de uso
 
-- Recuperacion de informes por imagen: dado un CT ya procesado con Merlin, calcular la similitud coseno de un conjunto de informes o hallazgos candidatos y devolver el mas coherente, util para indexar grandes archivos radiologicos sin anotacion manual.
-- Busqueda semantica de estudios: indexar los embeddings de todos los informes de un PACS y consultar con frases como "cirrosis" o "ascites" para localizar estudios con hallazgos compatibles.
-- Control de calidad de informes: comparar el informe asociado a un estudio con descripciones alternativas y detectar discrepancias grandes en el espacio de Merlin antes de la revision clinica.
-- Etiquetado debil para investigacion: generar etiquetas candidatas (por ejemplo "normal liver", "ascites") a partir de la similitud con cada CT y usarlas como preetiquetado en cohortes como HCC-TACE-Seg (TCIA).
-- Filtrado de cohortes: ordenar una coleccion de estudios por afinidad a una descripcion textual para seleccionar subconjuntos de pacientes en estudios retrospectivos.
-- Pipelines reproducibles en portatil: ejecutar extraccion de caracteristicas Merlin y puntuacion textual en un Mac con Apple Silicon mediante MLX, sin depender de GPU CUDA.
-- Integracion en herramientas de investigacion via MCP: el paquete `medmlx[mcp]` permite exponer la puntuacion texto-imagen a asistentes y flujos automatizados de analisis.
+- Recuperación de informes por similitud: dado un volumen CT, puntuar una lista de términos clínicos ("cirrhosis", "normal liver", "ascites") y ordenar por similitud coseno para priorizar hallazgos candidatos.
+- Búsqueda cross-modal en bases de datos de radiología: indexar embeddings de informes y consultar con características de imagen, o viceversa, para localizar estudios análogos en cohorts de investigación.
+- Anotación asistida de datasets: puntuar automáticamente etiquetas textuales frente a cada escaneo para pre-anotar hallazgos y reducir el trabajo manual del radiólogo en estudios de cohorte.
+- Clasificación zero-shot de patologías hepáticas: usar el espacio compartido para comprobar qué término diagnóstico (por ejemplo, "cirrhosis" frente a "normal liver") obtiene mayor similitud con un CT, como señal débil de cribado en investigación.
+- Validación de calidad de informes: comparar un informe generado o transcrito con las características de imagen del estudio para detectar discrepancias semánticas antes de su publicación.
+- Investigación reproducible sin GPU: ejecutar la extracción de embeddings y las comparativas en un Mac con Apple Silicon para prototipado y experimentos docentes en radiología computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye un ejemplo cualitativo de similitud coseno frente al CT HCC_063 de HCC-TACE-Seg (TCIA):
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente similitudes coseno ilustrativas para un estudio concreto (HCC_063 del dataset HCC-TACE-Seg):
 
-| Texto | Similitud coseno con el estudio |
-|---|---|
-| cirrhosis | 0,49 |
-| normal liver | 0,33 |
-| ascites | 0,32 |
+| Texto | Similitud coseno con el escaneo |
+|---|---:|
+| cirrhosis | 0.49 |
+| normal liver | 0.33 |
+| ascites | 0.32 |
 
-La propia model card advierte de que las similitudes solo son comparables entre textos puntuados contra el mismo estudio y que un valor aislado no es una probabilidad.
+Estos valores comparan textos frente al mismo escaneo; no son probabilidades ni métricas agregadas de benchmark.
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: alrededor de 0,5 GB para los pesos FP32 (507 MB de `text.safetensors` mas las proyecciones), con overhead adicional del runtime MLX; no hay cifras oficiales de pico de memoria.
-- GPU recomendadas: no aplica CUDA; el modelo esta convertido para Apple Silicon (MLX). No se documenta soporte en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, en cualquier Mac con Apple Silicon; el modelo es lo bastante pequeno para ejecutarse en memoria unificada de equipos de gama base.
-- Opciones de despliegue: MLX mediante `merlin-mlx` (>= 0.2.2) o `medmlx` (>= 0.15.0, con extra `[mcp]`); no se documentan vLLM, llama.cpp, Ollama ni TGI (el modelo es un encoder, no un generador).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 0.5 GB en FP32 (507 MB de tensores del encoder más las proyecciones), por lo que la inferencia requiere menos de 1 GB de memoria en modelo y buffers, más el espacio del volumen CT procesado por el pipeline de imagen.
+- GPU recomendadas: no hay requisitos de GPU CUDA; el modelo está diseñado para ejecutarse en Apple Silicon mediante MLX (series M1/M2/M3/M4).
+- Consumer GPU: sí cabe holgadamente en GPUs de consumo en el rango de 4-8 GB de VRAM, aunque el soporte nativo es MLX y no CUDA.
+- Opciones de despliegue: paquete `merlin-mlx` (versión ≥ 0.2.2) con `medmlx[mcp]` para la CLI, o la API Python `merlin_mlx.run` y `merlin_mlx.text.run`. No se anuncian integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información publicada.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la informacion disponible modelos comparables directamente (encoders clinicos contrastivos texto-CT en MLX). Como referencia estructural, el codificador comparte arquitectura base con Longformer y Clinical-Longformer, pero la model card no aporta metricas que permitan compararlos en rendimiento.
-
-| Modelo | Arquitectura | Contexto | Espacio de embedding | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedMLX/merlin-text | Longformer base + proyeccion contrastiva | 1.024 tokens | 512 dimensiones (compartido con imagen) | MIT (tokenizer Apache 2.0) | safetensors (MLX, FP32) |
-| Stanford MIMI Merlin (checkpoint original) | i3_resnet_clinical_longformer + CLIP | no disponible | 512 dimensiones | MIT | PyTorch (`.pt`) |
-| allenai/longformer-base-4096 | Longformer base | 4.096 tokens | no aplica (sin proyeccion contrastiva) | Apache 2.0 | safetensors/PyTorch |
+| MedMLX/merlin-text | no disponible (0.5 GB FP32) | 1.024 tokens | Feature extraction imagen-texto CT | MIT (tokenizer Apache 2.0) | Hugging Face, MLX |
+| stanfordmimi/Merlin (original) | no disponible | 1.024 tokens (encoder de texto) | Modelo multimodal CT-texto completo | MIT | Hugging Face, PyTorch |
+| Clinical-Longformer | no disponible | 4.096 tokens | Encoder de texto clínico | Apache 2.0 | Hugging Face, PyTorch |
+
+El modelo conviene compararse con el checkpoint original de Stanford (del que deriva, que incluye además el codificador de imagen y el código de entrenamiento) y con encoders de texto clínico genéricos como Clinical-Longformer, que no alinean imagen y texto. No se han publicado comparativas cuantitativas con otros modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un encoder de caracteristicas, no un modelo generativo: no puede redactar informes ni responder preguntas en lenguaje natural.
-- Las similitudes coseno solo son comparables dentro de un mismo estudio; un valor absoluto no debe interpretarse como probabilidad ni como diagnostico.
-- Limite estricto de 1.024 tokens: los informes mas largos deben truncarse o dividirse, con perdida potencial de informacion.
-- La model card no documenta idiomas soportados; el tokenizer es el de Longformer base y el entrenamiento original se orienta a radiologia en ingles, por lo que el rendimiento en castellano no esta verificado.
-- Riesgo de sesgo y de uso indebido en contexto clinico: es un modelo de investigacion, no validado como dispositivo medico; no debe usarse para decisiones diagnosticas o terapeuticas.
-- Requiere CT en unidades Hounsfield y metadatos correctos (`Modality`, `IntensityUnits`, `SpatialUnits`) para la parte de imagen; el pipeline `medmlx run` falla o da resultados invalidos si estos datos no son fiables.
-- Exclusivo de Apple Silicon via MLX: no hay rutas de despliegue CUDA documentadas.
-- Licencia MIT permisiva para uso comercial, pero el tokenizer queda bajo Apache 2.0 y se pide citar Blankemeier et al., Nature (2026) al usar Merlin.
-- El repositorio mide 0,5 GB y los pesos se descargan en el primer uso; conviene prever espacio en disco y conectividad.
+- No es un generador de texto: solo produce embeddings; no responde preguntas ni redacta informes.
+- La similitud coseno no es una probabilidad ni un diagnóstico; debe compararse siempre dentro del mismo escaneo y como señal relativa.
+- El modelo está orientado a investigación; no se autoriza ni se documenta su uso clínico en producción con pacientes.
+- El contexto máximo es de 1.024 tokens, insuficiente para informes muy extensos o anexos.
+- No se han publicado datos sobre sesgos del encoder de texto ni sobre el idioma de los informes para los que se calibró.
+- La cuantización no está soportada oficialmente: solo se ofrecen pesos FP32 en MLX.
+- La licencia MIT cubre los pesos de MedMLX y el checkpoint de Stanford; el tokenizador de `allenai/longformer-base-4096` queda bajo Apache 2.0, con las obligaciones de atribución correspondientes.
+- Riesgo de alucinación no aplica a la extracción de embeddings, aunque la interpretación de las similitudes puede inducir conclusiones erróneas si se usan fuera de contexto.
+- El uso requiere hardware Apple Silicon para el camino MLX; no hay pesos GGUF ni compatibilidad oficial con CUDA.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MedMLX/merlin-text
-- Ficheros del repositorio: https://huggingface.co/MedMLX/merlin-text/tree/main
-- Modelo de imagen Merlin: https://huggingface.co/MedMLX/merlin
-- Guia del modelo: https://medmlx.org/models/merlin-mlx/
-- Primeros pasos con MedMLX: https://medmlx.org/get-started/
+- Archivos del modelo: https://huggingface.co/MedMLX/merlin-text/tree/main
+- Guía del modelo: https://medmlx.org/models/merlin-mlx/
+- Inicio con MedMLX: https://medmlx.org/get-started/
 - Repositorio GitHub de merlin-mlx: https://github.com/MedMLX/merlin-mlx
-- Articulo de MedMLX en medRxiv: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- Paper de Merlin (Nature, 2026): https://doi.org/10.1038/s41586-026-10181-8
-- Checkpoint original de Stanford MIMI: https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c
-- Codigo original de Merlin: https://github.com/StanfordMIMI/Merlin
-- Tokenizer de Longformer base: https://huggingface.co/allenai/longformer-base-4096/tree/301e6a42cb0d9976a6d6a26a079fef81c18aa895
+- Paper de MedMLX en medRxiv: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- Paper de Merlin en Nature (2026): https://doi.org/10.1038/s41586-026-10181-8
+- Checkpoint original Stanford MIMI: https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c
+- Código original de Stanford: https://github.com/StanfordMIMI/Merlin
+- Tokenizador de longformer-base-4096: https://huggingface.co/allenai/longformer-base-4096/tree/301e6a42cb0d9976a6d6a26a079fef81c18aa895
+- Licencia del modelo (MIT): https://huggingface.co/MedMLX/merlin-text/blob/main/LICENSE
+- Licencia del tokenizer (Apache 2.0): https://huggingface.co/MedMLX/merlin-text/blob/main/LICENSE-APACHE
 - Dataset HCC-TACE-Seg (TCIA): https://doi.org/10.7937/TCIA.5FNA-0924
+- Modelo de imagen Merlin: https://huggingface.co/MedMLX/merlin

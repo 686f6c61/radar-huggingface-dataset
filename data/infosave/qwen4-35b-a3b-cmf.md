@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-cmf es una distribucion cuantizada del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4 con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. El repositorio lo mantiene el usuario infosave y empaqueta el modelo de texto como tres ficheros CMF independientes (q2tp, q4tp y q8_2f), cada uno acompanado de un pequeno fichero `.mtp.cmf` con la cabeza de prediccion multi-token, para su uso en `cortiq`, un motor de inferencia escrito en Rust sin Python ni frameworks de aprendizaje automatico.
+Qwen4-35B-A3B-cmf es una versión cuantizada en formato CMF del modelo base Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) de Qwen. El repositorio lo publica el usuario infosave y contiene el modelo de texto en tres ficheros CMF independientes, cada uno acompañado de su correspondiente fichero `.mtp.cmf` con la cabeza de borrador (draft head) para predicción multi-token. El formato CMF está pensado para `cortiq`, un motor de inferencia escrito en Rust, sin Python ni framework de aprendizaje automático, compatible con CUDA, Vulkan, DX12 y Metal.
 
-La relevancia de esta distribucion es practica: proporciona copias listas para ejecutar en CUDA, Vulkan, DX12 y Metal con distintos niveles de compresion, permitiendo desplegar un MoE de 35B en GPU de consumo (RTX 3060 de 12 GB, L4 de 24 GB), en Mac con Metal e incluso en movil con 8 GB de RAM, manteniendo el headroom necesario mediante volcado de expertos a memoria del sistema. El modelo base anade a los parametros del MoE una tabla de embeddings de n-gramas de 20.500 millones de parametros y una cabeza de borrador para decodificacion especulativa.
+El modelo base tiene 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, e incorpora una tabla de embeddings de n-gramas de 20,5 mil millones de parámetros. La versión publicada ofrece tres niveles de cuantización (`q2tp`, `q4tp` y `q8_2f`) que permiten desplegar el modelo desde tarjetas de 6 GB hasta servidores multi-GPU y Apple Silicon. El repositorio acumula 4.377 descargas y está bajo licencia Apache 2.0.
 
-El repositorio tiene 116,7 GB, licencia Apache 2.0, pipeline de generacion de texto y soporte declarado para ingles, ruso y chino. La ultima actualizacion es del 27 de diciembre de 2026.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) sobre arquitectura Qwen4, con tabla de embeddings de n-gramas y cabeza de prediccion multi-token (MTP) |
-| Parametros totales | 35B en el MoE; 20,5B adicionales en la tabla de embeddings de n-gramas |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | No disponible de forma explicita; se han medido prompts de hasta 27.200 tokens y lectura de 16.700 tokens |
-| Tipos de cuantizacion | q2tp, q4tp, q8_2f (formato CMF); existe ademas un fichero NVFP4 en repositorio separado |
-| Idiomas soportados | Ingles (en), ruso (ru), chino (zh) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), inspirada en la arquitectura Qwen4 |
+| Parámetros totales | 35.000 millones (modelo base); el repositorio ocupa 116,7 GB |
+| Parámetros activos | Aproximadamente 3.000 millones por token |
+| Longitud de contexto | No disponible (se han medido prompts de hasta 27.200 tokens, pero no se especifica el límite oficial) |
+| Tipos de cuantización | `q2tp`, `q4tp`, `q8_2f` (formato CMF); también existe una variante NVFP4 en repositorio separado |
+| Idiomas soportados | Inglés (en), ruso (ru), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (tres ficheros independientes) y `.mtp.cmf` para la cabeza de borrador; SHA-256 publicado |
+| Formato de pesos | CMF (fichero `.cmf` más fichero `.mtp.cmf` para la cabeza de borrador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen4 en configuracion MoE: 35.000 millones de parametros totales con unos 3.000 millones activos por token, a los que se suman una tabla de embeddings de n-gramas de 20.500 millones de parametros y una cabeza de prediccion multi-token que actua como borrador para decodificacion especulativa. El chat template expone cuatro niveles de razonamiento configurables: `xhigh`, `high` (por defecto), `low` y `off`, seleccionables en `cortiq` mediante `--no-think` o `--reasoning-effort LEVEL`.
+El modelo sigue una arquitectura de mezcla de expertos derivada de la línea Qwen4. Además de los 35.000 millones de parámetros del transformer, el modelo base incluye una tabla de embeddings de n-gramas de 20,5 mil millones de parámetros y una cabeza de borrador (*draft head*) para predicción multi-token, que en este repositorio se empaqueta como un fichero `.mtp.cmf` separado. El repositorio CMF es una conversión cuantizada de `Qwen/Qwen4-35B-A3B`; no aporta información propia sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineamiento como RLHF o DPO, por lo que esos detalles deben consultarse en el repositorio del modelo base.
 
-La distribucion CMF no reentrena el modelo: cuantiza los pesos bf16 originales a tres precisiones distintas. La fidelidad medida frente a un forward independiente en PyTorch f32 sobre los pesos bf16 originales es de KL medio 0,04-0,06 para q8_2f, 0,09-0,13 para q4tp y 0,43-0,74 para q2tp, con resultados equivalentes en CUDA, Vulkan y Metal. La cabeza MTP, cuando se coloca junto al modelo, borra tres tokens por paso en decodificacion greedy; sin ella el modelo funciona igualmente sin especulacion. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
+Técnicamente, los ficheros CMF permiten que la cabeza de borrador cargue tres tokens por paso en decodificación voraz, lo que se traduce en aceleración de la decodificación cuando se usa junto con el motor `cortiq`. La plantilla de chat del modelo base define cuatro niveles de razonamiento (`xhigh`, `high` —por defecto—, `low` y `off`), seleccionables mediante flags del motor (`--no-think` para desactivarlo o `--reasoning-effort` para elegir otro nivel).
 
 ## Capacidades
 
-- Generacion de texto en tareas de codigo, prosa, conversacion y JSON.
-- Razonamiento configurable en cuatro niveles (`xhigh`, `high`, `low`, `off`) mediante el chat template de Qwen4.
-- Decodificacion especulativa con cabeza MTP propia (tres tokens por paso) o con el drafter externo DFlash 2.
-- Ejecucion en multiples backends: CUDA, Vulkan, DX12 y Metal (wgpu).
-- Servidor HTTP compatible con la API de OpenAI (`/v1/chat/completions`) con dashboard web en el mismo puerto, consumible desde cualquier cliente OpenAI.
-- Soporte multilingue declarado para ingles, ruso y chino.
-- No se documenta soporte de tool calling, function calling ni capacidades de vision o audio en la informacion disponible.
+- Generación de texto en inglés, ruso y chino.
+- Razonamiento con niveles configurables: `xhigh`, `high`, `low` y `off`.
+- Generación de código (Python, etc.) y respuesta a peticiones técnicas.
+- Salida en formato JSON y conversación multi-turno.
+- Soporte de decodificación especulativa mediante la cabeza de borrador (*draft head*), que acelera la generación voraz.
+- Servidor HTTP compatible con la API de OpenAI (`cortiq serve`), con endpoint `/v1/chat/completions` y streaming.
+- Compatibilidad multiplataforma: CUDA, Vulkan, DX12 y Metal (a través de wgpu).
+- No se documentan en la model card capacidades de visión, audio o tool calling específicas; la card menciona un requisito de versión del motor para "pictures" pero no describe la funcionalidad.
 
 ## Casos de uso
 
-- Asistente de codigo en estacion de trabajo local: con q4tp en una RTX 3060 de 12 GB se obtienen 79-152 tok/s y lectura de prompts de 7.349 tokens a 1.973 tok/s, adecuado para autocompletado y generacion de funciones sin depender de la nube.
-- Servicio de generacion en produccion sobre GPU de gama media: con q2tp en una NVIDIA L4 de 24 GB (15,6 GB ocupados, 80-119 tok/s) se puede exponer un endpoint OpenAI-compatible con `cortiq serve` y atender cargas de escritura y codigo.
-- Procesado de documentos largos: la lectura medida de 27.200 tokens en 6,1 s sobre 2x Tesla V100 hace viable resumir o analizar expedientes extensos con un prellenado rapido.
-- Despliegue en portatiles macOS: q2tp funciona por Metal en un MacBook Air M4 de 24 GB a 8-10 tok/s sin ventilador, util para pruebas offline y edicion asistida.
-- Inferencia en movil y entornos con memoria limitada: q2tp (26 GB de ficheros, con expertos en RAM del sistema) responde a 2,9 tok/s en iPhone 16 y 2 tok/s en Snapdragon 778G con 8 GB, util para demos y asistentes ligeros sin conexion.
-- Generacion de JSON y respuestas estructuradas: las mediciones de 290 tok/s en JSON con q8_2f sobre 2x V100 indican idoneidad para extraccion de datos y relleno de formularios.
-- Tuberias de investigacion reproducibles en Rust: el motor sin Python ni framework ML simplifica contenedores y auditoria de dependencias en entornos regulados.
+- **Generación de código asistida**: con aproximadamente 3.000 millones de parámetros activos y una decodificación de 80–119 tok/s en una L4 con `q2tp`, el modelo es adecuado para autocompletar y generar funciones en editores o pipelines de revisión, usando `--no-think` para respuestas directas.
+- **Servidor de chat compatible con OpenAI**: el comando `cortiq serve` expone el modelo tras una API HTTP OpenAI-compatible, lo que permite sustituir llamadas a modelos en la nube por inferencia local en entornos con GPU (L4, RTX 4090, PRO 6000, V100, etc.).
+- **Despliegue de bajo consumo**: la variante `q2tp` cabe en tarjetas de 6 GB y 8 GB con velocidades de 30–104 tok/s, lo que permite ejecutar el modelo en estaciones de trabajo modestas o portátiles con Apple Silicon (8–10 tok/s en MacBook Air M4).
+- **Atención a clientes multilingüe**: el modelo cubre inglés, ruso y chino, y admite conversación multi-turno con prompts de hasta 27.200 tokens en configuraciones de 2× V100 (`q8_2f`), útil para asistentes que mantienen historial largo.
+- **Procesado de documentos largos**: con prompts de contexto extenso (16.000–27.000 tokens), el modelo permite resumir o consultar documentos largos en entornos con GPU suficientes (PRO 6000, múltiples V100).
+- **Inferencia en dispositivos móviles**: la cuantización `q2tp` (26 GB) se ha medido a 2,9 tok/s en iPhone 16 y 2 tok/s en Snapdragon 778G, lo que la hace viable para aplicaciones de demostración o prototipado en móviles.
+- **Integración en pipelines sin dependencias Python**: al ejecutarse con `cortiq` (Rust) sin framework de ML, encaja en entornos donde no se desea mantener una pila de Python/PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se publican mediciones de inferencia:
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sin embargo, sí aporta mediciones de rendimiento y precisión de inferencia en distintas configuraciones:
 
-| Escenario | Backend / GPU | Fichero | Decodificacion | Prellenado |
+| Plataforma / cuantización | Decodificación (tok/s) | Lectura de prompt | Memoria GPU | Notas |
 |---|---|---|---|---|
-| L4 24 GB | CUDA | q2tp | 80-119 tok/s | 5.288 tokens en 2,6 s |
-| L4 24 GB | CUDA | q4tp | 80-112 tok/s (Qwen3.6-35B-A3B q4tp: 72-88 tok/s) | prompt de 5.288 en 3,7 s (Qwen3.6) |
-| RTX PRO 6000 Blackwell 96 GB | CUDA | q4tp | 285-717 tok/s (DFlash 2), 301-458 (cabeza propia) | 16.700 tokens a 17.100 tok/s |
-| RTX PRO 6000 Blackwell 96 GB | CUDA | q8_2f | 483 tok/s | no disponible |
-| L4 24 GB | Vulkan | q2tp | 61-84 tok/s | 5.288 tokens en 7,5 s |
-| RTX 3060 12 GB | CUDA | q4tp | 79-152 tok/s | 7.349 tokens a 1.973 tok/s (mitad de expertos en RAM) |
-| GPUs de 12 / 8 / 6 GB | CUDA | q2tp | 84-104 / 54-73 / 30-34 tok/s | no disponible |
-| 4x Tesla V100 32 GB | CUDA | q8_2f | 141-176 tok/s (cabeza propia), hasta 270 (DFlash 2) | 16K tokens a 5.700-5.800 tok/s |
-| 2x Tesla V100 | CUDA | q8_2f | 190 tok/s a temp 0,7 (codigo 260, JSON 290, prosa 153) | 27.200 tokens en 6,1 s |
-| MacBook Air M4 24 GB | Metal | q2tp | 8-10 tok/s | no disponible |
-| iPhone 16 / Snapdragon 778G | movil | q2tp | 2,9 / 2 tok/s | no disponible |
+| CUDA, NVIDIA L4 (24 GB), `q2tp` | 80–119 | 5.288 tokens en 2,6 s | 15,6 GB | `cortiq 0.9.75+` |
+| CUDA, NVIDIA L4, `q4tp` | 80–112 | — | — | — |
+| CUDA, 2× RTX 4090, `q4tp` | 198 / 391 / 529 (1, 2, 4 peticiones) | 3.393 tokens/petición | — | `cortiq 0.9.80`, DFlash 2 |
+| CUDA, RTX PRO 6000 (96 GB), `q4tp` | 285–717 (DFlash 2) / 301–458 (head) | 17.100 tok/s en prompt de 16.700 tokens | — | `cortiq 0.9.74+` |
+| CUDA, RTX 3060 (12 GB), `q4tp` | 79–152 | 1.973 tok/s en prompt de 7.349 tokens | — | Mitad de expertos en RAM |
+| CUDA, 4× Tesla V100 32 GB, `q8_2f` | 141–176 (head) / hasta 270 (DFlash 2) | 5.700–5.800 tok/s en 16K | — | — |
+| CUDA, 2× Tesla V100, `q8_2f` | 190 (temp 0,7) | 27.200 tokens en 6,1 s | — | 145 tok/s en 2×16 GB |
+| Vulkan, NVIDIA L4, `q2tp` | 61–84 | 5.288 tokens en 7,5 s | — | — |
+| MacBook Air M4 (24 GB), `q2tp` | 8–10 | — | — | Metal/wgpu, sin ventilador |
+| iPhone 16, `q2tp` | 2,9 | — | — | Ficheros de 26 GB |
+| Snapdragon 778G (8 GB RAM), `q2tp` | 2 | — | — | — |
+| Tarjetas pequeñas (6/8/12 GB), `q2tp` CUDA | 104 (12 GB) / 73 (8 GB) / 34 (6 GB) | — | — | Expertos fuera en RAM |
 
-Precision: KL medio frente a PyTorch f32 sobre bf16 original de 0,04-0,06 (q8_2f), 0,09-0,13 (q4tp) y 0,43-0,74 (q2tp).
+Precisión frente a un forward en PyTorch f32 sobre los pesos originales bf16: KL medio de 0,04–0,06 para `q8_2f`, 0,09–0,13 para `q4tp` y 0,43–0,74 para `q2tp`, con resultados idénticos en CUDA, Vulkan y Metal.
 
 ## Requisitos de hardware
 
-- q2tp: 15,6 GB en L4 24 GB; rinde en 12 GB (84-104 tok/s), 8 GB (54-73) y 6 GB (30-34) con expertos en RAM; en Vulkan, 45-49 tok/s en 12 GB y 23-27 en 8 GB.
-- q4tp: funciona en RTX 3060 de 12 GB con mitad de expertos en RAM; en RTX PRO 6000 Blackwell 96 GB alcanza los maximos medidos.
-- q8_2f: orientado a servidor; probado en 2x y 4x Tesla V100 32 GB, y en RTX PRO 6000.
-- Requiere cortiq 0.9.29 o superior; 0.9.75+ en RTX 30/40, A100 y L4 con CUDA; 0.9.74+ para las cifras de RTX PRO 6000 y V100.
-- Despliegue: `cortiq run` o `cortiq serve` (API OpenAI-compatible), compilado con `cargo install cortiq-cli --features cuda` o sin CUDA para Vulkan/DX12/Metal. Tamanos de repo de 116,7 GB en total, ocupacion en disco elevada para q8_2f; no hay despliegue documentado en vLLM, llama.cpp, Ollama ni TGI.
-- Ancho de banda y latencia: dependen del backend; el prellenado escala hasta 17.100 tok/s en RTX PRO 6000 con 16.700 tokens.
+- **VRAM estimada**: `q2tp` ocupa 15,6 GB en la L4 según la medición del autor; `q4tp` se ha ejecutado en tarjetas de 12 GB (RTX 3060) repartiendo parte de los expertos en RAM del sistema. El repositorio completo ocupa 116,7 GB, aunque cada fichero de cuantización se descarga de forma independiente.
+- **GPU recomendadas**: NVIDIA L4, RTX PRO 6000 Blackwell (96 GB), 2× RTX 4090 (24 GB cada una), 4× Tesla V100 32 GB, 2× Tesla V100 16 GB, RTX 3060 (12 GB).
+- **GPU de consumo**: sí cabe en RTX 3060 (12 GB) con `q4tp` y en tarjetas de 6–8 GB con `q2tp` a velocidades reducidas; en Apple Silicon funciona en MacBook Air M4 (24 GB) a 8–10 tok/s.
+- **Opciones de despliegue**: `cortiq-cli` (Rust) con backend CUDA, Vulkan, DX12 o Metal; servidor `cortiq serve` compatible con OpenAI. No se indican integraciones con vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: ver tabla de benchmarks; el mejor caso medido es 717 tok/s en RTX PRO 6000 con DFlash 2 y 529 tok/s agregados en 2× RTX 4090 para cuatro peticiones simultáneas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Decodificación medida | Licencia | Formato / motor |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-cmf (este) | 35B MoE / ~3B activos + 20,5B de n-gramas | Hasta 27.200 tokens probados | 80-119 tok/s q2tp en L4; 483 tok/s q8_2f en RTX PRO 6000 | Apache 2.0 | Hugging Face, motor cortiq |
-| Qwen3.6-35B-A3B | 35B MoE | no disponible | 72-88 tok/s en q4tp sobre L4, 19,0 GB | no disponible | Hugging Face |
-| Qwen4-35B-A3B-Blackwell-cmf (NVFP4) | 35B MoE | no disponible | 600 tok/s en RTX PRO 6000 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base bf16) | 35B MoE + 20,5B de n-gramas | no disponible | Referencia de precision | Apache 2.0 | Hugging Face |
+| **Qwen4-35B-A3B-cmf** (infosave) | 35B totales / ~3B activos | No disponible | 80–119 tok/s en L4 (`q2tp`); 285–717 en PRO 6000 | Apache 2.0 | CMF / `cortiq` |
+| Qwen3.6-35B-A3B `q4tp` (mencionado en la card) | ~35B (MoE) | No disponible | 72–88 tok/s en L4 | No disponible | CMF / `cortiq` |
+| Qwen4-35B-A3B base (bf16) | 35B totales / ~3B activos | No disponible | No disponible | Apache 2.0 (heredada) | safetensors / PyTorch |
+
+La única comparación de rendimiento directa que ofrece el autor es contra Qwen3.6-35B-A3B en la misma L4: el `q4tp` de Qwen4-35B-A3B rinde a 80–112 tok/s frente a 72–88 tok/s del de Qwen3.6, y ocupa 15,6 GB frente a 19,0 GB. La versión NVFP4 del mismo modelo base (repositorio separado) alcanza 600 tok/s en RTX PRO 6000 con `cortiq 0.9.74`. No hay datos de benchmarks de calidad (MMLU, HumanEval, etc.) para ninguno de los modelos comparados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones agresivas degradan la fidelidad: q2tp tiene un KL medio de 0,43-0,74 frente al bf16 original, por lo que se recomienda para tareas tolerantes a error; q8_2f es la opcion mas fiel (KL 0,04-0,06).
-- No hay benchmarks de calidad publicados (MMLU, HumanEval, GSM8K); el rendimiento debe evaluarse por caso de uso.
-- Solo se declaran los idiomas ingles, ruso y chino; el rendimiento en castellano o castellano de Espana no esta documentado.
-- La tabla de embeddings de n-gramas anade 20,5B de parametros; el peso en disco (116,7 GB en el repositorio) requiere planificar almacenamiento y descarga.
-- El servidor `cortiq serve` no documenta autenticacion de API (cualquier clave es aceptada), por lo que debe exponerse detras de un proxy con control de acceso.
-- El esfuerzo `xhigh` puede aumentar la longitud de generacion y el coste en produccion; el modo `off` (`--no-think`) esta disponible para respuestas directas.
-- El encuadre de tareas depende de cortiq 0.9.29+ (y versiones superiores segun GPU); versiones antiguas no reproducen las cifras publicadas ni cargan la cabeza MTP.
-- La cabeza de borrador solo acelera decodificacion greedy; en muestreo con temperatura no se documenta su ganancia.
-- Riesgo de alucinacion inherente a modelos generativos: no hay datos de evaluaciones de veracidad en la informacion disponible.
+- **Sin benchmarks de calidad**: no se publican métricas de MMLU, HumanEval, GSM8K ni similares; la única validación numérica es la divergencia KL frente al forward en f32 del modelo base.
+- **Divergencia de cuantización**: `q2tp` tiene un KL medio de 0,43–0,74 frente a 0,04–0,06 de `q8_2f`, por lo que las respuestas con `q2tp` pueden desviarse apreciablemente del modelo original.
+- **Idiomas**: solo se documentan inglés, ruso y chino; no hay información sobre castellano ni otros idiomas.
+- **Contexto**: no se especifica oficialmente la longitud máxima de contexto; las mediciones de prompts de hasta 27.200 tokens no garantizan que sea el límite del modelo.
+- **Dependencia de `cortiq`**: el formato CMF solo es utilizable con el motor `cortiq`, cuyas versiones mínimas varían según la GPU (0.9.29, 0.9.74, 0.9.75, 0.9.80 según el caso).
+- **Reparto en RAM del sistema**: en tarjetas pequeñas, los expertos que no caben en VRAM se ejecutan desde la memoria del sistema, con caídas de rendimiento (34 tok/s en 6 GB frente a 104 tok/s en 12 GB).
+- **Cabeza de borrador opcional**: el `.mtp.cmf` debe colocarse junto al fichero principal para activar la decodificación especulativa; sin él se pierde esa aceleración.
+- **Licencia Apache 2.0**: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen4-35B-A3B, ya que este repositorio es una conversión cuantizada.
+- **Niveles de razonamiento**: el comportamiento por defecto (`high`) activa razonamiento; en producción puede ser necesario fijar `--no-think` o `--reasoning-effort` para controlar latencia y formato de salida.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio CMF: https://github.com/infosave2007/cmf
-- Crate cortiq-core: https://crates.io/crates/cortiq-core
-- Variante NVFP4 Blackwell: https://huggingface.co/infosave/Qwen4-35B-A3B-Blackwell-cmf
-- Perfil del autor: https://huggingface.co/infosave
+- Variante NVFP4 para Blackwell: https://huggingface.co/infosave/Qwen4-35B-A3B-Blackwell-cmf
+- Repositorio del formato CMF: https://github.com/infosave2007/cmf
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave
+- Crate `cortiq-core` en crates.io: https://crates.io/crates/cortiq-core

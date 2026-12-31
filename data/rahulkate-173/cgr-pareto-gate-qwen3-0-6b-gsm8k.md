@@ -2,94 +2,91 @@
 
 ## Resumen
 
-CGR (Confidence-Gated Reasoning) es un router de computo adaptativo construido sobre el modelo Qwen3-0.6B de Qwen. Lo desarrolla el usuario RahulKate-173 y se publica bajo el identificador `cgr-pareto-gate-qwen3-0.6b-gsm8k`. El router decide, pregunta a pregunta, si conviene responder con una pasada rapida "no-thinking" o derivar la consulta a una cadena de razonamiento (CoT) en modo thinking, usando unicamente senales internas de incertidumbre del propio modelo.
+cgr-pareto-gate-qwen3-0.6b-gsm8k es un router de enrutamiento adaptativo de cómputo (confidence-gated reasoning) desarrollado por el usuario RahulKate-173 sobre el modelo base Qwen/Qwen3-0.6B. No es un modelo de lenguaje completo, sino un componente de enrutamiento entrenado sobre GSM8K que decide, para cada pregunta, si conviene responder con un borrador rápido sin modo thinking o activar la cadena de razonamiento (CoT) en modo thinking, usando únicamente señales internas de incertidumbre del modelo base.
 
-La propuesta ataca un problema concreto: en modelos pequenos de razonamiento, el modo thinking multiplica el coste en tokens sin garantizar mejora en todas las preguntas. CGR pretende acercarse al rendimiento de "Always-CoT" gastando menos tokens, mediante un gate entrenado con un particionado sin fuga de datos (gate_train, cal_val, thresh_val) sobre GSM8K-train y evaluado una sola vez sobre GSM8K-test (n=1319).
+El sistema se entrenó con una partición sin fugas de datos (gate_train/cal_val/thresh_val) y se evaluó una única vez sobre el conjunto de test de GSM8K (n=1319) con modelos, calibradores de Platt y umbral tau*=0.282 congelados. Según la model card, consigue 64,0% de exactitud con 671 tokens por pregunta, frente al 65,6% y 705 tokens de Always-CoT (-1,6 puntos de exactitud con -4,8% de tokens).
 
-Es relevante por su enfoque de gating calibrado (calibradores de Platt, umbral tau* congelado, AUROC de deteccion de error de 0.932 y ECE de p_wrong de 0.015). El repositorio ocupa 0.1 GB y contiene artefactos del gate (pickle/torch), escaladores, calibradores y un modelo de coste, en lugar de pesos completos.
+Su relevancia radica en la eficiencia computacional: demuestra que un modelo de 0,6B parámetros puede reducir el gasto de inferencia en tareas de razonamiento matemático sin sacrificar apenas precisión, un enfoque aplicable a despliegues con restricciones de presupuesto de tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Router de computo adaptativo sobre Qwen3-0.6B (modelo base transformer de Qwen); el repo contiene artefactos de gating, no pesos completos |
-| Parametros totales | No disponible para el router; modelo base Qwen/Qwen3-0.6B (no se detalla el desglose en la informacion) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Router de gating (confidence-gated reasoning) sobre Qwen/Qwen3-0.6B; características internas + calibradores de Platt |
+| Parametros totales | No disponible (el modelo base es un transformer de 0,6B; el router y los artefactos suman 0,2 GB en el repo) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los artefactos son pickle/torch, no pesos cuantizados) |
-| Idiomas soportados | No disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | Artefactos `.pkl` y `.pt` (gate, scaler, calibrators, cost_model, hs_scaler, hs_pca, dyn_scaler) mas `config.json`, CSV de senales y figuras; no se distribuyen pesos del modelo base |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | .pkl / .pt (artefactos del gate, scaler, calibradores, cost_model, config.json) |
 
 ## Arquitectura y entrenamiento
 
-CGR no es un modelo generativo nuevo, sino una capa de enrutamiento sobre Qwen3-0.6B. El gate usa como entrada 20 caracteristicas internas (definidas en `config.json`, junto con una lista de caracteristicas prohibidas) extraidas de las senales del modelo, como la probabilidad de error `p_wrong` y la probabilidad de exito en CoT `p_cot`, ademas de caracteristicas de estado oculto opcionales (`hs_scaler`, `hs_pca`, `dyn_scaler`). La regla de decision se basa en `p_gain` (`p_wrong x p_cot`) y en una variante de utilidad `p_utility = p_gain / predicted CoT tokens`, con un umbral congelado `tau* = 0.455`.
+El componente es un router de confianza que clasifica cada pregunta en dos modos de respuesta: borrador rápido (fast, sin modo thinking) o cadena de razonamiento (CoT, thinking). La decisión se basa en un vector de 20 características internas (señales de incertidumbre del modelo base, excluyendo atajos por longitud de salida y sin autocoherencia), combinado con calibradores de Platt y un umbral congelado tau*=0.282. La regla de enrutamiento usa p_wrong (probabilidad de error), con p_gain = p_wrong × p_cot y p_utility = p_gain / predicted CoT tokens.
 
-El entrenamiento se hizo sobre GSM8K-train con una particion libre de fugas (`gate_train`/`cal_val`/`thresh_val`). Se entrenan calibradores de Platt para `p_wrong` y `p_cot` y un modelo de coste para estimar los tokens que consumiria el CoT. Los "champions" del gate son `{"fast_wrong": "probe", "cot_correct": "probe"}`. La evaluacion se realizo una unica vez sobre GSM8K-test (n=1319) con modelos, calibradores y `TAU_STAR` congelados. No se indica el numero de tokens de entrenamiento ni si el modelo base recibio fines adicionales de RLHF/DPO.
+El entrenamiento se realizó sobre GSM8K-train con una partición leak-free en gate_train, cal_val y thresh_val. La model card menciona dos configuraciones "champions": fused para fast_wrong y fused para cot_correct. No se especifican el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Enrutamiento adaptativo: decide entre respuesta rapida (modo no-thinking) y cadena de razonamiento en modo thinking por pregunta.
-- Senales de incertidumbre calibradas: `p_wrong` con ECE de 0.015 en test y AUROC de deteccion de error de 0.932.
-- Estimacion de coste: prediccion de tokens del CoT para aplicar `p_utility`.
-- Compatible con el modo thinking de Qwen3-0.6B (etiquetas think).
-- No se documentan capacidades propias de generacion; estas las hereda del modelo base Qwen3-0.6B, sin detalle adicional en la informacion disponible.
-- No se confirma soporte de tool calling, agentes, vision, audio ni multilingueismo explicitos en la model card.
+- Enrutamiento adaptativo de cómputo: decide por pregunta entre modo rápido y modo thinking.
+- Detección de errores del borrador rápido con AUROC de 0,844 en test.
+- Calibración de probabilidad de error (ECE de 0,023 en test).
+- Optimización del presupuesto de tokens: reduce el gasto de inferencia manteniendo la exactitud cercana a Always-CoT.
+- Integración con el modelo base Qwen3-0.6B (reasoning CoT y modo no-thinking).
+- Soporte de razonamiento matemático orientado a GSM8K (aritmética de varios pasos).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Ahorro de tokens en QA matematica: con GSM8K-test, CGR obtiene 61.8% de acierto frente a 65.2% de Always-CoT, con un 11.2% menos de tokens (626 frente a 705 de media), lo que sirve para desplegar razonamiento en coste reducido.
-- Despliegue en entornos con presupuesto de computo: el gate permite fijar el umbral `tau*` para ajustar el compromiso precision/coste antes de servir trafico de inferencia.
-- Monitorizacion de fiabilidad: `p_wrong` calibrado se puede usar como señal de confianza para reenviar preguntas dudosas a un modelo mayor o a revision humana.
-- Evaluacion comparativa de estrategias de razonamiento: servir como referencia "oracle-fast-error" (66.0%) frente a CGR y Always-CoT para estudiar el margen de mejora del enrutado.
-- Filtrado en pipelines de datos: clasificar preguntas y derivar solo las que el gate marca como `p_gain` alto a un modelo CoT, reduciendo coste de generacion de datasets sinteticos.
-- Investigacion academica: reproducir el protocolo leak-free (gate_train/cal_val/thresh_val) y las metricas de calibracion (ECE, AUROC) como baselines para routers de test-time compute.
+- Enrutamiento de consultas matemáticas en producción: el sistema evalúa la incertidumbre del borrador rápido y solo activa CoT cuando p_wrong supera tau*=0.282, ahorrando tokens en preguntas sencillas.
+- Reducción de costes de inferencia en APIs: desplegado delante de Qwen3-0.6B, permite servir un volumen alto de peticiones con un presupuesto fijo de tokens por respuesta.
+- Investigación en test-time compute: base para estudiar políticas de asignación de cómputo adaptativo y comparar con Always-Fast y Always-CoT.
+- Sistemas de QA educativa: prioriza respuestas rápidas en ejercicios simples y razonamiento paso a paso en problemas complejos.
+- Evaluación de calibración de modelos pequeños: los calibradores de Platt y las métricas ECE/AUROC sirven como referencia para medir fiabilidad de modelos de 0,5-1B.
+- Prototipado de pipelines con presupuesto de latencia: el router permite configurar el umbral tau* según el SLA de latencia o el coste máximo por consulta.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card sobre GSM8K-test (n=1319):
-
-| Sistema | Precision | Tokens por pregunta (media) |
+| Sistema | Exactitud | Tokens medios/pregunta |
 |---|---|---|
-| Always-Fast | 3.6% | 53 |
-| Always-CoT | 65.2% | 705 |
-| Fast-Error Oracle | 66.0% | 731 |
-| CGR (p_gain congelado, tau*=0.455) | 61.8% | 626 |
+| Always-Fast | 48,6% | 142 |
+| Always-CoT | 65,6% | 705 |
+| Fast-Error Oracle | 72,1% | 563 |
+| CGR (p_wrong congelado, tau*=0,282) | 64,0% | 671 |
 
-Frente a Always-CoT: -3.4 puntos de precision con -11.2% de tokens. Metricas adicionales: AUROC de deteccion de error en test 0.932; ECE calibrado de `p_wrong` en test 0.015.
+Resultados adicionales: AUROC de detección de errores 0,844 y ECE de p_wrong calibrada 0,023 en test. Evaluación única sobre GSM8K-test (n=1319) con modelos y calibradores congelados. Frente a Always-CoT: -1,6 puntos de exactitud con -4,8% de tokens.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0.1 GB y contiene solo artefactos del gate (pickle/torch) y configuracion; no es ejecutable sin el modelo base Qwen/Qwen3-0.6B.
-- VRAM estimada para el modelo base: no disponible; se depende del peso/cuantizacion de Qwen3-0.6B, no documentado en la informacion.
-- GPU recomendadas: no disponibles. Por el tamano de 0.6B del modelo base, cabe en GPU de consumo, pero la model card no aporta cifras de VRAM ni de hardware.
-- Opciones de despliegue: no disponibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo hay una medida de tokens por pregunta (626 de media para CGR, 705 para Always-CoT), no latencia en ms.
+- VRAM estimada: no disponible para el router; el modelo base Qwen3-0.6B requiere aproximadamente 1,2-2 GB en fp16/bf16 y menos de 1 GB en cuantización de 4 bits.
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM para el modelo base; el router (.pkl/.pt) es CPU-friendly.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares; también en CPU para el router.
+- Opciones de despliegue: no disponible (la model card no documenta integraciones con vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponibles; el ahorro estimado es del 4,8% en tokens medios por pregunta frente a Always-CoT.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Precision (GSM8K-test) | Tokens/pregunta | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CGR (sobre Qwen3-0.6B) | Router de computo adaptativo | 61.8% | 626 | Apache-2.0 | Hugging Face (repositorio publico) |
-| Always-Fast (Qwen3-0.6B no-thinking) | Baseline | 3.6% | 53 | Apache-2.0 (base) | Requiere Qwen3-0.6B |
-| Always-CoT (Qwen3-0.6B thinking) | Baseline | 65.2% | 705 | Apache-2.0 (base) | Requiere Qwen3-0.6B |
-| Fast-Error Oracle | Oracle de referencia | 66.0% | 731 | no disponible (no es un modelo desplegable) | Referencia de evaluacion |
+| cgr-pareto-gate-qwen3-0.6b-gsm8k | No disponible (base 0,6B) | No disponible | 64,0% con 671 tokens/q | Apache-2.0 | Hugging Face (35 descargas) |
+| Qwen/Qwen3-0.6B (siempre CoT) | 0,6B | No disponible | 65,6% con 705 tokens/q | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B (siempre rápido) | 0,6B | No disponible | 48,6% con 142 tokens/q | Apache-2.0 | Hugging Face |
 
-No se dispone de comparativas con otros routers de test-time compute en la informacion proporcionada.
+No se dispone de datos de otros routers comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluado unicamente en GSM8K (n=1319); no hay evidencia de generalizacion a otros dominios o datasets.
-- Es un router dependiente de Qwen3-0.6B y de sus senales internas; cambiar de modelo base invalida gate, escaladores y calibradores.
-- Rendimiento inferior a Always-CoT en precision (-3.4 puntos); el ahorro de tokens implica una perdida de acierto.
-- No se distribuyen pesos del modelo base; el repositorio por si solo no es ejecutable si no se descarga `Qwen/Qwen3-0.6B`.
-- No hay datos sobre sesgos, alucinacion, idiomas ni longitud de contexto del sistema completo.
-- El creador es un usuario individual (RahulKate-173) con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento ni de pruebas en produccion.
-- La informacion disponible no detalla los 20 features del `config.json` ni la lista de features prohibidas.
-- Aunque la licencia es Apache-2.0, no se indican restricciones adicionales; revisar los artefactos `.pkl` importados en entornos no confiables por riesgo de seguridad.
+- El router está entrenado y evaluado únicamente sobre GSM8K; su generalización a otras tareas matemáticas o de razonamiento no está documentada.
+- La ganancia en eficiencia es modesta (-4,8% de tokens) a cambio de una pérdida de 1,6 puntos de exactitud frente a Always-CoT.
+- No hay información sobre sesgos, idiomas ni contextos largos; los idiomas soportados figuran como no disponibles.
+- El umbral tau*=0,282 está congelado para la configuración evaluada; cambiarlo puede alterar el equilibrio precisión/coste.
+- El sistema depende de las señales internas del modelo base Qwen3-0.6B; no es portable a otros modelos sin reentrenamiento.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las dependencias del modelo base y de las herramientas de entrenamiento.
+- Solo tiene 35 descargas y 0 likes; es un artefacto de investigación sin validación externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RahulKate-173/cgr-pareto-gate-qwen3-0.6b-gsm8k
+- Hugging Face: https://huggingface.co/RahulKate-173/cgr-pareto-gate-qwen3-0.6b-gsm8k
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

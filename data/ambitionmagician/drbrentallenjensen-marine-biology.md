@@ -2,93 +2,89 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-marine-biology` es un modelo de lenguaje especializado en biología marina, desarrollado por Brent Allen Jensen (Radical Blueprinting Research) como versión demo gratuita. Se construye mediante la fusión de un adaptador especializado sobre el modelo base HuggingFaceTB/SmolLM3-3B y su posterior cuantización a GGUF en formato Q4_K_M, con un tamaño de repositorio de 1,9 GB. El modelo está orientado a la generación de texto conversacional en inglés sobre taxonomía marina, ciclos de vida, interacciones ecológicas, adaptaciones fisiológicas y conservación.
+`ambitionmagician/drbrentallenjensen-marine-biology` es un modelo de lenguaje especializado en biologia marina, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador de la organizacion `ambitionmagician`. Se trata de un ajuste (adapter fusionado) del modelo base `HuggingFaceTB/SmolLM3-3B`, cuantizado a GGUF en formato Q4_K_M y distribuido para ejecucion local sin dependencia de la nube.
 
-Su relevancia radica en dos aspectos: por un lado, demuestra el patrón de especialización de modelos pequeños mediante adaptadores fusionados y cuantización para ejecución local; por otro, su enfoque en funcionamiento completamente offline, sin dependencia de la nube ni de cuentas de usuario, lo que lo hace adecuado para uso en campo o entornos sin conectividad. El modelo cuenta con 3.075.098.624 parámetros totales y se distribuye bajo licencia Apache-2.0.
+El modelo resuelve la necesidad de asistencia conversacional offline en un dominio concreto: taxonomia marina, ciclos de vida, interacciones ecologicas, adaptaciones fisiologicas y conservacion. Con 3.075.098.624 parametros y un tamano de repositorio de 1,9 GB, esta disenado para correr en hardware de consumo mediante `llama.cpp` u Ollama, lo que permite su uso en campo, en vuelos o en entornos sin conectividad.
+
+Su relevancia actual es limitada pero practica: es un ejemplo de destilado de dominio sobre un modelo pequeno (SmolLM3-3B) con licencia Apache-2.0, publicado como demostracion gratuita y acompanado de kits Pro de pago. No hay evidencia de benchmarks publicos independientes; el unico dato de rendimiento es una "receipt" del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de SmolLM3-3B; tipo transformer no confirmado en la información proporcionada) |
+| Arquitectura | Transformer (derivado de SmolLM3-3B; arquitectura interna no detallada en la info disponible) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo parte de HuggingFaceTB/SmolLM3-3B como modelo base, sobre el cual se fusiona un adaptador especializado en biología marina. El resultado se cuantiza a GGUF en formato Q4_K_M, generando un artefacto de aproximadamente 1,9 GB. No se detalla en la model card la arquitectura interna del modelo base (aunque SmolLM3-3B es un transformer de 3B parámetros), ni el número de tokens de entrenamiento del adaptador, ni la composición del dataset.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B` como base y aplica un adapter especializado en biologia marina que, segun la model card, se fusiona en los pesos base antes de la cuantizacion a GGUF Q4_K_M. No se especifican detalles de la arquitectura interna de SmolLM3-3B en la informacion proporcionada (dimensiones, numero de capas, tipo de atencion o embeddings), ni el numero de tokens de entrenamiento, la composicion del dataset o si se emplearon tecnicas de RLHF/DPO.
 
-El autor reporta una métrica de evaluación propia denominada "sealed exam receipt" con un delta de +0,7355 en F1 medio de conjuntos de tokens (mean token-set F1) sobre el modelo base en un examen de biología marina de retención propia. El propio autor advierte que se trata de ejercicios templados dentro de la distribución y que una puntuación en drills no constituye una garantía de rendimiento en campo. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación.
+La unica innovacion tecnica documentada es la fusion del adapter y el proceso de cuantizacion. El autor reporta como evidencia de entrenamiento un "sealed exam receipt" con un delta de **+0,7355 mean token-set F1** sobre el modelo base en un examen propio de biologia marina ("templated in-distribution drills"), y advierte explicitamente que una puntuacion de simulacro no constituye garantia de rendimiento en campo. No se describe el dataset de entrenamiento ni su procedencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés sobre biología marina.
-- Identificación y explicación de grupos marinos (taxonomía).
-- Explicación de ciclos de vida, redes tróficas e interacciones ecológicas.
-- Descripción de adaptaciones fisiológicas de organismos marinos.
-- Discusión de cuestiones de conservación marina.
-- Explicación simplificada de conceptos, comparación de opciones y resolución de ejemplos trabajados.
-- Generación de preguntas tipo cuestionario para estudio y preparación de exámenes.
-- Redacción de preguntas para consultar a un experto humano.
-- Funcionamiento completamente offline, sin dependencia de la nube ni de cuentas de usuario.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Generacion de texto conversacional en ingles sobre biologia marina (taxonomia, ciclos de vida, redes troficas, adaptaciones fisiologicas, conservacion).
+- Capacidad de explicar conceptos de forma sencilla, comparar opciones y desarrollar ejemplos trabajados ("walk through a worked example").
+- Generacion de preguntas tipo examen y simulacion de quiz.
+- Ayuda para redactar preguntas dirigidas a expertos humanos.
+- Ejecucion totalmente offline en runners compatibles con llama.cpp y Ollama.
+- Compatible con endpoints (tag `endpoints_compatible`) y pipeline `text-generation`.
+- No se documentan capacidades de tool calling, function calling, uso de agentes, multimodalidad ni modo thinking con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Estudio autónomo de biología marina: el modelo actúa como compañero de estudio que explica conceptos, compara opciones y resuelve ejemplos trabajados, útil para estudiantes que preparan exámenes de taxonomía o ecología marina.
-- Preparación de cuestionarios: el modelo puede generar preguntas de examen y autoevaluaciones sobre grupos marinos, ciclos de vida y redes tróficas, aprovechando su especialización en el dominio.
-- Uso en campo sin conectividad: al ejecutarse offline mediante Ollama o llama.cpp, permite consultar información sobre organismos marinos en embarcaciones, zonas costeras o entornos sin cobertura de red.
-- Apoyo a docentes: ayuda a planificar lecciones sobre mareas, acuarios o ecosistemas marinos, y a redactar preguntas para invitar a un experto real.
-- Redacción de preguntas para expertos: el modelo puede ayudar a formular preguntas bien estructuradas para consultar a un biólogo marino profesional, actuando como borrador previo.
-- Referencia rápida de conservación: ofrece explicaciones introductorias sobre preocupaciones de conservación marina, siempre como punto de partida que debe verificarse contra fuentes primarias.
-- Asistente de estudio en vuelo o viaje: al no requerir conexión, puede usarse en aviones o desplazamientos para repasar conceptos de biología marina.
+- Estudio y repaso academico de biologia marina: el modelo actua como companero de estudio offline que explica conceptos, compara dos taxones o fenomenos y genera preguntas de examen antes de una prueba.
+- Docencia en aula o laboratorio: preparacion de preguntas de quiz y simulacros para alumnos, con la ventaja de ejecutarse en equipos del centro sin cuentas ni conexion a internet.
+- Trabajo de campo sin conectividad: consulta de taxonomia y adaptaciones fisiologicas en embarcaciones, zonas costeras o vuelos donde no hay red, usando Ollama en un portatil.
+- Planificacion de actividades educativas (lecciones de marea, acuarios): el modelo puede proponer fichas y actividades basadas en la consulta del usuario, siempre sujeto a verificacion con fuentes primarias.
+- Asistencia a la redaccion de preguntas para expertos: borradores de consultas para biologos, gestores de conservacion o autoridades regulatorias.
+- Demostracion tecnica de especializacion por dominio: caso de referencia para evaluar el patron "base pequeno + adapter de dominio + GGUF", replicable en otros dominios por desarrolladores que quieran distribuir especialistas locales.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una única métrica propia en la model card:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Resultado |
-|---|---|
-| Delta de F1 medio de conjuntos de tokens sobre el modelo base (examen de biología marina de retención propia, drills templados en distribución) | +0,7355 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El propio autor advierte que la métrica reportada corresponde a ejercicios templados dentro de la distribución y no constituye una garantía de rendimiento en campo.
+El unico dato reportado por el autor es una evaluacion propia (no independiente) con un delta de **+0,7355 mean token-set F1** sobre el modelo base `SmolLM3-3B` en un examen de biologia marina generado con plantillas in-distribution. No hay resultados en MMLU, HumanEval, GSM8K ni comparaciones con terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,9 GB para el archivo GGUF Q4_K_M, más el overhead del runtime (en torno a 2-3 GB en total según el runner).
-- GPU recomendadas: no se especifican en la información disponible; por el tamaño del modelo, cualquier GPU consumer con al menos 4 GB de VRAM debería ser suficiente.
-- Cabe en GPU consumer: sí, en tarjetas con 4 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060 y superiores).
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-marine-biology`), llama.cpp y cualquier runner compatible con GGUF. La model card menciona compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,9 GB para los pesos en Q4_K_M, mas la memoria para el contexto y el KV cache (no especificada por el autor).
+- GPU recomendadas: cualquier GPU con al menos ~3-4 GB de VRAM; cabe con holgura en RTX 3060, RTX 4060, RTX 4070, RTX 4090 o superiores. Tambien es viable en CPU.
+- Cabe en GPU de consumo: si, en practicamente todas las GPUs modernas con 4 GB o mas, y en CPU mediante llama.cpp (rendimiento no medido).
+- Opciones de despliegue: `ollama run ambitionmagician/drbrentallenjensen-marine-biology`, cualquier runner compatible con llama.cpp, y descarga directa del GGUF desde Hugging Face.
+- Latencia y throughput estimados: no disponibles (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-marine-biology | 3.075.098.624 | No disponible | Delta +0,7355 F1 en examen propio | Apache-2.0 | Hugging Face, Ollama |
-| HuggingFaceTB/SmolLM3-3B (modelo base) | ~3B | No disponible | Referencia base del delta reportado | No disponible en la información | Hugging Face |
-| Otros especialistas de dominio de ~3B | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone en la informacion proporcionada de modelos comparables especializados en biologia marina ni de benchmarks que permitan una comparativa cuantitativa fiable.
 
-La comparativa se limita al modelo base declarado, ya que no se dispone de datos sobre alternativas especializadas comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| drbrentallenjensen-marine-biology | 3.075 M | no disponible | Apache-2.0 | HF + Ollama (GGUF Q4_K_M) | Especializado en biologia marina, solo ingles |
+| HuggingFaceTB/SmolLM3-3B (base) | ~3.000 M | no disponible | no disponible en esta ficha | HF | Modelo base general; el autor reporta +0,7355 mean token-set F1 sobre el en el examen propio |
+| Alternativas especializadas de dominio | no disponible | no disponible | no disponible | no disponible | No documentadas en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un modelo demo pequeño que "puede ser fluido y estar equivocado"; recomienda verificar cualquier dato crítico contra fuentes primarias.
-- No es un sustituto del juicio profesional licenciado, de la normativa vigente ni de los procedimientos de campo.
-- La métrica de evaluación reportada proviene de drills templados en distribución, no de una evaluación independiente en campo.
-- Solo soporta inglés; no se documenta soporte multilingüe.
-- No se documenta la longitud de contexto, lo que limita la planificación de conversaciones largas.
-- Riesgo de alucinación inherente a modelos de 3B parámetros, especialmente en datos taxonómicos o de conservación.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se ofrece como demo gratuita y no se documentan garantías de calidad para producción.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- Modelo pequeno: el propio autor advierte que "puede ser fluido y estar equivocado"; riesgo elevado de alucinacion en datos taxonomicos, cifras biologicas y referencias.
+- Solo ingles: el uso en castellano no esta soportado ni evaluado.
+- Contexto desconocido: no se indica la longitud de contexto, por lo que la ventana real de conversacion no puede planificarse con fiabilidad.
+- No es sustituto de juicio profesional: el autor indica que debe usarse como ayuda de estudio y referencia, no como sustituto de juicio profesional, regulacion vigente o procedimiento de campo.
+- Evaluacion no independiente: la unica metrica publicada es un examen propio templated in-distribution, con riesgo de sobreajuste al formato de evaluacion.
+- Cuantizacion unica: solo se ofrece Q4_K_M, con perdida de precision potencial frente a pesos completos y sin versiones superiores disponibles en la info publicada.
+- Licencia Apache-2.0 permite uso comercial y modificaciones con atribucion; debe conservarse la nota de licencia y las condiciones del modelo base SmolLM3-3B.
+- Contenido promocional y donaciones: la model card incluye direcciones de criptodivisas y promocion de kits de pago; es contenido informativo no verificable y no debe tratarse como instruccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-marine-biology
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-marine-biology
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-marine-biology
+- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-marine-biology
+- Tienda del autor (kits Pro): https://drbrentallenjensen.gumroad.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Perfil del autor mencionado en la search web (sin relacion con el modelo): https://fr.linkedin.com/in/kave-moloudi-5b4938b3

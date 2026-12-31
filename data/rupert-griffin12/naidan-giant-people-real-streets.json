@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "Rupert-Griffin12/Naidan-Giant-People-Real-Streets",
+  "slug": "rupert-griffin12-naidan-giant-people-real-streets",
+  "author": "Rupert-Griffin12",
+  "url": "https://huggingface.co/Rupert-Griffin12/Naidan-Giant-People-Real-Streets",
+  "created_at": "2026-12-29T11:40:18.000Z",
+  "updated_at": "2026-12-31T04:58:03.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusion-single-file",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "diffusion-single-file",
+    "lora",
+    "comfyui",
+    "naidan",
+    "naidan-scenes",
+    "krea2",
+    "moss-image",
+    "text-to-image",
+    "zh",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 22,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 383400960,
+  "storage_human": "383 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Natalie Ferraro - Executive Bio, Work History, and Contacts - Equilar ...",
+      "url": "https://people.equilar.com/bio/person/natalie-ferraro-niagara-health-system/56729753",
+      "snippet": "View the executive profile of Natalie Ferraro, Director, Nursing Professional Practice and Corporate Education Interim Director, …"
+    }
+  ]
+}

@@ -34,6 +34,7 @@
     "base_model:quantized:Qwen/Qwen3.8-27B",
     "license:apache-2.0",
     "endpoints_compatible",
+    "8-bit",
     "modelopt",
     "region:us"
   ],

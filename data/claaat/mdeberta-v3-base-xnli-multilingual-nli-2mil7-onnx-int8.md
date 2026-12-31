@@ -2,96 +2,106 @@
 
 ## Resumen
 
-mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-onnx-int8 es una version cuantizada a int8 en formato ONNX del modelo de clasificacion zero-shot MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7, publicada por el usuario claaat. Su proposito es permitir la clasificacion de textos en multiples idiomas asignando etiquetas arbitrarias definidas por el usuario, sin necesidad de entrenamiento adicional y ejecutandose en CPU.
+`mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-onnx-int8` es una versión cuantizada en int8 y exportada a ONNX del modelo de clasificación zero-shot multilingüe de Moritz Laurer, basado en mDeBERTa-v3-base y entrenado sobre datos de inferencia de lenguaje natural en 27 idiomas. Lo publica el usuario `claaat` en Hugging Face con el objetivo de ofrecer una variante lista para usar en entornos de CPU a través de transformers.js, ONNX Runtime y Optimum, sin necesidad de código remoto ni de PyTorch en tiempo de inferencia.
 
-El modelo parte de la arquitectura DeBERTa-v3 (denominada deberta-v2 en los tags de transformers) en su variante base, con unos 278 millones de parametros en el modelo original. La cuantizacion int8 reduce el peso del archivo a 507 MB, frente a los 558 MB del checkpoint PyTorch en 16 bits y los 1.116 MB de la version ONNX completa. La ventana de contexto es de 512 tokens, segun la truncacion configurada en los ejemplos de la model card.
+El modelo permite clasificar textos con etiquetas arbitrarias definidas en tiempo de ejecución, sin reentrenamiento, usando la formulación estándar de NLI ("This example is {label}."). Según la información del autor, esta cuantización mantiene la precisión del original en su prueba de evaluación (74,1 % de acierto, frente a 68,7 % de la cuantización int8 oficial del repositorio original) y funciona en ingles, aleman, espanol, frances, ruso, arabe, chino e hindi, con etiquetas en ingles incluso para textos en otros idiomas.
 
-Su relevancia practica reside en que conserva la precision del modelo original (74,1% de acierto en el conjunto de prueba del autor) mientras se ejecuta mediante transformers.js, ONNX Runtime y Optimum sin codigo remoto, lo que facilita su despliegue en entornos web y servidores sin GPU. Existe una alternativa hermana mas pequena (mDeBERTa-v3-base-mnli-xnli-onnx-int8, 444 MB) recomendada para empezar.
+Su relevancia ahora radica en dos puntos: mantiene la calidad del modelo original en un entorno ligero de 507 MB para ejecución en CPU, y evita la degradación notable que sufre la cuantización int8 oficial en frases completas (42,8 % frente a 62,3 % del original en la evaluación reportada por el autor). El repositorio tiene 42 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3 base (tag: deberta-v2); transformer encoder con atencion disentangled y pre-entrenamiento ELECTRA |
-| Parametros totales | no disponible en la informacion proporcionada (modelo base DeBERTa-v3-base, aproximadamente 278 M en el original) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (truncacion configurada en los ejemplos de la model card) |
-| Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | arabe, aleman, ingles, espanol, frances, hindi, ruso y chino (ar, de, en, es, fr, hi, ru, zh) |
+| Arquitectura | DeBERTa-v3 (deberta-v2 en transformers), encoder transformer con atención desacoplada |
+| Parametros totales | no disponible (modelo base de tamaño "base"; no se detalla el conteo exacto en la información proporcionada) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (truncado configurado en el ejemplo de uso) |
+| Tipos de cuantizacion | int8 ONNX (archivo `onnx/model_quantized.onnx`) |
+| Idiomas soportados | arabe, aleman, ingles, espanol, frances, hindi, ruso, chino (8 idiomas documentados; el entrenamiento del modelo base cubre 27 idiomas según la descripción) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (archivo model_quantized.onnx) |
+| Formato de pesos | ONNX (int8), más tokenizer.json y configuración para transformers.js / ONNX Runtime / Optimum |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es mDeBERTa-v3-base-xnli-multilingual-nli-2mil7, un modelo DeBERTa-v3 base afinado para inferencia de lenguaje natural (NLI) y clasificacion zero-shot. Segun la model card, el modelo original fue entrenado con pares de texto en 27 idiomas y sobre el conjunto de datos 2mil7 (ingles, NLI). La variante aqui documentada es una conversion y cuantizacion a int8 en ONNX realizada por el autor claaat, sin reentrenamiento: se trata de una relacion "quantized" respecto al modelo base.
+El modelo base es mDeBERTa-v3-base, un encoder DeBERTa-v2 de tipo "base" (tag `deberta-v2` en la información de Hugging Face) objeto de ajuste fino con datos NLI multilingües (XNLI y MNLI) y entrenado con pares de texto en 27 idiomas, según se indica en la model card del modelo original. El archivo publicado aquí es una cuantización int8 en formato ONNX, pensada para inferencia en CPU con transformers.js, ONNX Runtime y Optimum. No se proporcionan datos sobre la composición exacta del dataset, el número de tokens de entrenamiento ni si se aplicaron técnicas como RLHF o DPO; este repositorio no entrena desde cero, sino que cuantiza un modelo ya ajustado.
 
-No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion completa del dataset del modelo original, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta publicacion es la cuantizacion int8 que preserva la precision del original en el benchmark propio del autor (74,1% frente a 68,7% del archivo int8 incluido en el repositorio original), con una velocidad 1,7 veces superior al modelo PyTorch y practicamente identica (1,02 veces) al ONNX completo.
+En cuanto a innovaciones relevantes, la model card destaca que esta cuantización concreta preserva la precisión del original en tareas de clasificación de solicitudes cortas (74,1 % de acierto, igual que el original), mientras que la cuantización int8 presente en el repositorio original rinde peor (68,7 %). La razón exacta del comportamiento diferencial no se detalla en la información disponible. La inferencia utiliza la cabeza de clasificación NLI (columna 0 de logits para "the label fits the text") con softmax sobre los logits, y las etiquetas pueden formularse en inglés aunque el texto esté en otro idioma.
 
 ## Capacidades
 
-- Clasificacion zero-shot de texto: asigna etiquetas arbitrarias definidas en tiempo de inferencia sin entrenamiento previo.
-- Inferencia de lenguaje natural (NLI) y clasificacion de pares de texto (text classification).
-- Clasificacion multilingue en ocho idiomas (ar, de, en, es, fr, hi, ru, zh); las etiquetas pueden escribirse en ingles aunque el texto este en otro idioma.
-- Ejecucion en CPU sin GPU mediante ONNX Runtime, transformers.js y Optimum, sin codigo remoto.
-- Integracion en navegador y Node.js a traves de transformers.js con el pipeline zero-shot-classification.
-- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es un modelo de clasificacion, no generativo.
+- Clasificación zero-shot multilingüe: permite asignar etiquetas arbitrarias a un texto en el momento de la inferencia, sin reentrenamiento.
+- Clasificación de texto en 8 idiomas documentados: arabe, aleman, ingles, espanol, frances, hindi, ruso y chino.
+- Formulación de etiquetas en inglés para textos en otros idiomas (ejemplo en la model card con texto en aleman y etiquetas en inglés).
+- Inferencia con formulación NLI mediante texto y par de hipótesis ("This example is {label}.").
+- Ejecución en CPU sin PyTorch en tiempo de inferencia (transformers.js, ONNX Runtime, Optimum).
+- Sin código remoto: carga directa desde archivos ONNX estándar.
+- Integración como pipeline `zero-shot-classification` de transformers.js y de Optimum.
+- No dispone de tool calling, agentes, visión, audio ni modo "thinking" según la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en asistentes de voz: clasificar transcripciones en temas como alarma, calendario, cocina, correo, noticias, transporte o clima para dirigirlas al modulo adecuado; la model card valida este escenario con un 74,1% de acierto sobre 768 peticiones en ocho idiomas.
-- Moderacion de contenido en foros multilingues: asignar categorias de riesgo o tematica a mensajes con etiquetas definidas por el equipo, ejecutandose en CPU en el servidor de aplicacion.
-- Clasificacion de tickets de soporte: etiquetar incidencias entrantes por area (facturacion, tecnica, comercial) sin entrenar un clasificador especifico, usando etiquetas en ingles sobre textos en espanol u otros idiomas.
-- Filtrado y organizacion de correo: asignar etiquetas tematicas a mensajes en varios idiomas en un backend sin GPU, reduciendo coste de infraestructura frente a modelos generativos.
-- Analisis de encuestas y feedback: categorizar respuestas abiertas multilingues en temas predefinidos para generar cuadros de mando rapidos.
-- Clasificacion en el navegador: ejecutar la inferencia en cliente con transformers.js mediante el pipeline zero-shot-classification para preprocesar texto localmente y preservar la privacidad.
-- Clasificacion de documentos legales o administrativos por tipo: seleccionar entre categorias como contrato, factura, reclamacion o notificacion en entornos sin GPU.
+- Moderación y triaje de contenidos en un pipeline de CPU: clasificar comentarios en varios idiomas con categorías fijas (spam, ofensivo, informativo) sin GPU ni reentrenamiento, usando la ventana de 512 tokens del encoder.
+- Enrutamiento de solicitudes de un asistente de voz o chatbot: la evaluación del autor simula solicitudes cortas en 8 idiomas con 7 temáticas (alarma, calendario, cocina, correo, noticias, transporte, tiempo), alcanzando 74,1 % de acierto, lo que encaja con sistemas ligeros de clasificación previa a la respuesta.
+- Clasificación de correos o tickets entrantes con etiquetas personalizadas: define categorías como "facturación", "soporte técnico" o "reclamación" en tiempo de ejecución y procesa en CPU.
+- Análisis de reseñas o feedback en varios idiomas: aplicar sentimiento, tema o intención con etiquetas en inglés a textos en aleman, espanol, frances o hindi, sin modelos separados por idioma.
+- Filtrado previo en pipelines de búsqueda o RAG: categorizar documentos o consultas por temática antes de invocar un modelo de generación, reduciendo coste computacional.
+- Aplicaciones de escritura local o agentes de clasificación en entornos web: la compatibilidad con transformers.js permite ejecutar la clasificación en el navegador o en Node.js con ONNX WebAssembly, sin servidor dedicado.
+- Control de calidad de flujos conversacionales en producción: etiquetar transcripciones cortas (síntesis de voz o texto) por intención con un coste de inferencia en CPU muy bajo (1,7 veces la velocidad del original, según la medición del autor en AMD Threadripper PRO 9975WX con 12 hilos).
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluacion propia del autor sobre peticiones breves a un asistente de voz con siete temas (alarma, calendario, cocina, correo, noticias, transporte y clima), con 768 peticiones en ocho idiomas:
+Resultados reportados por el autor en la model card (evaluación propia con 768 solicitudes cortas de voz en 8 idiomas, categorizadas en 7 temáticas: alarma, calendario, cocina, correo, noticias, transporte y tiempo):
 
-| Modelo | Tema correcto | Velocidad en CPU | Tamano |
+| Modelo | Acierto (solicitudes cortas) | Velocidad CPU (relativa) | Tamaño |
 |---|---|---|---|
-| Este modelo (int8 ONNX) | 74,1% | 1,7 veces | 507 MB |
-| Archivo int8 en el repositorio original | 68,7% | 1,9 veces | 339 MB |
-| Original (PyTorch) | 74,1% | 1 (referencia) | 558 MB (1.116 MB como ONNX) |
+| Este modelo (int8 ONNX) | 74,1 % | 1,7x | 507 MB |
+| Int8 del repositorio original | 68,7 % | 1,9x | 339 MB |
+| Original (PyTorch) | 74,1 % | 1x | 558 MB (1.116 MB en ONNX completo) |
 
-En frases completas, el archivo int8 del repositorio original acierta el tema en el 42,8% de 504 frases, frente al 62,3% del modelo original. La velocidad se midio con frases individuales y 7 etiquetas sobre 12 hilos de un AMD Threadripper PRO 9975WX. Respecto al archivo ONNX completo, este modelo solo es 1,02 veces mas rapido en frases individuales.
+Resultados adicionales reportados en la model card para frases completas (504 frases):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo | Acierto (frases completas) |
+|---|---|
+| Este modelo (int8 ONNX) | no reportado de forma directa (la card indica que la versión int8 del original cae a 42,8 %) |
+| Int8 del repositorio original | 42,8 % |
+| Original (PyTorch) | 62,3 % |
+
+Comparativa de velocidad: el archivo int8 es aproximadamente 1,02 veces más rápido que el archivo ONNX completo para frases individuales, según indica el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el archivo ONNX int8 ocupa 507 MB en disco y puede ejecutarse integramente en memoria RAM de CPU.
-- GPU recomendadas: no aplica; el despliegue de referencia es CPU (se midio en un AMD Threadripper PRO 9975WX con 12 hilos, 1,7 veces la velocidad del modelo PyTorch en frases individuales).
-- Cabe en GPU consumer y en cualquier equipo con CPU moderna; tambien es apto para ejecucion en navegador con transformers.js.
-- Opciones de despliegue: transformers.js (pipeline zero-shot-classification con dtype "q8"), ONNX Runtime en Python (CPUExecutionProvider), y Transformers con Optimum (optimum-onnx 0.1.0 y transformers < 4.58).
-- Latencia y throughput estimados: no disponibles mas alla del factor de velocidad relativa de 1,7 veces frente al modelo PyTorch en frases individuales con 7 etiquetas; el autor indica que frente al ONNX completo apenas hay ganancia (1,02 veces).
+- Inferencia en CPU: sí, es el escenario principal. Ejecución con ONNX Runtime (`CPUExecutionProvider`) y transformadores sin PyTorch.
+- VRAM estimada: 0 (no requiere GPU para el uso previsto); el archivo int8 ONNX ocupa 507 MB.
+- GPU recomendadas: no aplica para el caso de uso documentado; puede ejecutarse en GPU si el runtime lo permite, pero la model card no aporta datos.
+- Uso en tarjetas gráficas de consumo: no está diseñado para GPU; el objetivo es ejecución en CPU (incluyendo navegadores con WebAssembly vía transformers.js).
+- Opciones de despliegue: transformers.js (`dtype: "q8"`), ONNX Runtime (Python sin PyTorch), Optimum ONNX (`optimum-onnx[onnxruntime]`, `transformers<4.58`).
+- Latencia y throughput: solo se reporta una comparación relativa (1,7x sobre el original en PyTorch) medida en un AMD Threadripper PRO 9975WX con 12 hilos, con frases cortas y 7 etiquetas. No se aportan latencias absolutas ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (test del autor) | Licencia | Tamano |
+| Modelo | Tipo | Idiomas | Tamaño | Licencia | Notas |
 |---|---|---|---|---|---|
-| claaat/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-onnx-int8 | Base DeBERTa-v3 (no detallado) | 512 tokens | 74,1% de tema correcto | MIT | 507 MB |
-| MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 (PyTorch) | Base DeBERTa-v3 (no detallado) | 512 tokens | 74,1% | MIT | 558 MB |
-| Archivo int8 del repositorio original | Base DeBERTa-v3 (no detallado) | 512 tokens | 68,7% (42,8% en frases completas) | MIT | 339 MB |
-| claaat/mDeBERTa-v3-base-mnli-xnli-onnx-int8 | Base DeBERTa-v3 (no detallado) | no disponible | no disponible | MIT | 444 MB |
+| Este modelo (int8 ONNX) | Cuantización int8 ONNX de mDeBERTa-v3 | 8 documentados | 507 MB | MIT | 74,1 % en la evaluación del autor |
+| mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 (original PyTorch) | Modelo base | 8+ (entrenamiento en 27) | 558 MB | MIT | 74,1 % en la evaluación del autor |
+| Int8 ONNX del repositorio original | Cuantización int8 ONNX | 8 | 339 MB | MIT | 68,7 % en solicitudes cortas, 42,8 % en frases completas |
+| ONNX completo del original | ONNX FP | 8 | 1.116 MB | MIT | Mayor tamaño y velocidad similar (1,02x más rápido el int8) |
 
 ## Limitaciones y advertencias
 
-- El propio modelo original acierta el tema solo en el 74,1% del conjunto de prueba del autor; no es un clasificador perfecto y los errores se concentran en categorias ambiguas.
-- La cuantizacion int8 puede degradar la precision en entradas mas largas o complejas; el autor advierte de que en frases completas el archivo int8 del repositorio original cae al 42,8% frente al 62,3% del original, aunque este checkpoint mantiene el 74,1% en el test de peticiones breves.
-- La ganancia de velocidad frente al ONNX completo es minima (1,02 veces); si el tamano no es un problema, el autor recomienda usar el ONNX completo.
-- La ventana de 512 tokens limita la clasificacion de documentos largos, que deben truncarse o dividirse.
-- El soporte multilingue se limita a los ocho idiomas indicados; no hay evidencia de rendimiento en otros.
-- Los scores pueden variar ligeramente segun la herramienta (lectura de una etiqueta cada vez frente a lectura conjunta de todas).
-- Licencia MIT: permite uso comercial y modificaciones con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- No dispone de datos de sesgo publicados en la informacion proporcionada; al ser un modelo entrenado sobre datos NLI y 2mil7, puede heredar sesgos de esos corpus.
+- La propia model card reconoce que el modelo no es un clasificador perfecto: el original acierta en 74,1 % de los casos de su prueba, por lo que aproximadamente 1 de cada 4 solicitudes puede quedar mal categorizada.
+- La cuantización int8 produce degradación notoria en el archivo int8 del repositorio original (42,8 % en frases completas); el autor no reporta directamente la precisión de esta versión en frases completas, solo indica que "casi no gana en velocidad" respecto al ONNX completo (1,02x).
+- Si el sistema soporta el ONNX completo y el tamaño (1.116 MB) no es un problema, el autor recomienda usar el archivo completo, no esta versión int8.
+- Contexto limitado a 512 tokens: los textos más largos se truncan, lo cual puede degradar la clasificación.
+- La clasificación zero-shot no está ajustada a las categorías del usuario; los resultados dependen de la formulación de las etiquetas y de la calidad de la hipótesis NLI.
+- Las etiquetas pueden formularse en inglés para textos en otros idiomas, pero los nombres de etiquetas influyen en los scores; no se documenta calibración específica por dominio.
+- Licencia MIT: permite uso comercial, siempre que se conserve el aviso de copyright y la licencia, según los términos de MIT.
+- El modelo no dispone de tool calling ni capacidades de agente; su uso se limita a clasificación.
+- La documentación del paquete de Optimum fija versiones concretas (`optimum-onnx[onnxruntime]==0.1.0`, `transformers<4.58`), por lo que conviene verificar compatibilidad en entornos con versiones posteriores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/claaat/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-onnx-int8
+- Modelo en Hugging Face: https://huggingface.co/claaat/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7-onnx-int8
 - Modelo base: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7
-- Archivos ONNX del modelo base: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7/tree/main/onnx
-- Pagina de evaluacion del autor: EVALUATION.md (en el propio repositorio)
-- Modelo hermano recomendado: https://huggingface.co/claaat/mDeBERTa-v3-base-mnli-xnli-onnx-int8
+- Archivo int8 del modelo original: https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7/tree/main/onnx
+- Otro modelo del mismo autor (mnli-xnli int8 ONNX): https://huggingface.co/claaat/mDeBERTa-v3-base-mnli-xnli-onnx-int8
+- Página de evaluación citada en la model card: `EVALUATION.md` dentro del repositorio del modelo

@@ -2,89 +2,93 @@
 
 ## Resumen
 
-`flavia04/q-Taxi-v3` es un modelo de aprendizaje por refuerzo publicado en Hugging Face por el usuario `flavia04`, consistente en un agente PPO (Proximal Policy Optimization) entrenado sobre el entorno Taxi-v3 de Gymnasium. No es un modelo de lenguaje ni una red neuronal de gran tamano: se trata de una implementacion propia de un agente de RL por politica, etiquetada por el autor como `custom-implementation` y asociada al curso de deep reinforcement learning.
+`flavia04/q-Taxi-v3` es un agente de aprendizaje por refuerzo que implementa el algoritmo Q-learning clásico sobre el entorno Taxi-v3 de Gymnasium (OpenAI Gym). Lo publica el usuario flavia04 como parte de un curso de deep reinforcement learning, y el repositorio incluye la tabla Q entrenada (`q-learning.pkl`), las métricas de evaluación (`results.json`) y una grabación de la política ejecutándose (`replay.mp4`).
 
-El modelo resuelve el problema clasico de Taxi-v3, un entorno tabular de 500 estados en el que el agente debe recoger y dejar pasajeros en destinos concretos optimizando la recompensa acumulada. Su relevancia es fundamentalmente didactica: sirve como ejemplo reproducible de entrenamiento con PPO y de publicacion de artefactos en el Hub con `model-index`, no como pieza de produccion.
+No se trata de un modelo de lenguaje sino de un agente tabular: no hay pesos neuronales, tokenizador ni ventana de contexto. El problema que resuelve es el de navegación y recogida de pasajeros en una cuadrícula de 5x5 con 500 estados discretos y 6 acciones, un benchmark educativo habitual para validar implementaciones de refuerzo.
 
-El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta. La informacion disponible sobre arquitectura, hiperparametros y datos de entrenamiento es muy limitada: la model card solo declara el algoritmo (PPO), el entorno (Taxi-v3) y una metrica de recompensa media.
+Es relevante ahora únicamente como referencia didáctica o como línea base de Q-learning tabular: permite reproducir una política funcional con un fichero de pocos kilobytes y sin GPU, útil para comparar contra técnicas más modernas (DQN, PPO) en el mismo entorno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente de aprendizaje por refuerzo con PPO (Proximal Policy Optimization) sobre entorno tabular Taxi-v3; detalles de red no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (entorno de RL tabular de 500 estados, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Arquitectura | Q-learning tabular (sin red neuronal) |
+| Parametros totales | no disponible (tabla Q sobre 500 estados x 6 acciones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entorno de un paso, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repo ocupa 0.0 GB; no se declara formato de serializacion) |
+| Formato de pesos | fichero pickle (`q-learning.pkl`) con la tabla Q y la configuracion |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un agente de reinforcement learning entrenado con PPO, un algoritmo on-policy de gradiente de politica con recorte (clipping) de la ratio de probabilidades para limitar el tamano de las actualizaciones. El autor lo etiqueta como `custom-implementation` y `deep-rl-course`, lo que indica que el codigo de entrenamiento es propio y no una libreria estandar como Stable Baselines3. No se especifica en la informacion disponible el tipo de red (MLP, politica tabular, etc.), el numero de capas ni el numero de episodios de entrenamiento.
+El agente emplea Q-learning tabular, un método off-policy de diferencias temporales que actualiza la función de valor-acción mediante la regla de Bellman con un factor de descuento. El espacio de estados de Taxi-v3 es discreto y finito (500 estados) y el de acciones también (6 acciones: norte, sur, este, oeste, recoger y dejar pasajero), por lo que la política se almacena íntegramente en una tabla Q sin aproximación funcional.
 
-El entorno de entrenamiento es Taxi-v3, un MDP discreto con 500 estados y 6 acciones. La model card no incluye hiperparametros (learning rate, gamma, lambda GAE, epsilon de clipping, tamano de batch) ni detalles sobre datos de entrenamiento, ya que en RL el "dataset" es la interaccion generada por el propio entorno. No se declara uso de RLHF, DPO ni tecnicas adicionales.
+La model card no detalla hiperparámetros de entrenamiento como tasa de aprendizaje, factor de descuento, política epsilon-greedy, número de episodios ni semilla. Tampoco describe composición de datos ni etapas de optimización adicionales (no aplica RLHF/DPO, al no ser un modelo de lenguaje). Los artefactos publicados son `q-learning.pkl`, `results.json` y `replay.mp4`; el tamaño del repositorio es de 0,0 GB.
 
 ## Capacidades
 
-- Control de politica en el entorno Taxi-v3: seleccion de acciones discretas (movimiento y recogida/entrega de pasajeros) para maximizar la recompensa acumulada.
-- Aprendizaje por refuerzo con PPO: algoritmo on-policy con clipping, adecuado para entornos con espacios de accion discretos.
-- Evaluacion reproducible: el autor declara una metrica de recompensa media con desviacion estandar mediante `model-index`.
-- No dispone de capacidades de generacion de texto, codigo, matematicas ni vision.
-- No soporta tool calling, function calling, agentes multi-paso en el sentido de LLM ni razonamiento simbolico general.
-- No tiene capacidades multilingues ni modo de razonamiento extendido.
+- Control discreto en el entorno Taxi-v3: selección de acciones para recoger y dejar pasajeros en la parada correcta.
+- Política determinista derivada de la tabla Q (argmax sobre acciones).
+- Sin capacidades de generación de texto, código, matemáticas ni razonamiento simbólico.
+- Sin soporte de tool calling ni function calling.
+- Sin soporte de agentes conversacionales ni razonamiento multi-paso más allá de la planificación implícita en la función Q.
+- Sin capacidades multilingües, de visión ni de audio.
+- Reproducible mediante el fichero serializado y el replay incluido en el repositorio, útil para inspección cualitativa del comportamiento.
 
 ## Casos de uso
 
-- Docencia de reinforcement learning: usar el agente como referencia funcional de una implementacion PPO propia en un entorno tabular, permitiendo a estudiantes comparar curvas de recompensa y codigo.
-- Validacion de pipelines de entrenamiento: servir como smoke test de un framework de RL casero antes de escalar a entornos con espacios de observacion continuos o redes profundas.
-- Reproduccion de experimentos de curso: el tag `deep-rl-course` sugiere que el agente forma parte de un ejercicio guiado; puede emplearse para reproducir la recompensa declarada de -521.30 +/- 71.21.
-- Benchmarking de algoritmos de RL: comparar PPO frente a Q-learning tabular o DQN en Taxi-v3 usando la misma metrica de recompensa media.
-- Integracion en entornos de simulacion de logistica: Taxi-v3 es una abstraccion de recogida y entrega; el agente puede ilustrar el bucle agente-entorno en prototipos de simulacion de flotas.
-- Material de evaluacion de model cards: el repo ejemplifica el uso de `model-index` y tags de Hugging Face para documentar agentes de RL, util como plantilla de publicacion.
+- Docencia de Q-learning: sirve como ejemplo completo y mínimo (tabla Q plus métricas plus vídeo) para explicar la diferencia entre métodos tabulares y aproximaciones con redes neuronales.
+- Validación de implementaciones propias: permite comparar la media de recompensa obtenida por un agente casero frente a la línea base publicada (9,50 ± 2,33 en 10 episodios).
+- Línea base para experimentos con DQN o PPO: el resultado tabular es el techo práctico esperable en Taxi-v3 antes de introducir aproximación funcional.
+- Análisis de políticas en entornos discretos: la tabla Q se puede inspeccionar directamente para estudiar la asignación de valores a pares estado-acción.
+- Test de integración de pipelines de RL: el repositorio sirve para verificar que un entorno Gymnasium, un cargador de checkpoints y un evaluador funcionan de extremo a extremo.
+- Material de demostración en entornos educativos sin GPU: el agente se ejecuta en CPU con un coste de memoria despreciable.
+- Reproducción de resultados en auditorías de cursos: al incluir `results.json` y `replay.mp4`, permite verificar que la evaluación declarada es coherente con el vídeo.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` (no verificados, campo `verified: false`):
+Datos declarados por el autor en la model card (no verificados: `verified: false`).
 
-| Algoritmo | Entorno | Metrica | Valor |
+| Entorno | Metrica | Valor | Episodios de evaluacion |
 |---|---|---|---|
-| PPO | Taxi-v3 | mean_reward | -521.30 +/- 71.21 |
+| Taxi-v3 | mean_reward | 9,50 ± 2,33 | 10 |
 
-No se han publicado resultados de benchmarks comparativos adicionales en la informacion disponible. Cabe senalar que una recompensa media de -521.30 en Taxi-v3 es muy inferior a la de un agente bien entrenado en este entorno (que suele acercarse a valores positivos proximos a 0 a 10 de recompensa media); el autor no aporta contexto sobre el numero de episodios de evaluacion ni sobre si el entrenamiento se completo.
+No se han publicado resultados de benchmarks en la informacion disponible para otros entornos ni comparativas con otros agentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un entorno tabular de 500 estados y un agente PPO, la inferencia puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en GPU consumer: si, y tambien en CPU; no requiere aceleracion por hardware.
-- Opciones de despliegue: ejecucion mediante Python con Gymnasium y el codigo de entrenamiento del autor; no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles; dependen del bucle de simulacion de Gymnasium y no de inferencia neuronal.
+- VRAM: no aplica; el agente es tabular y no requiere GPU.
+- GPU recomendadas: ninguna; ejecución íntegra en CPU.
+- Cabe en cualquier equipo consumer, incluido Raspberry Pi y máquinas sin acelerador.
+- Opciones de despliegue: carga directa del fichero `q-learning.pkl` desde Python con el entorno `Taxi-v3` de Gymnasium; no requiere vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma explícita; por la naturaleza tabular se espera una consulta O(1) por paso, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Entorno | Parametros | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| flavia04/q-Taxi-v3 | PPO (implementacion propia) | Taxi-v3 | no disponible | no disponible | Hugging Face |
-| Agentes PPO de Stable Baselines3 en Taxi-v3 | PPO (SB3) | Taxi-v3 | no disponible | MIT (SB3) | libreria + repos comunitarios |
-| Agentes DQN en Taxi-v3 | DQN | Taxi-v3 | no disponible | variable segun repo | repos comunitarios en el Hub |
+| Modelo | Tipo | Entorno | Parametros | Contexto | Rendimiento publicado | Licencia |
+|---|---|---|---|---|---|---|
+| flavia04/q-Taxi-v3 | Q-learning tabular | Taxi-v3 | no aplica (tabla Q de 500 x 6) | no disponible | mean_reward 9,50 ± 2,33 (10 episodios) | no disponible |
+| Agentes DQN sobre Taxi-v3 | Red neuronal | Taxi-v3 | no disponible | no disponible | no disponible | no disponible |
+| Agentes PPO sobre Taxi-v3 | Policy gradient | Taxi-v3 | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a algoritmo, entorno y disponibilidad. No hay numeros verificables para contrastar la recompensa de -521.30 declarada por el autor.
+No se dispone de datos comparativos publicados en la informacion proporcionada para los alternativas DQN y PPO; se listan únicamente como categorías de referencia.
 
 ## Limitaciones y advertencias
 
-- La recompensa media declarada (-521.30 +/- 71.21) sugiere un agente con rendimiento bajo o entrenamiento incompleto en Taxi-v3; no debe interpretarse como un agente resuelto.
-- La metrica esta marcada como no verificada (`verified: false`) en el `model-index`.
-- No se declara licencia: el uso comercial o la redistribucion quedan sin cobertura legal explicita y requieren contactar con el autor.
-- No se especifican hiperparametros ni detalles de arquitectura, lo que dificulta la reproducibilidad del entrenamiento.
-- El repositorio ocupa 0.0 GB y no registra descargas ni likes; no hay evidencia de validacion por parte de la comunidad.
-- Al ser un agente especifico de Taxi-v3, no generaliza a otros entornos sin reentrenamiento.
-- No es un modelo de lenguaje: no debe evaluarse con benchmarks de NLP ni desplegarse en tareas de generacion o razonamiento textual.
+- El resultado declarado proviene de solo 10 episodios de evaluación y está marcado como no verificado, por lo que la varianza observada (2,33) es alta y la cifra debe interpretarse con cautela.
+- La licencia no está especificada, lo que impide asumir permiso explícito para uso comercial o redistribución; conviene contactar al autor antes de integrarlo en productos.
+- El agente está sobreajustado al entorno Taxi-v3 y no generaliza a otros dominios ni a variantes del entorno sin reentrenamiento.
+- No existe soporte para entradas textuales ni multimodales; no debe utilizarse como componentes de sistemas de IA generativa.
+- La serialización en pickle implica riesgos de seguridad al deserializar ficheros de origen no confiable; conviene revisar el archivo antes de cargarlo.
+- No hay información sobre datos de entrenamiento, semillas ni hiperparámetros, lo que limita la reproducibilidad estricta.
+- La documentación del repositorio es mínima y el número de descargas es 0, lo que reduce la evidencia externa sobre su fiabilidad.
+- Al ser un método off-policy tabular, no incorpora mecanismos de exploración avanzados ni regularización frente a entornos no estacionarios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/flavia04/q-Taxi-v3
-- Entorno Taxi-v3 (Gymnasium): https://gymnasium.farama.org/environments/toy_text/taxi/
-- Documentacion de PPO (paper original de Schulman et al.): https://arxiv.org/abs/1707.06347
+- Repositorio Hugging Face: https://huggingface.co/flavia04/q-Taxi-v3
+- Entorno Taxi-v3 de Gymnasium (referencia): no disponible en la informacion proporcionada
+- Paper o blog asociado: no disponible en la informacion proporcionada
+- Demo: `replay.mp4` incluido en el repositorio (sin URL directa en la informacion proporcionada)

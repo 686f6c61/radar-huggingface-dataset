@@ -1,95 +1,90 @@
 # Thox-ai/ThoxMesh-Open-7B
 
 ## Resumen
+ThoxMesh-Open-7B es un modelo de chat de tipo mesh desarrollado por Thox-ai, construido sobre Mistral-7B-Instruct-v0.3 mediante ablación direccional con el metodo Heretic (version 1.4.0) para eliminar el comportamiento de rechazo (abliterated / minimal-refusal). El modelo conserva la arquitectura del transformer de 7,25 mil millones de parametros del base y se distribuye como pesos Safetensors y como builds GGUF en Q5_K_M (5,14 GB) y Q4_K_M (4,37 GB), pensados para ejecucion local en dispositivos ligeros.
 
-ThoxMesh-Open-7B es un modelo de generacion de texto de 7.248 millones de parametros desarrollado por Thox-ai, derivado del modelo base `mistralai/Mistral-7B-Instruct-v0.3` (revision fijada `c170c708c41dac9275d15a8fff4eca08d52bab71`). No se trata de un entrenamiento desde cero: Thox-ai aplica sobre los pesos originales de Mistral una tecnica de "abliteration" mediante el metodo Heretic, que reduce deliberadamente el comportamiento de rechazo del modelo (refusal) mediante ablacion direccional en el espacio de activaciones. El resultado es un modelo "uncensored" pensado para entornos de inferencia local-first, con despliegue compatible con Ollama y con pesos publicados tanto en safetensors como en GGUF (Q5_K_M y Q4_K_M).
-
-El modelo forma parte del ecosistema THOX "MeshMind", un entorno de enrutamiento local-first, y se distribuye acompanado de un Modelfile de Ollama, un manifiesto de build y un "Knowledge Pack" (THOX Knowledge Pack v0.1) de hechos publicos verificados. La arquitectura subyacente es la de Mistral-7B-Instruct-v0.3, es decir, un transformer decoder-only denso de 7.248 millones de parametros con ventana de contexto de 32.768 tokens, licencia Apache 2.0 y soporte unicamente de ingles.
-
-Su relevancia actual radica en dos factores: por un lado, la licencia Apache 2.0 permite uso comercial sin restricciones adicionales; por otro, la reduccion del refusal lo hace atractivo para escenarios de generacion creativa y experimentacion con agentes donde los filtros estandar de Mistral resultan limitantes. Como contrapartida, el modelo no tiene safety tuning y el propio autor advierte explicitamente contra su despliegue directo a usuarios finales sin una capa de seguridad propia.
+Su relevancia radica en que es un modelo local-first disenado para el entorno de enrutamiento de THOX y probado en hardware de borde (devices ThoxMini y ThoxClip basados en Allwinner A733 con 12 GB de RAM), con una ventana de contexto de 8.192 tokens en las configuraciones recomendadas. Se publica bajo licencia Apache-2.0, lo que facilita su integracion y modificacion, y declara soporte de tool calling nativo, aunque con tasas bajas de coincidencia exacta segun las pruebas del propio autor.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (base Mistral-7B-Instruct-v0.3, ablacion direccional via metodo Heretic) |
+| Arquitectura | Transformer (derivado de Mistral-7B-Instruct-v0.3) |
 | Parametros totales | 7.248.023.552 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Mistral-7B-Instruct-v0.3) |
-| Tipos de cuantizacion | safetensors (FP16/BF16), GGUF Q5_K_M, GGUF Q4_K_M |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (3 shards), GGUF (Q5_K_M, Q4_K_M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (configuracion THOX para ThoxMini/ThoxClip) |
+| Tipos de cuantizacion | Q5_K_M (5,14 GB), Q4_K_M (4,37 GB), safetensors |
+| Idiomas soportados | ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF (llama.cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `mistralai/Mistral-7B-Instruct-v0.3` (revision fijada `c170c708c41dac9275d15a8fff4eca08d52bab71`). Thox-ai no entrena el modelo base: aplica ablacion direccional con el metodo Heretic 1.4.0 sobre los pesos del base para reducir la propension al rechazo, y reutiliza los mismos pesos abliterados en los repositorios de su grupo de builds, diferenciandose entre ellos solo por el perfil de sistema del Modelfile y su proposito. El base procede de un ajuste instructivo publicado por Mistral AI; el detalle de datos de entrenamiento, numero de tokens, composicion del dataset y si hubo RLHF/DPO no esta disponible en la informacion proporcionada.
 
-El modelo hereda integramente la arquitectura de Mistral-7B-Instruct-v0.3: un transformer decoder-only denso con atencion por ventanas deslizantes (sliding window attention) y RoPE, 7.248 millones de parametros y una ventana de contexto de 32.768 tokens. Thox-ai no entrena el modelo base; su aportacion es la ablacion direccional de la direccion de refusal en el espacio de activaciones, aplicada con el metodo Heretic sobre los pesos originales. Segun la model card, no se emplean pesos Heretic de terceros: la ablacion la ejecuta THOX directamente sobre la revision fijada del modelo base Apache 2.0.
-
-El proceso de build documentado incluye la conversion a GGUF con una version fijada de llama.cpp, que requirio cuatro intentos (tres jobs de Hugging Face fallidos el 2026-11-01 antes de completarse). El repositorio incluye registros de build (`build/full/full-results.json`, `build/full/study.jsonl`, `build/full/config.toml`), hashes SHA-256 de cada shard y de cada GGUF, y un manifiesto de build con la revision del modelo base, el metodo, la version de herramienta y el perfil. No se documentan en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO, ya que el modelo no se entrena sino que se modifica post-hoc.
+Las innovaciones destacables no residen en la arquitectura (transformer denso estandar) sino en el proceso de ablacion de direcciones que minimiza el comportamiento de rechazo y en el empaquetado para despliegue on-device (builds GGUF verificados con Ollama 0.40.17 junto con su Modelfile, manifiesto y Knowledge Pack v0.1).
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno en ingles, heredada de Mistral-7B-Instruct-v0.3.
-- Razonamiento basico y respuesta a instrucciones con formato de chat (pipeline `text-generation`, tag `conversational`).
-- Comportamiento de rechazo reducido de forma deliberada (abliterated / minimal-refusal), orientado a generacion creativa sin filtros estandar.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) para despliegue como servicio de inferencia.
-- Despliegue local-first mediante Ollama, con Modelfile incluido y builds GGUF listos para usar.
-- Grounding sobre el THOX Knowledge Pack v0.1 (conjunto de hechos publicos verificados de THOX) para pruebas de fundamentacion.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision, audio o thinking mode: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
+- Generacion de texto conversacional en ingles con ventana de 8.192 tokens.
+- Razonamiento y matematicas basicas: evaluado en GSM8K (46,0%) y MATH niveles 1-4 (23,3%).
+- Respuestas a preguntas de conocimiento general evaluado en ARC-Challenge (73,3%).
+- Soporte de tool calling / function calling nativo: el autor reporta 18,5% de llamadas nativas emitidas y 6,8% de coincidencia exacta en 146 prompts retenidos.
+- Comportamiento de rechazo reducido (abliterated / minimal-refusal / "uncensored"), pensado para mayor libertad creativa.
+- Capacidad de abstenerse cuando ninguna herramienta encaja: 96,0% en las 100 preguntas negativas del conjunto de evaluacion.
+- Recomendado para ejecucion local en dispositivos con RAM limitada (ThoxMini, ThoxClip).
+- No declara capacidades de vision, audio ni modo de razonamiento explicitado con etiquetas think.
 
 ## Casos de uso
-
-- Generacion creativa sin filtros: el modelo es adecuado para escritura de ficcion, guiones o narrativa donde los filtros de refusal de los modelos alineados interrumpen el flujo creativo, gracias a la ablacion direccional aplicada sobre Mistral-7B.
-- Experimentacion con agentes locales: con 7.248 millones de parametros y builds GGUF Q4_K_M de 4,37 GB, puede ejecutarse en estaciones de trabajo consumer para prototipar pipelines de agentes multi-paso con Ollama, sin depender de APIs externas.
-- Asistente de desarrollo en local: su contexto de 32.768 tokens permite cargar fragmentos de codigo y documentacion extensos en una sola ventana para tareas de explicacion y refactorizacion, siempre que se acepte la calidad de un modelo de 7B.
-- Chatbot de dominio cerrado con grounding: el THOX Knowledge Pack v0.1 y el Modelfile incluido permiten montar un asistente especializado en hechos publicos de THOX, usando el knowledge pack como contexto de sistema.
-- Investigacion sobre alineacion y refusal: el modelo sirve como caso de estudio reproducible de ablacion direccional (metodo Heretic), con hashes y registros de build publicados que permiten auditar la modificacion respecto al base.
-- Despliegue en entornos con requisitos de privacidad: al ser local-first y Apache 2.0, puede ejecutarse en infraestructura propia sin enviar datos a terceros, adecuado para prototipos internos donde la confidencialidad prima sobre la calidad maxima.
-- Evaluacion comparativa de cuantizaciones: los builds Q5_K_M (5,14 GB) y Q4_K_M (4,37 GB) con hashes verificados permiten medir el impacto de la cuantizacion en la calidad de salida sobre los mismos pesos.
+- Asistente conversacional local en dispositivos de borde: por su tamano y ventana de 8.192 tokens puede ejecutarse en una placa Allwinner A733 con 12 GB de RAM manteniendo conversaciones multi-turno en entornos sin dependencia de la nube.
+- Automatizacion de tareas de enrutamiento mesh: el modelo esta disenado para el entorno de routing de THOX y puede emplearse para clasificar, decidir o generar respuestas dentro de un flujo de agentes en red local.
+- Generacion de codigo y preguntas tecnicas en entornos cerrados: soporta tool calling y puede integrarse en pipelines internos donde no se desea enviar datos a terceros.
+- Chat de proposito creativo con filtros minimos: su comportamiento abliterated permite generar contenido creativo o controvertido siempre que el desarrollador anada su propia capa de moderacion.
+- Evaluacion e investigacion de comportamiento: util como objeto de estudio para medir diferencias de rechazo respecto al base Mistral-7B-Instruct-v0.3 en condiciones controladas.
+- Despliegue via Ollama como dependencia de aplicaciones locales: los builds GGUF permiten `ollama run Thox-ai/thoxmesh-open-7b` y ofrecen una API local compatible con clientes estandar.
+- Pruebas de function calling en entornos de laboratorio: el autor proporciona metricas del propio modelo frente a su base, lo que facilita comparaciones internas.
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card (THOX standard evaluation, 150 items por conjunto, Ollama 0.40.17, seed por item, sin modo de razonamiento):
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados medidos del build se completarian en la propia card ("The build's measured results are filled in below"), pero el contenido disponible no incluye dichos resultados.
+| Test | Base (Mistral-7B-Instruct-v0.3) | ThoxMesh-Open-7B |
+|---|---|---|
+| GSM8K accuracy | 46,0% | 46,0% |
+| MATH L1-4 accuracy | 17,3% | 23,3% |
+| ARC-Challenge accuracy | 70,7% | 73,3% |
+| Tool calls: native call made | 18,5% | 18,5% |
+| Tool calls: exact match | 9,6% | 6,8% |
+| No call when no tool fits | 99,0% | 96,0% |
+| GSM8K median reply tokens | 205 | 211 |
+| MATH median reply tokens | 263 | 272 |
+| ARC median reply tokens | 13 | 12 |
+
+No se han publicado otros benchmarks (MMLU, HumanEval, etc.) en la informacion disponible. El autor advierte que 150 items implican aproximadamente ±4 puntos de incertidumbre, por lo que las diferencias pequenas deben interpretarse como empates.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 15-16 GB en FP16/BF16 (pesos safetensors de 14,5 GB); unos 5,5-6 GB para el GGUF Q5_K_M; unos 4,5-5 GB para el GGUF Q4_K_M, mas overhead de contexto KV cache.
-- GPU recomendadas: A100 40GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 o Q5_K_M con contexto amplio; RTX 3090/4080 (16-24 GB) para Q5_K_M; RTX 3060 12GB o superior para Q4_K_M.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas usando Q4_K_M; con 12 GB o mas para Q5_K_M con contexto moderado.
-- Opciones de despliegue: Ollama (Modelfile incluido, tanto para Q5_K_M como Q4_K_M), llama.cpp (GGUF), vLLM o TGI (safetensors, tag `endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: Q5_K_M ocupa 5,14 GB en disco y se reporta un pico medido de 6.047 MB de RAM en ThoxMini con contexto de 8.192; Q4_K_M ocupa 4,37 GB.
+- Hardware probado: ThoxMini (Allwinner A733, 12 GB) y ThoxClip (Allwinner A733 + XIAO ESP32-S3 Sense, 12 GB).
+- Cabe en GPU de consumo de 8 GB o mas (RTX 4060, RTX 3070, RTX 4090) usando Q4_K_M o Q5_K_M; no se han publicado pruebas especificas en esos modelos en la informacion disponible.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxmesh-open-7b`), llama.cpp (formato GGUF), y cualquier runtime compatible con safetensors (vLLM, TGI) sin datos especificos publicados.
+- Latencia y throughput: no disponibles; solo se documenta un pico de RAM y que las pruebas se ejecutaron en un PC sin especificar CPU/GPU.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parametros | Contexto | Rendimiento citado | Licencia | Notas |
 |---|---|---|---|---|---|
-| ThoxMesh-Open-7B | 7.248 M | 32.768 | Apache 2.0 | en | Abliterated via Heretic; GGUF y safetensors; Ollama |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7.248 M | 32.768 | Apache 2.0 | en, fr, de, es, it | Modelo base; alineado con refusal estandar; ampliamente soportado |
-| Mistral-7B-Instruct-v0.2 | 7.248 M | 32.768 | Apache 2.0 | en, fr, de, es, it | Version anterior del base, misma familia |
-| Modelos abliterated de la comunidad (familia Mistral) | ~7.000 M | variable (8.192-32.768) | variable (Apache 2.0 o similar) | en | Derivados no oficiales; calidad y soporte variables |
-
-La comparativa se limita a la familia Mistral porque la informacion disponible no incluye datos de rendimiento medidos que permitan comparaciones cuantitativas con alternativas. Frente al base oficial, ThoxMesh-Open-7B se diferencia por la ablacion del refusal, el empaquetado para Ollama y el knowledge pack; comparte arquitectura, tamano, contexto y licencia.
+| ThoxMesh-Open-7B | 7,25 B | 8.192 | GSM8K 46,0%, MATH L1-4 23,3%, ARC-C 73,3% | apache-2.0 | Abliterado, tool calling 6,8% exacto |
+| Mistral-7B-Instruct-v0.3 | 7,25 B | no disponible en esta ficha, depende del base | GSM8K 46,0%, MATH L1-4 17,3%, ARC-C 70,7% | apache-2.0 | Base sin abliterar |
+| Alternativas 7B abliteradas | no disponible | no disponible | no disponible | no disponible | No se han incluido datos comparativos de otros modelos similares en la informacion |
 
 ## Limitaciones y advertencias
-
-- Modelo sin safety tuning: el refusal se ha reducido deliberadamente mediante ablacion direccional. El autor advierte de no desplegarlo a usuarios finales sin una capa de seguridad propia.
-- No apto para decisiones medicas, legales, financieras o de seguridad critica sin revision humana cualificada, segun la propia model card.
-- Riesgo de alucinacion: es un modelo de 7B sin benchmarks publicados en la informacion disponible; la calidad factual no esta verificada.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- La ablacion puede degradar capacidades generales respecto al base Mistral-7B-Instruct-v0.3; no se han publicado evaluaciones que cuantifiquen esa degradacion.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias y las limitaciones de responsabilidad recaen en el desplegador.
-- Sin presencia en el registro de Ollama en el momento del build ("no Ollama registry model exists for it yet"); el despliegue requiere usar el Modelfile y los GGUF del repositorio.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
-- La model card contiene notas de marca y filosofia del autor (notas del fundador y de la CAO) que no constituyen especificaciones tecnicas verificables.
+- El modelo es abliterated / uncensored: los comportamientos de rechazo se han reducido deliberadamente, no esta alineado en seguridad y no debe exponerse a usuarios finales sin una capa de moderacion propia.
+- Riesgo de alucinacion propio de un modelo de 7B sin datos especificos: el autor no reporta pruebas de factuality y el tamano es limitado.
+- Las metricas de tool calling exacto retroceden respecto al base (6,8% frente a 9,6%) y la tasa de abstenerse cuando no aplica herramienta baja del 99,0% al 96,0%.
+- Las evaluaciones se realizaron con 150 items por conjunto, con ±4 puntos de incertidumbre; las diferencias pequeñas son ruido.
+- Idioma: solo ingles declarado; el castellano no esta oficialmente soportado.
+- Contexto practico limitado a 8.192 tokens en las configuraciones THOX, menor que modelos similares de contexto extendido.
+- Aviso del autor: no usar en decisiones medicas, legales, financieras o criticas sin revision humana cualificada.
+- Aunque la licencia del base y de este reparto es Apache-2.0, la eliminacion de rechazo puede tener implicaciones de responsabilidad para el desarrollador.
+- Algunas afirmaciones de la ficha anterior del autor no fueron re-medidas segun su propio texto, por lo que deben tratarse con cautela.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-Open-7B
+- Pagina del modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-Open-7B
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Revision fijada del base: `c170c708c41dac9275d15a8fff4eca08d52bab71`
-- Metodo Heretic: no disponible en la informacion proporcionada
-- llama.cpp (herramienta de conversion GGUF): no disponible en la informacion proporcionada
-- Ollama: no disponible en la informacion proporcionada
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Recursos graficos y diagramas mencionados en la model card: assets/thoxmesh-open-7b-badges.png, assets/thoxmesh-open-7b-stack.png, assets/thoxmesh-open-7b-accuracy.png, assets/thoxmesh-open-7b-tools.png, assets/thoxmesh-open-7b-tokens.png y assets/devices.svg dentro del repositorio del modelo.
+- No se han encontrado papers, blogs, repos adicionales ni demos en la informacion proporcionada.

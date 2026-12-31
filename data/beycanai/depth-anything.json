@@ -5,17 +5,19 @@
   "author": "beycanai",
   "url": "https://huggingface.co/beycanai/Depth-Anything",
   "created_at": "2026-11-26T06:23:54.000Z",
-  "updated_at": "2026-11-26T06:38:57.000Z",
+  "updated_at": "2026-12-31T03:30:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "depth-estimation",
-  "library": "safetensors",
+  "library": "diffusion-single-file",
   "languages": [],
   "tags": [
-    "safetensors",
+    "diffusion-single-file",
     "comfyui",
     "depth-anything",
     "depth-estimation",
+    "base_model:depth-anything/DA3-BASE",
+    "base_model:finetune:depth-anything/DA3-BASE",
     "license:apache-2.0",
     "region:us"
   ],
@@ -24,13 +26,11 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3451493650,
-  "storage_human": "3.5 GB",
+  "storage_bytes": 5226915218,
+  "storage_human": "5.2 GB",
   "context_length": null,
-  "base_model": null,
-  "formats": [
-    "safetensors"
-  ],
+  "base_model": "depth-anything/Depth-Anything-V2-Small, depth-anything/DA3-SMALL, depth-anything/DA3-BASE, depth-anything/DA3MONO-LARGE, depth-anything/DA3METRIC-LARGE",
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
@@ -40,5 +40,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Latest Aave News | crypto.news",
+      "url": "https://crypto.news/tag/aave/",
+      "snippet": "Oct 6, 2023 · Stay up-to-date with the latest Aave news, analysis, and in-depth articles. Expert opinions, breaking news, and real …"
+    }
+  ]
 }

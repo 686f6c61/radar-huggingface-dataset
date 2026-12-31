@@ -2,86 +2,86 @@
 
 ## Resumen
 
-FastRUA-PiperX-IsaacSim es un checkpoint derivado de Haodong082399/Fast-RUA-4B-SFT, un modelo de 4.000 millones de parametros orientado a manipulacion robotica, publicado por el usuario CodeRobo en Hugging Face el 28 de diciembre de 2026. El nombre indica una especializacion para el robot PiperX dentro del simulador NVIDIA Isaac Sim, lo que sugiere un ajuste fino para tareas de manipulacion en entornos simulados con ese brazo robotico concreto.
+FastRUA-PiperX-IsaacSim es un modelo de robótica publicado por CodeRobo y desarrollado como ajuste fino (finetune) del modelo base Haodong082399/Fast-RUA-4B-SFT, orientado a la manipulación robótica con el brazo PiperX dentro del simulador NVIDIA Isaac Sim. El pipeline declarado en Hugging Face es "robotics" y los tags incluyen robotics, piperx, isaac-sim, fast-rua y robot-manipulation, lo que indica una especialización en tareas de interacción física con un robot de bajo coste simulado.
 
-El tag `fast-rua` y el pipeline `robotics` lo situan en la categoria de modelos de politica robotica (vision-lenguaje-accion), que reciben observaciones visuales e instrucciones en lenguaje natural y producen comandos de control. El repo ocupa 0,2 GB, un tamano compatible con pesos cuantizados o con un adaptador LoRA sobre el modelo base, aunque no se especifica el formato de los archivos.
+El modelo deriva de un backbone de 4B parámetros (según su nombre y la referencia al modelo base), aunque la información disponible en la ficha de Hugging Face no detalla arquitectura, contexto, cuantizaciones ni datos de entrenamiento. Su relevancia actual radica en que combina un modelo de razonamiento visual/robótico con un controlador realista de un brazo manipulador concreto, lo que permite prototipar políticas de manipulación en simulación antes de trasladarlas a hardware físico.
 
-El modelo es relevante porque demuestra el patron actual de reutilizacion de modelos base de proposito general (4B de parametros, bilingue zh/en) adaptados a una plataforma robotica concreta mediante simulacion. No obstante, la informacion publicada es muy escasa: sin licencia declarada, sin benchmark y con acceso restringido, por lo que su evaluacion en produccion requiere solicitar acceso y validar el comportamiento directamente.
+El acceso está restringido (gated): es necesario aceptar las condiciones de uso en Hugging Face para poder descargar los pesos. El repositorio ocupa 0,2 GB y no registra todavía descargas (0 en el momento de la consulta), con 1 like, lo que indica una publicación muy reciente (creada el 28 de diciembre de 2026).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base orientado a robotica, tipo vision-lenguaje-accion no confirmado) |
-| Parametros totales | 4.000 millones (segun el nombre del modelo base, `Fast-RUA-4B-SFT`) |
-| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Chino (zh) e ingles (en); instrucciones al robot, no necesariamente generacion de texto general |
-| Licencia | No disponible (acceso restringido, requiere aceptar condiciones en Hugging Face) |
-| Formato de pesos | No disponible; el repo ocupa 0,2 GB, compatible con cuantizacion o adaptador |
-
-Otros metadatos: ID `CodeRobo/FastRUA-PiperX-IsaacSim`, pipeline `robotics`, tags `robotics`, `piperx`, `isaac-sim`, `fast-rua`, `robot-manipulation`, `base_model:Haodong082399/Fast-RUA-4B-SFT`, region `us`. 0 descargas y 0 likes en el momento de la consulta.
+| Arquitectura | no disponible (modelo base de 4B según nomenclatura; arquitectura interna no publicada) |
+| Parámetros totales | no disponible (aproximadamente 4B según el identificador del modelo base "Fast-RUA-4B-SFT") |
+| Parámetros activos | no disponible (no se indica si es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | zh, en |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (repositorio de 0,2 GB; probablemente safetensors o cuantizado, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna. El modelo se presenta como un ajuste fino (tag `finetune`) del checkpoint `Haodong082399/Fast-RUA-4B-SFT`, que aporta el prefijo 4B: el modelo posee 4.000 millones de parametros. Los tags `fast-rua` y `robot-manipulation` apuntan a un modelo de tipo vision-lenguaje-accion (VLA) disenado para tomar observaciones visuales y una instruccion en lenguaje natural y emitir acciones de manipulacion; sin embargo, no hay confirmacion explicita del tipo de backbone (transformer, hibrido o pipeline vision-encoder + LLM + cabeza de accion).
+No se han publicado detalles sobre la arquitectura del modelo en la información disponible. El identificador y el campo `base_model` indican que se trata de un finetune del modelo Haodong082399/Fast-RUA-4B-SFT, un modelo de 4B parámetros denominado Fast-RUA (Fast Reactive / Reasoning Unified Agent, según la nomenclatura del tag "fast-rua"). Dado que los tags incluyen "piperx" e "isaac-sim", se deduce que el ajuste fino ha sido entrenado sobre datos de interacción con el brazo manipulador PiperX en el simulador Isaac Sim, probablemente en forma de pares observación-acción o instrucciones en lenguaje natural asociadas a trayectorias de manipulación.
 
-Respecto al entrenamiento, solo se puede inferir que se realizo un ajuste supervisado (SFT, por el sufijo del modelo base) orientado a la plataforma robotica PiperX en el simulador Isaac Sim. No hay datos sobre numero de tokens, composicion del dataset, uso de RLHF/DPO, ni innovaciones tecnicas (decodificacion especulativa, atencion lineal, etc.). Todo ello debe considerarse "no disponible".
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF, DPO o cualquier otra técnica de alineamiento, ni de innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se detalla si el modelo incluye módulos multimodales (visión) o si el control del robot se expresa a través de tokens de acción discretos o de una cabeza específica.
 
 ## Capacidades
 
-- Manipulacion robotica en simulacion: el tag `isaac-sim` y el nombre indican que esta ajustado para tareas de manipulacion del robot PiperX dentro de NVIDIA Isaac Sim.
-- Condicionamiento por lenguaje: soporte de instrucciones en chino e ingles (tags `zh`, `en`), previsiblemente como ordenes para el robot.
-- Pipeline declarado `robotics`: pensado para integrarse en bucles de control robotico mas que para generacion de texto abierta.
-- Capacidades de tool calling, agentes o multi-step reasoning: no disponibles (no se documentan).
-- Generacion de codigo, matematicas, vision generalista o modo de razonamiento explicito: no disponibles (no se documentan; el modelo base es de robotica, no un LLM de proposito general).
+- Generación de texto en chino e inglés (los dos idiomas declarados en los tags).
+- Razonamiento y planificación de tareas de manipulación robótica, específicamente con el brazo PiperX en Isaac Sim.
+- Control de movimiento en un entorno simulado, presumiblemente mediante salidas estructuradas o secuencias de acciones interpretables por el simulador.
+- Integración con pipelines de robots manipuladores (el tag "robot-manipulation" sugiere entrenamiento específico para agarre, alcance y colocación de objetos).
+- Capacidad multilingüe limitada a zh y en.
+- No hay evidencia de soporte de tool calling, function calling, modo "thinking", visión general, audio ni capacidades de agente multi-paso fuera del dominio robótico.
+- No se indica si el modelo dispone de etiquetas think o de un modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Prototipado de politicas de manipulacion en Isaac Sim: cargar el modelo y ejecutar tareas de pick-and-place con el robot PiperX en simulacion antes de transferir la politica a hardware real, aprovechando el ajuste especifico a esa plataforma.
-- Validacion de entornos simulados antes de despliegue fisico: usar el modelo como referencia para comprobar que un escenario de Isaac Sim produce acciones coherentes con las instrucciones en chino o ingles.
-- Aprendizaje por imitacion y generacion de datos sinteticos: emplear el modelo para rodar episodios en simulacion y recolectar trayectorias etiquetadas que alimenten entrenamientos posteriores.
-- Investigacion en modelos vision-lenguaje-accion: comparar el comportamiento de este ajuste con el modelo base `Fast-RUA-4B-SFT` para estudiar el efecto de especializar un VLA a un robot concreto.
-- Benchmark interno de control: medir tasas de exito en tareas estandar (agarrar, apilar, colocar) en el simulador para fijar una linea base propia frente a otros checkpoints del mismo autor.
-- Integracion en pipelines de evaluacion continua de robotica: automatizar pruebas de nuevos checkpoints en un harness con Isaac Sim, dado el tamano manejable del repo (0,2 GB) y su naturaleza de modelo de investigacion.
+- Prototipado de políticas de agarre en simulación: el modelo puede generar secuencias de comandos de movimiento para el brazo PiperX en Isaac Sim, permitiendo iterar sobre estrategias de manipulación sin consumir tiempo de hardware real.
+- Validación de controladores antes de desplegar en robot físico: al estar entrenado en Isaac Sim, permite comprobar la estabilidad de las trayectorias en un entorno con física realista antes de llevarlas a un PiperX real.
+- Generación de datos sintéticos etiquetados: el modelo puede producir trayectorias etiquetadas en lenguaje natural (zh/en) para ampliar datasets de entrenamiento de otros modelos robóticos.
+- Automatización de laboratorios de robótica educativa: útil para docencia o investigación en universidades que utilizan brazos de bajo coste y quieren evaluar políticas de manipulación sin entrenar desde cero.
+- Integración en pipelines de percepción-acción con instrucciones en chino o inglés: el modelo acepta consignas en ambos idiomas, lo que simplifica el despliegue en equipos con personal mixto.
+- Evaluación comparativa de agentes robóticos en simulación: sirve como baseline para medir la tasa de éxito en tareas de pick-and-place en Isaac Sim frente a modelos generalistas.
+- Pruebas de robustez frente a perturbaciones del entorno simulado: al ser un finetune, puede usarse para estudiar cómo degrada su rendimiento con cambios de fricción, masas o posiciones iniciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas de tasa de exito en tareas de manipulacion (por ejemplo, LIBERO, RLBench o pruebas propias en Isaac Sim), ni latencias, ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. No hay datos de tasa de éxito en tareas de manipulación, latencia, ni comparativas numéricas con otros modelos robóticos en la ficha de Hugging Face proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 4.000 millones de parametros, una estimacion orientativa seria de unos 8-9 GB en FP16/BF16 y de unos 2,5-3 GB en cuantizacion de 4 bits, pero el repo de 0,2 GB sugiere que los pesos no estan completos en el repositorio o estan cuantizados/adaptados, por lo que estas cifras no se pueden confirmar.
-- GPU recomendadas: no disponible. Un modelo de 4B entra sin problemas en GPU de consumo como RTX 4090 (24 GB) o RTX 3090; para simulacion con Isaac Sim se requiere ademas una GPU compatible con RTX y los requisitos del simulador (tipicamente RTX 4080/4090 o profesionales A6000/H100 si se escala).
-- Cabe en GPU de consumo: probablemente si para la inferencia del modelo (unos 8-9 GB en BF16), pero no se documenta.
-- Opciones de despliegue: no disponible. Por el tipo de modelo (VLA para robotica) no es esperable usar vLLM, llama.cpp u Ollama de forma directa, sino un runtime especifico de robotica/Isaac Sim no documentado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en inferencia: no disponible de forma explícita. Como referencia orientativa para un modelo de 4B, serían necesarios aproximadamente 8-10 GB en fp16/bf16, 4-6 GB en cuantización 8-bit y 2,5-3,5 GB en 4-bit; estos valores son estimaciones generales, no datos publicados del modelo.
+- GPU recomendadas: no disponibles. Por tamaño, una RTX 3090/4090 (24 GB) sería suficiente en bf16; una RTX 4090 o A100/H100 permitirían mayor throughput y batch.
+- Compatibilidad con GPU de consumo: probablemente sí en tarjetas con 8 GB o más usando cuantización, aunque no hay confirmación oficial.
+- Opciones de despliegue: no disponibles. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con el propio Isaac Sim.
+- Latencia y throughput: no disponibles. El entrenamiento en Isaac Sim sugiere inferencia en tiempo real sobre observaciones del simulador, pero no se publican cifras.
+- Nota: el repo pesa solo 0,2 GB, lo que sugiere que los pesos podrían estar cuantizados o que se trata de un adaptador (LoRA) en lugar de un modelo completo; no hay confirmación en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Acceso | Datos publicados |
-|---|---|---|---|---|---|---|
-| CodeRobo/FastRUA-PiperX-IsaacSim | 4B (modelo base) | No disponible | Robotica PiperX / Isaac Sim | No disponible | Restringido (gated) | 0 descargas, 0 likes, sin benchmarks |
-| Haodong082399/Fast-RUA-4B-SFT (modelo base) | 4B | No disponible | Robotica / VLA generico | No disponible | No disponible | No disponible |
-| Alternativas VLA de 4B (por ejemplo, familias tipo OpenVLA o pi0) | No disponible en esta ficha | No disponible | Manipulacion robotica | No disponible en esta ficha | No disponible | No disponible |
+No se dispone de información detallada sobre modelos alternativos de la misma categoría (políticas de manipulación robótica entrenadas sobre PiperX o Isaac Sim) en la información proporcionada. La comparativa se limita a lo que se puede deducir del modelo base.
 
-No se dispone de datos verificados de modelos comparables dentro de la informacion proporcionada; la comparativa solo puede establecerse a nivel estructural (actualizacion especifica del modelo base vs. modelo base). Para una comparacion cuantitativa seria necesario consultar las fichas de OpenVLA, pi0 y los modelos del autor Haodong082399.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FastRUA-PiperX-IsaacSim | ~4B (no confirmado) | no disponible | Sin benchmarks publicados | no disponible | Gated en HF |
+| Haodong082399/Fast-RUA-4B-SFT (modelo base) | 4B (según nombre) | no disponible | no disponible | no disponible | Disponible en HF (base_model) |
+| Otros modelos robóticos para PiperX/Isaac Sim | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Escasez critica de documentacion: no hay model card con detalles de arquitectura, datos de entrenamiento, benchmarks ni requisitos; cualquier uso en produccion exige una validacion propia.
-- Licencia no disponible: no se conoce el regimen legal; el acceso esta restringido (gated) y requiere aceptar condiciones, lo que impide asumir uso comercial sin verificar la licencia del modelo base y del checkpoint.
-- Cero adopcion publica: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de que otros equipos lo hayan reproducido.
-- Sobreasjuste al simulador: al estar ajustado para PiperX en Isaac Sim, el comportamiento fuera de ese entorno (otro robot, fisica real, iluminacion distinta) puede degradarse; el modelo puede explotar sesgos del simulador.
-- Riesgo de alucinacion de acciones: en modelos vision-lenguaje-accion, predicciones incoherentes pueden traducirse en comandos de control inseguros; debe aplicarse un filtro de seguridad en hardware real.
-- Limitaciones de idioma: solo se declaran chino e ingles; no hay soporte confirmado de castellano ni de ordenes complejas fuera de esos idiomas.
-- Contenido del repo: 0,2 GB no es suficiente para los pesos completos de un modelo de 4B en BF16 (serian ~8 GB), por lo que podria tratarse de adaptadores o pesos parciales; conviene inspeccionar el repositorio tras solicitar acceso.
-- Fecha de creacion coincide con el dia de la consulta (2026-12-28); es un lanzamiento reciente sin historial de mantenimiento.
+- Sesgos conocidos: no disponibles; al ser un finetune sobre un modelo de 4B y entrenado con simulador, es probable que herede sesgos del modelo base, pero no se documentan.
+- Riesgo de alucinación: alto en un modelo de razonamiento sin verificación física; en robótica, una trayectoria alucinada puede traducirse en colisiones o daños, por lo que se recomienda validación en simulación.
+- Limitaciones de contexto o idioma: solo zh y en; no hay información sobre longitud de contexto, lo cual limita el diseño de instrucciones largas o multi-turno.
+- Restricciones de licencia: la licencia no está disponible; además, el acceso es gated, lo que exige aceptar condiciones en Hugging Face. No se puede asumir uso comercial sin consultar los términos.
+- Caveat importante para producción: el repositorio es muy reciente (diciembre de 2026), con 0 descargas y 1 like, sin benchmarks ni documentación técnica extensa. No hay garantía de que los pesos se hayan validado fuera del entorno de entrenamiento.
+- Al ser un modelo de 4B, la capacidad de planificación de tareas largas y de generalización a objetos no vistos en entrenamiento será limitada.
+- No se especifica si el modelo se ejecuta en tiempo real dentro de Isaac Sim ni qué interfaz de acción utiliza, lo que dificulta su integración directa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CodeRobo/FastRUA-PiperX-IsaacSim
 - Modelo base: https://huggingface.co/Haodong082399/Fast-RUA-4B-SFT
-- Autor en Hugging Face: https://huggingface.co/CodeRobo
-- No se han encontrado papers, blogs, repositorios ni demos en la informacion disponible.
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

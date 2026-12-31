@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Huihui-Qwen3.5-9B-abliterated-i1-GGUF es una cuantizacion GGUF en formato IQ4_XS del modelo Huihui-Qwen3.5-9B-abliterated, una variante "abliterated" (sin los mecanismos de rechazo habituales) del Qwen3.5-9B de Alibaba. La publica el usuario ggufvault, que actua como cuantizador, no como autor del modelo original. El pipeline declarado en el Hub es text-generation, aunque los tags incluyen image-text-to-text y la plantilla de chat conserva marcadores de vision.
+Huihui-Qwen3.5-9B-abliterated-i1-GGUF es una version cuantizada en formato GGUF del modelo Huihui-Qwen3.5-9B-abliterated, una variante "abliterated" (sin las capas de rechazo aplicadas en la alineacion) del Qwen3.5-9B de Alibaba Qwen. La cuantizacion la publica el perfil ggufvault y emplea el perfil i1-GGUF (iMatrix), con tensores de salida y de embedding protegidos en Q8_0, pensado para ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo resuelve el problema de ejecutar localmente un modelo de ~9.650 millones de parametros con requisitos de memoria reducidos mediante cuantizacion no lineal con proteccion de tensores de embedding y salida en Q8_0. Su relevancia reside en que permite desplegar el modelo abliterated en estaciones de trabajo con GPU de consumo o incluso en CPU mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI, sin depender de infraestructura en la nube.
+El modelo arrastra la arquitectura `Qwen3_5ForConditionalGeneration`, con 9.197.093.888 parametros en los pesos completos segun los metadatos del Hub (el autor indica 9,65B) y una plantilla de chat ChatML lista para razonamiento y para tool calling. Los tags del repositorio incluyen `image-text-to-text`, lo que sugiere soporte de entrada multimodal (imagenes y videos en la plantilla Jinja), aunque el pipeline declarado es `text-generation`.
 
-Se publico en el Hub el 28 de diciembre de 2026 y cuenta con 0 descargas y 0 likes en el momento de redactar esta ficha. El repositorio ocupa 6,2 GB. El registro del Hub informa de 9.197.093.888 parametros, mientras que la model card indica 9,65B; la discrepancia no se explica en la informacion disponible.
+Su relevancia radica en que permite ejecutar en hardware de consumo un modelo de ~9B sin filtros de rechazo, con cuantizacion de 4 bits cercana en calidad a formatos mayores, calibrada con un corpus mixto (chat, herramientas, codigo y cadena de pensamiento). Es un lanzamiento muy reciente (diciembre de 2026), con 754 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration |
-| Parametros totales | 9,65B segun la model card (9.197.093.888 segun metadatos del Hub) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer, por confirmar detalles internos) |
+| Parametros totales | 9.197.093.888 (metadatos Hub); 9,65B segun badge del autor |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (esta variante); Q8_0, Q6_K, Q5_K_M y Q4_K_M en el repositorio hermano ggufvault/Huihui-Qwen3.5-9B-abliterated-GGUF |
+| Tipos de cuantizacion | IQ4_XS (perfil i1-GGUF / iMatrix, con proteccion Q8_0 en salida y embedding); K-quants estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en repositorio separado |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan y Open WebUI) |
-| Plantilla de chat | ChatML (Qwen, preparada para think), 7.756 caracteres, compatible con --jinja |
-| Tokens EOS | im_end, im_start |
-| Perfil de cuantizacion | Proteccion de tensores Q8_0 en embedding y salida; perfil kaggle_27b_q8; corpus de referencia bartowski_v6 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
 | Modelo base | huihui-ai/Huihui-Qwen3.5-9B-abliterated |
-| Linaje | Qwen/Qwen3.5-9B |
+| Linea upstream | Qwen/Qwen3.5-9B |
+| Plantilla de chat | ChatML con soporte de razonamiento (7.756 caracteres, compatible con `--jinja`) |
+| Tokens EOS | `<|im_end|>` y `<|im_start|>` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es Qwen3_5ForConditionalGeneration, la clase de modelo multimodal de la familia Qwen3.5. La model card no detalla el tipo exacto de capas, el uso de atencion lineal, el numero de capas ni la configuracion de cabezas de atencion. La plantilla Jinja2 embebida en el GGUF incluye contadores de imagenes y videos y marcadores de vision, lo que confirma que el modelo base admite entradas multimodales de imagen y video, si bien la pipeline del Hub figura como text-generation y no se documenta el componente visual del checkpoint cuantizado.
+La arquitectura es `Qwen3_5ForConditionalGeneration`, la clase de Qwen3.5 para modelos de la linea pequena; el repo upstream Qwen/Qwen3.5-9B es la referencia. La model card no detalla configuracion de capas, atencion ni datos de entrenamiento del modelo original. La plantilla Jinja incrustada incluye marcadores de vision (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`), lo que evidencia soporte de imagen y video a nivel de plantilla, coherente con el tag `image-text-to-text`.
 
-Respecto al entrenamiento, esta ficha solo puede describir la cuantizacion, no el entrenamiento original. El proceso de cuantizacion empleo un corpus de calibracion denominado bartowski_v6 (GGUFVault v6 Hybrid, con mezcla de chat, herramientas, codigo y cadena de pensamiento), compuesto por calibration_datav5.txt de Bartowski, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca. Los detalles de datos de entrenamiento del modelo base (tokens, composicion, RLHF o DPO) no se proporcionan en la informacion disponible. La variante abliterated procede de huihui-ai y modifica los pesos del Qwen3.5-9B original para eliminar los comportamientos de rechazo; la metodologia exacta de esa ablacion no se detalla en la model card de esta cuantizacion.
+Esta version concreta es una cuantizacion, no un reentrenamiento. El proceso de abliteration se realizo sobre el modelo Qwen3.5-9B en el repositorio huihui-ai y consiste en eliminar las direcciones de rechazo del espacio de activaciones; no se publican aqui detalles del metodo ni de sus hiperparametros. La cuantizacion usa un corpus de calibracion hibrido `bartowski_v6` (chat multi-turno, tool calling, matematicas tipo GSM8K y codigo de python_code_instructions_18k_alpaca), aplicada con el algoritmo iMatrix de llama.cpp y proteccion Q8_0 de tensores criticos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato ChatML con soporte de system prompt.
-- Soporte de tool calling y function calling mediante el bloque de herramientas de la plantilla y la salida en formato de etiquetas tool_call con nombre y argumentos JSON.
-- Modo de razonamiento ("thinking") integrado en la plantilla de chat, con las etiquetas think disponibles en el formato Qwen.
-- Capacidad multimodal en el modelo base: la plantilla gestiona imagenes y videos con marcadores vision_start, image_pad, video_pad y vision_end. No se confirma que el archivo GGUF IQ4_XS incluya los tensores del proyector visual.
-- Generacion de codigo y resolucion de problemas matematicos, inferida de la composicion del corpus de calibracion (GSM8K y Python code instructions) y de las cifras de referencia del modelo base.
-- Multilinguismo: no disponible; el Hub no declara idiomas y la model card no los especifica.
-- Comportamiento sin rechazo ("abliterated"): el modelo base modificado esta pensado para no responder con negativas predeterminadas ante solicitudes que el Qwen3.5-9B original rechazaria.
-- Compatibilidad con endpoints del Hub (tag endpoints_compatible) y con motores de inferencia local basados en llama.cpp.
+- Generacion de texto conversacional multi-turno con plantilla ChatML y soporte de modo de razonamiento (etiquetas think en el formato Qwen).
+- Tool calling / function calling via bloque `<tool_call>` con JSON de nombre y argumentos.
+- Soporte de agentes y razonamiento multi-paso, favorecido por el perfil de calibracion que incluye cadenas de pensamiento.
+- Entrada multimodal (imagen y video) segun la plantilla Jinja y el tag `image-text-to-text`; sin confirmacion de como se gestiona en el GGUF.
+- Comportamiento "uncensored": sin capas de rechazo tras la abliteration, útil para tareas creativas o de investigacion sobre seguridad de modelos.
+- Generacion de codigo Python y resolucion de problemas matematicos, segun el corpus de calibracion.
+- Idiomas: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estacion de trabajo: el archivo IQ4_XS permite cargar un modelo de 9,65B en GPU de consumo mediante Ollama o LM Studio, sin exponer datos a servicios en la nube.
-- Asistente conversacional privado: el formato ChatML y la ventana de contexto del Qwen3.5-9B (no documentada en esta ficha) permiten mantener dialogos multi-turno con system prompt personalizado en entornos con requisitos de privacidad.
-- Automatizacion con herramientas: la plantilla incluye el bloque de herramientas y la salida estructurada de llamadas a funcion, lo que facilita integrar el modelo en agentes que consultan APIs o bases de datos mediante llama.cpp con modo --jinja.
-- Generacion y revision de codigo en local: el corpus de calibracion incluye Python y codigo instructivo, y el modelo base de Qwen3.5 esta orientado a tareas de programacion, lo que lo hace apto para autocompletado, explicacion de funciones y generacion de scripts en IDE conectados a un servidor llama.cpp.
-- Investigacion sobre seguridad y alineacion: la naturaleza abliterated permite estudiar como se comportan los modelos sin capas de rechazo, comparando respuestas frente al Qwen3.5-9B original en conjuntos de prompts sensibles.
-- Procesamiento de imagenes y video en el modelo base: si el despliegue incluye el proyector visual del checkpoint original, la plantilla admite entradas de imagen y video para tareas de descripcion o extraccion de texto, aunque esta capacidad no esta confirmada en el GGUF IQ4_XS.
-- Razonamiento matematico con cadena de pensamiento: el modo thinking de la plantilla permite activar el razonamiento paso a paso en tareas de aritmetica y problemas de palabra similares a GSM8K.
-- Backend de agentes en aplicaciones de escritorio: la compatibilidad con Open WebUI, Jan y Ollama permite integrar el modelo como motor de un asistente de escritorio con llamadas a herramientas y sin coste de API.
+- Asistente local de desarrollo en portatil o estacion de trabajo: ejecutandolo en Ollama o LM Studio con IQ4_XS (~5–6 GB de VRAM) y el chat template ChatML para completar codigo y responder preguntas tecnicas sin enviar datos a la nube.
+- Agente de automatizacion con tool calling: usar el formato `<tool_call>` con JSON para encadenar llamadas a APIs internas, extraccion de datos y ejecucion de scripts en pipelines de automatizacion.
+- Investigacion en seguridad de modelos: evaluar el comportamiento de un modelo abliterated frente al original de Qwen, comparando tasas de rechazo y calidad en tareas de contenido sensible dentro de un entorno controlado.
+- Generacion creativa sin filtros: escritura de ficcion, guiones o contenido editorial con tematicas adultas o controvertidas donde los modelos alineados estandar rechazan peticiones.
+- Analisis local de documentacion con imagenes: aprovechar la entrada de imagen de la plantilla para extraer informacion de capturas o diagramas combinados con texto, ya que el repo declara `image-text-to-text`.
+- Prototipado de chatbots de atencion al cliente en entornos aislados (sin red), donde la licencia Apache 2.0 permite uso comercial sin restricciones de peso.
+- Razonamiento matematico en local: gracias a la calibracion con GSM8K y el modo de pensamiento, resolver ejercicios paso a paso para validar resultados antes de integrarlos en aplicaciones educativas.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye tablas numericas de benchmarks del modelo cuantizado. Se limita a enlazar una imagen con resultados del modelo base Qwen/Qwen3.5-9B ("qwen3.5_small_size_score.png"), sin cifras transcritas, y a describir el corpus de calibracion. No se han publicado resultados de benchmarks en la informacion disponible.
+El autor enlaza las figuras de referencia del modelo base Qwen/Qwen3.5-9B (imagen `qwen3.5_small_size_score.png`) pero no publica cifras de la cuantizacion i1-GGUF. Segun la informacion disponible:
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para IQ4_XS: el repositorio completo ocupa 6,2 GB, por lo que el archivo IQ4_XS ronda los 5 a 6 GB en disco; en memoria, con overhead de contexto y buffers, se estiman entre 6 y 8 GB de VRAM para contexto moderado.
-- GPU recomendadas: tarjetas de 8 GB o superior para IQ4_XS (RTX 3060 Ti, RTX 4060, RTX 4070); tarjetas de 12 a 24 GB (RTX 4080, RTX 4090, A5000) permiten contextos mas largos y mayor throughput. Las cuantizaciones Q5_K_M y Q6_K del repositorio hermano requieren algo mas de memoria; Q8_0 se acerca a los 7-8 GB de pesos.
-- GPU de consumo: si, cabe en tarjetas de 8 GB con IQ4_XS y en 12 GB o mas con margen para contexto amplio.
-- CPU: ejecucion posible con llama.cpp compilado con AVX2 o AVX-512, usando mmap de los pesos; el rendimiento dependera del ancho de banda de memoria.
-- Opciones de despliegue: llama.cpp (con --jinja para usar la plantilla embebida), Ollama, LM Studio, Jan y Open WebUI; tambien es posible servirlo como backend compatible con la API de OpenAI de llama.cpp para conectarlo a frameworks de agentes.
-- Latencia y throughput: no disponible; la model card no publica mediciones.
+- VRAM estimada para el archivo IQ4_XS: el repositorio pesa 6,2 GB; la inferencia con contexto largo puede requerir 6–8 GB de VRAM segun longitud de contexto y overhead de la GPU.
+- GPU consumer: cabe en tarjetas de 8 GB o superiores (RTX 3070/4060 Ti/4070, RX 7600 XT/7800 XT) con contexto moderado; con 16 GB (RTX 4080/4090) hay margen para KV cache amplia.
+- GPU profesional/datacenter: A100, H100 o L40S son excesivas para 4 bits, pero permitiran throughput alto y contexto mas largo; tambien viable en Apple Silicon con 16 GB unificados.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan, Open WebUI; el model card indica compatibilidad con `--jinja` y con endpoints compatibles.
+- K-quants alternativos y de mayor precision (Q5_K_M, Q6_K, Q8_0) en el repositorio ggufvault/Huihui-Qwen3.5-9B-abliterated-GGUF, con mayor necesidad de memoria (posiblemente 7–10 GB para Q8_0).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ggufvault/Huihui-Qwen3.5-9B-abliterated-i1-GGUF | 9,65B | no disponible | IQ4_XS (i1-GGUF) | apache-2.0 | Hugging Face, 0 descargas al publicar |
-| ggufvault/Huihui-Qwen3.5-9B-abliterated-GGUF | 9,65B | no disponible | Q8_0, Q6_K, Q5_K_M, Q4_K_M | apache-2.0 | Hugging Face, repo hermano con k-quants estaticos |
-| huihui-ai/Huihui-Qwen3.5-9B-abliterated | 9,65B | no disponible | pesos originales (no cuantizados) | apache-2.0 | Hugging Face, modelo base |
-| Qwen/Qwen3.5-9B | 9,65B | no disponible | pesos originales | apache-2.0 | Hugging Face, modelo original con rechazo activo |
+| Huihui-Qwen3.5-9B-abliterated-i1-GGUF | 9,2B | no disponible | Apache 2.0 | GGUF IQ4_XS | Cuantizacion iMatrix, abliterated |
+| huihui-ai/Huihui-Qwen3.5-9B-abliterated | ~9,2B | no disponible | Apache 2.0 | safetensors (modelo base) | Sin cuantizar, requiere GPU mayor |
+| Qwen/Qwen3.5-9B | ~9B | no disponible | Apache 2.0 (segun lineage) | safetensors | Original alineado (con filtros) |
+| ggufvault/Huihui-Qwen3.5-9B-abliterated-GGUF | 9,2B | no disponible | Apache 2.0 | GGUF K-quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Misma cuantizacion familia, mayor precision y tamano |
 
-La diferencia principal entre esta ficha y el repositorio hermano de k-quants es el esquema de cuantizacion: IQ4_XS con calibracion iMatrix y proteccion Q8_0 de embedding y salida, frente a Q4_K_M, Q5_K_M, Q6_K y Q8_0 estaticos. Frente a los modelos sin cuantizar, esta variante reduce la huella a 6,2 GB totales de repositorio. La comparativa de rendimiento numerico con los modelos de la misma categoria no esta disponible porque no se publican cifras.
+No se dispone de datos de rendimiento numerico ni de contexto comparado en la informacion disponible para cuantificar diferencias.
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante "abliterated": se ha modificado para reducir los rechazos, por lo que puede generar contenido que el Qwen3.5-9B original bloquearia. Es responsabilidad del despliegue anadir filtros y politicas de uso adecuadas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad para esta cuantizacion; las cuantizaciones IQ4_XS pueden degradar ligeramente la precision frente a los pesos originales, sobre todo en tareas de razonamiento largo.
-- La clase de modelo es multimodal y la plantilla incluye marcadores de vision, pero no se confirma que el archivo IQ4_XS incluya el proyector visual; conviene verificar los tensores del GGUF antes de usarlo con imagenes o video.
-- Idiomas soportados no disponibles: no hay lista oficial de idiomas en esta ficha, aunque el modelo base Qwen3.5 suele cubrir varios idiomas.
-- Longitud de contexto no disponible: no se documenta el limite de tokens en la informacion proporcionada.
-- Licencia Apache 2.0 en la ficha, pero el modelo base abliterated y el Qwen3.5-9B original deben revisarse para confirmar condiciones de uso comercial y atribucion; la licencia del Hub no sustituye a la del modelo original.
-- Publicacion muy reciente (28 de diciembre de 2026) con 0 descargas y 0 likes: no hay evidencia comunitaria de calidad, estabilidad ni comparativas independientes.
-- Diferencia entre el numero de parametros del Hub (9.197.093.888) y el de la model card (9,65B): conviene comprobar la configuracion real del modelo antes de planificar memoria.
-- El modelo se distribuye como cuantizacion IQ4_XS; para tareas que requieran maxima fidelidad numerica se recomienda usar las versiones Q6_K o Q8_0 del repositorio hermano.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o inapropiado; no apto para productos de consumo sin moderacion externa.
+- Riesgo de alucinacion propio de un modelo de 9B, sin cifras de evaluacion publicadas para esta cuantizacion concreta.
+- Los parametros de contexto y los idiomas soportados no se documentan; en particular, no hay garantia de rendimiento en castellano.
+- El pipeline declarado es `text-generation`, pero el tag `image-text-to-text` y la plantilla de vision sugieren soporte multimodal cuyo funcionamiento en GGUF con llama.cpp no esta documentado.
+- La licencia Apache 2.0 permite uso comercial sin restricciones expresas, pero el modelo base y su proceso de abliteration pueden acarrear implicaciones eticas y de responsabilidad; conviene revisar la documentacion de huihui-ai y de Qwen.
+- La cuantizacion IQ4_XS introduce perdida de calidad respecto al modelo original, no cuantificada en este repositorio.
+- Repositorio muy reciente (diciembre de 2026) con poca traccion (754 descargas), sin garantias de mantenimiento.
 
 ## Enlaces
 
-- Repositorio de esta cuantizacion: https://huggingface.co/ggufvault/Huihui-Qwen3.5-9B-abliterated-i1-GGUF
-- Repositorio hermano con k-quants estaticos: https://huggingface.co/ggufvault/Huihui-Qwen3.5-9B-abliterated-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/ggufvault/Huihui-Qwen3.5-9B-abliterated-i1-GGUF
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
+- Linea upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio K-quants: https://huggingface.co/ggufvault/Huihui-Qwen3.5-9B-abliterated-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
-- Modelo original Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Imagen de resultados del modelo base: https://qianwen-res.oss-accelerate-overseas.aliyuncs.com/Qwen3.5/Figures/qwen3.5_small_size_score.png
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Figura de benchmarks del upstream: https://qianwen-res.oss-accelerate-overseas.aliyuncs.com/Qwen3.5/Figures/qwen3.5_small_size_score.png
+- Brand assets del autor: https://huggingface.co/datasets/ggufvault/brand-assets

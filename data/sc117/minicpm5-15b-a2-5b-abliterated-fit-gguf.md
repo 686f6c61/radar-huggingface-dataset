@@ -1,95 +1,93 @@
 # SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF
 
 ## Resumen
+MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF es una cuantización en formato GGUF publicada por SC117 sobre el modelo base openbmb/MiniCPM5-15B-A2.5B. Se trata de un transformer de tipo Mixture of Experts (MoE) con 15.002.556.640 parámetros totales y aproximadamente 2,5 mil millones de parámetros activos, según se deduce del nombre. El paquete combina dos intervenciones: una variante "abliterada" de baja negativa a responder (lower-refusal) y una colección de ocho niveles de cuantización "FIT" generados con calibración imatrix.
 
-MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF es una cuantización en formato GGUF de un modelo de lenguaje de tipo Mixture of Experts (MoE) derivado de openbmb/MiniCPM5-15B-A2.5B, publicado por el usuario SC117. El modelo original pertenece a la familia MiniCPM5 de OpenBMB y combina 15.002.556.640 parámetros totales con aproximadamente 2.500 millones de parámetros activos por token, lo que permite ejecutar inferencia con un coste computacional propio de un modelo de ~2.5B pese a disponer de la capacidad de representación de un modelo de 15B.
+Su relevancia práctica está en la relación entre tamaño y pérdida de calidad. El autor reporta que en FIT-Q4_K_M (8,485 GiB) la divergencia KL frente a la referencia BF16 E_rank3_euclid es de 0,016493, un 83,45 % (6,0×) inferior a la de un Q4_K_M estándar. Esa cifra interesa a quien despliega modelos MoE en GPU de consumo o en placas integradas sin renunciar al comportamiento del modelo original.
 
-La variante aquí publicada aplica dos transformaciones sobre el modelo base: por un lado, un proceso de "abliteration" (eliminación de direcciones de rechazo en los pesos) que da lugar a una versión sin censura ("uncensored"); por otro, una cuantización GGUF optimizada mediante la metodología FIT-GGUF-v2, con ocho niveles de cuantización e imatrix. Está pensada para ejecución en local (llama.cpp, Ollama y compatibles) y para despliegue en dispositivos con recursos limitados, con soporte declarado de contexto largo, razonamiento y tool calling.
-
-El modelo se distribuye con licencia Apache-2.0, soporta únicamente inglés y chino, y su relevancia actual radica en ofrecer una alternativa MoE de 15B totales/2.5B activos ejecutable en hardware de consumo, pero con la advertencia de que se trata de una derivada no oficial del modelo base.
+La ficha se centra en las características de la cuantización y del modelo del que deriva. La información sobre entrenamiento, datos, benchmarks y licencia de uso del modelo base no está detallada en la model card disponible; lo que sí consta es que la licencia declarada del repositorio es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; detalles internos no disponibles |
-| Parametros totales | 15.002.556.640 (~15B) |
-| Parametros activos | ~2.5B (según denominación A2.5B del modelo base) |
-| Longitud de contexto | no disponible (etiqueta "long-context" en el repositorio, sin cifra concreta) |
-| Tipos de cuantizacion | GGUF en 8 niveles FIT-GGUF-v2 (incluye Q4_K_M y otros); cuantizaciones concretas no listadas en la información disponible |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (single-file); imatrix incluida para reproducción |
-| Libreria / runtime | gguf, llama-cpp |
-| Tamano del repositorio | 81.5 GB (todos los niveles de cuantización) |
-| Modelo base | openbmb/MiniCPM5-15B-A2.5B |
+| Arquitectura | Transformer Mixture of Experts (MoE), según etiquetas del repositorio |
+| Parametros totales | 15.002.556.640 (metadatos del Hub) |
+| Parametros activos | No disponible explícitamente; el nombre del modelo indica ~2,5B (A2.5B) |
+| Longitud de contexto | No disponible el valor numérico; la model card y las tags indican soporte de contexto largo ("long-context") |
+| Tipos de cuantizacion | GGUF; 8 niveles FIT generados con imatrix, incluido FIT-Q4_K_M (8,485 GiB) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache-2.0 (repositorio declarado) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
+
+Datos adicionales del repositorio: ID `SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF`, biblioteca `gguf`, tamaño del repositorio 72,4 GB, 46.851 descargas y 22 likes en el momento de la consulta. Modelo base: `openbmb/MiniCPM5-15B-A2.5B`.
 
 ## Arquitectura y entrenamiento
+La arquitectura es un transformer con MoE según las etiquetas (`moe`, `mixture-of-experts`). Con 15B parámetros totales y ~2,5B activos, cada token activa solo una fracción de los expertos, lo que reduce el coste de inferencia y de memoria en comparación con un modelo denso equivalente en número total de parámetros.
 
-El modelo base openbmb/MiniCPM5-15B-A2.5B emplea una arquitectura Mixture of Experts con 15.002.556.640 parámetros totales y aproximadamente 2.5B parámetros activos, lo que reduce el coste de inferencia por token respecto a un modelo denso de 15B. La información disponible no detalla el número de expertos, la dimensión del modelo, el número de capas ni la estrategia de enrutamiento.
+Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no hay información en la model card disponible. La cuantización FIT se generó con imatrix y se evaluó comparando cada nivel contra una referencia BF16 identificada como E_rank3_euclid. El repositorio incluye una guía técnica (TECHNICAL.md) y sumas de comprobación SHA256 (SHA256SUMS.txt) para verificar los ficheros descargados.
 
-En cuanto al entrenamiento, no se dispone de datos sobre el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras. La model card sí etiqueta el modelo con capacidades de razonamiento, tool calling, contexto largo y ejecución en dispositivo ("on-device"), lo que sugiere un entrenamiento orientado a agentes y uso local, pero sin cifras verificables en la información proporcionada.
-
-La derivada de SC117 aplica abliteration sobre el modelo base para eliminar comportamientos de rechazo, y posteriormente cuantiza con FIT-GGUF-v2 usando imatrix (matriz de importancia) y ocho niveles de cuantización. La imatrix incluida en el repositorio es para reproducción, no necesaria para inferencia. No se detalla el método exacto de abliteration ni el calibrado.
+La variante "abliterated" implica una modificación de pesos orientada a reducir los comportamientos de rechazo del modelo base. No se detalla en la información disponible la metodología exacta (capas afectadas, dirección ortogonal o regresión), ni el impacto medido sobre capacidades generales.
 
 ## Capacidades
-
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento (etiqueta "reasoning" en el repositorio; no se especifica si usa etiquetas think).
-- Tool calling / function calling (etiqueta "tool-calling").
-- Soporte de contexto largo (etiqueta "long-context", sin cifra concreta).
-- Ejecución en dispositivo ("on-device") gracias a la cuantización GGUF y a los 2.5B parámetros activos.
-- Variante "uncensored": el proceso de abliteration elimina comportamientos de rechazo, lo que amplía el rango de respuestas generables.
-- No se declaran capacidades de visión, audio ni multimodalidad.
-- No se declara soporte de agentes multi-paso más allá de lo que implica el tool calling.
+- Razonamiento declarado en el pipeline y las etiquetas del repositorio.
+- Soporte de tool calling, según las etiquetas del autor.
+- Capacidad de manejo de contexto largo, según las etiquetas.
+- Cuantización orientada a despliegue on-device y en memoria limitada.
+- Menor probabilidad de rechazo de peticiones que la variante base, por la intervención abliterada.
+- No se documentan capacidades de visión, audio ni multimodalidad en la información disponible.
 
 ## Casos de uso
-
-- Asistente conversacional local en inglés o chino: el modelo puede gestionar diálogos multi-turno en un equipo de sobremesa o portátil con GPU de consumo gracias a sus ~2.5B parámetros activos y a la cuantización GGUF.
-- Automatización de agentes con tool calling: puede integrarse en flujos que invocan funciones externas (APIs, consultas a bases de datos) usando la capacidad de function calling declarada.
-- Generación de texto en entornos sin conexión: al ejecutarse con llama.cpp u Ollama, permite procesamiento de texto en dispositivos aislados o con requisitos de privacidad.
-- Investigación sobre modelos sin censura: la variante abliterated sirve para estudiar comportamientos de rechazo y su eliminación en modelos MoE, así como para evaluar el impacto de la abliteration en la calidad.
-- Procesamiento de documentos largos en inglés o chino: la etiqueta "long-context" indica idoneidad para tareas de resumen o extracción sobre textos extensos, aunque la longitud exacta no está disponible.
-- Evaluación de cuantizaciones FIT-GGUF-v2: el repositorio con ocho niveles e imatrix permite comparar calidad y tamaño entre cuantizaciones para elegir el equilibrio adecuado en producción.
-- Prototipado de aplicaciones de razonamiento en local: útil para desarrolladores que quieren probar pipelines de razonamiento y tool calling sin depender de APIs en la nube.
+- Inferencia local en equipos de escritorio: llama.cpp puede cargar FIT-Q4_K_M con 8,485 GiB de pesos, lo que permite ejecutar un modelo MoE de 15B en GPUs de consumo de 12-16 GB.
+- Asistentes conversacionales on-device: para aplicaciones en chino o inglés que requieren privacidad y no pueden delegar el contenido a una API externa.
+- Agentes con tool calling: las etiquetas declaran soporte de llamadas a funciones, útil para automatizar consultas a APIs o flujos de varios pasos en entornos controlados.
+- Procesamiento de documentos largos en inglés o chino: el etiquetado de contexto largo permite resumir informes o extraer información de entradas extensas.
+- Evaluación de modelos abliterados: sirve como caso de estudio sobre el efecto de la reducción de rechazo en la calidad de las respuestas y en la adherencia a instrucciones.
+- Despliegue en entornos sin GPU dedicada con llama.cpp o servidores compatibles con GGUF, gracias al peso reducido del nivel Q4.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Únicamente se reportan métricas de fidelidad de la cuantización frente a la referencia BF16:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | FIT-Q4_K_M | STD-Q4_K_M (baseline local) |
+|---|---|---|
+| Divergencia KL (KLD) | 0,016493 | No disponible el valor; se indica que FIT-Q4_K_M la reduce un 83,45 % (6,0×) |
+| Tamaño de pesos | 8,485 GiB | No disponible |
+
+Nota: STD-Q4_K_M y STD-Q8_0 se usaron solo como líneas base de evaluación local y no se distribuyen en este repositorio.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma exacta; con 15B parámetros totales en GGUF, las cuantizaciones de 4 bits suelen ocupar del orden de 8-10 GB, pero la información proporcionada no confirma cifras por nivel.
-- GPU recomendadas: no disponible en la información; por tamaño, cabría esperar ejecución en GPUs de consumo de gama alta (por ejemplo, RTX 4090) y en GPUs de datacenter (A100, H100), pero no se confirma.
-- Cabe en GPU de consumo: probablemente sí en cuantizaciones bajas, dado el tamaño de 15B y la cuantización GGUF; sin confirmación en la información disponible.
-- Opciones de despliegue: llama.cpp (etiqueta "llama-cpp"), Ollama y cualquier runtime compatible con GGUF; endpoints compatibles según la etiqueta "endpoints_compatible".
-- Latencia y throughput: no disponibles.
+- VRAM estimada: FIT-Q4_K_M ocupa 8,485 GiB de pesos; con KV cache y buffers de llama.cpp se recomienda reservar al menos 10-12 GB para contexto moderado.
+- Otros niveles FIT disponibles en el repositorio (ocho en total) permiten bajar o subir el tamaño según la GPU; los tamaños de los niveles restantes no están detallados en la información disponible.
+- GPUs recomendadas: RTX 4090 (24 GB) y RTX 4080/3090 permiten FIT-Q4_K_M con contexto amplio; GPUs de 16 GB como RTX 4080 Super o RTX 4060 Ti 16 GB son suficientes para Q4 con contexto reducido.
+- Cabe en GPU de consumo: sí, en modelos con 16 GB o más para el nivel Q4_K_M; los niveles superiores pueden requerir 24 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), LM Studio y cualquier servidor compatible con GGUF. vLLM y TGI no se mencionan como soportados en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de alternativas concretas en la información proporcionada. La comparativa se limita a características estructurales:
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF (este) | ~15B | ~2.5B | no disponible | Apache-2.0 | GGUF |
-| openbmb/MiniCPM5-15B-A2.5B (base) | ~15B | ~2.5B | no disponible | Apache-2.0 | no disponible |
-| Otras alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF (este) | 15,0B | ~2,5B | Contexto largo, valor no disponible | Apache-2.0 | GGUF (8 niveles FIT) |
+| openbmb/MiniCPM5-15B-A2.5B | 15,0B (según nombre) | ~2,5B | No disponible | No disponible en esta ficha | No disponible |
+| Otras cuantizaciones GGUF del modelo base | No disponible | No disponible | No disponible | Seguiría la del base | GGUF |
+
+No se dispone de información suficiente para comparar el rendimiento del modelo con alternativas de la misma categoría. En la documentación solo consta la comparación de fidelidad de cuantización entre FIT-Q4_K_M y STD-Q4_K_M.
 
 ## Limitaciones y advertencias
-
-- La abliteration elimina mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido sensible, dañino o inapropiado; requiere filtros y políticas de uso en producción.
-- Es una derivada no oficial del modelo base; el autor original (OpenBMB) no respalda esta versión.
-- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que permitan estimarlo.
-- Solo soporta inglés y chino; no hay soporte declarado de español ni de otros idiomas.
-- La longitud de contexto no está especificada, lo que dificulta planificar cargas de trabajo de contexto largo.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse que el modelo base y la derivada cumplan las condiciones de atribución.
-- El repositorio ocupa 81.5 GB por incluir múltiples niveles de cuantización; conviene descargar solo el archivo GGUF necesario.
-- No se dispone de información sobre sesgos conocidos ni sobre el impacto de la cuantización en la calidad.
+- La intervención abliterada modifica los pesos para reducir rechazos, lo que puede afectar a la adherencia a instrucciones, a la seguridad de las salidas y a la coherencia en dominios sensibles. No hay evaluación pública del efecto sobre capacidades en este repositorio.
+- El modelo solo declara soporte de inglés y chino; no se documenta rendimiento en castellano ni en otros idiomas.
+- La longitud máxima de contexto no está cuantificada en la ficha; no debe asumirse un valor concreto sin consultar los archivos de configuración del GGUF o el README técnico.
+- Riesgo de alucinación no evaluado en la información disponible; núcleo de los LLM sin datos de benchmarks.
+- La licencia Apache-2.0 del repositorio corresponde a la cuantización; la licencia del modelo base no consta en la información proporcionada, por lo que conviene revisarla antes de un uso comercial.
+- El tamaño del repositorio (72,4 GB) implica descargas muy pesadas si se quieren todos los niveles; recomienda seleccionar solo el nivel FIT deseado.
+- Los datos sobre el proceso FIT provienen del propio autor, sin verificación independiente publicada en la información disponible.
+- Uso en producción: no hay benchmark de tareas ni mediciones de latencia o throughput que respalden afirmaciones de rendimiento.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF
+- Versión en chino de la model card: https://huggingface.co/SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF/blob/main/README.zh-CN.md
+- Guía técnica: https://huggingface.co/SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF/blob/main/TECHNICAL.md
+- Sumas de comprobación SHA256: https://huggingface.co/SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF/blob/main/SHA256SUMS.txt
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Documentación técnica del repositorio: https://huggingface.co/SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF/blob/main/TECHNICAL.md
-- Lista de archivos: https://huggingface.co/SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF/tree/main
-- README en chino: https://huggingface.co/SC117/MiniCPM5-15B-A2.5B-abliterated-FIT-GGUF/blob/main/README.zh-CN.md
+- Sitio del autor: https://sc117.org

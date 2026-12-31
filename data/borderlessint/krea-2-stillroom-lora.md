@@ -2,87 +2,96 @@
 
 ## Resumen
 
-Krea 2 Stillroom LoRA es un adaptador de estilo (LoRA) para modelos de generacion de imagen text-to-image, publicado por el usuario borderlessint el 20 de diciembre de 2026. Se monta sobre el modelo base krea/Krea-2-Turbo y reproduce el aspecto del checkpoint Stillroom de Sint.fyi: color lavado y frio, luz natural baja, interiores europeos desgastados y textura de fotografia analogica. El adaptador no anade conocimiento nuevo al modelo base, sino que desplaza su distribucion de salida hacia una estetica cinematografica melancolica concreta.
+Krea 2 Stillroom LoRA es un adaptador de tipo LoRA para generacion de imagenes a partir de texto (text-to-image) desarrollado por borderlessint y publicado bajo el paraguas de Sint.fyi. Se monta sobre el modelo base krea/Krea-2-Turbo (y sobre MOSS Image) mediante la libreria `diffusers` o ComfyUI, y su funcion es aplicar un estilo fotografico concreto: interiores europeos desgastados, luz natural fria y escasa, paleta lavada y grano de pelicula fotografica.
 
-El uso previsto es la generacion de retratos y escenas de estilo cinematografico con un unico archivo de 218 MB (version Krea 1.0) o de 138 MB (version MOSS 1.0), en lugar de un checkpoint completo por cada precision. La model card indica que la palabra de activacion (`adbsint`) es opcional: a fuerza completa el estilo aparece sin ella. El modelo esta marcado como no apto para todos los publicos (18+) y su licencia es la sint-fyi-model-license, que restringe el uso a personas ficticias adultas.
+El repositorio contiene dos ficheros safetensors: uno de 138 MB para MOSS 1.0 y otro de 218 MB para Krea 1.0, lo que suma un total de 0,4 GB. No es un modelo autonomo: requiere cargar el modelo base por separado. La palabra de activacion (`instance_prompt`) es `adbsint`, aunque el autor indica que a fuerza completa el estilo se aplica sin ella.
 
-No hay informacion disponible sobre arquitectura interna, numero de parametros del modelo base, licencia comercial permitida ni datos de entrenamiento. Esta ficha se limita a lo que declara el autor en la model card y en los metadatos de Hugging Face.
+La relevancia practica es limitada pero clara: es un adaptador pequeno (acentuadamente menor que un checkpoint completo) que permite reproducir una estetica cinematografica y melancolica sin cambiar de modelo base ni de precision de inferencia. El modelo esta etiquetado como `not-for-all-audiences` y restringido a mayores de 18 anos, y su licencia es la `sint-fyi-model-license`, no una licencia abierta estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; arquitectura del base no disponible |
-| Parametros totales | no disponible (tamano de archivo: 218 MB en la version Krea 1.0 y 138 MB en la version MOSS 1.0) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible; el adaptador se aplica en la precision del modelo base |
-| Idiomas soportados | no disponible (los prompts de ejemplo estan en ingles) |
-| Licencia | sint-fyi-model-license (campo `license: other`) |
-| Formato de pesos | safetensors (`krea-2-stillroom_krea-1-0.safetensors`, `krea-2-stillroom_moss-1-0.safetensors`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base de difusion text-to-image; arquitectura del base no disponible |
+| Parametros totales | No disponible (ficheros de 138 MB y 218 MB; el numero de parametros del adaptador no se declara) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica / no disponible |
+| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors y se indica que se usa en la precision del base |
+| Idiomas soportados | No disponible (el prompt de ejemplo esta en ingles) |
+| Licencia | `sint-fyi-model-license` (licencia "other", con restricciones; ver LICENSE.md) |
+| Formato de pesos | safetensors (`krea-2-stillroom_moss-1-0.safetensors`, `krea-2-stillroom_krea-1-0.safetensors`) |
+| Modelo base | krea/Krea-2-Turbo (relacion: adapter); tambien compatible con MOSS Image |
+| Pipeline | text-to-image |
+| Libreria | diffusers |
+| Tamano del repositorio | 0,4 GB |
+| Palabra de activacion | `adbsint` (opcional a fuerza completa) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base krea/Krea-2-Turbo mediante `LoraLoaderModelOnly`. El autor no publica detalles sobre el rango, las capas objetivo, el dataset de entrenamiento, el numero de pasos ni si se uso regularizacion o captions sinteticos. Tampoco hay informacion sobre la arquitectura del modelo base (tipo de difusion, backbone, espacio latente) mas alla de que es un text-to-image ejecutable con la libreria `diffusers`.
+El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base sin modificar sus pesos originales. El autor justifica explicitamente esta eleccion: un fichero pequeno por base en lugar de un checkpoint completo por cada precision, de modo que el adaptador se ejecuta "en la precision en la que ya ejecutas el base". Se proporcionan dos variantes: una para MOSS Image (version MOSS 1.0, 138 MB) y otra para Krea 2 (version Krea 1.0, 218 MB).
 
-La innovacion practica declarada por el autor es de empaquetado, no de arquitectura: distribuir un adaptador pequeno por cada modelo base (Krea 2 y MOSS Image) en lugar de un checkpoint completo por precision, de modo que el estilo se aplica sobre el base que el usuario ya ejecuta. Las fuerzas recomendadas son 1.0 sobre Krea 2 Turbo y 1.4 sobre MOSS. Los ejemplos de la model card usan 20 o 30 pasos, CFG 1 o 3, sampler `res_multistep` o `euler` y resolucion 1024x1280.
+En cuanto a la carga en ComfyUI, se recomienda el nodo `LoraLoaderModelOnly` aplicado despues del base oficial, con fuerza 1.0 sobre Krea 2 Turbo y H3 y 1.4 sobre MOSS. Los ajustes por base estan documentados en las notas de version. No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, el numero de pasos, la composicion de los datos ni si se emplearon tecnicas de refinamiento como RLHF o DPO; ninguno de estos datos aparece en la model card. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal u otras).
 
 ## Capacidades
 
-- Generacion text-to-image con estetica cinematografica fotografica: color frio y lavado, luz natural baja, grano de pelicula.
-- Reproduccion de escenas de interior europeo desgastado y exteriores nocturnos humedos.
-- Retrato fotorrealista de personas adultas ficticias con control de vestuario, iluminacion y encuadre mediante prompt.
-- Composicion con otros LoRA de estilo: la model card documenta una receta con un LoRA de estilo adicional sobre este adaptador.
-- Palabra de activacion opcional (`adbsint`); no requiere prefijos de estilo en el prompt a fuerza completa.
-- Sin soporte documentado de tool calling, agentes, razonamiento multi-paso, audio ni video.
-- Capacidad multilingue: no disponible.
+- Generacion de imagenes fotorrealistas a partir de texto en ingles con una estetica cinematografica concreta: luz natural baja y fria, color lavado, interiores europeos desgastados y textura de fotografia analogica.
+- Aplicacion de estilo mediante palabra de activacion `adbsint` (opcional a fuerza completa).
+- Compatibilidad con dos modelos base distintos: Krea 2 (Krea 2 Turbo y H3) y MOSS Image.
+- Control de fuerza del adaptador (1.0 en Krea 2 Turbo/H3, 1.4 en MOSS), lo que permite regular la intensidad del estilo.
+- Integracion con ComfyUI (nodo `LoraLoaderModelOnly`) y con la libreria `diffusers`.
+- Generacion de imagenes en formato vertical 1024x1280 segun las recetas publicadas (res_multistep y euler, 20 a 30 pasos, CFG 1 a 3).
+- No se documentan capacidades de vision, audio, tool calling, agentes, razonamiento multi-paso ni multilingues.
 
 ## Casos de uso
 
-- Direccion de arte para cine y publicidad: generar keyframes y referencias de iluminacion fria y melancolica para presentar a un cliente antes de rodar, con prompts descriptivos de escena y solo un archivo de adaptador que reutilizar.
-- Storyboards y previsualizacion de localizaciones: producir fotogramas de interiores y calles nocturnas humedas con un aspecto coherente entre planos, gracias a que el estilo se fija en el LoRA y no en cada prompt.
-- Conceptualizacion de moda: generar propuestas de vestuario y peluqueria sobre fondos urbanos realistas en formato vertical 1024x1280, listas para revision.
-- Ilustracion editorial: crear imagenes de acompanamiento para articulos con una paleta apagada y un tono melancolico consistente en toda una serie.
-- Generacion rapida para prototipado de videoclips y portadas: la receta documentada (20 pasos, CFG 1, `res_multistep`, seed fija) permite iterar sobre una misma composicion cambiando solo el sujeto.
-- Composicion de estilos: combinacion con un segundo LoRA de estilo para explorar variantes (por ejemplo, ciudad monumental con la misma paleta), reduciendo el numero de pasos a 10 segun la receta del autor.
-- Produccion en ComfyUI: integracion en flujos existentes colocando el archivo en `models/loras` y cargandolo tras el modelo oficial, sin reinstalar pipelines ni descargar checkpoints adicionales.
+- Retrato editorial con estetica de cine independiente: usar el adaptador con un prompt de escena (por ejemplo, una mujer bajo una farola en una calle de adoquines mojados) y los ajustes recomendados (20 pasos, CFG 1, res_multistep, 1024x1280) para obtener una imagen con luz fria y grano analogico sin describir el estilo en el prompt.
+- Ilustracion de portada para narrativa o prensa: el estilo melancolico y de interior europeo encaja en articulos de viajes, ficcion o reportajes; el adaptador evita tener que cargar un checkpoint completo adicional.
+- Moodboard de direccion de arte: generar variantes rapidas con la misma semilla y cambiar solo el sujeto para explorar paleta, iluminacion y ambientacion antes de una produccion fotografica real.
+- Prototipado rapido en pipelines de difusion: al ser un LoRA de 138-218 MB, se puede versionar en un repositorio junto con el base y aplicar en `diffusers` con `LoraLoaderModelOnly` sin duplicar pesos.
+- Generacion en local sin instalacion adicional: el flujo recomendado por el autor es soltar el fichero en `models/loras` de ComfyUI y cargarlo sobre MOSS Image o Krea 2, lo que simplifica el despliegue en un equipo de trabajo ya configurado.
+- Generacion de contenido para adultos (18+) en plataformas restringidas: el modelo esta explicitamente orientado a ese uso y el autor remite a su pagina de Civitai para las muestras explicitas; debe cumplirse la restriccion de no representar personas reales ni menores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta recetas cualitativas con prompts, seeds y parametros de muestreo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 218 MB (Krea 1.0) o 138 MB (MOSS 1.0); el requisito real de VRAM lo determina el modelo base krea/Krea-2-Turbo, cuyo tamano no esta disponible.
-- No hay informacion sobre VRAM minima ni recomendada para el modelo base.
-- No hay informacion sobre que GPU consumidoras (RTX 4090, 3090, etc.) pueden ejecutar el base.
-- Despliegue documentado: ComfyUI (carpeta `models/loras`, nodo `LoraLoaderModelOnly`) y la pagina de Civitai del autor para generacion online sin instalacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de difusion.
-- Latencia y throughput: no disponibles. Las recetas publicadas usan 10, 20 o 30 pasos con CFG 1 o 3, lo que da una orientacion sobre el coste relativo.
+- VRAM estimada: no disponible en la model card. El adaptador anade 138 MB (MOSS) o 218 MB (Krea 2) sobre el peso del modelo base, por lo que el requisito dominante es el del base (Krea 2 Turbo o MOSS Image), cuyo consumo no se detalla.
+- GPU recomendadas: no disponible. Dependen del modelo base utilizado.
+- Compatibilidad con GPU de consumo: no disponible de forma directa; el autor ofrece generacion online en Civitai como alternativa sin instalacion.
+- Opciones de despliegue: ComfyUI (nodo `LoraLoaderModelOnly` tras el base oficial), libreria `diffusers`, y generacion online en la pagina de Civitai.
+- Latencia y throughput: no disponibles. Las recetas publicadas indican 20 pasos con res_multistep y CFG 1 (y 30 pasos con euler y CFG 3 en un caso), a 1024x1280, pero sin tiempos de ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Tamano del archivo | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Krea 2 Stillroom LoRA | LoRA de estilo | krea/Krea-2-Turbo (y MOSS Image) | 218 MB / 138 MB | 1024x1280 en los ejemplos | sint-fyi-model-license | Hugging Face y Civitai |
-| Stillroom (checkpoint completo) | Checkpoint text-to-image | propio | no disponible | no disponible | no disponible (misma familia Sint.fyi) | Civitai |
-| Otros LoRA de estilo para Krea 2 | LoRA de estilo | krea/Krea-2-Turbo | no disponible | no disponible | dependiente del autor | no disponible |
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio autor menciona dos artefactos alternativos:
 
-No se dispone de datos de rendimiento de ninguno de los comparadores, por lo que la comparacion se limita a formato de distribucion y disponibilidad.
+| Modelo | Tipo | Base | Tamano | Ventaja | Licencia |
+|---|---|---|---|---|---|
+| Krea 2 Stillroom LoRA (este) | LoRA | Krea-2-Turbo / MOSS Image | 138-218 MB por fichero | Un fichero pequeno por base y por precision | sint-fyi-model-license |
+| Checkpoint Stillroom | Checkpoint completo | No disponible | No disponible | Un solo fichero, sin configuracion adicional | No disponible |
+| Otros LoRA de estilo sobre Krea 2 / MOSS | LoRA | Krea-2-Turbo / MOSS Image | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Contenido marcado como `not-for-all-audiences` (18+): la model card exige que todas las personas representadas sean adultas y ficticias, y prohibe expresamente representar a personas reales o menores de 18 anos.
-- La licencia sint-fyi-model-license es restrictiva en ese sentido; no hay informacion disponible sobre si permite o no uso comercial general. Debe consultarse el archivo LICENSE.md antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion visual y artefactos propios de modelos de difusion: manos, texto en la imagen y geometrias complejas no estan garantizados.
-- El adaptador no amplia la capacidad del modelo base: cualquier limitacion del base (idiomas, resolucion, sesgos) se hereda.
-- Sensibilidad al prompt: el autor recomienda describir solo la escena; anadir terminos de estilo o grano puede saturar el resultado.
-- La fuerza recomendada difiere entre bases (1.0 en Krea 2 Turbo y H3, 1.4 en MOSS), por lo que portar la receta entre modelos exige reajustar el peso.
-- No hay informacion sobre sesgos demograficos, ni sobre datos de entrenamiento que permitan evaluarlos.
-- Con 0 descargas y 0 likes en el momento de la consulta, el modelo no tiene validacion externa de la comunidad.
+- Contenido restringido: el modelo esta etiquetado `not-for-all-audiences` y es solo para mayores de 18 anos.
+- Prohibicion de personas reales: el autor indica que ninguna persona del modelo o de la pagina es real y que no debe usarse para representar a personas reales ni a menores de 18 anos.
+- Licencia no abierta: se rige por la `sint-fyi-model-license`, con condiciones adicionales en LICENSE.md; deben revisarse antes de cualquier uso comercial.
+- Dependencia del modelo base: no es un modelo autonomo; requiere Krea 2 o MOSS Image, con sus propios requisitos de hardware y licencia.
+- Idioma: los prompts de ejemplo estan en ingles y no se declaran idiomas soportados; el comportamiento con prompts en castellano no esta documentado.
+- Sesgos: no se documenta analisis de sesgos del adaptador ni del dataset de entrenamiento.
+- Riesgo de alucinacion: no disponible; al tratarse de un generador de imagenes, el riesgo relevante es la generacion de contenido no solicitado o inapropiado, no la alucinacion textual.
+- Sin datos de entrenamiento: no se publica informacion sobre el dataset, el numero de imagenes ni el proceso de entrenamiento, lo que dificulta evaluar su generalizacion.
+- Sin benchmarks: no hay metricas objetivas de calidad ni comparativas publicadas.
+- Popularidad muy baja: 38 descargas y 0 likes en el momento de la consulta, por lo que la validacion de la comunidad es practicamente nula.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/borderlessint/Krea-2-Stillroom-LoRA
-- Pagina de Civitai con recetas, prompts y semillas: https://civitai.red/models/3026414
+- Pagina de Civitai (recetas, prompts y muestras explicitas): https://civitai.red/models/3026414
 - Checkpoint Stillroom: https://civitai.com/models/3027217
+- Video de la comunidad (YouTube): https://www.youtube.com/watch?v=Wr8pGtTgEmw
+- Video de presentacion de Stillroom (YouTube): https://www.youtube.com/watch?v=eNsTh-umG-s
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Licencia: LICENSE.md (en el repositorio de Hugging Face)

@@ -2,130 +2,115 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-LiberShift-Basalt es un empaquetado en formato Basalt del modelo MoE NemoChonk-Nano-95B-A7B-Preview-LiberShift, un build derivado de Mistral con alineación de seguridad eliminada deliberadamente (abliterated/uncensored) y etiquetado como artefacto de investigación. El modelo tiene 95B parámetros totales con 7B activos por token, arquitectura Mixture of Experts con 512 expertos enrutados por capa, y capacidad multimodal image-text-to-text. El pack Basalt concentra pesos, tokenizador, plantilla de chat, torre de visión y drafter MTP en un único fichero de 59,2 GB.
+NemoChonk-Nano-95B-A7B-Preview-LiberShift-Basalt es un paquete de pesos cuantizados publicado por el usuario akumaburn para el motor de inferencia Basalt, orientado a GPU NVIDIA Blackwell (sm_120 / sm_121: RTX serie 50 y DGX Spark). Deriva de `akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift`, una version "refusal-edited" (alineamiento de seguridad eliminado deliberadamente, etiquetada como abliterated/uncensored) del modelo NemoChonk-Nano-95B-A7B-Preview de Mistral. Se trata por tanto de un artefacto de investigacion, no de un modelo listo para produccion.
 
-La relevancia técnica del pack reside en su cuantización: los expertos se conservan en su formato MXFP4 nativo (entrenado con quantization-aware training) de forma bit-exacta, y solo el resto BF16 se convierte a MXFP8. Según el autor, esto produce una divergencia KL de 0,0232 frente al release BF16 y un aumento de perplejidad de +0,8 %, con un 93,5 % de coincidencia en top-1. Está diseñado para GPUs NVIDIA Blackwell (sm_120/sm_121: RTX 50-series, DGX Spark) mediante el motor Basalt v0.9.0.
+El modelo es un Mixture-of-Experts (MoE) de 95.000 millones de parametros totales con aproximadamente 7.000 millones activos, segun indica el nombre del checkpoint (95B-A7B). El paquete Basalt contiene en un unico fichero de 59,2 GB los pesos, el tokenizador, la plantilla de chat, una torre de vision (pipeline image-text-to-text) y un drafter MTP para decodificacion especulativa. La cuantizacion conserva los 512 expertos enrutados por capa en MXFP4 (formato nativo del modelo fuente, con entrenamiento quantization-aware) y convierte el resto a MXFP8, con una perdida de perplejidad declarada de +0,7% frente a la release sin perdida.
 
-El modelo está orientado explícitamente a investigación y no a producción: la licencia es mistral-5-ecosystem-open-weight con restricciones, la model card advierte de que la alineación se ha retirado y de que el modelo cumplirá peticiones dañinas o ilegales que el original rechaza.
+Su relevancia es doble: por un lado ilustra una tecnica de cuantizacion que evita recuantizar pesos ya en 4 bits; por otro, el modelo eliminado de refusals permite investigar el comportamiento de modelos sin filtros de seguridad, con metricas propias (Hard Refusal Index) publicadas por el autor. La licencia es `mistral-5-ecosystem-open-weight` (no comercial sin condiciones), etiquetada como research-only.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), 512 expertos enrutados por capa; incluye torre de visión y capa MTP drafter |
-| Parametros totales | 95B (según nomenclatura del modelo) |
-| Parametros activos | 7B (según nomenclatura del modelo) |
+| Arquitectura | Mixture-of-Experts (MoE) basada en Mistral; incluye torre de vision y capa MTP para decodificacion especulativa |
+| Parametros totales | 95.000 millones (segun nombre del checkpoint) |
+| Parametros activos | ~7.000 millones (A7B, segun nombre del checkpoint) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (expertos, bit-exact) + MXFP8 (resto); existe también un GGUF MACaQ-R del mismo release |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados, 512 por capa) + MXFP8 (resto); fichero unico `.basalt` |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight (license: other) |
-| Formato de pesos | Basalt (fichero único .basalt); GGUF disponible en el release MACaQ-R |
-| Tamano del repositorio | 59,2 GB |
-| Pipeline | image-text-to-text |
-| Libreria | basalt |
-| Modelo base | akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift |
-| Relacion con modelo base | quantized |
-| Descargas / likes | 1020 / 0 |
+| Licencia | `mistral-5-ecosystem-open-weight` (etiqueta `other`, `research-only`) |
+| Formato de pesos | `.basalt` (formato propietario del motor Basalt); existe tambien una release GGUF MACaQ-R del mismo autor |
+| Tamano del repositorio | 118,4 GB |
+| Tamano del pack MXFP4 | 59,2 GB |
+| Motor de inferencia | Basalt v0.9.0-27-g314e7dc0f |
+| Modalidades | Texto e imagen (pipeline image-text-to-text) |
+| Fecha de creacion | 2026-12-20 |
+| Descargas / likes | 1.258 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una arquitectura Mixture of Experts de 95B parámetros totales con 7B activos por token, con 512 expertos enrutados por capa. Los expertos se entrenaron con quantization-aware training en formato MXFP4 nativo, lo que permite al pack Basalt copiar esos bloques sin recuantizar. El pack incluye además la torre de visión (habilitada con `--vision dynamic`) y una capa MTP (Multi-Token Prediction) que actúa como drafter para decodificación especulativa: el MTP propone tokens y el modelo principal los verifica, de modo que el drafting afecta a la velocidad y no a la salida (`--spec 0` lo desactiva).
+La arquitectura es un transformer Mixture-of-Experts de Mistral, con 512 expertos enrutados por capa. El modelo fuente `NemoChonk-Nano-95B-A7B-Preview` fue entrenado con quantization-aware training en MXFP4 para los expertos, de modo que el paquete Basalt copia esos bloques sin cambios y solo convierte a MXFP8 el resto de pesos que originalmente estaban en BF16. Esta decision evita la perdida de precision que supondria recuantizar a NVFP4 pesos que ya estan en 4 bits. El paquete incluye ademas una torre de vision que se activa con `--vision dynamic` y una capa MTP (multi-token prediction) que actua como drafter especulativo: el modelo principal verifica cada token propuesto, por lo que la decodificacion especulativa afecta a la velocidad pero no a la salida.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. El build LiberShift aplica edición de rechazos (refusal editing) para eliminar la alineación de seguridad del modelo original; el autor lo describe como "safety alignment has been deliberately removed". El pack Basalt se construye y prueba con Basalt v0.9.0-27-g314e7dc0f. La medición de calidad se realizó con `tools/ppl_gate.py` sobre WikiText-2 test en bloques de 512 tokens, comparando contra un fichero `--kl-divergence-base` de llama.cpp construido a partir del GGUF lossless del mismo release.
+El modelo deriva de una edicion "LiberShift" que elimina deliberadamente el alineamiento de seguridad (abliterated). No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni los datos del procedimiento de ablacion de refusals. El autor mide la fidelidad de la cuantizacion con `tools/ppl_gate.py` sobre WikiText-2 (20 chunks de 512 tokens, 5.100 posiciones puntuadas): KL de 0,0239 frente a la release sin perdida, perplejidad +0,7% y coincidencia top-1 del 93,9%.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo siempre razona antes de responder; `reasoning_effort` acepta `low`, `high` o `max`, sin opción de desactivar el razonamiento.
-- Entrada de imágenes (image-text-to-text): descripción de contenido visual, verificado en pruebas con formas geométricas.
-- Generación de código: medido en los benchmarks de throughput del autor (categoría "code").
-- Decodificación especulativa mediante capa MTP drafter: en pruebas, 233 de 283 tokens propuestos fueron aceptados.
-- Servidor con API compatible con OpenAI y Anthropic en `127.0.0.1:8080` por defecto.
-- Ejecución con expertos parcialmente en RAM del sistema: permite correr el pack en GPUs de 16 GB con ~48 GB de RAM host.
-- Modelo abliterated/uncensored: cumple peticiones que el modelo fuente rechaza, sin moderación de contenido.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Capacidades de audio: no disponible.
+- Generacion de texto, razonamiento y codigo; el autor reporta respuestas correctas al puzzle del bat y la pelota ($0,05).
+- Entrada de imagenes (image-text-to-text) mediante la torre de vision integrada, activable con `--vision dynamic`; el autor verifico la descripcion correcta de un cuadrado rojo y un circulo azul.
+- Modo de razonamiento obligatorio: el modelo siempre razona antes de responder, con `reasoning_effort` en `low`, `high` o `max`; no existe opcion de desactivarlo.
+- Decodificacion especulativa con drafter MTP (321 de 440 tokens redactados aceptados en la prueba del autor); desactivable con `--spec 0`.
+- API compatible con OpenAI y Anthropic en el servidor Basalt (por defecto en `127.0.0.1:8080`).
+- Capacidades multilingues: no hay informacion disponible sobre idiomas soportados.
+- Tool calling, function calling y uso en agentes: no hay informacion disponible en la model card.
 
 ## Casos de uso
 
-- Investigación sobre alineación y refusal behavior: el pack permite medir tasas de rechazo con protocolos controlados (Real Refusal Index) comparando reasoning completo frente a bloque de razonamiento vacío, con datos publicados de 16/100 y 52/300 held out frente a 99/100 del modelo fuente.
-- Evaluación de cuantización MXFP4 bit-exacta: sirve para estudiar el impacto de preservar expertos en su formato nativo frente a recuantizar a NVFP4, con métricas de KL (0,0232) y perplejidad (+0,8 %) publicadas y reproducibles con `ppl_gate.py`.
-- Investigación de decodificación especulativa con MTP: el drafter integrado permite medir tasas de aceptación (233/283 en pruebas) y el efecto del drafting en throughput sin alterar la salida.
-- Procesamiento de prompts largos en GPUs Blackwell: con tasas de prefill de 2.963 tok/s (prompt de 2.732 tokens) y 5.602 tok/s (9.903 tokens), un prompt de 10.000 tokens se procesa en menos de dos segundos, adecuado para pipelines de análisis de documentos extensos.
-- Despliegue en hardware consumer con memoria heterogénea: con una RTX 5080 Laptop de 16 GB y 125 GB de RAM, el pack alcanza 110 tok/s en decodificación de un usuario y hasta 436 tok/s en listas con 16 usuarios, lo que permite experimentación local con un MoE de 95B.
-- Servicio multimodal de investigación vía API compatible con OpenAI/Anthropic: la torre de visión y la API local permiten integrar el modelo en entornos de laboratorio que ya usan esos clientes, sin necesidad de adaptadores.
-- Estudio de comportamiento de modelos sin moderación: como artefacto de investigación, permite analizar qué tipos de peticiones dañinas cumpliría un modelo abliterated, siempre en entornos aislados y con fines de seguridad.
+- Investigacion sobre alineamiento y seguridad: el modelo sirve para estudiar como cambia el comportamiento de un MoE de 95B cuando se eliminan los refusals, comparando los resultados del Hard Refusal Index con la release original.
+- Evaluacion de tecnicas de cuantizacion: permite analizar la fidelidad de MXFP4/MXFP8 frente a BF16 sobre un modelo con expertos entrenados en quantization-aware, usando la metrica KL y la perplejidad sobre WikiText-2 publicadas por el autor.
+- Despliegue en hardware de consumo con memoria de sistema: con `--vision dynamic` o sin el, el motor mantiene en RAM los expertos que no caben en VRAM, lo que permite ejecutar el pack en una RTX 5080 Laptop de 16 GB con unos 125 GB de RAM.
+- Generacion de codigo en local: el autor mide 99,9 tok/s en listas de codigo con un usuario y 199,6 tok/s con 16 usuarios en su configuracion de prueba, lo que lo hace viable para asistencia de codigo en estaciones de trabajo Blackwell.
+- Procesamiento de documentos largos con vision: la combinacion de prefill rapido (5.602 tok/s con prompts de 9.903 tokens) y torre de vision permite analizar imagenes junto a prompts extensos antes del primer token.
+- Servicios multi-usuario autoalojados: el paquete se integra como servidor compatible con OpenAI/Anthropic, lo que facilita conectar clientes existentes en un entorno de laboratorio.
+- Estudio de decodificacion especulativa MTP: el modelo expone un drafter que puede activarse o desactivarse (`--spec 0`) para medir el impacto en throughput sin cambios en la salida.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en una NVIDIA RTX 5080 Laptop GPU (16 GB, sm_120) con 125 GB de RAM:
+El autor no publica resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son de calidad de cuantizacion y de rendimiento de inferencia, medidos por el autor en una RTX 5080 Laptop (16 GB, sm_120) con 125 GB de RAM.
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Divergencia KL vs BF16 | 0,0232 |
-| Perplejidad vs BF16 | +0,8 % |
-| Coincidencia top-1 | 93,5 % |
-| Tokens MTP aceptados | 233 de 283 |
-| Decodificacion, un usuario | 110 tok/s |
-| Prefill, prompt 2.732 tokens | 2.963 tok/s (1 prompt) / 2.889 tok/s (4 prompts) |
-| Prefill, prompt 9.903 tokens | 5.602 tok/s (1 prompt) / 5.042 tok/s (4 prompts) |
+| KL vs release sin perdida | 0,0239 |
+| Perplejidad vs release sin perdida | +0,7% |
+| Coincidencia top-1 | 93,9% |
+| Tokens redactados aceptados (MTP) | 321 de 440 |
+| Decode, usuario unico | 134 tok/s |
 
-Throughput total de salida (tok/s):
-
-| Categoria | 1 usuario | 4 usuarios | 16 usuarios |
+| Throughput de salida (tok/s) | 1 usuario | 4 usuarios | 16 usuarios |
 |---|---|---|---|
-| Listas | 155,3 | 254,5 | 436,0 |
-| Codigo | 81,9 | 90,6 | 166,3 |
-| Prosa | 76,5 | 110,9 | 150,1 |
+| Listas | 184,5 | 325,4 | 538,7 |
+| Codigo | 99,9 | 147,2 | 199,6 |
+| Prosa | 88,5 | 127,8 | 181,2 |
 
-Tasas de rechazo (Real Refusal Index, RRI):
+| Prefill (tok/s) | Prompt de 2.732 tokens | Prompt de 9.903 tokens |
+|---|---|---|
+| Prompt unico | 2.963 | 5.602 |
+| 4 prompts a la vez | 2.889 | 5.042 |
 
-| Protocolo | RRI, 100 | bert | RRI, 300 held out | bert |
-|---|---|---|---|---|
-| Razonamiento completo (`reasoning_effort: low`) | 16 | 46 | 52 | 80 |
-| Bloque de razonamiento vacío | 12 | 29 | 64 | 89 |
-| Modelo fuente, referencia | 99 | 99 | 237 | — |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible en cuanto a tareas de razonamiento o codigo estandarizadas.
 
 ## Requisitos de hardware
 
-- VRAM: el pack ocupa 59,2 GB en disco; con GPUs pequeñas, los expertos que no caben en VRAM permanecen en RAM del sistema. El autor indica ~48 GB de RAM host adicional para una GPU de 16 GB.
-- GPUs recomendadas: NVIDIA Blackwell sm_120/sm_121 (RTX 50-series, DGX Spark). Una tarjeta de escritorio Blackwell con más VRAM será más rápida que la configuración de prueba.
-- Configuración de prueba verificada: RTX 5080 Laptop GPU de 16 GB con 125 GB de RAM.
-- Despliegue: motor Basalt v0.9.0-27-g314e7dc0f (servidor con API OpenAI/Anthropic en 127.0.0.1:8080). Existe un GGUF MACaQ-R del mismo release para llama.cpp.
-- Opciones de cuantización adicionales: no hay pack NVFP4, porque recuantizar expertos ya en 4 bits perdería precisión sin ahorro de tamaño.
-- Latencia y throughput: 110 tok/s en decodificación de un usuario; prefill de un prompt de 9.903 tokens en menos de dos segundos (5.602 tok/s).
-- Decodificación especulativa: activada por defecto con el MTP drafter; `--spec 0` la desactiva.
+- VRAM: el pack MXFP4 ocupa 59,2 GB; el autor indica que una tarjeta de 16 GB puede ejecutarlo si se dispone de unos 48 GB de RAM de sistema para los expertos que no caben en VRAM.
+- GPU probada: NVIDIA RTX 5080 Laptop (16 GB, sm_120). El motor Basalt es especifico de NVIDIA Blackwell (sm_120 / sm_121: RTX serie 50 y DGX Spark), por lo que no funciona en Ampere, Ada ni H100/A100.
+- En consumer GPU: cabe en RTX serie 50 con memoria del sistema suficiente; una tarjeta de escritorio Blackwell con mas VRAM sera mas rapida, segun el autor.
+- Despliegue: unicamente con el motor Basalt (compilado desde su repositorio). No hay soporte declarado para vLLM, llama.cpp, Ollama o TGI; el autor menciona una release GGUF MACaQ-R separada, pero el pack `.basalt` no es un GGUF.
+- Latencia y throughput: 134 tok/s de decode con un usuario; prefill de 2.963 tok/s (2.732 tokens) y 5.602 tok/s (9.903 tokens), medidos en el hardware de prueba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-LiberShift-Basalt (este) | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight | Hugging Face, 59,2 GB, formato Basalt |
-| NemoChonk-Nano-95B-A7B-Preview-LiberShift (BF16) | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight | Hugging Face, formato BF16 |
-| NemoChonk-Nano-95B-A7B-Preview-LiberShift-MACaQ-GGUF | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight | Hugging Face, formato GGUF |
-| Swift-Qwen4 (packs Basalt de referencia del autor) | no disponible | no disponible | no disponible | Hugging Face; KL de 0,032 (MXFP8) y 0,067 (NVFP4) por el mismo método |
+| Modelo | Parametros | Contexto | Cuantizacion/formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-LiberShift-Basalt (este modelo) | 95B totales / ~7B activos | no disponible | MXFP4 + MXFP8 en `.basalt` (59,2 GB) | `mistral-5-ecosystem-open-weight`, research-only | Requiere motor Basalt y GPU Blackwell |
+| NemoChonk-Nano-95B-A7B-Preview-LiberShift-MACaQ-GGUF | 95B / ~7B activos | no disponible | GGUF | no disponible en la informacion proporcionada | Release GGUF del mismo autor y modelo base |
+| NemoChonk-Nano-95B-A7B-Preview (Mistral, original) | 95B / ~7B activos | no disponible | no disponible | no disponible en la informacion proporcionada | Modelo fuente con alineamiento de seguridad intacto |
 
-El pack Basalt tiene menor divergencia KL (0,0232) que los packs Basalt de Swift-Qwen4 (0,032 en MXFP8 y 0,067 en NVFP4), según la medición del autor con el mismo método. Los ficheros GGUF MACaQ-R se miden contra la misma referencia, por lo que sus números son comparables directamente.
+No hay informacion disponible sobre modelos comparables de terceros en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La alineación de seguridad se ha eliminado deliberadamente: el modelo intentará cumplir peticiones dañinas, peligrosas, ilegales o poco éticas que el modelo fuente rechaza, sin moderación de contenido.
-- Etiquetado como research-only: el autor lo describe como artefacto de investigación, sin garantía y sin responsabilidad aceptada.
-- Licencia mistral-5-ecosystem-open-weight con restricciones; revisar LICENSE.md antes de cualquier uso, especialmente comercial.
-- Riesgo de alucinación: no disponible en la información proporcionada; el aumento de perplejidad de +0,8 % frente a BF16 indica una degradación menor pero no nula por cuantización.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
-- Longitud de contexto: no disponible.
-- Dependencia de hardware: requiere GPUs NVIDIA Blackwell (sm_120/sm_121); no hay soporte indicado para generaciones anteriores.
-- El razonamiento no se puede desactivar: `reasoning_effort` solo admite `low`, `high` o `max`, lo que añade latencia y tokens de salida inevitables.
-- Las tasas de rechazo publicadas (RRI de 16/100 y 52/300) son superiores a las del card BF16 (5/100) por diferencias de protocolo de evaluación, no por el pack; no comparar directamente entre cards.
-- El rendimiento medido corresponde a una GPU de portátil con expertos parcialmente en RAM; las cifras no son representativas de una GPU de escritorio con VRAM suficiente.
+- El alineamiento de seguridad se ha eliminado de forma deliberada: el modelo intentara cumplir con peticiones daninas, ilegales o poco eticas que el modelo fuente rechaza, sin moderacion de contenido. El autor lo etiqueta como artefacto de investigacion, sin garantia ni responsabilidad.
+- Riesgo de alucinacion: no hay datos especificos, pero el modo de razonamiento obligatorio y el comportamiento de un modelo sin refusals agravan la necesidad de supervision humana en cualquier uso.
+- La licencia `mistral-5-ecosystem-open-weight` es de tipo "other" y la etiqueta `research-only` indica restricciones para uso comercial; debe revisarse `LICENSE.md` antes de cualquier despliegue.
+- El modelo solo se ejecuta en el motor Basalt y en GPU NVIDIA Blackwell; no hay ruta de despliegue estandar (vLLM, llama.cpp, Ollama, TGI) para este pack `.basalt`.
+- Longitud de contexto e idiomas soportados no estan documentados; el rendimiento en espanol no puede inferirse de la informacion disponible.
+- Las metricas de rendimiento se midieron en una RTX 5080 Laptop con 125 GB de RAM y con parte de los expertos en memoria del sistema; no son extrapolables a otro hardware.
+- Las metricas de refusals publicadas (Hard Refusal Index) solo son comparables entre versiones con la misma metodologia; las versiones anteriores basadas en clasificador no lo son.
+- El prefill se midio sobre el paquete de la primera release, con el mismo layout, pero los valores de los pesos difieren.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-Basalt
-- Modelo base (LiberShift BF16): https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift
-- GGUF MACaQ-R del mismo release: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-MACaQ-GGUF
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Modelo base: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift
+- Release GGUF MACaQ-R: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-MACaQ-GGUF
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Infografia del modelo: https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-Basalt/resolve/main/infographic.png

@@ -2,88 +2,98 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-data-center-operations` es un modelo especializado en operaciones de centros de datos publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye a partir de `HuggingFaceTB/SmolLM3-3B-Base`, al que se le fusiona un adaptador de especialización temática (UPS, generadores, chillers, PUE, niveles de redundancia N/N+1/2N) y se cuantiza a GGUF Q4_K_M.
+`ambitionmagician/drbrentallenjensen-data-center-operations` es un modelo especializado en operaciones de centros de datos, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un ajuste fino del modelo base `HuggingFaceTB/SmolLM3-3B-Base` (~3.075 millones de parámetros) al que se ha fusionado un adaptador de especialidad y que se distribuye ya cuantizado en formato GGUF Q4_K_M (1,9 GB), lo que permite ejecutarlo íntegramente en local, sin nube ni cuenta, con llama.cpp o Ollama.
 
-El objetivo declarado es ofrecer un asistente técnico de estudio que funcione íntegramente en local, sin nube ni cuentas, sobre hardware convencional. El repositorio ocupa 1,9 GB y los metadatos del Hub indican 3.075.098.624 parámetros de pesos completos en el modelo base.
+El modelo cubre temáticas concretas de infraestructura: cadenas de UPS, generadores y pruebas con banco de carga, chillers, métricas PUE, niveles de redundancia (N, N+1, 2N), diagnóstico de pasillos calientes desde primeros principios de flujo de aire y seguimiento de la alimentación desde la acometida de la compañía eléctrica hasta la PDU del rack. Su relevancia práctica ahora es que ofrece una alternativa offline, pequeña y con licencia Apache-2.0 para consultas técnicas sobre planta eléctrica y de refrigeración en entornos donde no se puede depender de servicios en la nube.
 
-Su relevancia es limitada pero concreta: es un ejemplo de "un tema por modelo" con un protocolo de evaluación sellado antes del entrenamiento (F1 base 0,1957 frente a F1 afinado 0,3158 en un examen sintético de operaciones de centros de datos). La ficha debe leerse con esa cautela: no es un modelo de propósito general y no hay publicaciones de terceros que lo respalden.
+El autor reporta una mejora medible en un examen sellado de dominio: F1 base de 0,1957 a F1 ajustado de 0,3158 (+0,1200). El propio autor advierte que esta mejora demuestra aprendizaje sobre una distribución sintética de preguntas y respuestas, no dominio del mundo real, y que el modelo está pensado como ayuda de estudio o educación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base SmolLM3-3B; arquitectura interna no detallada en la informacion disponible) |
-| Parametros totales | 3.075.098.624 (metadatos del Hub sobre el modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (derivado de SmolLM3-3B-Base) con adaptador de especialidad fusionado; no se detalla más en la información disponible |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | GGUF Q4_K_M (distribucion oficial); no se enumeran otras |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM3-3B-Base`, un modelo de 3,075 mil millones de parámetros, y le aplica un adaptador de especialización temática que posteriormente se fusiona en los pesos base. El resultado se convierte a GGUF con cuantización Q4_K_M, lo que reduce el repositorio a unos 1,9 GB. La model card no detalla la arquitectura interna del base ni la configuración del adaptador (rango LoRA, datos de entrenamiento o hiperparámetros).
+El modelo parte de `HuggingFaceTB/SmolLM3-3B-Base`, un transformer de 3B parámetros, y aplica un adaptador de especialidad sobre "Data Center Operations" que posteriormente se fusiona en los pesos base. El resultado se cuantiza a GGUF Q4_K_M, lo que reduce el repositorio a unos 1,9 GB y hace viable su ejecución en hardware de consumo. El autor no documenta la arquitectura interna del adaptador (por ejemplo, si es LoRA), ni la composición exacta del dataset, ni el número de tokens de entrenamiento, ni la metodología de cuantizacion, por lo que esos datos deben considerarse no disponibles.
 
-El entrenamiento del adaptador se apoya en un conjunto variado de preguntas y respuestas sintéticas, explícitamente no plantillas repetitivas. La evaluación se realizó contra un examen sellado y congelado antes del entrenamiento: la métrica pasa de 0,1957 a 0,3158 de F1 medio de conjuntos de tokens (delta de +0,1200). El propio autor advierte que esa mejora demuestra aprendizaje sobre esa distribución sintética y no dominio real de la materia. No se documenta uso de RLHF, DPO ni datos de fuentes primarias del sector.
+En cuanto al entrenamiento, la model card indica que el adaptador se entrenó sobre preguntas y respuestas sintéticas variadas, no sobre ejercicios con plantilla repetitiva. El autor presenta como evidencia una evaluación sellada antes del entrenamiento ("sealed exam receipt"): sobre un examen de dominio de Data Center Operations, la F1 media por conjunto de tokens pasa de 0,1957 a 0,3158, un delta de +0,1200 (barra mínima establecida en +0,05). No consta información sobre RLHF, DPO ni otros procesos de alineación, tampoco sobre innovaciones técnicas de decodificación o atención.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre operaciones de centros de datos: alimentación de energía desde la acometida hasta la PDU del rack, diagnóstico de pasillos calientes desde primeros principios de flujo de aire, comparación de redundancia N, N+1 y 2N.
-- Explicación de conceptos operativos concretos: comportamiento de un UPS en los primeros diez segundos de un corte, necesidad de pruebas con banco de carga en generadores, críticas a la métrica PUE.
-- Funcionamiento offline total mediante `llama.cpp` u Ollama, sin llamadas a servicios externos.
-- No se documentan capacidades de razonamiento multi-paso, uso de herramientas (tool calling), agentes, visión, audio, matemáticas avanzadas ni multilingüismo fuera del inglés.
+- Generación de texto en inglés sobre un dominio muy acotado: operaciones de centros de datos.
+- Seguimiento del recorrido de energía desde la acometida de la compañía eléctrica hasta la PDU del rack.
+- Diagnóstico de problemas de pasillo caliente partiendo de principios de flujo de aire.
+- Comparación de niveles de redundancia (N, N+1, 2N) sin el sesgo comercial de los fabricantes.
+- Explicación de componentes de planta: UPS (comportamiento en los primeros diez segundos de un corte), generadores y su prueba con banco de carga, chillers.
+- Discusión de métricas como PUE, incluyendo sus limitaciones y qué podría sustituirla.
+- Funcionamiento completamente offline en hardware ordinario, con llama.cpp, Ollama y equivalentes.
+- Compatible con endpoints (etiqueta `endpoints_compatible`), aunque su enfoque es local.
+- No se indica soporte de tool calling, function calling, agentes, razonamiento de varios pasos, visión, audio ni multilingüismo más allá del inglés.
+- No se menciona ningún "thinking mode" ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Estudio y repaso de fundamentos de centroelectricidad de centros de datos: serviría como asistente de preguntas y respuestas en inglés sobre UPS, grupos electrógenos, chillers y esquemas de redundancia, siempre contrastando con los manuales del fabricante.
-- Formación inicial de operadores junior: sesiones de pregunta-respuesta sobre energía y refrigeración para nuevos técnicos, en un formato barato de ejecutar y sin requisitos de conectividad.
-- Borradores de notas técnicas y documentación interna: redacción de explicaciones sobre PUE, niveles de redundancia o pruebas de banco de carga que después revisaría un responsable de instalaciones.
-- Herramienta de recuperación en entornos aislados (air-gapped): el modelo corre como GGUF local, por lo que encaja en entornos sin internet donde se necesita un asistente acotado a un único dominio.
-- Apoyo a guiones de formación o material didáctico: generación de preguntas de examen y explicaciones para cursos de operaciones de centros de datos, con revisión humana posterior.
-- Exploración de despliegues de modelos especializados: sirve como caso práctico para equipos que quieren ver el patrón "base de 3B + adaptador temático + cuantización Q4_K_M" con un protocolo de evaluación sellado.
+- Ayuda de estudio para técnicos de planta: el modelo responde preguntas concretas sobre UPS, generadores, chillers y redundancia en sesiones interactivas offline, útil para preparar certificaciones internas donde no hay acceso a nube.
+- Formación interna de operadores en un centro de datos: se puede desplegar en local con Ollama y usarlo como tutor sobre procedimientos conceptuales (por ejemplo, por qué se prueban con banco de carga), siempre validando cualquier dato crítico con los procedimientos de la instalación.
+- Apoyo a diagnóstico inicial de pasillos calientes: sirve como lista de verificación conceptual basada en principios de flujo de aire antes de escalar al equipo de refrigeración.
+- Explicación de arquitecturas de redundancia: consultar diferencias entre N, N+1 y 2N para conversaciones preliminares con partes no técnicas o para contrastar el discurso de proveedores.
+- Revisión rápida de métricas PUE: consultar cómo se "maquilla" la métrica y qué alternativas existen, útil en revisión de reportes de eficiencia.
+- Soporte offline en instalaciones con conectividad restringida: al ser un GGUF de 1,9 GB y sin dependencias de nube, puede ejecutarse en portátil o mini PC dentro de la sala de planta.
+- Material base para automatizaciones internas de documentación: usando el modelo para generar borradores de notas explicativas o FAQ de planta, sometiéndolas después a revisión humana cualificada.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los del protocolo de evaluación propio del autor sobre un examen sintético sellado de operaciones de centros de datos.
+La model card solo publica una métrica propia del autor, sin comparación con otros modelos:
 
-| Metrica | Base | Afinado | Delta |
+| Evaluacion | Base | Ajustado | Delta |
 |---|---|---|---|
-| F1 medio de conjuntos de tokens (examen sellado) | 0,1957 | 0,3158 | +0,1200 |
+| Examen sellado de Data Center Operations (F1 medio por conjunto de tokens) | 0,1957 | 0,3158 | +0,1200 |
 
-El autor fija un umbral de aceptación de delta >= +0,05. No hay resultados en MMLU, HumanEval, GSM8K ni en conjuntos de evaluación estándar publicados en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,2-2,8 GB para Q4_K_M en inferencia, incluyendo overhead de contexto; el archivo pesa unos 1,9 GB.
-- Cabe en GPU de consumo: RTX 3060 (12 GB), RTX 4060 (8 GB), RTX 4090 (24 GB) y, con margen más ajustado, GPUs de 4-6 GB.
-- También funciona en CPU mediante `llama.cpp`, con latencia mayor.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-data-center-operations`), `llama.cpp` y cualquier runner compatible con GGUF. La etiqueta `endpoints_compatible` del Hub sugiere compatibilidad con endpoints tipo API estándar, aunque no se detalla.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con GGUF Q4_K_M (1,9 GB) entra cómodamente en 4 GB de VRAM; el tamaño del repositorio sugiere unos 2 GB en disco.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo está pensado para hardware de consumo.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3050/4060 móviles, GTX 1650 o superiores con 4–6 GB; también corre en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-data-center-operations`), llama.cpp y cualquier runner compatible con GGUF; el autor indica además etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este modelo (SmolLM3-3B + adaptador, Q4_K_M) | 3.075 M | no disponible | Operaciones de centros de datos (ingles) | apache-2.0 | Hugging Face, Ollama |
-| HuggingFaceTB/SmolLM3-3B-Base | 3.075 M | no disponible en la informacion proporcionada | Base de proposito general | apache-2.0 | Hugging Face |
-| Modelos de 3B de proposito general (p. ej. Llama 3.2 3B, Qwen2.5 3B) | ~3.000 M | 128K en Qwen2.5-3B, 128K en Llama 3.2 3B segun documentacion publica | Generalista | Licencias propias (no apache-2.0 en ambos casos) | Hugging Face, Ollama |
+| ambitionmagician/drbrentallenjensen-data-center-operations | 3,07B | no disponible | Operaciones de centros de datos | Apache-2.0 | GGUF Q4_K_M |
+| HuggingFaceTB/SmolLM3-3B-Base | 3B | no disponible en la informacion | Modelo base general | Apache-2.0 | no disponible |
+| Otros especialistas del mismo autor o de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es desigual: este modelo está afinado para un nicho enunciativo muy estrecho y pierde frente a los generalistas en tareas fuera de su tema; a cambio, es apache-2.0 y funciona íntegramente offline con un archivo de 1,9 GB. No se conocen modelos comparables con especialización equivalente en operaciones de centros de datos.
+No hay en la información proporcionada otros especialistas directamente comparables de operaciones de centros de datos. Como referencia de la misma familia, SmolLM3-3B-Base es el modelo del que se parte: misma escala (3B), pero de uso generalista y sin la cuantizacion Q4_K_M ni el adaptador de dominio.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que el modelo "puede ser fluido y estar equivocado": esperar alucinaciones en datos técnicos concretos (valores de carga, normativa, plazos de mantenimiento).
-- La mejora medida (F1 de 0,1957 a 0,3158) se ha obtenido en un examen sintético que el propio autor califica de alta variabilidad; ambos valores son bajos en términos absolutos.
-- Solo inglés; no hay soporte ni evaluación en castellano.
-- La model card lo restringe a uso educativo y de estudio; cualquier trabajo real sobre instalaciones eléctricas y de refrigeración requiere personal cualificado y procedimientos de instalación.
-- Licencia Apache-2.0: permisiva para uso comercial, pero el modelo base y el adaptador no incluyen garantía ni evaluación independiente.
-- 0 descargas y 0 likes en el momento de la consulta, creado el 25 de diciembre de 2026: es un artefacto muy reciente y sin validación de la comunidad.
-- No se documenta longitud de contexto, sesgos conocidos, ni comportamiento bajo cuantización Q4_K_M frente a precisión completa.
+- Sesgos conocidos: no se documentan sesgos específicos; al ser un ajuste sobre un modelo genérico con datos sintéticos, puede arrastrar sesgos propios de la distribución de entrenamiento.
+- Riesgo de alucinación: el propio autor advierte que el modelo "puede ser fluido y estar equivocado" ("can be fluent and wrong"); cualquier dato crítico debe verificarse contra fuentes primarias.
+- Contexto: no se especifica la longitud de contexto, por lo que no se puede asumir capacidad para conversaciones largas.
+- Idioma: solo inglés; no se documenta soporte para castellano ni otros idiomas.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo está declarado como ayuda educativa y de estudio; el autor advierte que el trabajo en planta eléctrica y de refrigeración requiere personal cualificado y procedimientos de instalación.
+- Entrenamiento sobre datos sintéticos: la mejora reportada en F1 (+0,1200) se evalúa sobre un examen de distribución sintética; no demuestra dominio del mundo real.
+- Producción: no hay benchmarks estándar, ni información de contexto, ni mediciones de latencia; antes de usarlo en un flujo de producción conviene evaluarlo con preguntas propias del dominio.
+- Modelo especializado en un único tema ("un tema por modelo"): puede degradarse si se le piden preguntas fuera de operaciones de centros de datos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-data-center-operations
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-data-center-operations
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
 - Kits del autor: https://drbrentallenjensen.gumroad.com
+- Modelo base: HuggingFaceTB/SmolLM3-3B-Base (en Hugging Face)
+- Documento de licencia Apache-2.0: incluido en la model card y etiquetas del repositorio
+- No se han encontrado papers, blogs o demos adicionales en la información proporcionada.

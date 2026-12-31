@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/KnowLine-31B-Gen1.5-ROCmFP4-GGUF",
   "created_at": "2026-11-10T03:44:18.000Z",
-  "updated_at": "2026-12-27T05:31:43.000Z",
+  "updated_at": "2026-12-30T14:09:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 898,
+  "downloads_30d": 897,
   "trending_score": 0,
   "parameters": 30697345596,
   "parameters_human": "30.70B",

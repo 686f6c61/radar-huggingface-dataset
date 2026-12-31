@@ -2,124 +2,121 @@
 
 ## Resumen
 
-LoFTR (Local Feature TRansformer) es un modelo de matching denso de imágenes presentado por Sun et al. en CVPR 2021. A diferencia de los pipelines clásicos basados en detectores de keypoints, LoFTR es "detector-free": establece correspondencias densas directamente entre dos imágenes de la misma escena, lo que le permite funcionar en regiones de bajo contraste o sin textura donde los detectores tradicionales fallan. El repositorio `fastforks/loftr` es una model card de integración, no un repositorio de pesos: el paquete fastforks descarga los pesos originales de los autores desde Hugging Face y los verifica mediante SHA-256.
+LoFTR (fastforks) es un paquete de integración para la librería `fastforks` que distribuye el modelo LoFTR (*Detector-Free Local Feature Matching with Transformers*, Sun et al., CVPR 2021) para emparejamiento denso de imágenes sin detección previa de keypoints. El repositorio actúa únicamente como model card: no aloja pesos propios, sino que descarga los checkpoints originales publicados por el equipo de ZJU3DV en el repositorio de Kornia y los valida mediante SHA-256 contra los hashes declarados en `card.toml`.
 
-La arquitectura combina un backbone ResNet-FPN que extrae características a resoluciones 1/8 y 1/2, un transformer de atención lineal que empareja las celdas de 1/8 de ambas imágenes mediante dual-softmax y vecinos mutuos más cercanos con umbral de confianza, y un segundo transformer que refina cada correspondencia a precisión subpíxel en una ventana de 5x5 a resolución 1/2. La salida son los puntos emparejados de ambas imágenes, sus índices y la confianza gruesa.
+El modelo resuelve el problema del *matching* denso entre dos imágenes de una misma escena: dada una pareja de imágenes RGB, devuelve para cada píxel de la primera su posición correspondiente en la segunda junto con una puntuación de confianza. Incluye dos variantes (`loftr-indoor` y `loftr-outdoor`) entrenadas en dominios distintos (ScanNet y MegaDepth, respectivamente) y dos backends de ejecución (`portable` y `kernels`), con aceleraciones declaradas de hasta 5,7x frente al código original.
 
-El modelo es relevante para tareas de reconstrucción 3D, estructura desde movimiento (SfM), odometría visual y registro de imágenes. Se distribuye en dos variantes: `loftr-indoor` (entrenada en ScanNet) y `loftr-outdoor` (entrenada en MegaDepth), ambas bajo licencia Apache-2.0. El repositorio tiene un uso muy limitado (11 descargas, 0 likes) y está marcado como tier experimental.
+Su relevancia ahora radica en el rendimiento en GPU de consumo: la variante con `kernels` procesa una pareja de 768x1024 en ~43 ms con 561 MiB de memoria pico asignada en una RTX 5060 Ti de 16 GB, lo que habilita pipelines de reconstrucción 3D, SLAM visual y *structure from motion* en hardware asequible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-FPN + transformer de atención lineal (coarse) + transformer de refinamiento (fine) |
+| Arquitectura | Emparejamiento denso detector-free: ResNet-FPN (features a 1/8 y 1/2 de resolución) + transformer de atención lineal para matching grueso a 1/8 + segundo transformer de refinamiento a 1/2 en ventana 5x5 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | fp16, fp32 (según benchmarks); no se documentan cuantizaciones enteras |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | Apache-2.0 (código y pesos de las variantes) |
-| Formato de pesos | checkpoints `.ckpt` (PyTorch); los pesos no se alojan en este repo, se descargan de `kornia/loftr` |
-| Resolución de entrada | cualquier H x W >= 32, con padding a múltiplo de 32 |
-| Variantes | `loftr-indoor@1` (ScanNet), `loftr-outdoor@1` (MegaDepth) |
-| Backends | `portable`, `kernels` |
-| Salidas | `keypoints1`, `keypoints2`, `pairs`, `scores` |
-| Pipeline | image-to-image |
+| Longitud de contexto | no aplica; entrada de imagen cualquier H x W >= 32, rellenada a múltiplo de 32 (probado hasta 3000x4000) |
+| Tipos de cuantizacion | fp16 (backend portable); fp32 soportado; sin cuantizaciones de menor precisión documentadas |
+| Idiomas soportados | no aplica (modelo de visión por computador, sin entrada de texto) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`), descargados desde `kornia/loftr` y verificados por SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-LoFTR es un matcher denso detector-free. Un backbone ResNet-FPN produce mapas de características a resolución 1/8 y 1/2. Sobre las características de 1/8 se aplica un transformer de atención lineal que cruza ambas imágenes y produce una matriz de coincidencia mediante dual-softmax; se seleccionan los vecinos mutuos más cercanos por encima de un umbral de confianza. Después, un segundo transformer refina cada correspondencia gruesa a precisión subpíxel en una ventana local de 5x5 sobre las características de 1/2. Este diseño evita la etapa de detección de keypoints y permite matching en zonas de baja textura.
+LoFTR es un emparejador denso *detector-free*: no extrae keypoints en una etapa previa, sino que una ResNet-FPN produce mapas de características a resolución 1/8 y 1/2 para ambas imágenes. Un transformer con atención lineal empareja las celdas de 1/8 de ambas imágenes mediante *dual-softmax* y selección de vecinos más próximos mutuos por encima de un umbral de confianza; un segundo transformer refina cada correspondencia a precisión subpíxel dentro de una ventana de 5x5 a resolución 1/2. La salida son los puntos emparejados de ambas imágenes, sus pares de índices y la confianza gruesa (`keypoints1`, `keypoints2`, `pairs`, `scores`).
 
-En cuanto a datos de entrenamiento, `loftr-outdoor` se entrena con MegaDepth (colecciones de fotos de Internet con profundidad SfM/MVS) y `loftr-indoor` con ScanNet (cuyos términos de uso restringen el uso a investigación no comercial según la model card). No se documenta en la información disponible el número de tokens ni detalles de RLHF/DPO, que no aplican a este tipo de modelo. La innovación técnica principal es el matching denso con atención lineal a dos escalas, que reduce el coste cuadrático del attention estándar y permite procesar pares de imágenes de alta resolución.
+Los pesos son los publicados por los autores originales: `loftr-outdoor` se entrenó con MegaDepth (colecciones de fotos de Internet con profundidad SfM/MVS) y `loftr-indoor` con ScanNet (términos de uso no comerciales para investigación). No hay datos disponibles sobre número de tokens, composición detallada del dataset ni uso de RLHF/DPO, por ser un modelo de visión. La integración de fastforks añade dos backends: `portable` (PyTorch estándar) y `kernels` (kernels CUDA propios publicados en `fastforks/kernel-libs`), con validación de integridad mediante SHA-256 sobre los checkpoints originales.
 
 ## Capacidades
 
-- Matching denso de imágenes: para cada píxel de la primera imagen devuelve su posición en la segunda y una certeza de visibilidad.
-- Matching detector-free: funciona en regiones sin textura o de bajo contraste donde fallan los detectores de keypoints.
-- Refinamiento subpíxel de correspondencias en ventana 5x5.
-- Salida de puntos emparejados, índices de pares y puntuaciones de confianza.
-- Procesamiento de imágenes de alta resolución: probado hasta 3000x4000 en fp16.
-- Dos variantes especializadas: interior (ScanNet) y exterior (MegaDepth).
-- Backends `portable` y `kernels` con aceleración por kernels CUDA.
-- Compatibilidad con `torch.compile` y exportación a ONNX/TensorRT.
-- No soporta tool calling, agentes, texto ni multimodalidad de lenguaje; es exclusivamente un modelo de visión para matching.
+- Emparejamiento denso píxel a píxel entre dos imágenes RGB de una misma escena, con coordenadas (x, y) y certeza de visibilidad.
+- Variantes especializadas por dominio: `loftr-indoor` (interiores, ScanNet) y `loftr-outdoor` (exteriores, MegaDepth).
+- Entrada de tamaño arbitrario H x W >= 32 (padded a múltiplo de 32), probado hasta 3000x4000 en fp16.
+- Dos backends seleccionables: `portable` y `kernels` (aceleración CUDA 2,6x sobre portable en 768x1024).
+- Compatible con `torch.compile` (71,0 ms en 768x1024 para `loftr-indoor`) y exportación a ONNX + TensorRT.
+- Integración con el ecosistema fastforks para reconstrucción de poses de cámara mediante *structure from motion*.
+- Sin capacidades de texto, tool calling, agentes ni multilingüismo: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Reconstrucción 3D y estructura desde movimiento (SfM): el modelo proporciona correspondencias densas entre pares de imágenes de una carpeta, que se usan para estimar poses de cámara y reconstruir la escena. Es adecuado por su matching en zonas de baja textura y su precisión subpíxel.
-- Odometría visual y SLAM: en robótica o vehículos autónomos, LoFTR puede emparejar fotogramas consecutivos o con baseline amplio para estimar movimiento, gracias a su robustez en escenas interiores y exteriores con las variantes correspondientes.
-- Registro de imágenes médicas o satelitales: el matching denso permite alinear pares de imágenes de la misma zona captadas en momentos o modalidades distintas, usando la confianza para filtrar correspondencias.
-- Reconstrucción de patrimonio y fotogrametría: a partir de colecciones de fotos, el modelo genera correspondencias que alimentan pipelines de reconstrucción densa, con buen rendimiento en imágenes de alta resolución (hasta 3000x4000).
-- Aumento de realidad y visión por computador en producción: integración en pipelines de image-to-image para estimar homografías o flujos de correspondencia en tiempo casi real (86 ms por par a 768x1024 con backend `kernels`).
-- Evaluación comparativa de matchers: como referencia detector-free frente a matchers dispersos como LightGlue o XFeat en benchmarks de pose relativa, usando las métricas AUC documentadas.
-- Preprocesado para modelos de profundidad o segmentación: las correspondencias densas permiten propagar etiquetas o profundidad entre vistas de una misma escena.
+- Reconstrucción 3D densa y *structure from motion*: las correspondencias densas con confianza permiten estimar poses de cámara a partir de carpetas de imágenes combinando LoFTR con el módulo SfM de fastforks.
+- SLAM visual y odometría entre fotogramas: el emparejamiento a ~43 ms por pareja en 768x1024 (backend `kernels`) es adecuado para seguimiento visual en tiempo real sobre escenas exteriores con la variante `loftr-outdoor`.
+- Realidad aumentada y superposición de contenido: la precisión subpíxel del refinamiento 5x5 a resolución 1/2 permite alinear elementos virtuales con features de la escena sin depender de detectores de keypoints propensos a fallos en texturas repetitivas.
+- Fotogrametría y cartografía con pares de alta resolución: soporta entradas de hasta 3000x4000 con 1,9–2,0 GiB de memoria pico asignada, útil para procesar imágenes de dron en pipelines por lotes.
+- Registro de imágenes médicas o industriales en interiores: la variante `loftr-indoor` (entrenada en ScanNet) está orientada a escenas interiores con cambios de punto de vista amplios.
+- Automatización de panorámicas y *stitching*: las correspondencias densas más un RANSAC de matriz esencial (protocolo de evaluación del repo, umbral 0,5 px) sirven como base para estimar homografías o geometría epipolar en pipelines de composición.
+- Validación en I+D con benchmarking reproducible: el repo documenta tiempos de carga, primera llamada, memoria y precisión comparada entre backends y frente al código original, lo que facilita auditorías de rendimiento en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de matching en sintético a 768x1024 (RTX 5060 Ti 16 GB, sm_120):
+Rendimiento medido en RTX 5060 Ti 16 GB (sm_120), pareja sintética de 768x1024, backend `kernels` frente a `portable` y al código original (fp16):
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB alloc/reserved) |
+| Modelo | Backend | Tiempo (ms) | Pico asignado / reservado (MiB) | Aceleración vs original | Aceleración vs portable |
 |---|---|---|---|---|---|
-| `loftr-indoor` | 242 | 110 | 86,0 | 2,8x | 740 / 944 |
-| `loftr-outdoor` | 241 | 110 | 85,8 | 2,8x | 733 / 944 |
+| `loftr-indoor` | original | 242 | 1751 / 1910 | 1x | - |
+| `loftr-indoor` | portable | 110 | 740 / 944 | 2,2x | 1x |
+| `loftr-indoor` | kernels | 42,9 | 561 / 786 | 5,6x | 2,6x |
+| `loftr-outdoor` | original | 241 | 1739 / 1870 | 1x | - |
+| `loftr-outdoor` | portable | 110 | 733 / 944 | 2,2x | 1x |
+| `loftr-outdoor` | kernels | 42,6 | 557 / 706 | 5,7x | 2,6x |
 
-Arranque y primera llamada:
+Tiempos de carga y primera llamada (s): `loftr-indoor` carga 1,49 (original) / 0,16 (portable) / 0,34 (kernels); primera llamada 0,69 / 0,71 / 0,39. `loftr-outdoor` carga 0,35 / 0,16 / 0,33; primera llamada 0,24 / 0,73 / 0,38.
 
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
-|---|---|---|---|---|---|---|
-| `loftr-indoor` | 1,49 | 0,32 | 0,54 | 0,69 | 0,53 | 0,43 |
-| `loftr-outdoor` | 0,35 | 0,24 | 0,67 | 0,24 | 0,58 | 0,37 |
+Con `torch.compile` y TensorRT (768x1024, `loftr-indoor`): portable 110 ms, compile 71,0 ms, TensorRT 199 ms (engine fp32), kernels 42,9 ms. La preparación de compile tarda 30,2 s en frío; la construcción de ONNX + engine, 26,4 s. `loftr-outdoor` con compile sube a 176 ms (1149 MiB asignados), por lo que conviene medir por variante.
 
-`torch.compile` y TensorRT a 768x1024:
+Rendimiento a tamaños fijos (tiempo ms / pico asignado / reservado MiB):
 
-| Modelo | Portable (ms) | Compile (ms) | TensorRT fp32 (ms) | Kernels (ms) | Compile en frío (s) | Build ONNX+engine (s) |
-|---|---|---|---|---|---|---|
-| `loftr-indoor` | 110 | 71,0 | 199 | 86,0 | 30,2 | 26,4 |
-| `loftr-outdoor` | 110 | 176 | 199 | 85,8 | 33,3 | 26,2 |
+| Modelo | Modo | 480x640 | 1080x1920 |
+|---|---|---|---|
+| `loftr-indoor` | portable | 84,3 / 656 / 1374 | 79,7 / 600 / 892 |
+| `loftr-indoor` | kernels | 60,3 / 523 / 954 | 63,0 / 600 / 770 |
+| `loftr-outdoor` | portable | 109,7 / 723 / 1376 | 79,2 / 591 / 892 |
+| `loftr-outdoor` | kernels | 85,8 / 723 / 956 | 62,5 / 591 / 770 |
 
-Precisión en datasets públicos: la model card describe la metodología (5000 matches por par muestreados por certeza, RANSAC de matriz esencial OpenCV con umbral 0,5 px, AUC del mayor error de rotación y dirección de traslación, 12 pares de comparación LoFTR, split ScanNet de 1500 pares en gris a 480x640) pero no incluye los valores numéricos de AUC en la información proporcionada. No se han publicado resultados numéricos de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de precisión numéricos en la información disponible: la sección de accuracy del repositorio describe el protocolo (5000 matches por pareja muestreados por certeza con KDE balanceado, RANSAC de matriz esencial de OpenCV con umbral 0,5 px, AUC normalizado por distancia focal media) y se trunca antes de mostrar valores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~740 MiB de memoria pico asignada por el allocator de PyTorch a 768x1024 en fp16 (portable); ~2,0 GiB de pico a 3000x4000 en `loftr-indoor` y ~1,9 GiB en `loftr-outdoor`.
-- GPU probada en los benchmarks: RTX 5060 Ti 16 GB (sm_120); no se documentan otras GPU en la información disponible.
-- Cabe en GPU de consumo: sí, con 16 GB o menos para resoluciones típicas; a 768x1024 el consumo es inferior a 1 GiB.
-- Opciones de despliegue: paquete fastforks con backends `portable` y `kernels`; compatible con `torch.compile` y exportación a ONNX/TensorRT (aunque TensorRT fp32 resultó más lento, 199 ms, y con mayor memoria, ~2,2 GiB).
-- Latencia: 86 ms por par a 768x1024 con backend `kernels`; 110 ms con `portable`; 71 ms con `torch.compile` en `loftr-indoor`.
-- Throughput: no disponible de forma explícita; se puede derivar de la latencia por par.
+- VRAM estimada: 557–561 MiB asignados / 706–786 MiB reservados por pareja a 768x1024 con backend `kernels`; 1,9–2,0 GiB asignados / 2,8 GiB reservados con entradas de 3000x4000 en fp16.
+- GPU recomendadas: probado en RTX 5060 Ti 16 GB (sm_120); cualquier GPU CUDA con >= 3 GiB de VRAM libre debería ejecutar el backend `kernels` a 768x1024; el backend `portable` requiere ~1 GiB a esa resolución y ~2,8 GiB reservados a 12 MP.
+- Cabe en GPU de consumo: sí, en gamas medias y altas con al menos 4 GB (RTX 3060, RTX 4070, RTX 4090, RTX 5060 Ti); los kernels requieren GPU NVIDIA con CUDA.
+- Opciones de despliegue: backend `portable` (PyTorch), backend `kernels` (fastforks/kernel-libs), `torch.compile`, exportación ONNX + TensorRT. No hay soporte documentado para llama.cpp, vLLM, Ollama ni TGI (son herramientas de modelos de lenguaje, no aplicables).
+- Latencia y throughput: ~43 ms por pareja de 768x1024 con backend `kernels` en RTX 5060 Ti; 71,0 ms con `torch.compile` (indoor); 62,5–85,8 ms en 1080x1920 según variante y backend. La primera llamada supone ~0,4 s adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Detección de keypoints | Entrenamiento | Licencia | Contexto de uso |
-|---|---|---|---|---|---|
-| LoFTR (este) | Matching denso detector-free | No | MegaDepth / ScanNet | Apache-2.0 | SfM, SLAM, registro |
-| LightGlue | Matching disperso | Sí (con SuperPoint u otros) | MegaDepth-1500 (configuración) | no disponible | Matching de keypoints |
-| XFeat | Matching disperso | Sí | no disponible | no disponible | Matching ligero |
-| DeDoDe | Matching denso/disperso | Sí | no disponible | no disponible | Matching y pose |
+| Modelo | Tipo | Parametros | Contexto/entrada | Rendimiento en el repo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LoFTR (fastforks, este) | Denso, detector-free | no disponible | Cualquier H x W >= 32 | 42,6–42,9 ms en 768x1024 (kernels) | Apache-2.0 | HF `fastforks/loftr` (card), pesos en `kornia/loftr` |
+| LightGlue | Matcher disperso con keypoints | no disponible | No especificado; keypoints de ambas imágenes | Mencionado como *sparse matcher* en el repo, sin números | Apache-2.0 (según repo original; no disponible en esta info) | No disponible en esta fuente |
+| XFeat + LightGlue | Matcher disperso (setting MegaDepth-1500) | no disponible | No especificado | Mencionado en protocolo de evaluación, sin números | No disponible | No disponible en esta fuente |
+| DeDoDe | Matcher denso | no disponible | No especificado | Mencionado en protocolo de evaluación, sin números | No disponible | No disponible en esta fuente |
 
-La model card menciona comparaciones con LightGlue, XFeat y DeDoDe en la sección de precisión, pero no incluye los valores numéricos de AUC en la información proporcionada, por lo que no se puede establecer una comparativa cuantitativa. La principal diferencia cualitativa es que LoFTR es detector-free y denso, mientras que LightGlue y XFeat son dispersos y DeDoDe es denso con detección.
+La única ventaja cuantificada en la información disponible es la de LoFTR fastforks frente a su propio código original (hasta 5,7x en rendimiento y ~3x menos memoria pico asignada en 768x1024). No hay datos comparativos de precisión frente a LightGlue, XFeat ni DeDoDe en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- El repositorio es solo una model card: no contiene pesos; el paquete fastforks los descarga de `kornia/loftr` y verifica SHA-256.
-- Tier experimental: uso limitado (11 descargas) y sin validación comunitaria amplia.
-- `loftr-indoor` se entrena con ScanNet, cuyos términos de uso restringen el uso a investigación no comercial según la model card; verificar antes de uso comercial aunque la licencia del código y pesos sea Apache-2.0.
-- La model card advierte que el paquete original es de uso de investigación y que deben revisarse las cadenas de licencia antes de cualquier otro uso.
-- Riesgo de correspondencias erróneas en escenas con oclusiones, cambios de iluminación extremos o movimiento de objetos; el umbral de confianza y RANSAC mitigan pero no eliminan el problema.
-- La salida es densa pero con confianza gruesa; el refinamiento es local (ventana 5x5) y puede fallar en correspondencias con gran disparidad.
-- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes.
-- Resolución de entrada limitada a múltiplos de 32; imágenes muy grandes aumentan la memoria (~2 GiB a 3000x4000).
-- TensorRT fp32 resultó más lento y con más memoria que el backend `kernels` en los benchmarks; no asumir que la exportación a TensorRT mejora el rendimiento.
-- No se documentan sesgos específicos ni datos de evaluación multilingüe (no aplica).
+- El repositorio es solo una model card: no contiene pesos; su funcionamiento depende de descargar los checkpoints desde `kornia/loftr` y de verificar los SHA-256 documentados.
+- Licencia: el código es Apache-2.0 y los pesos originales se declaran Apache-2.0, pero el paquete original de código es un *research-use package* y la card invita a revisar esas cadenas antes de cualquier otro uso.
+- `loftr-indoor` se entrenó con ScanNet, cuyos términos de uso son no comerciales para investigación: conviene auditar el uso comercial de esa variante aunque los pesos figuren como Apache-2.0.
+- Riesgo de alucinación en el sentido de correspondencias falsas: el matcher puede emparejar texturas repetitivas o zonas no visibles; se recomienda filtrar por la confianza (`scores`) y aplicar RANSAC geométrico en producción.
+- Sin datos de precisión numéricos publicados en la información disponible: no es posible comparar AUC cuantitativamente con otros matchers.
+- La entrada debe rellenarse a múltiplos de 32; imágenes de muy alta resolución (12 MP) aumentan la memoria reservada a ~2,8 GiB.
+- El backend `kernels` requiere CUDA; sin GPU NVIDIA se depende de `portable`, que en el benchmark es ~2,6x más lento que `kernels`.
+- `torch.compile` mejora a `loftr-indoor` (71 ms) pero empeora a `loftr-outdoor` (176 ms) y añade ~30 s de compilación en frío; hay que medir por variante antes de desplegar.
+- TensorRT con el engine fp32 resultó más lento (199 ms) que `kernels` en el protocolo probado y consume ~2,2 GiB adicionales entre engine y PyTorch.
+- No apto para modelos de lenguaje, texto, audio ni tool calling: las etiquetas de contexto, idiomas y agentes no aplican.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/loftr
-- Código del paquete fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de LoFTR: https://github.com/zju3dv/LoFTR (commit `df7ca80f9173`)
-- Pesos de los autores: https://huggingface.co/kornia/loftr
+- Hugging Face: https://huggingface.co/fastforks/loftr
+- Repositorio fastforks (código): https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matching/models/loftr/card.toml
+- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Pesos originales: https://huggingface.co/kornia/loftr
+- Checkpoint indoor: https://huggingface.co/kornia/loftr/resolve/0fb3b456cf176746709c38fa9cf80695a1c82dac/loftr_indoor_ds_new.ckpt
+- Checkpoint outdoor: https://huggingface.co/kornia/loftr/resolve/0fb3b456cf176746709c38fa9cf80695a1c82dac/loftr_outdoor.ckpt
+- Código original (ZJU3DV): https://github.com/zju3dv/LoFTR
 - Licencia del código original: https://github.com/zju3dv/LoFTR/blob/df7ca80f917334b94cfbe32cc2901e09a80e70a8/LICENSE
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Hashes completos (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/matching/models/loftr/card.toml
-- Paper original: Sun et al., CVPR 2021 (no se proporciona URL en la información disponible)
+- Directorio de pesos en Kornia: https://huggingface.co/kornia/loftr/tree/0fb3b456cf176746709c38fa9cf80695a1c82dac

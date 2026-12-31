@@ -2,49 +2,54 @@
 
 ## Resumen
 
-Sint Angle es un LoRA de edición de imagen desarrollado por Sapiensinteticos que se acopla al modelo base FLUX.3 Klein (black-forest-labs/flux-3-image-klein). Su función es reencuadrar una imagen existente cambiando el ángulo de cámara respecto al sujeto: giros de 90 y 180 grados alrededor del sujeto, vistas cenitales (bird's-eye) y contrapicados extremos (worm's-eye), manteniendo la identidad del sujeto y el estilo visual de la escena original.
+Sint-Angle-FLUX-3-Klein-LoRA es un adaptador LoRA desarrollado por Sapiensinteticos para el modelo base black-forest-labs/flux-3-image-klein, publicado bajo el pipeline de image-to-image en la librería diffusers. Su funcion es modificar el angulo de camara de una imagen de referencia sin alterar el estilo ni el contenido del sujeto, permitiendo reposicionar la camara en multiples direcciones y alturas.
 
-El adaptador se distribuye como LoRA en formato diffusers, con un repositorio de apenas 0,1 GB, lo que refleja que solo contiene los pesos del adaptador y no el modelo base. Se invoca mediante frases de activación en inglés incrustadas en el prompt (por ejemplo, "Orbit the camera 90 degrees to the right around the subject..."), combinadas con una referencia de imagen marcada como `<ref_image_1>` y una descripción textual de la escena. La licencia es la sint-fyi-model-license, propia del autor, y no se publican datos de idiomas soportados.
+El adaptador se controla mediante frases activadoras en lenguaje natural que indican el movimiento de camara deseado, como orbitar 90 grados a izquierda o derecha, subir a vista de pajaro, bajar a vista de gusano o retroceder a un plano general. El modelo base espera la imagen de referencia delimitada con la etiqueta `<ref_image_1>`, seguida de la instruccion de camara y de la descripcion textual de la escena.
 
-Su relevancia actual radica en que cubre una tarea concreta de edición 3D-consistente (cambio de punto de vista) sin necesidad de reconstrucción explícita de la escena, algo útil para generación de hojas de personaje, previsualización de producto y pipelines de contenido visual. No se dispone de información sobre benchmarks ni sobre el número de parámetros del adaptador o del modelo base.
+A fecha de la ultima actualizacion del repositorio (28 de diciembre de 2026) acumula 3018 descargas y 3 Likes. El repositorio ocupa 0,1 GB, lo que corresponde al tamano tipico de un LoRA de diffusers. El adaptador esta orientado a flujos de edicion de imagen que necesitan coherencia de sujeto y estilo a traves de cambios de perspectiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion FLUX.3 Klein; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (tamano del repositorio: 0,1 GB, solo pesos del adaptador) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de imagen; no aplica ventana de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (los prompts de activacion de la model card estan en ingles) |
-| Licencia | sint-fyi-model-license (identificador `other`, con enlace a LICENSE.md) |
-| Formato de pesos | Diffusers (repositorio con libreria `diffusers`); no se indica si hay safetensors o GGUF |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base black-forest-labs/flux-3-image-klein (transformer de difusion) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | sint-fyi-model-license (registrada en Hugging Face como license: other) |
+| Formato de pesos | pesos compatibles con diffusers (repositorio de 0,1 GB); formato no especificado en la model card |
 
 ## Arquitectura y entrenamiento
 
-Sint Angle es un adaptador LoRA que se aplica sobre FLUX.3 Klein, un modelo de difusion para edicion de imagen a imagen (pipeline `image-to-image`). El LoRA introduce en el modelo base la capacidad de interpretar instrucciones de movimiento de cámara junto a una imagen de referencia. La model card no detalla la arquitectura interna del modelo base, ni el rango del LoRA, ni los módulos concretos sobre los que se aplica.
+Sint-Angle es un adaptador LoRA (relacion base_model_relation: adapter) acoplado a black-forest-labs/flux-3-image-klein. Las LoRA introducen matrices de bajo rango en las capas del transformer de difusion para ensenar un comportamiento nuevo sin reentrenar los pesos base. El adaptador esta disenado para tareas de imagen a imagen (pipeline_tag: image-to-image) con una imagen de referencia codificada en la etiqueta `<ref_image_1>`.
 
-Tampoco se publican datos sobre el entrenamiento: no se indica el número de imágenes, la composición del dataset, el número de pasos, la tasa de aprendizaje ni si se emplearon técnicas de ajuste por preferencias. Lo único documentado son las frases de activación (trigger phrases) que el adaptador reconoce, todas en inglés y con formulaciones cerradas: giro de 90 grados a izquierda y derecha, giro de 180 grados, vista cenital, contrapicado y alejamiento a plano general. Los ejemplos de la model card muestran que el LoRA funciona tanto con fotorrealismo como con render 3D estilizado e ilustración de estilo cel shading.
+La model card documenta las frases activadoras que controlan el modelo, orientadas a transformaciones geometricas de la camara: orbita de 90 grados a izquierda y derecha, vista de pajaro (bird's-eye view), vista de gusano (worm's-eye view), retroceso a plano general (wide shot) y orbita de 180 grados para ver al sujeto de espaldas. Los ejemplos de la model card muestran al adaptador funcionando tanto sobre fotografias realistas (mujer con bob negro en un tranvia nocturno) como sobre renders 3D estilizados de personajes de videojuego e ilustraciones en cel shading, lo que indica que el control de angulo se mantiene independientemente del estilo.
+
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni hiperparametros de entrenamiento de la LoRA (rango, alpha, pasos).
 
 ## Capacidades
 
-- Edición de imagen a imagen con control de ángulo de cámara alrededor de un sujeto existente.
-- Frases de activación documentadas para: giro de 90 grados a la derecha, giro de 90 grados a la izquierda, giro de 180 grados (vista trasera), vista cenital (bird's-eye), contrapicado (worm's-eye) y plano general amplio (wide shot).
-- Conservación de la apariencia del sujeto y del estilo visual definidos en el prompt y en la imagen de referencia `<ref_image_1>`.
-- Soporte de múltiples estilos: fotografía realista, render de personaje 3D y ilustración digital con sombreado plano.
-- Compatibilidad con el ecosistema diffusers.
-- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión analítica ni audio: el adaptador solo produce imágenes.
+- Edicion de imagen a imagen con cambio controlado del angulo de camara: orbita de 90 grados a izquierda y derecha del sujeto.
+- Reposicionamiento vertical de camara: vista de pajaro (bird's-eye) y vista de gusano (worm's-eye).
+- Cambio de distancia de plano: retroceso a plano general o plano abierto (wide shot).
+- Orbita de 180 grados para obtener la vista trasera del sujeto.
+- Preservacion del sujeto, la vestimenta, la iluminacion y el estilo artistico al cambiar la perspectiva.
+- Funciona sobre fotografias realistas, renders 3D estilizados y ilustraciones con entintado y cel shading.
+- Control mediante prompts en lenguaje natural con frases activadoras especificas.
+- Consume una imagen de referencia delimitada mediante la etiqueta `<ref_image_1>`.
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, audio o modo thinking, dado que la categoria del modelo es difusion de imagen, no generacion de texto.
 
 ## Casos de uso
 
-- Hojas de personaje para videojuegos: generar vistas de perfil, trasera, cenital y contrapicado de un personaje 3D a partir de una única pose A-pose, como muestran los ejemplos de la model card con la ranger estilizada.
-- Previsualización de producto: obtener ángulos alternativos de un objeto fotografado una sola vez para catálogos o fichas de e-commerce, evitando una segunda sesión de fotografía.
-- Storyboard y previsualización cinematográfica: cambiar el punto de vista de una escena manteniendo el vestuario, la iluminación y la localización descritos en el prompt.
-- Ilustración editorial y cómic: derivar viñetas con distintos ángulos de cámara de un mismo personaje y entorno a partir de una ilustración base con sombreado cel.
-- Prototipado de assets para entornos 3D: producir vistas de referencia coherentes que sirvan como guía para modeladores antes de construir la geometría.
-- Exploración de encuadres en fotografía sintética: probar planos cenitales o contrapicados de una escena antes de decidir la composición final, manteniendo la identidad del sujeto.
-- Generación de variaciones de contenido visual: obtener un plano general amplio a partir de un primer plano para reutilizar una misma escena en distintos formatos editoriales.
+- Edicion fotografica de retrato y producto: convertir una foto frontal en un perfil de 90 grados o en una vista cenital sin rehacer la sesion de fotos, manteniendo la identidad facial, el vestuario y la iluminacion.
+- Produccion de assets para videojuegos: a partir de un render de personaje en A-pose, generar vistas laterales, superiores, inferiores y traseras coherentes con el material original para la ficha de personaje.
+- Ilustracion para comics y storyboards: obtener el mismo personaje desde distintos angulos con el mismo estilo de entintado y cel shading, necesario para la consistencia visual entre vinetas.
+- Previsualizacion de escenas y realizacion audiovisual: generar encuadres alternativos (contrapicado, picado, plano general) de un storyboard para valorar opciones de camara antes de rodar.
+- Catalogos de ecommerce y marketplaces: transformar la foto de un producto o de un modelo con ropa en multiples angulos para galerias de producto, manteniendo la coherencia de la prenda.
+- Diseno de personajes para modelos 3D y photogrametria: producir vistas ortogonales de referencia (perfil, cenital, trasera) que sirvan de guia a artistas y tecnicos de modelado.
+- Prototipado en pipelines creativos con diffusers: el adaptador se integra como LoRA en diffusers junto con el modelo base FLUX.3 Klein, permitiendo automatizar la generacion de angulos alternativos para publicacion o pruebas A/B.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El adaptador ocupa 0,1 GB, pero la inferencia requiere cargar el modelo base FLUX.3 Klein, cuyos requisitos no se detallan en la información proporcionada.
-- GPU recomendadas: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Al tratarse de una LoRA de 0,1 GB sobre el modelo base FLUX.3 Klein, la memoria necesaria viene dominada por el modelo base, cuyos requisitos no figuran en la model card.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es diffusers; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un LoRA de difusión.
-- Latencia y throughput estimados: no disponibles.
+- Opciones de despliegue: la model card indica library_name diffusers y pipeline image-to-image, por lo que el despliegue natural es mediante la libreria diffusers. No se mencionan vLLM, llama.cpp, Ollama ni TGI (opciones orientadas a modelos de texto).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Licencia | Contexto / parametros | Disponibilidad |
-|---|---|---|---|---|---|
-| Sint-Angle-FLUX-3-Klein-LoRA | LoRA de edición de imagen | black-forest-labs/flux-3-image-klein | sint-fyi-model-license | No disponible (repo de 0,1 GB) | Hugging Face, 2451 descargas, 2 likes |
-| Otros LoRA de cambio de ángulo sobre modelos de difusión | LoRA de edición de imagen | Distintos modelos de difusión | No disponible | No disponible | No disponible |
+No hay otros adaptadores LoRA de control de angulo de camara sobre FLUX.3 Klein referenciados en la informacion proporcionada. Se usa el propio modelo base como referencia del expuesto.
 
-No se dispone de información sobre modelos comparables concretos en la documentación facilitada; la comparativa queda limitada a la categoría genérica.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sint-Angle-FLUX-3-Klein-LoRA | LoRA (adaptador) | no disponible (repo de 0,1 GB) | no disponible | sint-fyi-model-license | Hugging Face |
+| black-forest-labs/flux-3-image-klein | Modelo base de difusion | no disponible | no disponible | no disponible | Modelo base referenciado por el adaptador |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia sint-fyi-model-license es una licencia propia del autor con identificador `other`; no se han detallado sus términos en la información disponible, por lo que el uso comercial debe verificarse en el archivo LICENSE.md del repositorio.
-- El adaptador depende del modelo base FLUX.3 Klein y hereda sus restricciones de uso y sus requisitos de hardware, no documentados aquí.
-- Las frases de activación están en inglés y son formulaciones cerradas; no se documenta el comportamiento con instrucciones en castellano ni con ángulos intermedios distintos de los listados (90, 180, cenital, contrapicado, plano general).
-- No hay datos sobre sesgos, fidelidad de identidad más allá de los ejemplos de la model card ni tasas de fallo en escenas complejas.
-- Al ser un modelo de generación de imagen, existe riesgo de artefactos y de deriva de identidad del sujeto en ediciones sucesivas; no se han publicado métricas al respecto.
-- No se documenta compatibilidad con cuantizaciones ni con pipelines alternativos a diffusers.
-- El número de descargas (2451) y de likes (2) indica una adopción reducida y poca validación comunitaria.
+- Licencia: sint-fyi-model-license, etiquetada como "other" en Hugging Face. Las condiciones exactas de uso comercial, redistribucion y atribucion no estan documentadas en la informacion disponible; es necesario revisar el archivo LICENSE.md del repositorio antes de desplegar en produccion.
+- Hereda las limitaciones del modelo base FLUX.3 Klein, que no estan indicadas en la model card de la LoRA.
+- La model card no documenta posibles sesgos de generacion de imagenes (representacion de personas, estereotipos de genero o etnia, etc.).
+- Riesgo de alucinacion visual: no hay informacion sobre la tasa de aparicion de artefactos, distorsiones anatomicas o cambios no solicitados en el sujeto al aplicar cambios extremos de angulo (por ejemplo, vista de gusano o trasera).
+- El control se realiza mediante frases activadoras concretas en ingles; el comportamiento ante instrucciones redactadas de otra forma o en otros idiomas no esta documentado.
+- Idiomas soportados: no disponibles.
+- No se indican resultados de benchmarks ni comparativas de calidad objetiva frente a otras tecnicas de cambio de perspectiva.
+- No se documentan requisitos de hardware; el despliegue depende del modelo base, cuyos requisitos hay que consultar en su propia card.
+- La falta de datos sobre cuantizacion puede dificultar la planificacion de memoria en entornos con GPU limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sapiensinteticos/Sint-Angle-FLUX-3-Klein-LoRA
-- Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- Receta en AItag Connect: https://www.aitag.app/connect/klein-sint-angle?utm_source=huggingface&utm_medium=card&utm_campaign=klein-sint-angle
-- Licencia: LICENSE.md dentro del repositorio de Hugging Face
+- Repositorio del modelo base: black-forest-labs/flux-3-image-klein (referenciado en los metadatos de la model card)
+- Receta interactiva de Sint Angle en AItag Connect: https://www.aitag.app/connect/klein-sint-angle?utm_source=huggingface&utm_medium=card&utm_campaign=klein-sint-angle
+- Licencia del modelo: LICENSE.md (referenciado en la model card como license_link)

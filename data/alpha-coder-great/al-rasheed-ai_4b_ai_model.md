@@ -1,90 +1,76 @@
 # alpha-coder-great/Al-Rasheed-Ai_4b_ai_model
 
 ## Resumen
+Al-Rasheed-Ai_4b_ai_model es una cuantizacion en GGUF (formato Q4_K_M) del modelo base sherif1313/3arabLM-4B-islamic-v2, publicada por el usuario alpha-coder-great el 18 de noviembre de 2026 y actualizada el 30 de diciembre de 2026. El modelo esta orientado a la generacion de texto en arabe con enfasis en conocimiento islamico clasico: fiqh, tafsir, hadith, aqeedah y gramatica arabe (nahw), con referencias al corpus de Shamela.
 
-Al-Rasheed-Ai_4b_ai_model es una ficha alojada en Hugging Face por el usuario alpha-coder-great que, segun los metadatos disponibles, consiste en una distribucion en formato GGUF derivada del modelo base sherif1313/3arabLM-4B-islamic-v2, orientada a generacion de texto en arabe con enfasis en contenido islamico clasico (fiqh, tafsir, hadith, aqeedah y nahw). El repositorio se presenta como proyecto "Al-Rasheed-AI — The Islamic Companion", pensado para uso local y sin conexion en dispositivos moviles Android.
+El proyecto se presenta como "Al-Rasheed-AI, The Islamic Companion", un asistente de IA islamico pensado para ejecutarse de forma local y sin conexion (offline) en dispositivos Android, con un enfasis explicito en estudiantes de escuela, madrasa y universidad de Pakistan y de la comunidad musulmana global con acceso limitado o poco fiable a internet. Incluye un Modelfile de Ollama con un system prompt extenso en ingles que fija la identidad del asistente y reglas anti-alucinacion sobre citas coranicas, numeros de sura y aleya y grados de autenticidad de hadices.
 
-El contenido del repositorio (2,7 GB) corresponde a un proceso de cuantizacion GGUF (se menciona explicitamente Q4_K_M) sobre el modelo base de 4.000 millones de parametros, acompanado de un prompt de sistema extenso que fija la identidad del asistente, sus reglas contra la alucinacion religiosa y parametros de inferencia sugeridos (temperature 0.3, num_ctx 8192). No se documentan datos de entrenamiento propios, brackets de benchmarks ni evaluaciones cuantitativas.
-
-Su relevancia es limitada pero concreta: cubre un nicho (asistentes islamicos en arabe que funcionan completamente offline via llama.cpp/GGUF), con licencia Apache 2.0 y un volumen de 4.720 descargas en el momento de la consulta. La model card mezcla metadatos de dos repositorios distintos (al-rasheed-ai y quran-guide) y contiene instrucciones contradictorias sobre el contexto y la identidad, lo que reduce su fiabilidad como ficha tecnica.
+Con 4B parametros y un contexto configurado de 8192 tokens en el Modelfile, el modelo es relevante ahora por su enfoque en despliegue local de bajo coste (repo de 2,7 GB, cuantizacion 4 bits) y por la escasez de modelos arabes especializados en dominio islamico que se puedan ejecutar en hardware de consumo. El autor ha publicado tambien variantes previas bajo el nombre QuranGuide, de las que este modelo deriva segun la propia documentacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card menciona "Llama 3" en un bloque de prompt, sin confirmacion tecnica del modelo base) |
-| Parametros totales | no disponible (por el nombre del modelo base se infiere ~4B, sin confirmacion explicita) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8192 tokens segun los parametros sugeridos en la model card (num_ctx 8192); no confirmado en la arquitectura del modelo base |
-| Tipos de cuantizacion | GGUF; se menciona Q4_K_M explicitamente |
-| Idiomas soportados | arabe (tag `language: ar` en el bloque principal); un bloque secundario declara `en` |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF y transformers (el repositorio declara `library_name: transformers` y `quantized_by: Alpha-coder-great`, sobre una cuantizacion GGUF derivada de un modelo base) |
+| Arquitectura | no disponible (la model card menciona "Llama 3 architecture" en el system prompt, sin detallar la arquitectura real del modelo base) |
+| Parametros totales | 4B (segun el nombre del modelo y el modelo base 3arabLM-4B) |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | 8192 tokens (valor configurado en el Modelfile); longitud nativa de entrenamiento no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); no se listan otras cuantizaciones en la informacion disponible |
+| Idiomas soportados | Arabe (tag `ar` en la model card y en los tags); se menciona ingles solo en metadatos de una seccion secundaria |
+| Licencia | Apache 2.0 (metadatos de Hugging Face); la model card contiene una seccion con `license: other` para los artefactos GGUF, lo que supone una inconsistencia |
+| Formato de pesos | GGUF (tambien metadatos de transformers en el repo) |
 
 ## Arquitectura y entrenamiento
+No se han publicado detalles tecnicos de la arquitectura en la informacion disponible. El modelo es una cuantizacion Q4_K_M de sherif1313/3arabLM-4B-islamic-v2, un modelo de 4B parametros orientado al arabe islamico; la model card no documenta el tipo de transformer, el mecanismo de atencion, ni si hubo RLHF, DPO o ajuste por instrucciones en el modelo base o en la islapa. El propio README indica que el modelo "esta construido sobre la arquitectura Llama 3", pero se trata de una afirmacion dentro de un system prompt y no de una especificacion tecnica verificada.
 
-No se proporciona informacion tecnica sobre la arquitectura del modelo base sherif1313/3arabLM-4B-islamic-v2 en la model card. La unica referencia arquitectonica aparece dentro de un bloque de prompt de sistema ("You are built on the Llama 3 architecture"), lo que es un dato de baja fiabilidad. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del corpus (aunque los tags citan Shamela, fiqh, tafsir, hadith, aqeedah y nahw), ni si hubo etapas de RLHF o DPO.
-
-El unico proceso documentado es la cuantizacion a GGUF Q4_K_M realizada por el autor del repositorio ("quantized_by: Alpha-coder-great"), junto con un prompt de sistema extenso que instruye al modelo para priorizar referencias coranicas, evitar fabricar hadices o dictamenes, distinguir citas de interpretaciones y evitar presentarse como mufti. La model card incluye dos bloques tecnicos diferenciados (`FROM ./al-rasheed-ai Q4_K_M.gguf` y `FROM ./quran-guide Q4_K_M.gguf`) con parametros distintos, lo que sugiere que el artefacto es el resultado de fusionar configuraciones de dos proyectos.
+Los datos de entrenamiento no estan disponibles: no se indica numero de tokens, composicion del dataset ni proceso de alineacion. Los tags mencionan "shamela" (biblioteca digital de textos arabes clasicos) y terminos de dominio islamico (fiqh, tafsir, hadith, aqeedah, nahw), lo que sugiere que el modelo base se ajusto sobre corpus de patrimonio arabe islamico, pero no se proporciona trazabilidad del dataset. El autor publica un Modelfile para Ollama con `temperature 0.3` y `num_ctx 8192` para la variante islamica, y `temperature 0.7` y `num_ctx 8192` para una variante heredada de QuranGuide, con un system prompt en ingles de mas de 40 lineas que define identidad y directrices anti-alucinacion.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno en arabe, con enfasis declarado en dominio islamico (Coran, tafsir, hadith, fiqh, aqeedah y gramatica arabe clasica).
-- Asistencia general en preguntas academicas, cientificas, matematicas y de programacion, segun la instruccion de sistema incluida.
-- Prompt de sistema preconfigurado que fija la identidad ("Al-Rasheed-AI"), establece parametros de inferencia (temperature 0.3 y num_ctx 8192) y enuncia reglas anti-alucinacion para ambito religioso.
-- Capacidad de ejecucion local y offline mediante formatos GGUF compatibles con llama.cpp y similares.
-- Especificaciones de `endpoints_compatible` en los metadatos, lo que indica compatibilidad con endpoints de inferencia tipo OpenAI.
-- Tool calling, function calling, capacidades de vision, audio o modo "thinking": no disponibles.
-- Capacidades multilingues: solo se declara arabe en el bloque principal de la model card.
+- Generacion de texto en arabe, con sesgo hacia conocimiento islamico clasico (fiqh, tafsir, hadith, aqeedah, nahw).
+- Respuestas a preguntas academicas, cientificas, matematicas y de programacion segun el system prompt, manteniendo perspectiva islamica cuando resulta relevante (segun la model card, no verificado con benchmarks).
+- Modelfile para Ollama con system prompt de identidad ("Al-Rasheed-AI") y reglas anti-alucinacion sobre citas coranicas, numeros de sura y aleya y grados de autenticidad de hadices.
+- Distincion declarada entre citas directas, traducciones, interpretaciones y explicaciones personales.
+- Reconocimiento explicito de incertidumbre y recomendacion de consultar a eruditos para dictamenes complejos (siempre segun el system prompt, no verificado).
+- Soporte de tool calling / function calling: no disponible (no se menciona).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona).
+- Capacidades multilingues: limitadas al arabe en los metadatos; el system prompt esta en ingles.
+- Capacidades especiales: no se documentan vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
-
-- Estudio de fiqh y consultas basicas de jurisprudencia: el modelo responde en arabe con prompts que priorizan citas coranicas y advertencias de incertidumbre; es adecuado para estudiantes de madrasa con movil Android, gracias a su ejecucion offline en GGUF Q4_K_M.
-- Consulta de terminologia de nahw (gramatica arabe clasica): la asignacion de tags especificos (nahw) y el contexto de 8192 tokens permiten resolver dudas tecnicas de analisis sintactico en textos clasicos.
-- Linea base para asistentes islamicos en dispositivos: el prompt de sistema extenso y los parametros fijados (temperature 0.3, contexto 8192) permiten integrarlo directamente en una app movil via llama.cpp sin reingenieria.
-- Investigacion comparativa sobre alucinacion en dominios religiosos: el prompt anti-alucinacion explicito (no fabricar hadices, no inventar numeros de sura/aya) convierte al modelo en un objeto de estudio para evaluar cumplimiento de reglas en LLM pequenos.
-- Redaccion de borradores academicos en arabe sobre patrimonio islamico: los tags Shamela y heritage indican un sesgo hacia corpus clasicos, aprovechable para generar resumenes exploratorios, siempre bajo verificacion humana.
-- Educacion con conectividad limitada: el proyecto esta disenado para usuarios con internet intermitente en Pakistan y ambito global; el modelo se distribuye como descarga unica y funciona sin red.
+- Asistente de estudio islamico en Android offline: el modelo se distribuye en GGUF Q4_K_M (2,7 GB de repo) y un Modelfile para Ollama con `num_ctx 8192`, lo que permite responder dudas sobre fiqh, tafsir o aqeedah sin conexion en dispositivos moviles, que es el objetivo explicito del proyecto.
+- Apoyo en madrasas y escuelas con conectividad intermitente: estudiantes con acceso limitado a internet pueden hacer consultas repetidas sobre gramatica arabe (nahw) o terminologia islamica; el modelo se ejecuta localmente tras una descarga unica.
+- Prototipado de aplicaciones de conocimiento religioso: desarrolladores que necesitan un asistente en arabe pueden cargar el GGUF en llama.cpp u Ollama y construir una interfaz conversacional sobre el system prompt ya definido por el autor.
+- Busqueda asistida de referencias coranicas: el system prompt exige no inventar numeros de sura y aleya y distinguir citas de interpretaciones; el modelo puede usarse como primer nivel de consulta, siempre con verificacion humana posterior.
+- Generacion de explicaciones en arabe de conceptos de fiqh para materiales educativos: util como borrador para docentes que revisan y validan el contenido religioso.
+- Evaluacion de cuantizaciones: al ser una publicacion Q4_K_M de un modelo base de 4B, sirve para medir la degradacion de calidad frente al original en tareas de arabe clasico y dominio islamico.
+- Integracion en demos de IA local: el repo incluye un Modelfile ejecutable con `ollama run` y una aplicacion web asociada, lo que facilita pruebas de concepto de asistentes de dominio especifico.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: con cuantizacion Q4_K_M y ~4.000 millones de parametros, el uso de memoria esperado ronda 3-4 GB en inferencia, si bien el dato no aparece documentado en la model card.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano del artefacto cuantizado (2,7 GB de repositorio y Q4_K_M) es plausible en GPUs de 8 GB, pero no hay datos oficiales.
-- Opciones de despliegue: llama.cpp (por formato GGUF), Ollama y otros servidores compatibles con GGUF; el repositorio tambien declara `transformers` y `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
-- Nota: el destino declarado del proyecto es ejecucion en Android movil sin conexion, lo que sugiere viabilidad en CPU movil, sin detalles numericos.
+- VRAM estimada: aproximadamente 2,5-3 GB para el GGUF Q4_K_M de 4B parametros; el repo completo ocupa 2,7 GB.
+- GPU recomendadas: no hay datos de rendimiento publicados. Por tamano, cabria en GPU de consumo de gama media (por ejemplo, RTX 3060 6 GB, RTX 4060 8 GB) y en GPUs de datacenter (A100, H100) sin problema de memoria.
+- Cabe en consumer GPU: si, para cualquier GPU con 4 GB o mas de VRAM en cuantizacion Q4_K_M; tambien en CPU mediante llama.cpp u Ollama.
+- Opciones de despliegue: Ollama y llama.cpp (documentados en los tags y en el Modelfile); tambien transformers segun la libreria declarada; vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponibles (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Al-Rasheed-Ai_4b_ai_model | no disponible (~4B inferido por el nombre del base) | 8192 (segun prompt sugerido) | no disponible | apache-2.0 | Hugging Face, GGUF y transformers |
-| sherif1313/3arabLM-4B-islamic-v2 (modelo base) | no disponible (~4B segun nombre) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
-| Modelos arabes ~4B genericos | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Modelos islamicos en arabe tipo Al-Rasheed (proyectos similares) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No hay datos comparativos publicados en la informacion disponible.
+Los datos de los modelos alternativos de la misma categoria y tamano (4B orientados a arabe islamico) no estan disponibles en la informacion proporcionada, por lo que no es posible construir una comparativa con cifras verificables. Unico punto de referencia disponible: el propio modelo base sherif1313/3arabLM-4B-islamic-v2, del que este artefacto es una cuantizacion Q4_K_M; frente a el, la unica diferencia documentada es el formato (GGUF frente al original en transformers) y el empaquetado con system prompt para Ollama.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan evaluaciones de sesgo; el prompt de sistema fuerza una perspectiva islamica y puede introducir sesgo doctrinal en respuestas no religiosas si el modelo no discrimina el dominio.
-- Riesgo de alucinacion: alto en un dominio tan sensible como el religioso; el propio autor incluye reglas anti-alucinacion extensas y recomienda verificar toda respuesta. No hay evidencia empirica de que esas reglas se cumplan.
-- Coherencia de la model card: la ficha contiene dos bloques con metadatos incompatibles (idiomas `ar` y `en`; tags distintos; identificador de marca "Al-Rasheed-AI" frente a "QuranGuide") y cita el modelo base de dos formas distintas (`al-rasheed-ai Q4_K_M.gguf` y `quran-guide Q4_K_M.gguf`), lo que puede afectar a la reproducibilidad.
-- Contexto: los 8192 tokens son un valor sugerido en un prompt, no una especificacion confirmada de la arquitectura; el modelo base no tiene documentado este dato.
-- Licencia: apache-2.0 declarada, pero el bloque secundario de la model card indica `license: other`, con una discrepancia que habria que aclarar antes de uso comercial.
-- Uso en produccion: la model card esta orientada a una app movil Android con 1.500 visitas mensuales al sitio del proyecto y no incluye evaluaciones rigurosas; se recomienda validacion por expertos humanos y verificacion de fuentes antes de cualquier despliegue sensible.
-- Advertencia editorial: el texto original incluye llamadas explicitas a compartir el modelo y alcanzar 10.000 descargas; dichas peticiones promocionales no constituyen especificaciones tecnicas.
-- Idiomas: no se declara soporte multilengue fuera del arabe (y un bloque en ingles); su uso en otros idiomas no esta respaldado.
+- Inconsistencia de licencia: los metadatos de Hugging Face declaran Apache 2.0, pero una seccion de la model card para los artefactos GGUF indica `license: other`; conviene verificar la licencia aplicable antes de un uso comercial.
+- No hay documentacion tecnica del modelo base ni del proceso de ajuste: sin numero de tokens, composicion del dataset ni metodo de alineacion, el riesgo de comportamiento no previsto en produccion es dificil de evaluar.
+- Riesgo de alucinacion en contenido religioso: el propio system prompt advierte de ello y prohibe inventar versiculos, hadices y grados de autenticidad, lo que evidencia que el riesgo se ha observado; toda salida religiosa requiere verificacion humana.
+- Sesgo de dominio: el modelo esta orientado al arabe y al conocimiento islamico; su rendimiento en ingles, castellano u otras lenguas no esta documentado y los datos de idiomas en los metadatos se contradicen entre secciones (`ar` frente a `en`).
+- Contexto limitado a 8192 tokens en la configuracion de Ollama; no se documenta ventana nativa mayor.
+- Documentacion del repositorio mezclada y no verificada: varias ramas `FROM` en el Modelfile corresponden a versiones distintas (incluida QuranGuide) y el README incluye mensajes de captacion de descargas poco tecnicos, lo que reduce la fiabilidad de la ficha.
+- No se documenta soporte de tool calling, agentes ni capacidades multimodales, lo que limita su uso en pipelines de automatizacion.
+- El autor declara que el modelo no sustituye a instituciones religiosas oficiales; para dictamenes (fatwas) exige consultar a eruditos cualificados.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/alpha-coder-great/Al-Rasheed-Ai_4b_ai_model
+- Modelo en Hugging Face: https://huggingface.co/alpha-coder-great/Al-Rasheed-Ai_4b_ai_model
 - Modelo base: https://huggingface.co/sherif1313/3arabLM-4B-islamic-v2
-- Repositorio relacionado (al-rasheed-ai): https://huggingface.co/alpha-coder-great/al-rasheed-ai
+- Variante Al-Rasheed-AI (GGUF) citada en la model card: https://huggingface.co/alpha-coder-great/al-rasheed-ai
 - Sitio del proyecto: https://mkaramrashid2012-code.github.io/Al-Rasheed-AI/
-- Contacto indicado en la model card: mkaramrashid2012@gmail.com (solo como referencia, no es un enlace técnico)
+- Contacto del autor: mkaramrashid2012@gmail.com

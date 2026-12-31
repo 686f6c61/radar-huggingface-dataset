@@ -2,87 +2,96 @@
 
 ## Resumen
 
-Jêrnûs (ژێرنووس, "el oído kurdo") es un modelo de reconocimiento automático del habla (ASR) para kurdo central (sorani, código `ckb`), distribuido en formato ONNX y cuantizado a 4 bits para su uso en dispositivos móviles. Lo publica el usuario `paywast` como artefacto de inferencia para la aplicación Android homónima, que descarga el fichero una sola vez y ejecuta el reconocimiento localmente en el teléfono, sin conexión a servidores externos.
+Jêrnûs (kurdish-talk / kurdish-talk-2) es un paquete de modelos ONNX para reconocimiento automático de voz (ASR) en kurdo central (sorani, código `ckb`), desarrollado por el usuario paywast para la aplicación Android Jêrnûs y el teclado iKurd. Deriva del modelo Sorani ASR de Rawa Hazhar, a su vez construido sobre w2v-BERT 2.0 de Meta, y se distribuye en formato ONNX para inferencia en el propio dispositivo.
 
-El modelo no es un entrenamiento original: deriva de `RawaHazhar/sorani-asr` (licencia MIT), a su vez construido sobre w2v-BERT 2.0 de Meta (MIT). El trabajo de `paywast` consiste en la conversión a ONNX y en la cuantización de las matrices a 4 bits mediante `MatMulNBits` con bloques de 128, reduciendo el peso de 2,4 GB a 330 MB. Según la model card, la tasa de error de palabras (WER) en 44 frases del conjunto de desarrollo de FLEURS pasa de 24,0 % a 24,3 % tras la cuantización, sin modelo de lenguaje.
+El aporte principal es la conversión y cuantización del modelo original (2,4 GB) a matrices de 4 bits mediante `MatMulNBits`, reduciendo el fichero base a 330 MB y las variantes entrenadas con conversaciones reales a entre 394 MB y 479 MB. Además, las variantes `kurdish-talk.onnx` y `kurdish-talk-2.onnx` se han ajustado con 16 y 45 horas respectivamente de audio conversacional de las regiones de Slemani y Hewlêr, mejorando el error de palabra sobre habla coloquial.
 
-Su relevancia radica en que el kurdo sorani es un idioma con recursos limitados en tecnologías del habla, y este paquete ofrece una vía práctica de ASR en el dispositivo con un coste de memoria compatible con móviles de gama media.
+Su relevancia radica en que habilita ASR offline de bajo coste computacional para una lengua minoritaria poco cubierta, con modelos de lenguaje n-gramas (Kneser-Ney) que corrigen la salida del reconocedor. Todo con licencias permisivas (MIT para los ficheros base, CC BY-SA 4.0 para las variantes con CORDI).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | w2v-BERT 2.0 (transformer con atención relativa), cabeza CTC |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio; ventana por segmento no especificada) |
-| Tipos de cuantizacion | 4 bits (`MatMulNBits`, bloques de 128) sobre ONNX |
-| Idiomas soportados | kurdo central / sorani (`ckb`) |
-| Licencia | MIT |
-| Formato de pesos | ONNX (repo de 0,3 GB) |
+| Arquitectura | CTC sobre w2v-BERT 2.0 (transformer convolucional) convertido a ONNX |
+| Parametros totales | no disponible (fichero base de 2,4 GB antes de cuantizar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (entrada `[1, time, 160]`, features de 16 kHz con 80 bandas mel y dos tramas agrupadas) |
+| Tipos de cuantizacion | 4 bits `MatMulNBits`: bloques de 128 (kurdish.onnx, 330 MB); bloques de 32 (kurdish-talk.onnx, 394 MB); bloques de 16 (kurdish-talk-2.onnx, 479 MB) |
+| Idiomas soportados | kurdo central (sorani, ckb) |
+| Licencia | MIT (ficheros base); CC BY-SA 4.0 (kurdish-talk.onnx y kurdish-talk-2.onnx por uso de CORDI) |
+| Formato de pesos | ONNX (ONNX Runtime 1.22 o superior) + modelos n-gramas `write.lm` y `talk.lm` en formato propio de la app |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es w2v-BERT 2.0 de Meta, un encoder transformer auto-supervisado para audio que combina predicción contrastiva y enmascarada, con atención de posiciones relativas. Sobre él se añade una cabeza de clasificación CTC para transcripción. La conversión a ONNX reescribe los filtros de anchura uno y tres como matrices y sustituye el cálculo de posiciones relativas en la atención por una búsqueda en tabla, manteniendo los resultados equivalentes según el autor.
+El modelo original es `RawaHazhar/sorani-asr`, un sistema CTC construido a partir de w2v-BERT 2.0 de Meta. La conversión a ONNX reescribe los filtros convolucionales de anchura 1 y 3 como matrices y tabula las posiciones relativas de la atención en lugar de calcularlas para cada par, según el autor sin alterar los resultados. La salida `y` tiene forma `[1, moments, 78]` en log-probabilidades, con una trama cada 40 ms; el índice 75 corresponde al token en blanco y el 73 al espacio.
 
-El entrenamiento original de `RawaHazhar/sorani-asr` utilizó Common Voice (CC0) y FLEURS (CC BY 4.0). No se dispone de datos sobre número de tokens, composición exacta del dataset ni si hubo ajuste fino con RLHF o DPO; en un modelo ASR CTC estos mecanismos no son habituales. La innovación destacable del paquete es la cuantización a 4 bits con `MatMulNBits`, que permite ejecutar el encoder en ONNX Runtime 1.22 o superior con una huella de memoria reducida.
+El modelo original se entrenó con Common Voice (CC0) y FLEURS (CC BY 4.0). Las variantes `kurdish-talk.onnx` (16 horas) y `kurdish-talk-2.onnx` (45 horas) se ajustaron con conversaciones de CORDI (CC BY-SA 4.0) y algunas frases leídas de FLEURS; en la primera solo se entrenaron las 10 capas superiores de las 24 totales, el adaptador y la capa final, mientras que la segunda promedia los pesos antes y después del ajuste. Los modelos `write.lm` y `talk.lm` son n-gramas de hasta cuatro palabras con suavizado Kneser-Ney modificado, contados sobre el kurdo central de FineWeb-2 (ODC-By 1.0) y sobre las transcripciones de CORDI respectivamente.
 
 ## Capacidades
 
-- Transcripción de voz a texto en kurdo central (sorani) a partir de audio de 16 kHz.
-- Extracción de características mediante `SeamlessM4TFeatureExtractor`: 80 bandas mel, dos tramas combinadas, entrada `[1, time, 160]`.
-- Salida de log-probabilidades `[1, moments, 78]`, una por cada 40 ms, con vocabulario de 78 símbolos (75 es el token en blanco y 73 el espacio).
-- Decodificación CTC, sin modelo de lenguaje integrado.
-- Ejecución local en dispositivo mediante ONNX Runtime, sin dependencia de red tras la descarga.
-- No soporta tool calling, agentes, visión, audio de salida ni razonamiento multi-paso: es un modelo puramente acústico de transcripción.
+- Reconocimiento automático de voz en kurdo central (sorani) mediante CTC, con entrada de audio a 16 kHz y features de SeamlessM4TFeatureExtractor.
+- Inferencia offline en dispositivo mediante ONNX Runtime 1.22 o superior.
+- Variantes específicas para habla leída (`kurdish.onnx`) y para conversación coloquial real (`kurdish-talk.onnx`, `kurdish-talk-2.onnx`).
+- Reetiquetado opcional con modelos de lenguaje n-gramas (`write.lm` para texto escrito, `talk.lm` para transcripciones conversacionales) para reducir errores de palabra.
+- Integración en aplicaciones Android: app Jêrnûs y teclado iKurd.
+- No soporta tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Dictado en Android sin conexión: la app Jêrnûs carga el ONNX una vez y transcribe voz en el propio teléfono, útil en zonas con conectividad intermitente o para proteger la privacidad del audio.
-- Subtitulado de grabaciones en kurdo sorani: procesar ficheros de audio de 16 kHz y obtener transcripciones con marcas temporales implícitas cada 40 ms a partir de la salida CTC.
-- Indexación y búsqueda de archivos de audio: transcribir entrevistas, podcasts o notas de voz en sorani para hacerlos buscables por texto.
-- Documentación de reuniones y clases: capturar audio en dispositivos de gama media y generar actas en kurdo central, aprovechando el bajo consumo de memoria de la versión cuantizada.
-- Investigación lingüística y corpus: generar transcripciones preliminares de grabaciones en sorani para anotación posterior, con la advertencia de revisar los errores del 24 % de WER.
-- Integración en pipelines de accesibilidad: añadir subtítulos automáticos a vídeos en kurdo central en entornos con recursos de GPU limitados, ejecutando el modelo en CPU mediante ONNX Runtime.
+- **Transcripción offline en Android**: la app Jêrnûs descarga el fichero una única vez y reconoce voz en el dispositivo sin conexión, con un paquete de 330 MB en el caso base.
+- **Teclado por voz en kurdo central**: el teclado iKurd usa `kurdish-talk.onnx` para dictado de conversaciones cotidianas, con mejor rendimiento en habla coloquial que el modelo base.
+- **Transcripción de grabaciones de conversaciones en Slemani y Hewlêr**: `kurdish-talk-2.onnx` está ajustado con 45 horas de audio de estas regiones, con WER de 48,6 % y 69,5 % en la medición del autor sobre clips de película.
+- **Subtitulado de material educativo leído**: `kurdish.onnx` alcanza un 24,3 % de WER en FLEURS (44 frases, sin modelo de lenguaje), adecuado para grabaciones con dicción clara.
+- **Preprocesado de corpus para investigación**: transcripción automática de grabaciones en kurdo central para alimentar datasets de ASR o NLP, dado el escaso cubrimiento de esta lengua.
+- **Corrección de salida con n-gramas**: el uso combinado de `talk.lm` con `kurdish-talk-2.onnx` permite reducir el error de palabra sobre conversaciones, según la tabla del autor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Antes de cuantizar | Despues de cuantizar (4 bits) |
-|---|---|---|
-| WER en 44 frases de FLEURS dev (sin LM) | 24,0 % | 24,3 % |
+Mediciones del autor sobre el fichero de teléfono, 170 clips no usados en el ajuste, con `talk.lm` sin conocimiento de esas grabaciones. La primera cifra es WER estricto; la segunda cuenta solo palabras realmente distintas (sin variantes ortográficas ni divisiones):
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; estos no aplican a un modelo ASR.
+| Tarea | Jêrnûs 2.0 | Jêrnûs 2.1 |
+|---|---|---|
+| Frases leídas | 15,8 % · 5,2 % | 16,0 % · 5,0 % |
+| Películas, Slemani | 63,8 % · 58,4 % | 48,6 % · 40,6 % |
+| Películas, Hewlêr | 80,7 % · 73,1 % | 69,5 % · 56,6 % |
+
+Otros datos puntuales mencionados: en 44 frases de FLEURS development, sin modelo de lenguaje, el WER pasó del 24,0 % al 24,3 % tras la cuantización a 4 bits del modelo base. En `kurdish-talk.onnx` (16 horas), Slemani pasó de 63,8 % a 51,6 % y Hewlêr de 80,7 % a 69,5 %. El autor advierte que el conjunto de prueba es pequeño y sus transcripciones son aproximadas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: alrededor de 330 MB de pesos en la versión de 4 bits, más el estado de activaciones y el runtime de ONNX; el original sin cuantizar ocupa 2,4 GB.
-- GPU recomendadas: no disponible; el diseño está orientado a ejecución en CPU móvil mediante ONNX Runtime 1.22 o superior.
-- Cabe en GPU de consumo y en móviles de gama media gracias a la cuantización a 4 bits; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: ONNX Runtime (versión 1.22 o superior) en Android y otros entornos; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este formato.
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 1,5 GB; ficheros individuales entre 330 MB y 479 MB según variante.
+- Pensado para inferencia en dispositivo Android con ONNX Runtime 1.22 o superior, sin GPU dedicada.
+- VRAM estimada: no disponible; por tamaño de fichero debería ejecutarse en CPU en cualquier dispositivo moderno con ~1 GB de RAM libre, aunque el dato exacto no está publicado.
+- GPU recomendadas: no aplica para el caso de uso previsto; no hay datos sobre despliegue en A100, H100 o RTX.
+- Opciones de despliegue: ONNX Runtime (única librería declarada).
+- Latencia y throughput: no disponibles; la salida tiene una trama cada 40 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| paywast/jernus-kurdish | no disponible | no aplica (ASR) | WER 24,3 % en FLEURS dev (44 frases) | MIT | Hugging Face, ONNX 4 bits |
-| RawaHazhar/sorani-asr | no disponible | no aplica (ASR) | WER 24,0 % en FLEURS dev (44 frases) | MIT | Hugging Face, pesos originales (2,4 GB) |
-| w2v-BERT 2.0 (Meta) | no disponible | no aplica (encoder de audio) | no disponible para sorani sin ajuste | MIT | Hugging Face |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia |
+|---|---|---|---|---|
+| paywast/jernus-kurdish (kurdish.onnx) | no disponible (330 MB cuantizado a 4 bits) | `[1, time, 160]` a 16 kHz | WER 24,3 % en 44 frases FLEURS | MIT |
+| RawaHazhar/sorani-asr | no disponible (2,4 GB sin cuantizar) | igual | WER 24,0 % en las mismas frases | MIT |
+| kurdish-talk-2.onnx | no disponible (479 MB cuantizado a 4 bits) | igual | WER 48,6 % / 69,5 % en películas (Slemani / Hewlêr) | CC BY-SA 4.0 |
 
-No se dispone de datos de otros modelos ASR específicos para kurdo sorani en la información proporcionada.
+No se dispone de comparativas con otros sistemas ASR en kurdo central en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La tasa de error de palabras del 24,3 % en FLEURS indica un margen de error considerable; las transcripciones requieren revisión humana en usos sensibles.
-- No incorpora modelo de lenguaje, por lo que no corrige errores gramaticales ni contextuales durante la decodificación.
-- Solo cubre kurdo central (sorani); no se ha validado para kurdo kurmanji ni para otros dialectos.
-- La cuantización a 4 bits introduce una degradación leve (0,3 puntos de WER en la muestra evaluada), pero no se han publicado evaluaciones en dominios distintos de FLEURS.
-- Licencia MIT en el modelo y en sus bases (w2v-BERT 2.0 y sorani-asr), lo que permite uso comercial; los datos de entrenamiento originales incluyen Common Voice (CC0) y FLEURS (CC BY 4.0), cuyas condiciones de atribución deben respetarse.
-- El modelo está pensado para audio de 16 kHz con el extractor `SeamlessM4TFeatureExtractor`; otras frecuencias o extractores pueden degradar el rendimiento.
-- No se han publicado datos de sesgos, latencia ni comportamiento en audio con ruido o acentos no representados en el entrenamiento.
+- Idioma único (kurdo central, `ckb`); no reconoce otras variantes del kurdo ni otros idiomas.
+- El rendimiento sobre conversaciones reales empeora notablemente respecto a habla leída: hasta 69,5 % de WER en películas de Hewlêr.
+- El conjunto de evaluación del autor es de 170 clips con transcripciones aproximadas y los ajustes finales se eligieron sobre ellos, por lo que cabe esperar peor rendimiento en grabaciones nuevas.
+- `kurdish-talk.onnx` y `kurdish-talk-2.onnx` están bajo CC BY-SA 4.0 por uso de CORDI: conllevan obligación de compartir bajo la misma licencia las obras derivadas.
+- Riesgo de alucinación y errores ortográficos: la propia tabla distingue WER estricto de errores reales, lo que indica variantes de escritura frecuentes.
+- Requiere exactamente el extractor de características de SeamlessM4TFeatureExtractor; cualquier cambio en el preprocesado puede degradar la salida.
+- No hay datos publicados de sesgo ni de rendimiento por género, edad o acento.
+- Al ser la cuantización a bloques de 16, 32 y 128 bits efectivos de 4, el fichero base requiere compactación previa si se desea reproducir; no se documenta cuantización a otros bits.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/paywast/jernus-kurdish
+- Modelo en Hugging Face: https://huggingface.co/paywast/jernus-kurdish
 - Modelo base: https://huggingface.co/RawaHazhar/sorani-asr
-- w2v-BERT 2.0 de Meta: https://huggingface.co/facebook/w2v-bert-2.0
+- Modelo original sobre el que se basa: https://huggingface.co/facebook/w2v-bert-2.0
+- Dataset CORDI: https://github.com/sinaahmadi/CORDI
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

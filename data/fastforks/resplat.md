@@ -2,125 +2,113 @@
 
 ## Resumen
 
-ReSplat es un modelo de reconstruccion 3D feed-forward basado en Gaussian splatting, publicado originalmente por Xu et al. (2025) y redistribuido en este repositorio por fastforks como ficha de modelo sin pesos. Toma como entrada varias imagenes de una misma escena (con poses y calibracion conocidas o desconocidas) y produce mapas de profundidad, puntuaciones de confianza y un conjunto de Gaussianos 3D expresados en el sistema de coordenadas del mundo de las vistas de entrada. Combina la red de profundidad multivista de DepthSplat (volumen de coste con caracteristicas DINOv2) con un point transformer kNN que predice Gaussianos latentes con armonicos esfericos de grado 3.
+ReSplat es un modelo de reconstruccion 3D feed-forward basado en 3D Gaussian splatting, publicado por Xu et al. (2025) y empaquetado para inferencia en el repositorio `fastforks/resplat` de Hugging Face. A partir de varias imagenes de una misma escena (con poses y calibracion para multi-view stereo, o sin poses en el modo general), el modelo predice mapas de profundidad, confianza y un conjunto de gaussianas 3D en el sistema de coordenadas mundial de la entrada, exportables a PLY.
 
-La innovacion principal es un bucle de refinamiento recurrente: en cada paso se renderizan las vistas de entrada a partir de los Gaussianos actuales, se comparan con las imagenes originales (caracteristicas ResNet-18 y color) y se actualiza cada Gaussiano mediante un segundo point transformer. Esto permite mejorar iterativamente la geometria sin reentrenar la red base. El modelo se distribuye en dos variantes: `resplat-base-re10k` (entrenada en RealEstate10K, 256x256, 2 vistas) y `resplat-small-dl3dv` (entrenada en DL3DV-10K, 256x448, 8 vistas).
+La arquitectura combina la red de profundidad multi-vista de DepthSplat (volumen de coste con caracteristicas DINOv2) con un point transformer kNN que genera gaussianas latentes con grado 3 de armonicos esfericos, seguidas de pasos recurrentes de refinamiento que renderizan las vistas de entrada, comparan con las imagenes originales (caracteristicas ResNet-18 mas color) y actualizan cada gaussiana mediante un segundo point transformer.
 
-Este repositorio de Hugging Face es unicamente una model card: no aloja pesos. La herramienta fastforks descarga los pesos de los repositorios del autor original y los verifica contra hashes SHA-256. La relevancia actual reside en que ofrece reconstruccion 3D multivista de una sola pasada con refinamiento, con retrocompatibilidad de licencias (una variante comercial MIT y otra no comercial CC-BY-NC-4.0) y kernels CUDA optimizados para el backend `kernels`.
+El repositorio no aloja pesos: actua como model card y descriptor de variantes, descargando los checkpoints originales del autor (`haofeixu/resplat`) y verificandolos por SHA-256. Es relevante porque ofrece dos variantes con licencias distintas (una no comercial y otra MIT), backends optimizados (`portable` y `kernels`) con aceleraciones de hasta 4,8x, y capacidad de procesar entradas de hasta 3000x4000 en una GPU de consumo de 16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de profundidad multivista (volumen de coste + DINOv2) + point transformer kNN + bucle de refinamiento recurrente con segundo point transformer; representacion de salida mediante Gaussian splatting (armonicos esfericos grado 3) |
+| Arquitectura | Feed-forward 3D Gaussian splatting con refinamiento recurrente; red de profundidad multi-vista (volumen de coste + DINOv2) y point transformer kNN |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto); entrada de cualquier H x W >= 1, redimensionada o rellenada internamente |
-| Tipos de cuantizacion | fp16 (precision de referencia en benchmarks); fp32 en la implementacion original cuando fp16 no es soportado o no es finito; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
-| Licencia | Mixta: codigo MIT; `resplat-small-dl3dv` MIT (uso comercial permitido); `resplat-base-re10k` CC-BY-NC-4.0 (no comercial) |
-| Formato de pesos | `.pth` (PyTorch); salida en `.ply` para los Gaussianos (`result.save("scene.ply")`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (entrada: 8 vistas x 512 x 640 como configuracion estandar) |
+| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); exportacion a ONNX/TensorRT solo para cabezas parciales |
+| Idiomas soportados | no disponible (modelo de vision, sin componente textual) |
+| Licencia | Mixta: codigo MIT; `resplat-base-re10k` CC-BY-NC-4.0 (no comercial); `resplat-small-dl3dv` MIT (uso comercial permitido) |
+| Formato de pesos | `.pth` (PyTorch); salida exportable a `.ply` |
 
 ## Arquitectura y entrenamiento
 
-ReSplat sigue un diseno en dos etapas. La primera es una red de profundidad multivista heredada de DepthSplat que construye un volumen de coste a partir de caracteristicas extraidas con DINOv2 y estima profundidad por vista. Sobre esa base, un point transformer kNN predice Gaussianos latentes con armonicos esfericos de grado 3. La segunda etapa es un refinamiento recurrente: en cada iteracion se renderizan las vistas de entrada desde los Gaussianos actuales, se comparan con las imagenes originales usando caracteristicas de ResNet-18 y color, y un segundo point transformer actualiza todos los Gaussianos. El resultado incluye profundidad por vista, confianza y los Gaussianos en el sistema de coordenadas del mundo.
+ReSplat es un sistema feed-forward de reconstruccion 3D que no requiere optimizacion por escena. Toma varias imagenes de una escena y, mediante la red de profundidad multi-vista de DepthSplat (volumen de coste construido sobre caracteristicas DINOv2), estima profundidad por vista. Un point transformer kNN predice gaussianas latentes con grado 3 de armonicos esfericos (SH degree 3). Despues, varios pasos de refinamiento recurrente renderizan las vistas de entrada, comparan la renderizacion con las imagenes originales usando caracteristicas de ResNet-18 y color, y actualizan todas las gaussianas con un segundo point transformer. La salida incluye la profundidad de cada vista y las gaussianas en el marco mundial de la entrada (`result.gaussians`, `.save("scene.ply")`).
 
-El entrenamiento se realizo sobre DL3DV-10K (escenas multivista reales) y RealEstate10K, con inicializaciones de profundidad monocular provenientes de Depth Anything V2 Small (Apache-2.0) para la variante small y Depth Anything V2 Base (CC-BY-NC-4.0) para la variante base. La rama monocula de `resplat-base-re10k` hereda la restriccion no comercial de Depth Anything V2 Base, mientras que `resplat-small-dl3dv` se apoya en la variante Small con licencia Apache-2.0, lo que permite uso comercial. El modelo admite entrada de cualquier resolucion (probado hasta 3000x4000) y ofrece dos backends: `portable` (PyTorch puro) y `kernels` (kernels CUDA optimizados).
+En cuanto a datos, el checkpoint `resplat-small-dl3dv` se entrena sobre DL3DV-10K, un conjunto de escenas reales multi-vista para vision 3D, con inicializacion de profundidad de DepthSplat / Depth Anything V2 Small. El checkpoint `resplat-base-re10k` usa RealEstate10K y su rama monocula se inicializa desde Depth Anything V2 Base. No se detalla en la informacion disponible el numero de tokens, la composicion completa del dataset ni si hubo RLHF o DPO (no aplica a un modelo de vision). Como innovacion destacable, la model card menciona dos backends (`portable` y `kernels`) que aceleran la inferencia entre 3,0x y 4,8x respecto al original, y una ruta de compilacion con `torch.compile` y TensorRT (esta ultima solo para las cabezas de inicializacion y refinamiento, no para el modelo completo).
 
 ## Capacidades
 
-- Reconstruccion 3D multivista feed-forward a partir de varias imagenes de una misma escena.
-- Estimacion de profundidad por vista con mapas de confianza asociados.
-- Prediccion de camaras y puntos 3D cuando las imagenes no vienen con poses.
-- Generacion de Gaussianos 3D con armonicos esfericos de grado 3, exportables a `.ply`.
-- Refinamiento recurrente de la geometria mediante renderizado y comparacion con las vistas de entrada.
-- Procesamiento de imagenes de resolucion arbitraria (cualquier H x W >= 1, con redimensionado o padding interno).
-- Dos backends de ejecucion: `portable` (PyTorch) y `kernels` (CUDA optimizado).
-- Soporte de `torch.compile` en las cabeceras de inicializacion y refinamiento de Gaussianos.
-- Exportacion parcial a TensorRT para las cabeceras de Gaussianos (no es posible exportar el modelo completo).
-- No dispone de capacidades de texto, tool calling, agentes ni multilingues: es un modelo puramente de vision 3D.
+- Reconstruccion 3D multi-vista a partir de imagenes con poses y calibracion (multi-view stereo) o sin poses en modo general.
+- Prediccion de mapas de profundidad por vista, mapas de confianza y gaussianas 3D exportables a PLY.
+- Estimacion de poses de camara y puntos 3D cuando el modelo los predice.
+- Refinamiento recurrente de gaussianas mediante renderizacion y comparacion con las vistas de entrada.
+- Soporte de entradas de cualquier tamaño H x W >= 1, con redimensionado o padding interno; probado hasta 3000x4000 en fp16.
+- Aceleracion mediante backends `portable` y `kernels`, y compilacion con `torch.compile` (cabezas) o TensorRT (cabezas, fp16).
+- No dispone de capacidades de generacion de texto, tool calling, agentes ni multilingues: es un modelo puramente de vision 3D.
 
 ## Casos de uso
 
-- Reconstruccion de escenas para realidad aumentada y virtual: a partir de un conjunto de fotos de una habitacion u objeto, el modelo genera Gaussianos 3D exportables a `.ply` que pueden cargarse en visores de splatting para experiencias inmersivas.
-- Digitalizacion de patrimonio y arquitectura: con imagenes calibradas de un edificio o yacimiento, se obtienen mapas de profundidad y nubes de Gaussianos que sirven como base para modelos 3D documentales, aprovechando la entrada de hasta 3000x4000 pixeles.
-- Generacion de activos 3D para videojuegos y simulacion: la variante `resplat-small-dl3dv` (licencia MIT) permite integrar la reconstruccion en pipelines comerciales de creacion de assets a partir de capturas fotograficas.
-- Robotica y navegacion: la salida de profundidad con confianza y los Gaussianos en el marco del mundo facilitan la percepcion 3D en tiempo de inferencia (313 ms por frame a 480x640 con el backend `kernels` en una RTX 5060 Ti).
-- Investigacion en vision 3D: el modelo sirve como baseline reproducible para experimentos de multi-view stereo, estimacion de poses y splatting feed-forward, con pesos verificados por SHA-256 y dos variantes de licencia.
-- Prototipado rapido en estaciones de trabajo consumer: con 1,1 GiB de memoria pico en la variante small a 480x640 (backend `kernels`), cabe en GPUs de 16 GB y permite iterar sobre capturas propias sin infraestructura de datacenter.
-- Evaluacion comparativa de backends: los benchmarks publicados (original vs `portable` vs `kernels`) permiten medir el impacto de la optimizacion CUDA en un hardware concreto antes de desplegar.
+- Reconstruccion de escenas reales para investigacion en vision 3D: el modelo genera gaussianas 3D y profundidades a partir de 8 vistas de 512x640 en menos de un segundo con el backend `kernels` (`resplat-small-dl3dv`, 184 ms), lo que permite iterar rapidamente en experimentos de novel view synthesis.
+- Digitalizacion de interiores a partir de fotografias: con el checkpoint `resplat-base-re10k`, entrenado sobre RealEstate10K, se pueden reconstruir habitaciones y exportar `scene.ply` para visores web o motores de render.
+- Puesta a punto de pipelines de multi-view stereo: las salidas de profundidad y confianza por vista permiten evaluar y depurar la calidad de la reconstruccion antes de pasar a metodos de optimizacion por escena.
+- Prototipado de estimacion de poses de camara y puntos 3D en entornos sin poses conocidas, usando el modo unposed del modelo.
+- Generacion de activos 3D para prototipos en estudios pequenos: con el checkpoint `resplat-small-dl3dv` (licencia MIT) es posible integrar la reconstruccion en herramientas internas con uso comercial.
+- Evaluacion de hardware de consumo: al caber en una RTX 5060 Ti de 16 GB con entradas de hasta 3000x4000 (7,8 GiB de pico en `resplat-base-re10k` y 5,9 GiB en `resplat-small-dl3dv`), sirve para validar flujos de captura y reconstruccion en estaciones de trabajo con GPU de gama media.
+- Despliegue en servidores de inferencia con backends optimizados: el backend `kernels` reduce el tiempo de 8x512x640 de 2834 ms (original) a 719 ms en `resplat-base-re10k`, y la ruta TensorRT permite compilar las cabezas de gaussianas para reducir latencia en produccion.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en una RTX 5060 Ti 16 GB (sm_120), entrada 480x640, fp16:
+La model card no publica resultados de benchmarks de calidad (PSNR, SSIM, LPIPS, MMLU, etc.). Los unicos datos numericos son de velocidad y memoria, resumidos a continuacion.
 
-| Modelo | Backend | Tiempo (ms) | Aceleracion vs original | Memoria pico asignada / reservada (MiB) |
-|---|---|---|---|---|
-| `resplat-base-re10k` | original | 2521 | 1,0x | 10139 / 12684 |
-| `resplat-base-re10k` | portable | 6868 | 0,37x | 4336 / 5596 |
-| `resplat-base-re10k` | kernels | 1169 | 2,2x | 4348 / 5546 |
-| `resplat-small-dl3dv` | original | 493 | 1,0x | 5148 / 5376 |
-| `resplat-small-dl3dv` | portable | 1680 | 0,29x | 1103 / 1240 |
-| `resplat-small-dl3dv` | kernels | 313 | 1,6x | 1089 / 1208 |
+### Multivista, sintetico (8x512x640)
 
-Carga y primera llamada (480x640):
+| Modelo | Tiempo original fp32 (ms) | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleracion kernels vs original | Aceleracion kernels vs portable | Memoria pico original (MiB alloc/res) | Memoria pico portable (MiB alloc/res) | Memoria pico kernels (MiB alloc/res) |
+|---|---|---|---|---|---|---|---|---|---|
+| `resplat-base-re10k` | OOM | 2834 | 2449 | 719 | 3,9x | 3,4x | 10902 / 13684 | 4041 / 5034 | 3004 / 3604 |
+| `resplat-small-dl3dv` | 942 | 557 | 882 | 184 | 3,0x | 4,8x | 5623 / 5858 | 1195 / 1340 | 1053 / 1208 |
+
+### Arranque y primera llamada
 
 | Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
 |---|---|---|---|---|---|---|
-| `resplat-base-re10k` | 2,26 | 0,90 | 3,30 | 2,74 | 7,76 | 1,98 |
-| `resplat-small-dl3dv` | 16,80 | 0,72 | 3,88 | 10,69 | 2,51 | 2,84 |
+| `resplat-base-re10k` | 5,22 | 0,39 (480x640) | 0,66 (480x640) | 3,69 | 2,39 (480x640) | 1,29 (480x640) |
+| `resplat-small-dl3dv` | 3,18 | 0,37 (256x448) | 0,63 (480x640) | 2,67 | 1,53 (256x448) | 0,77 (480x640) |
 
-`torch.compile` y TensorRT:
+### `torch.compile` y TensorRT (datos parciales)
 
-| Modelo | Entrada | portable | compile | TensorRT | kernels | Preparacion compile | Construccion ONNX + engine |
-|---|---|---|---|---|---|---|---|
-| `resplat-base-re10k` | 480x640 | 6868 ms | 7098 ms | falla (modelo completo no exportable) | 1169 ms | 12,6 s | no disponible |
-| `resplat-base-re10k` | 256x256 | 1049 ms | no disponible | 1028 ms (solo cabeceras) | no disponible | no disponible | no disponible |
-| `resplat-small-dl3dv` | 480x640 | 1680 ms | 1538 ms | API publica no disponible | 313 ms | 243 s | no disponible |
-| `resplat-small-dl3dv` | 256x448 | 1361 ms | no disponible | 1362 ms (solo cabeceras) | no disponible | no disponible | no disponible |
-
-Memoria maxima probada en portable fp16 en RTX 5060 Ti 16 GB: `resplat-base-re10k` a 3000x4000 alcanza 7,8 GiB asignados y 11,2 GiB reservados; `resplat-small-dl3dv` a la misma resolucion alcanza 5,9 GiB asignados y 7,0 GiB reservados.
+- `resplat-base-re10k`, 480x640: portable 2376 ms, compile 7098 ms, kernels 659 ms; TensorRT falla porque el modelo completo no se puede exportar (el pruning de gaussianas del renderer lee conteos dependientes de datos con `.tolist()`, lo que provoca `GuardOnDataDependentSymNode` en `torch.export`).
+- `resplat-base-re10k`, 8x512x640: portable 2449 ms, compile 1798 ms, TensorRT 2392 ms (solo cabezas de inicializacion y refinamiento), kernels 719 ms; preparacion: compile 171 s, ONNX + engine 29,0 s; pico portable 4041 / 5034 MiB, compile 4770 / 5494 MiB, kernels 3004 / 3604 MiB, TensorRT 5381 / 6860 MiB.
+- `resplat-base-re10k`, 256x256: TensorRT 1028 ms (cabezas con profundidad y renderizado eager), pico TensorRT 2173 / 2988 MiB.
+- `resplat-small-dl3dv`, 480x640: portable 782 ms, compile 1538 ms, API publica de TensorRT no disponible, kernels 164 ms; preparacion: compile 243 s; pico portable 1103 / 1238 MiB, compile 4995 / 5138 MiB, kernels 974 / 1106 MiB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `resplat-small-dl3dv` requiere 1,1 GiB pico a 480x640 con backend `kernels` y 5,9 GiB a 3000x4000 en portable fp16; `resplat-base-re10k` requiere 4,3 GiB a 480x640 y 7,8 GiB a 3000x4000.
-- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia de los benchmarks; cualquier GPU con al menos 8 GB de VRAM puede ejecutar la variante small a resoluciones moderadas; para la variante base a resolucion completa se recomiendan 16 GB o mas (RTX 4090, A100, H100).
-- Cabe en GPU consumer: si, ambas variantes caben en GPUs de 16 GB; la variante small funciona en GPUs de 8 GB con entradas de hasta 480x640.
-- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`), PyTorch nativo, `torch.compile` para las cabeceras de Gaussianos y TensorRT parcial para las cabeceras (el modelo completo no es exportable a TensorRT). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: 313 ms por inferencia a 480x640 para `resplat-small-dl3dv` con `kernels` (frente a 493 ms del original y 1680 ms de portable); 1169 ms para `resplat-base-re10k` con `kernels` (frente a 2521 ms del original y 6868 ms de portable). La primera llamada con `kernels` tarda 1,98-2,84 s; la compilacion con `torch.compile` tarda 12,6 s (base) o 243 s (small).
+- VRAM estimada para inferencia: concretamente, la model card mide 4041 MiB asignados (5034 MiB reservados) con el backend `portable` y 3004 MiB asignados (3604 MiB reservados) con `kernels` para `resplat-base-re10k` en 8x512x640, y 1195 / 1340 MiB y 1053 / 1208 MiB respectivamente para `resplat-small-dl3dv`. En entradas grandes (3000x4000, fp16) el pico sube a 7,8 GiB asignados (11,2 GiB reservados) en `resplat-base-re10k` y 5,9 GiB asignados (7,0 GiB reservados) en `resplat-small-dl3dv`.
+- GPU recomendadas: la model card cita una RTX 5060 Ti de 16 GB para las pruebas de 3000x4000. Para el modelo original en fp32, `resplat-base-re10k` en 8x512x640 agota memoria (OOM), por lo que se recomienda el backend `portable` o `kernels` en tarjetas de 8-16 GB. No se han publicado mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos 4-6 GB de VRAM para los backends optimizados en entradas estandar; 16 GB permiten entradas de hasta 3000x4000 en fp16.
+- Opciones de despliegue: libreria `fastforks` (backends `portable` y `kernels`, con kernels en `fastforks/kernel-libs`), `torch.compile` (solo cabezas de gaussianas) y TensorRT fp16 en las cabezas de inicializacion y refinamiento (el modelo completo no es exportable). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 8x512x640 en aproximadamente 719 ms (`resplat-base-re10k`, kernels) o 184 ms (`resplat-small-dl3dv`, kernels); carga de pesos en 0,66 s y 0,63 s respectivamente con el backend `kernels`; primera llamada en 1,29 s y 0,77 s. El coste de compilacion con `torch.compile` es de 171 s y 243 s (en frio) respectivamente, y la construccion ONNX + engine TensorRT de 29,0 s para `resplat-base-re10k` a 8x512x640.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Uso comercial |
-|---|---|---|---|---|---|
-| ReSplat (`small-dl3dv`) | no disponible | cualquier H x W >= 1 | Gaussian splatting feed-forward con refinamiento recurrente | MIT | si |
-| ReSplat (`base-re10k`) | no disponible | cualquier H x W >= 1 | Gaussian splatting feed-forward con refinamiento recurrente | CC-BY-NC-4.0 | no |
-| DepthSplat | no disponible | no disponible | Red de profundidad multivista con volumen de coste y DINOv2 (base de ReSplat) | no disponible | no disponible |
-| Depth Anything V2 (Base/Small) | no disponible | no disponible | Profundidad monocular (inicializacion de la rama monocula de ReSplat) | CC-BY-NC-4.0 (Base) / Apache-2.0 (Small) | segun variante |
+| Modelo | Parametros | Entrada | Salida | Contexto / ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `resplat-base-re10k` | no disponible | Multi-vista con poses, 256x256 en entrenamiento | Profundidad, confianza, gaussianas | 8 vistas x 512 x 640 estandar | CC-BY-NC-4.0 (no comercial) | Pesos en `haofeixu/resplat`, wrapper en `fastforks/resplat` |
+| `resplat-small-dl3dv` | no disponible | Multi-vista con poses, 256x448 en entrenamiento | Profundidad, confianza, gaussianas | 8 vistas x 512 x 640 estandar | MIT (comercial) | Pesos en `haofeixu/resplat`, wrapper en `fastforks/resplat` |
+| TripoSR | no disponible | Una sola imagen | Malla (mesh) | no aplica | no disponible | Mencionado en la model card como referencia de tarea de una imagen |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de reconstruccion 3D en la informacion proporcionada. Los unicos datos cuantitativos disponibles son los de velocidad y memoria frente a la implementacion original de ReSplat, no frente a modelos alternativos.
+La model card menciona TripoSR unicamente como contraste de tarea (reconstruccion de malla desde una imagen frente a reconstruccion multi-vista con gaussianas de ReSplat). No se proporcionan datos de parametros, contexto ni rendimiento de modelos comparables adicionales.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es solo una model card; la descarga y verificacion de pesos la realiza la herramienta fastforks contra hashes SHA-256.
-- La variante `resplat-base-re10k` tiene licencia CC-BY-NC-4.0 por herencia de Depth Anything V2 Base y no puede usarse comercialmente; solo `resplat-small-dl3dv` (MIT) permite uso comercial.
-- El codigo original se distribuye como paquete de uso exclusivamente investigador; deben revisarse las cadenas de licencia antes de cualquier otro uso.
-- El modelo completo no es exportable a TensorRT; solo las cabeceras de inicializacion y refinamiento de Gaussianos admiten exportacion parcial.
-- El backend `portable` es considerablemente mas lento que el original (hasta 3,4x mas lento en `resplat-base-re10k` a 480x640) y que el backend `kernels`.
-- La primera llamada con `torch.compile` en `resplat-small-dl3dv` requiere 243 s de preparacion, lo que penaliza despliegues con arranques frecuentes.
-- Riesgo de artefactos geometricos en escenas con poca textura, superficies reflectantes o iluminacion cambiante entre vistas, inherente a los metodos de multi-view stereo y splatting.
-- El modelo no procesa texto ni dispone de capacidades linguisticas, de tool calling ni de agentes; no debe evaluarse como un LLM.
-- No se documentan sesgos especificos ni tasas de alucinacion; al ser un modelo de vision, el riesgo principal es la generacion de geometria plausible pero incorrecta en regiones no observadas.
-- Los benchmarks de velocidad se han medido unicamente en una RTX 5060 Ti 16 GB (sm_120); el rendimiento en otras arquitecturas (A100, H100, RTX 4090) no esta documentado.
+- Repositorio sin pesos: `fastforks/resplat` solo contiene la model card y el descriptor de variantes; los pesos se descargan de `haofeixu/resplat` y se verifican por SHA-256, por lo que la disponibilidad depende del repositorio del autor.
+- Licencia mixta con restricciones: `resplat-base-re10k` esta bajo CC-BY-NC-4.0 porque su rama monocula deriva de Depth Anything V2 Base, y no puede usarse comercialmente. Solo `resplat-small-dl3dv` (MIT) admite uso comercial.
+- Datos de entrenamiento: DL3DV-10K tiene una licencia de investigacion no comercial; conviene revisar los terminos antes de cualquier uso mas alla de la investigacion.
+- Calidad no acreditada: no se publican metricas de calidad de reconstruccion (PSNR, SSIM, LPIPS), por lo que no es posible comparar objetivamente su fidelidad frente a otros metodos.
+- Exportacion limitada: el modelo completo no se puede exportar a TensorRT debido al pruning de gaussianas con conteos dependientes de datos (`.tolist()` y `GuardOnDataDependentSymNode` en `torch.export`); solo las cabezas de inicializacion y refinamiento son compilables.
+- Entradas grandes: con `resplat-base-re10k` y 3000x4000 en fp16 se alcanzan 11,2 GiB reservados, lo que descarta GPUs de 8 GB para ese regimen.
+- Nivel experimental: la model card etiqueta la tarea como "experimental" y la libreria `fastforks` como wrapper de terceros; la validacion en produccion corre por cuenta del usuario.
+- Idioma: al ser un modelo de vision sin componente textual, no aplica evaluacion multilingue; no se dispone de informacion sobre sesgos o alucinaciones en el sentido habitual de los modelos de lenguaje.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/resplat
-- Pesos del autor original: https://huggingface.co/haofeixu/resplat
-- Codigo original (cvg/resplat, commit cae7ddc): https://github.com/cvg/resplat
-- Licencia del codigo original: https://github.com/cvg/resplat/blob/cae7ddc/LICENSE
-- Model zoo del autor: https://github.com/cvg/resplat/blob/cae7ddc/MODEL_ZOO.md
-- Codigo de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Ficha de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/multiview/models/resplat/card.toml
-- Documentacion de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Model card en Hugging Face: https://huggingface.co/fastforks/resplat
+- Pesos del autor: https://huggingface.co/haofeixu/resplat
+- Revision de pesos citada: https://huggingface.co/haofeixu/resplat/tree/c69ad72a49b8358ac46599cf74468090425ed9c7
+- Codigo original ReSplat: https://github.com/cvg/resplat (commit `cae7ddc`)
+- Licencia original: https://github.com/cvg/resplat/blob/cae7ddc/LICENSE
+- Model zoo original: https://github.com/cvg/resplat/blob/cae7ddc/MODEL_ZOO.md
+- Codigo del wrapper fastforks: https://github.com/kleinicke/fastforks
+- Descriptor de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/multiview/models/resplat/card.toml
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs

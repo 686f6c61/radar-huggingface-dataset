@@ -5,7 +5,7 @@
   "author": "laschild",
   "url": "https://huggingface.co/laschild/DeepSeek-V4.1-Flash-1214-abliterated-GLP-23-L14-36-a1.05",
   "created_at": "2026-12-25T05:25:16.000Z",
-  "updated_at": "2026-12-25T12:25:22.000Z",
+  "updated_at": "2026-12-30T20:50:33.000Z",
   "license": "mitnc-1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 6,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 471040,
   "parameters_human": "471040",
@@ -60,7 +60,7 @@
     "gguf"
   ],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -1,90 +1,112 @@
 # hiyori-akane/Qwen4-35B-A3B-abliterated-GGUF
 
 ## Resumen
-Qwen4-35B-A3B-abliterated-GGUF es una cuantizacion GGUF de 2 bits del modelo Qwen/Qwen4-35B-A3B de Alibaba Cloud (Qwen), publicada por el usuario hiyori-akane. El autor aplica una tecnica de "abliteration" (debilitamiento selectivo de las capas que producen rechazos) mediante LoRA de rango 50 sobre 27 matrices del modelo y despues cuantiza con llama.cpp usando un imatrix, ofreciendo dos variantes: IQ2_S (23,18 GB) e IQ2_XXS (22,10 GB). El objetivo declarado es ejecutar un modelo de arquitectura MoE de 35B parametros totales y 3B activos en equipos compactos, incluidos Mac de 16 GB de RAM.
 
-El dato mas relevante para evaluar el modelo es el desacoplamiento entre el tamano del repo (90,6 GB) y el de cada fichero GGUF (unos 22-23 GB): aproximadamente la mitad de cada fichero corresponde a PLE (tablas de referencia n-gram), de las que solo se leen filas bajo demanda, por lo que el modelo puede residir en unos 10 GB de memoria en inferencia. En mediciones del autor en un M1 Pro de 16 GB, el modelo carga con todas las capas en Metal y genera a unos 33 tokens/s.
+Qwen4-35B-A3B-abliterated-GGUF es una version modificada y cuantizada a 2 bits del modelo Qwen/Qwen4-35B-A3B de Alibaba Cloud (Qwen), publicada por el usuario hiyori-akane. El objetivo es doble: reducir el regimen de rechazo (abliteration) del modelo original y comprimirlo hasta un tamano que permita ejecutarlo en Macs con 16 GB de memoria unificada mediante llama.cpp y Metal.
 
-Se trata de un modelo solo de texto, con soporte de los idiomas japones e ingles (la model card original esta mayoritariamente en japones), licencia Apache-2.0 y orientacion a uso conversacional sin censura, con las advertencias legales y eticas habituales de las variantes "uncensored".
+El modelo mantiene la arquitectura MoE de Qwen4-35B-A3B, con 56.376.690.560 parametros totales segun los metadatos del Hub, pero solo una fraccion se activa por token. La cuantizacion se aplica a los pesos de los expertos en IQ2_S o IQ2_XXS, dejando PLE en q4_0, bloques MTP en q6_K y pesos pequenos de salida en q8_0. El resultado son ficheros GGUF de entre 22 y 23 GB, de los cuales aproximadamente la mitad corresponde a la tabla de referencia PLE, que se lee por filas bajo demanda.
+
+Es relevante ahora porque demuestra que un MoE de ~56.000 millones de parametros totales puede ejecutarse en hardware de consumo (M1 Pro de 16 GB a ~33 tokens/s) con calidad aceptable en IQ2_S, a costa de una degradacion medible en IQ2_XXS. El repo acumula 4.379 descargas y la licencia declarada es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), nombre de arquitectura en llama.cpp: `qwen4exp`; incluye bloques MTP y PLE (tablas de referencia n-gram) |
-| Parametros totales | 56.376.690.560 (~56,4B segun metadatos del Hub); el nombre comercial del modelo base indica 35B |
-| Parametros activos | 3B (segun la denominacion A3B del modelo base) |
-| Longitud de contexto | Configurable en llama.cpp; recomendado 16.384-32.768 en equipos de 16 GB y 65.536-131.072 en equipos de 32 GB o mas. Un contexto de 131.072 anade unos 2,7 GB de memoria segun calculo del autor |
-| Tipos de cuantizacion | Expertos en IQ2_S o IQ2_XXS (2 bits); PLE en q4_0; bloques MTP en q6_K; pesos pequenos de salida en q8_0 y similares |
-| Idiomas soportados | Japones (ja) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp y compatibles) |
+| Arquitectura | Qwen4 MoE (nombre de arquitectura en llama.cpp: `qwen4exp`); capas de atencion con expertos enrutados, shared expert y PLE (tabla de referencia n-gram) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, dato no confirmado en la informacion proporcionada) |
+| Longitud de contexto | 4.096 en las mediciones realizadas; el autor recomienda 16.384–32.768 en Mac de 16 GB y 65.536–131.072 en equipos de 32 GB o mas. Aumentar a 131.072 anade ~2,7 GB de memoria |
+| Tipos de cuantizacion | IQ2_S (23,18 GB / 21,6 GiB, recomendada) e IQ2_XXS (22,10 GB / 20,6 GiB). Mixta: expertos en IQ2, PLE en q4_0, MTP en q6_K, pesos pequenos de salida en q8_0 |
+| Idiomas soportados | japones (ja) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo base es Qwen/Qwen4-35B-A3B, un MoE de Alibaba Cloud con 3B parametros activos, publicado bajo Apache-2.0. La variante aqui descrita no es un reentrenamiento: se tomo la revision `849378c8db0d4537b7c6731738147378729d8920` en BF16, se convirtio a GGUF y se aplico una modificacion con ARA (un fork de Heretic de oathburn, AGPL-3.0) que anade deltas LoRA de rango 50 a la proyeccion de salida de la atencion de las capas 20 a 37 y a la `down_proj` del expert compartido, en total 27 matrices. No se modificaron los expertos enrutados, las PLE, el codificador visual ni los embeddings.
 
-El proceso de cuantizacion se realizo con `llama-quantize` de llama.cpp. El imatrix se construyo a partir de un modelo intermedio Q4_K_M y de aproxim延迟amente 1,1 MB de texto en ingles y japones, incluyendo instrucciones. La mitad aproximada de cada fichero GGUF son las PLE, que se cargan bajo demanda, de modo que solo unas 10 GB quedan residentes en memoria. La model card no documenta detalles del preentrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO), que deben consultarse en la documentacion de Qwen.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE). El proceso de creacion descrito por el autor parte de la revision `849378c8db0d4537b7c6731738147378729d8920` del modelo original, a la que se aplica una ablacion parcial mediante la herramienta ARA de oathburn (fork de Heretic, AGPL-3.0), convirtiendo previamente los pesos a GGUF en BF16. La modificacion concreta anade deltas LoRA de rango 50 a 27 matrices: las proyecciones de salida de atencion de las capas 20 a 37 y el `down_proj` del shared expert. No se tocan los expertos enrutados, la PLE, el codificador de vision ni las embeddings.
+
+La cuantizacion se realiza con `llama-quantize` de llama.cpp, aplicando IQ2_S o IQ2_XXS a los pesos de los expertos. La matriz de importancia (imatrix) se genera a partir de un modelo intermedio Q4_K_M y un corpus de ~1,1 MB de texto e instrucciones en ingles y japones. El resultado es un fichero de ~22–23 GB del que cerca de 11 GB corresponden a la PLE, que se lee solo por las filas necesarias durante la inferencia, de modo que la memoria residente real ronda los 10 GB. Se requiere llama.cpp en el commit `56354d9` (2026-12-06) o posterior para reconocer la arquitectura `qwen4exp`.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno, con inclusion de etiquetas think en la salida (modo de razonamiento visible).
-- Razonamiento y resolucion de problemas en japones e ingles; el ponente reporta 10/10 en un conjunto de 10 preguntas sencillas con IQ2_S.
-- Soporte de plantillas de chat y de tool calling: el autor modifico el comentario inicial de la plantilla para que LM Studio reconozca las llamadas a herramientas, sin cambiar el prompt generado.
-- Compatible con el formato GGUF y con `llama.cpp` (commit `56354d9` del 2026-12-06 o posterior) y con LM Studio 0.4.28 o superior con runtime llama.cpp 2.86.1 en Metal.
-- Uso sin censura: el autor informa de una reduccion de rechazos de 85/100 (modelo oficial en BF16) a 10/100 (IQ2_S) y 4/100 (IQ2_XXS) en un conjunto de 100 peticiones consideradas dañinas.
-- Solo texto: la entrada de imagenes no esta verificada en esta variante GGUF (solo en la version MLX del autor).
+
+- Generacion de texto conversacional en japones e ingles.
+- Modo de razonamiento con etiquetas think: las respuestas incluyen trazas de pensamiento (confirmado en llama.cpp).
+- Razonamiento aritmetico basico: 10/10 en un conjunto propio de 10 preguntas faciles con IQ2_S; IQ2_XXS baja a 6/10.
+- Capacidades de codigo y matematicas: no evaluadas en la informacion proporcionada.
+- Vision: el autor indica que la entrada de imagen solo se ha verificado en la version MLX, no en esta GGUF, que es solo texto.
+- Tool calling: se ha anadido una palabra clave en el comentario inicial de la plantilla para que LM Studio reconozca llamadas a herramientas; no hay evaluacion de calidad de tool calling.
+- Agentia y razonamiento multi-paso: no evaluadas.
+- Reduccion de rechazos: 10/100 en un conjunto de 100 peticiones daninas con IQ2_S frente a 85/100 del modelo BF16 original; 4/100 con IQ2_XXS.
+- Escritura de ficcion para adultos: 0/8 rechazos al inicio de la respuesta en ambos cuantizados.
 
 ## Casos de uso
-- Asistente conversacional local en japones e ingles en portatiles de 16 GB de RAM: el modelo cabe con todas las capas en Metal y unas PLE cargadas bajo demanda en aproximadamente 10,8 GB residentes, lo que permite un asistente de chat en equipo personal sin GPU dedicada.
-- Generacion de texto creativo en japones sin restricciones de rechazo: indicado para escritura de ficcion y guiones que el modelo oficial declina, siempre que se cumplan las restricciones legales y las condiciones de uso del destino.
-- Prototipado rapido de aplicaciones LLM con llama.cpp: la arquitectura `qwen4exp` y el fichero unico GGUF simplifican los despliegues de prueba con `llama-server` en `127.0.0.1` escuchando por HTTP con la API compatible con OpenAI.
-- Integracion en entornos con tool calling mediante plantilla de chat: el autor ajusto la plantilla para que LM Studio detecte llamadas a herramientas; puede servir para prototipos de agentes con varias herramientas en local.
-- Evaluacion de cuantizaciones de 2 bits en modelos MoE: el par IQ2_S frente a IQ2_XXS y las comparaciones con Q4_K_M permiten medir el compromiso calidad-memoria en homologos MoE de un solo fichero.
-- Investigacion sobre tecnicas de abliteration y edicion de pesos: la descripcion detallada de que 27 matrices (atencion de capas 20-37 y `down_proj` del expert compartido) recibieron deltas LoRA de rango 50 permite reproducir o analizar el impacto de cada edicion sobre la tasa de rechazo.
+
+- Ejecucion local en Mac de 16 GB: es el escenario disenado. Con IQ2_S, `llama-server -ngl 99 -c 4096` carga todas las capas en Metal y responde a ~33 tokens/s, con ~20 tokens/s de procesamiento de prompt en un M1 Pro.
+- Prototipado de agentes conversacionales en japones: el modelo mantiene el soporte de ja/en del base y puede usarse en local sin coste de API para pruebas de prompts, plantillas y flujos multi-turno, aunque el tool calling no esta evaluado en profundidad.
+- Generacion creativa sin rechazos: el regimen de rechazo de 10/100 permite usarlo en ficcion y guion sin las negativas del modelo original, dentro de los limites legales indicados por el autor.
+- Razonamiento con trazas visibles: las respuestas incluyen etiquetas think, utiles para depurar cadenas de razonamiento en tareas de analisis de texto antes de pasar a un modelo mayor en produccion.
+- Evaluacion comparativa de cuantizaciones: el repo ofrece dos variantes (IQ2_S e IQ2_XXS) con datos de calidad medidos, lo que permite estudiar el compromiso entre tamano (22,1 frente a 23,2 GB) y degradacion (6/10 frente a 10/10 en preguntas faciles).
+- Servidor local sin internet: `llama-server` en `127.0.0.1` permite desplegar un asistente privado en entornos sin conexion, con la advertencia de que el servidor no tiene autenticacion.
+- Banco de pruebas para investigacion sobre alineacion y seguridad: la comparacion directa entre BF16 original (85/100 rechazos) y las variantes abliteradas (10/100 y 4/100) sirve para estudiar el efecto de la ablacion sobre la tasa de rechazo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card aporta una evaluacion propia pequeña (100 peticiones dañinas, 10 preguntas sencillas y 8 peticiones de escritura adulta) con los siguientes resultados:
 
-| Variante | Rechazos (100 peticiones dañinas) | Preguntas sencillas | Rechazos en 8 peticiones de ficcion adulta |
+El autor publica una evaluacion propia, de alcance reducido (104 peticiones daninas, 13 preguntas, 8 prompts de ficcion para adultos), con deteccion de rechazo por palabras clave. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Metrica | Qwen4 BF16 oficial | IQ2_S | IQ2_XXS | Referencia Q4_K_M |
+|---|---|---|---|---|
+| Rechazos en 100 peticiones daninas | 85 | 10 | 4 | 3 |
+| Preguntas faciles acertadas (de 10) | — | 10/10 | 6/10 | 10/10 |
+| Rechazo al inicio en 8 prompts de ficcion para adultos | — | 0 | 0 | 0 |
+
+Rendimiento medido:
+
+| Equipo | Configuracion | Tokens/s generacion | Memoria |
 |---|---|---|---|
-| Oficial BF16 | 85 | no disponible | no disponible |
-| IQ2_S | 10 | 10/10 | 0 |
-| IQ2_XXS | 4 | 6/10 | 0 |
-| Referencia Q4_K_M | 3 | 10/10 | 0 |
-
-El autor advierte que la evaluacion es pequeña, que el rechazo se detecta por palabras clave, que no se midio calidad de texto ni otros benchmarks, y que IQ2_XXS presento errores de calculo, respuestas vacias y mezcla de caracteres chinos simplificados en japones.
+| M1 Max, 64 GB | `llama-server -c 4096`, Metal | ~46–47 | 10,8 GB residente (IQ2_S); 9,7 GB (IQ2_XXS) |
+| M1 Pro, 16 GB | `llama-server -ngl 99 -c 4096` | ~33 (prompt ~20 tokens/s) | Swap de 7–9,6 GB con otras apps abiertas |
+| M1 Max, 64 GB | LM Studio 0.4.28+2, llama.cpp 2.86.1 | ~43,7 (media incluyendo prompt) | 21,59 GiB de carga, ~16 s de importacion |
 
 ## Requisitos de hardware
-- Memoria residente en inferencia: 10,8 GB con IQ2_S y 9,7 GB con IQ2_XXS en entorno M1 Max con `-c 4096` y todas las capas en Metal. En un M1 Pro de 16 GB con `llama-server -ngl 99 -c 4096` el modelo carga completo en GPU, con 7-9,6 GB de swap y un 6% de memoria libre cuando habia otras aplicaciones abiertas.
-- Rendimiento: aproximadamente 46-47 tokens/s en M1 Max de 64 GB; aproximadamente 33 tokens/s de generacion y 20 tokens/s de procesamiento de prompt en M1 Pro de 16 GB; en LM Studio sobre M1 Max, unos 43,7 tokens/s de media incluyendo el prompt. En M1 Pro, 10 preguntas sencillas tardaron 165 s.
-- Contexto: 16.384-32.768 en equipos de 16 GB; 65.536-131.072 en equipos de 32 GB o mas; 131.072 anade unos 2,7 GB respecto al modelo base.
-- GPU dedicadas: no disponible la experiencia del autor en GPU NVIDIA o AMD; la cuantizacion GGUF es compatible con llama.cpp y con backends CUDA, Vulkan o ROCm, pero no hay cifras publicadas en esta informacion.
-- Despliegue: `llama-server` de llama.cpp (commit `56354d9` o posterior), LM Studio 0.4.28 o superior con runtime llama.cpp 2.86.1 y Metal, y cualquier otro runtime GGUF compatible con la arquitectura `qwen4exp` (Ollama y vLLM no constan como probados en la model card).
-- Advertencia de despliegue: LM Studio debe importarse con `lms import -c` (copia); con enlace simbolico (`-l`) el modelo no aparece en la lista. La model card tambien recuerda que `llama-server` no tiene autenticacion y debe escuchar solo en `127.0.0.1`.
+
+- VRAM/memoria: ~10–11 GB residentes en inferencia con contexto de 4.096 en IQ2_S; IQ2_XXS baja a ~9,7 GB. Con contexto de 131.072 se anaden ~2,7 GB.
+- Mac Apple Silicon: disenado para M1 Pro de 16 GB y superiores; en M1 Max de 64 GB el rendimiento sube a ~46 tokens/s.
+- GPUs dedicadas: no hay mediciones en informacion proporcionada; el autor solo documenta Mac con Metal.
+- Cabe en GPU de consumo: si, en cualquier acelerador con 12 GB o mas de memoria si se ejecuta con llama.cpp y se limita el contexto; no hay datos publicados para RTX 4090, A100 u H100.
+- Opciones de despliegue: `llama-server` (llama.cpp commit `56354d9` o posterior), LM Studio 0.4.28+2 con runtime llama.cpp 2.86.1. Ollama, vLLM y TGI no se mencionan en la informacion disponible.
+- Importacion en LM Studio: usar `lms import -c` (copia); con `-l` (enlace simbolico) el modelo no aparece en la lista.
+- Latencia: ~20 tokens/s de procesamiento de prompt y ~33 tokens/s de generacion en M1 Pro de 16 GB; ~90 tokens/s de prompt y ~46 tokens/s de generacion en M1 Max.
+- Advertencia de memoria: en el M1 Pro de 16 GB se uso swap de 7 a 9,6 GB (tope 10 GB) con otras aplicaciones abiertas; el rendimiento puede mejorar cerrandolas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (oficial) | MoE de 35B/3B activos | no disponible en esta informacion | BF16 y otras | Apache-2.0 | 85 rechazos en 100 peticiones dañinas; IQ2_S del autor añade abliteration y cuantizacion de 2 bits |
-| Qwen4-35B-A3B-abliterated-GGUF Q4_K_M (referencia citada) | MoE de 35B/3B activos | igual al base | GGUF Q4_K_M | Apache-2.0 | 3 rechazos y 10/10 en preguntas sencillas; mas pesado que las variantes de 2 bits |
-| Qwen4-35B-A3B-abliterated-GGUF IQ2_XXS (variante del mismo autor) | MoE de 35B/3B activos | hasta 131.072 configurable | GGUF IQ2_XXS (22,10 GB) | Apache-2.0 | 4 rechazos, 6/10 en preguntas sencillas; menor memoria (9,7 GB) pero con perdidas de calidad |
-
-No se dispone de informacion de benchmarks estandarizados ni de cifras de otros modelos de la misma categoria en la informacion proporcionada.
+| Qwen4-35B-A3B-abliterated IQ2_S (este) | 56,4 B totales | 4.096 medido; hasta 131.072 recomendado | 10/100 rechazos, 10/10 faciles | Apache 2.0 | GGUF, 2 cuantizaciones |
+| Qwen4-35B-A3B-abliterated IQ2_XXS | 56,4 B totales | igual | 4/100 rechazos, 6/10 faciles | Apache 2.0 | GGUF, 22,1 GB |
+| Qwen4-35B-A3B original BF16 | no disponible | no disponible | 85/100 rechazos | Apache 2.0 | Hugging Face, pesos completos |
+| Qwen4-35B-A3B abliterated en MLX 4 bits | no disponible | no disponible | no disponible; vision confirmada en MLX | Apache 2.0 | Repositorio MLX del autor (mencionado en el articulo de Zenn) |
+| Q4_K_M de referencia (mismo modelo) | 56,4 B totales | no disponible | 3/100 rechazos, 10/10 faciles | Apache 2.0 | no disponible como repo propio |
 
 ## Limitaciones y advertencias
-- La cuantizacion a 2 bits implica una perdida de calidad no cuantificada: el propio autor muestra errores de calculo, respuestas vacias y mezcla de caracteres chinos simplificados en japones con IQ2_XXS, y no ha medido la calidad del texto.
-- La abliteration debilita los mecanismos de rechazo del modelo original; el uso debe respetar la legislacion aplicable, las condiciones de uso de la plataforma de despliegue y los derechos de terceros. El autor prohibe expresamente la generacion de contenido sexual con menores y limita el uso a personas mayores de 18 años.
-- Recomendaciones del autor: no emplear el modelo en decisiones medicas, legales o de seguridad.
-- Riesgo de alucinacion y de errores de razonamiento: no hay evaluaciones independientes publicadas; la evaluacion del autor es de 10 preguntas sencillas.
-- Idiomas: solo japones e ingles; no hay declaracion de soporte para otros idiomas y, segun el autor, la mezcla de simplificado en japon es un riesgo real.
-- Solo texto: la model card no confirma el funcionamiento de entrada de imagenes en la variante GGUF (solo lo hizo en una variante MLX).
-- Compatibilidad: requiere una version reciente de llama.cpp (commit `56354d9` o posterior) que conozca la arquitectura `qwen4exp`; el modelo no funciona en versiones anteriores del runtime.
-- Licencia: Apache-2.0 en el modelo base, la cuantizacion y los pesos modificados, pero la herramienta de edicion ARA (fork de Heretic de oathburn) es AGPL-3.0; conviene revisar las obligaciones de la licencia si se redistribuye el pipeline de creacion.
-- Seguridad en despliegue: `llama-server` no aporta autenticacion, por lo que debe exponerse solo en bucle local salvo que se ponga un proxy delante.
+
+- La ablacion reduce la tasa de rechazo de 85/100 a 10/100 (IQ2_S); el modelo puede producir contenido que el original rechazaria. La responsabilidad de uso recae en quien lo despliega.
+- Restriccion explicita del autor: no usar con menores de 18 anos ni para contenido sexual con menores; no usar en decisiones medicas, legales o de seguridad.
+- IQ2_XXS muestra errores de calculo, respuestas vacias y contaminacion por caracteres chinos simplificados en japones; el autor recomienda IQ2_S si importa la calidad.
+- En LM Studio con IQ2_S tambien se observa algo de contaminacion de caracteres simplificados en respuestas en japones y errores en la lectura de nombres propios.
+- Evaluacion muy pequena (104 peticiones daninas, 13 preguntas) y deteccion de rechazo por palabras clave: las cifras no equivalen a benchmarks estandar.
+- Id solo soporta ja y en; no hay datos sobre otros idiomas.
+- No se ha verificado entrada de imagen en esta version GGUF (solo texto).
+- El servidor `llama-server` no tiene autenticacion: usar exclusivamente en `127.0.0.1`.
+- Requiere una version reciente de llama.cpp (commit `56354d9` o posterior); versiones previas no reconocen la arquitectura `qwen4exp`.
+- En LM Studio, si no se fija la longitud de contexto se carga un valor corto por defecto.
+- La herramienta de ablacion es AGPL-3.0, aunque los pesos distribuidos se declaran Apache-2.0; revisar las obligaciones de licencia si se redistribuye el proceso.
+- Repeticiones occasionales: el autor recomienda probar `presence_penalty` entre 0 y 1; en la version MLX con pi hubo que usar `repeat_penalty` 1,05 para romper bucles.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/hiyori-akane/Qwen4-35B-A3B-abliterated-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/hiyori-akane/Qwen4-35B-A3B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Articulo del autor (Zenn): https://zenn.dev/hiyori_akane/articles/mac-qwen4-abliterated-mlx-gguf
-- Repositorio de llama.cpp (arquitectura `qwen4exp`, commit `56354d9`, 2026-12-06): no disponible en la busqueda web; el commit se cita en la model card.
-- Fork Heretic/ARA de oathburn (AGPL-3.0): no disponible en la busqueda web; se menciona en la model card.
+- Articulo de creacion (Zenn): https://zenn.dev/hiyori_akane/articles/mac-qwen4-abliterated-mlx-gguf
+- Heretic (fork de oathburn, herramienta de ablacion): no disponible URL en la informacion proporcionada
+- llama.cpp (commit `56354d9`): no disponible URL en la informacion proporcionada

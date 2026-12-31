@@ -5,7 +5,7 @@
   "author": "Skelletunes",
   "url": "https://huggingface.co/Skelletunes/draw-seven-qwen3-4b",
   "created_at": "2026-12-30T08:10:35.000Z",
-  "updated_at": "2026-12-30T08:12:03.000Z",
+  "updated_at": "2026-12-30T14:25:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 4022468096,

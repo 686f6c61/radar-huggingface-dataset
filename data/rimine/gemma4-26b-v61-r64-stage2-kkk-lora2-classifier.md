@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`rimine/gemma4-26b-v61-r64-stage2-kkk-lora2-classifier` es un adaptador LoRA de rango 64 (aproximadamente 284 MiB) entrenado sobre el modelo base `google/gemma-4-26B-A4B-it`, una arquitectura Mixture of Experts con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos. Lo publica el usuario `rimine` en Hugging Face el 28 de diciembre de 2026 como segunda etapa (stage 2) de un pipeline de ajuste supervisado directo, partiendo de un adaptador previo (`gemma4-26b-v61-r64-lora2-classifier`).
+Gemma-4-26B-V61-R64-Stage2-KKK-LoRA2-Classifier es un adaptador LoRA de segunda etapa (stage 2) entrenado sobre el modelo base `google/gemma-4-26B-A4B-it`, desarrollado por el usuario rimine y publicado en Hugging Face. El adaptador esta orientado a deteccion de anomalias industriales, con una salida estructurada en JSON que clasifica defectos por tipo, severidad y descripcion. El repositorio incluye unicamente los pesos del adaptador (PEFT), no el modelo completo: ocupa 0,6 GB y declara 283,7 MiB de tensores LoRA finitos y no nulos (410/410).
 
-El adaptador esta orientado a una tarea concreta de clasificacion y descripcion de defectos: dado un objeto, predice el tipo de defecto (`defect_type`), su severidad (`severity`) y una descripcion textual, segun se desprende de las ponderaciones de la funcion de perdida (CE ponderada por tokens con pesos 3.0, 1.5 y 0.5 respectivamente). El conjunto de entrenamiento declarado es de 204.000 filas etiquetadas como "KKK".
+El modelo base Gemma-4-26B-A4B-it es un modelo de arquitectura Mixture of Experts con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos, segun la nomenclatura "26B-A4B" del identificador. El adaptador se ha afinado con un enfoque especifico de clasificacion industrial: rank r=64, alpha=64, 20 pasos de entrenamiento con acumulacion de gradiente de 8, tasa de aprendizaje de 6e-6 y perdida de entropia cruzada ponderada por tokens (pesos 3.0 para tipo de defecto, 1.5 para severidad y 0.5 para descripcion). El conjunto de entrenamiento consta de 224 filas, sin caracteres CJK (0%), y una rubrica de severidad por clase de 2 a 5.
 
-Su relevancia es acotada pero clara: demuestra un flujo de trabajo de especializacion eficiente en parametros (LoRA de rango 64 sobre un MoE de 26B) con evaluacion interna reportada sobre un conjunto de 47 cajas ("Clean7"), alcanzando un 80,8 % de acierto bruto y un 83,0 % auditado a 560 pixeles de resolucion de entrada. No obstante, la documentacion publica es muy escasa: sin licencia, sin idiomas declarados, sin pipeline y sin ficha tecnica detallada del modelo base.
+Su relevancia radica en que demuestra un caso de uso muy concreto y reproducible: adaptar un modelo de lenguaje multimodal grande a una tarea de inspeccion visual industrial mediante LoRA de bajo coste, sin reentrenar el modelo base y con metricas verificadas sobre un conjunto de evaluacion propio (Clean7, 47 cajas). Las cifras publicadas indican un 76,6% de acierto bruto (80,8% auditado) a resolucion @560 y un 66,0% bruto (72,3% auditado) a @1120.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 64) sobre modelo base Mixture of Experts `google/gemma-4-26B-A4B-it` |
-| Parametros totales | Aproximadamente 284 MiB en pesos del adaptador; el modelo base declara 26B totales (no se detalla el desglose del adaptador) |
-| Parametros activos | Aproximadamente 4B en el modelo base (segun el sufijo A4B); no disponible para el adaptador |
+| Arquitectura | Adaptador LoRA sobre modelo base transformer Mixture of Experts (gemma4); el adaptador usa r=64, lora_alpha=64 |
+| Parametros totales | 26B en el modelo base (denominacion 26B-A4B); adaptador: 283,7 MiB de tensores LoRA |
+| Parametros activos | Aproximadamente 4B en el modelo base MoE (segun nomenclatura A4B); no disponible para el adaptador |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; no se mencionan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | No disponible (la model card indica 0 % CJK en los datos de entrenamiento, pero no enumera idiomas soportados) |
+| Tipos de cuantizacion | No disponible en la model card; el modelo base se cita como compatible con FP8 en vLLM |
+| Idiomas soportados | No disponibles explicitamente; el conjunto de entrenamiento declara 0% CJK |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (tamano del repo: 0,3 GB) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica un ajuste LoRA de rango 64 sobre el modelo base `google/gemma-4-26B-A4B-it`, que por su nomenclatura corresponde a una arquitectura Mixture of Experts con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token. El adaptador se construye sobre un adaptador de etapa 1 denominado `gemma4-26b-v61-r64-lora2-classifier`, lo que indica un pipeline de ajuste en dos fases.
+El adaptador se aplica sobre `google/gemma-4-26B-A4B-it`, un modelo base de tipo Mixture of Experts con 26.000 millones de parametros totales y unos 4.000 millones activos por token segun su denominacion. El adaptador es un LoRA de rank 64 con alpha 64, entrenado como continuacion directa del adaptador Stage-1 `v6.1 r=64`. El entrenamiento consistio en 20 pasos con acumulacion de gradiente de 8 y tasa de aprendizaje 6e-6, usando una perdida de entropia cruzada ponderada por tokens con pesos diferenciados: 3,0 para el tipo de defecto, 1,5 para la severidad y 0,5 para la descripcion.
 
-Los hiperparametros declarados son: 32 pasos de entrenamiento, tamano de lote efectivo de 8, tasa de aprendizaje de 6e-6 con planificador coseno, aumentacion de datos con rotacion de 90 grados aplicada al 30 % de las muestras, mezcla 50/50 entre resoluciones de 560 y 1120 pixeles, y 0 % de datos en escritura CJK. La funcion de perdida es entropia cruzada ponderada por tokens con pesos distintos por campo: `defect_type` con 3.0, `severity` con 1.5 y `description` con 0.5, lo que prioriza la prediccion de la etiqueta de defecto sobre la descripcion generada. El conjunto de entrenamiento consta de 204.000 filas etiquetadas como "KKK".
-
-El autor indica como verificacion de integridad que los 410 tensores del adaptador son finitos y no nulos. No se documentan el numero total de tokens de entrenamiento, la composicion completa del dataset, ni si se emplearon tecnicas de RLHF, DPO o similares.
+El conjunto de datos de entrenamiento tiene 224 filas y una mezcla 50/50 de resoluciones @560 y @1120, con 0% de caracteres CJK. Se aplico una rubrica v7.0 con severidad por clase en el rango 2 a 5 y una referencia "full-frame OK" con margin_ratio=0.0 y 0% de recorte. Las metricas se verificaron en el conjunto Clean7 (47 cajas) con salida JSON directa en modo Think-OFF, es decir, sin activar el modo de razonamiento extendido del modelo base.
 
 ## Capacidades
 
-- Clasificacion de defectos en tres campos: tipo de defecto (`defect_type`), severidad (`severity`) y descripcion textual.
-- Operacion en modo "Think-OFF", segun la evaluacion reportada (etiquetas think desactivadas).
-- Procesamiento de entradas a dos resoluciones: 560 y 1120 pixeles (los datos de entrenamiento y evaluacion se expresan en esas resoluciones).
-- Aumentacion de robustez frente a rotaciones de 90 grados durante el entrenamiento.
-- Generacion de texto descriptivo asociado al defecto (campo `description` con peso menor en la perdida).
-- Capacidades generales heredadas del modelo base `gemma-4-26B-A4B-it` (generacion de texto, razonamiento, codigo, tool calling, agentes, multilingue): no disponibles en esta ficha, ya que la model card del adaptador no las detalla.
-- Capacidad especifica adicional: no disponible.
+- Clasificacion de defectos industriales: devuelve una salida JSON estructurada con tipo de defecto, severidad (2 a 5) y descripcion.
+- Deteccion de anomalias en imagenes de inspeccion: evalua cajas o regiones de defecto a resolucion @560 y @1120.
+- Razonamiento multimodal heredado del modelo base Gemma-4-26B-A4B-it (vision y texto), aunque la model card solo documenta la tarea de clasificacion.
+- Salida estructurada en JSON, apta para integrarse en pipelines automatizados de control de calidad.
+- Modo Think-OFF documentado para inferencia directa sin razonamiento extendido; el modelo base dispone de etiquetas think para modo de razonamiento.
+- Capacidad multilingue no documentada en la model card; el conjunto de entrenamiento no contiene CJK.
 
 ## Casos de uso
 
-- Control de calidad en lineas de inspeccion: el adaptador etiqueta cada objeto inspeccionado con tipo y severidad de defecto, lo que permite enrutar automaticamente las piezas a reproceso o descarte segun el umbral de severidad. Su entrenamiento con rotaciones de 90 grados lo hace adecuado para camaras colocadas en orientaciones variables.
-- Etiquetado asistido de grandes volumenes de imagenes: con 204.000 filas de entrenamiento en la tarea, el modelo sirve como pre-etiquetador para reducir el coste de anotacion manual, dejando a un revisor humano la validacion de los casos con severidad intermedia.
-- Generacion de informes de defectos en lenguaje natural: el campo `description` produce una explicacion textual del defecto, util para informes de trazabilidad o para alimentar un sistema de gestion de calidad (QMS).
-- Evaluacion de proveedores y auditoria de lotes: combinando el tipo de defecto y la severidad se pueden calcular tasas de defecto por lote y comparar proveedores sin anotacion manual adicional.
-- Filtro previo a revision humana: el modelo se ejecuta en modo Think-OFF, lo que reduce latencia y lo hace viable como primera etapa de un pipeline con revision humana en la segunda.
-- Demostracion de especializacion LoRA sobre MoE: para equipos de investigacion, el repositorio sirve como referencia reproducible de un pipeline SFT en dos etapas con ponderacion de perdida por campo y mezcla de resoluciones.
-- Integracion en servidores de inferencia: el adaptador es pequeno (284 MiB) y puede montarse sobre una instancia del modelo base servida con vLLM o TGI mediante carga de adaptadores LoRA dinamicos.
+- Inspeccion visual automatizada en linea de produccion: el adaptador clasifica cajas de defecto con tipo, severidad y descripcion en JSON, lo que permite al sistema de control de calidad priorizar reparaciones segun la severidad (2 a 5) y generar registros estructurados.
+- Auditoria de calidad con umbral de severidad: al puntuar severidad en una escala de 2 a 5, el modelo permite separar defectos criticos de menores en el pipeline y calcular el MAE de severidad frente a etiquetas humanas (0,773 a @560 y 0,682 a @1120 en Clean7).
+- Deteccion de burbujas de aire y defectos de superficie: la rubrica incluye la clase `air_bubble`, con 6/6 aciertos a @560 en el conjunto V3-T1, lo que lo hace adecuado para procesos de laminado, pintura o sellado.
+- Recorte y clasificacion de cajas en doble resolucion: el entrenamiento 50/50 @560/@1120 permite elegir @560 como configuracion por defecto de produccion (mayor acierto, 76,6% bruto) y @1120 para analisis de detalle cuando prima la severidad (menor MAE, 0,682).
+- Prototipado rapido de clasificadores de defectos con LoRA: al ser un adaptador de 283,7 MiB sobre un modelo base, permite desplegar multiples variantes por linea o producto sin duplicar el modelo base completo.
+- Integracion en pipelines de vision con salida JSON (Think-OFF): la salida directa en JSON y el modo sin razonamiento extendido reducen latencia y facilitan el parseo por parte de sistemas de inspeccion o MES de planta.
+- Investigacion sobre adaptacion de MoE multimodales a tareas estrechas: las metricas publicadas y la configuracion de entrenamiento documentada permiten replicar el esquema de continuacion stage-1 a stage-2 en otros dominios industriales.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Resolucion | Acierto bruto | Acierto auditado | MAE de severidad (Old22) |
-|---|---|---|---|---|
-| Clean7 (47 cajas) | 560 px | 38/47 (80,8 %) | 39/47 (83,0 %) | 0,682 |
-| Clean7 (47 cajas) | 1120 px | 33/47 (70,2 %) | 35/47 (74,5 %) | 0,636 |
+| Evaluacion | @560 (produccion por defecto) | @1120 |
+|---|---|---|
+| Clean7 (47 cajas) bruto | 36/47 (76,6%) | 31/47 (66,0%) |
+| Clean7 (47 cajas) auditado | 38/47 (80,8%) | 34/47 (72,3%) |
+| V3-T1 | 14/17 (con air_bubble 6/6) | no disponible |
+| V3-T2 | 6/8 | no disponible |
+| Old22 bruto | 18/22 (81,8%) | no disponible |
+| Old22 MAE de severidad | 0,773 | 0,682 |
 
-El autor recomienda la configuracion a 560 pixeles por equilibrio entre velocidad y precision. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ni comparativas con otros adaptadores o modelos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son evaluaciones internas del autor sobre conjuntos propios, por lo que no son directamente comparables con benchmarks publicos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador: aproximadamente 0,3 GB adicionales sobre la memoria necesaria para el modelo base. El modelo base `gemma-4-26B-A4B-it` tiene 26B parametros totales, aunque solo se activan aproximadamente 4B por token; el requisito real de memoria viene determinado por el modelo base y su cuantizacion, que no se detalla en la informacion disponible.
-- GPU recomendadas: no disponible (no se especifica en la model card).
-- Compatibilidad con GPU de consumo: no disponible. Dado el tamano del modelo base (26B totales), es probable que requiera cuantizacion para caber en GPU de consumo, pero el repositorio no publica variantes cuantizadas ni datos de memoria.
-- Opciones de despliegue: no se indican explicitamente. Por el formato safetensors y la naturaleza de adaptador LoRA, las opciones habituales son vLLM, TGI o transformers con PEFT; no se publican variantes GGUF ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el adaptador: 283,7 MiB de tensores LoRA, despreciable frente al modelo base.
+- Modelo base: al ser un MoE de 26B totales y ~4B activos, la VRAM de inferencia depende de la cuantizacion. Con FP8 (configuracion citada como compatible con vLLM), se estima del orden de 26 GB o mas para los pesos, mas KV cache y overhead; no se proporcionan cifras exactas en la model card.
+- GPU recomendadas: el modelo base cita compatibilidad con FP8 en vLLM, propio de GPU de centro de datos como H100, A100 o L40S. No se documentan GPU concretas ni resultados de latencia.
+- GPU de consumo: no hay datos publicados sobre si el modelo base cabe en RTX 4090 u otras tarjetas de consumo; con cuantizacion agresiva el modelo MoE activo (~4B) podria ser viable, pero no esta confirmado en la informacion disponible.
+- Opciones de despliegue: vLLM es la unica citada explicitamente (FP8 compatible). El adaptador en formato PEFT/safetensors puede cargarse con la libreria PEFT sobre el modelo base; no se documentan Ollama, llama.cpp ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables documentados en la informacion proporcionada. El adaptador es especifico de una tarea y un conjunto de datos propietarios ("KKK", "Clean7") cuyo significado no se detalla, lo que impide situarlo frente a alternativas externas. Como referencia, el propio pipeline del autor incluye una etapa previa (`gemma4-26b-v61-r64-lora2-classifier`) y dos configuraciones evaluadas del adaptador actual (560 y 1120 pixeles), que se resumen en la tabla de benchmarks.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. No se han encontrado alternativas de la misma categoria (adaptadores LoRA industriales sobre MoE multimodales) con datos verificables en el material disponible, por lo que la comparativa se declara no disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rimine/gemma4-26b-v61-r64-stage2-kkk-lora2-classifier | 26B totales / ~4B activos (base) + 283,7 MiB LoRA | no disponible | 76,6% bruto @560 en Clean7 | no disponible | Hugging Face (9 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay informacion sobre permisos de uso comercial, redistribucion ni condiciones de atribucion. Debe contactarse con el autor antes de cualquier uso en produccion.
-- Tamano de evaluacion muy reducido: los resultados se basan en 47 cajas ("Clean7"), por lo que la varianza del acierto es alta y no permite extrapolar a un conjunto de produccion.
-- Vocabulario y datos no documentados: no se explica que significan "KKK", "Clean7" ni "Old22", lo que impide verificar la representatividad del dominio.
-- Entrenamiento con solo 32 pasos y 204.000 filas: el riesgo de sobreajuste o de sesgo hacia los patrones especificos del dataset es relevante.
-- Posible sesgo de dominio: 0 % CJK en los datos de entrenamiento, lo que puede degradar el comportamiento con texto o etiquetas en escrituras CJK.
-- Dependencia del modelo base: el adaptador no es autonomo; requiere cargar `google/gemma-4-26B-A4B-it` y respetar la licencia de ese modelo base.
-- Riesgo de alucinacion en el campo `description`: tiene el peso mas bajo en la perdida (0.5), por lo que las descripciones generadas pueden ser menos fieles que las etiquetas de tipo y severidad.
-- Sin documentacion de contexto, idiomas ni cuantizaciones: impide planificar el despliegue con datos fiables.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de validacion por parte de la comunidad.
+- Sesgos conocidos: no se documentan. El conjunto de entrenamiento tiene 224 filas y 0% CJK, lo que sugiere un dominio muy estrecho y posible sesgo hacia los tipos de defecto representados en esas muestras.
+- Riesgo de alucinacion: no se evalua en la model card. La salida JSON estructurada con defect_type, severity y description puede producir clasificaciones erroneas o descripciones generadas no fieles a la imagen, especialmente fuera de la distribucion de entrenamiento.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y el entrenamiento no contiene CJK; el rendimiento en textos no ingleses no es verificable.
+- Restricciones de licencia: la licencia del adaptador no esta disponible. La licencia del modelo base Gemma-4-26B-A4B-it no se detalla en la informacion proporcionada, por lo que debe verificarse antes de cualquier uso comercial.
+- Caveats para produccion: el adaptador es de segunda etapa y depende de un stage-1 concreto (`v6.1 r=64`); las metricas (Clean7, 47 cajas, 224 filas de entrenamiento) son internas y de un conjunto pequeno, lo que limita la confianza estadistica. Las descargas (9) y likes (1) indican un uso muy limitado y sin validacion comunitaria amplia. La evaluacion se realizo en modo Think-OFF con salida JSON directa; el comportamiento con el modo de razonamiento activado (etiquetas think) no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rimine/gemma4-26b-v61-r64-stage2-kkk-lora2-classifier
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it (referenciado en la model card; no verificado en la busqueda)
-- Adaptador de etapa 1: `rimine/gemma4-26b-v61-r64-lora2-classifier` (referenciado en la model card; URL no proporcionada)
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it

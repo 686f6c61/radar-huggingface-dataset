@@ -2,55 +2,56 @@
 
 ## Resumen
 
-Pebble-10M-Tenstorrent-Tensix es una exportación cuantizada en formato tile-packed para aceleradores Tenstorrent Tensix del modelo base basically-ai/Pebble-10M, un modelo de lenguaje autorregresivo híbrido Mamba2/Transformer de aproximadamente 10 millones de parámetros (11M según la model card del export). Lo desarrolla Xylolabs como proyecto comunitario independiente, no afiliado a Tenstorrent Inc.
+Pebble-10M-Tenstorrent-Tensix es una exportación cuantizada del modelo base basically-ai/Pebble-10M, un modelo de lenguaje autorregresivo híbrido de aproximadamente 10 millones de parámetros que combina bloques Mamba2 con bloques de atención transformer en un patrón repetido 3:1. La publica Xylolabs como proyecto comunitario independiente, no afiliado a Tenstorrent Inc., y su propósito concreto es ofrecer los pesos empaquetados en formato de tiles `bfloat8_b` (bfp8) y `bfloat4_b` (bfp4) compatibles con la arquitectura Tensix de Tenstorrent.
 
-El modelo original combina bloques de espacio de estados (Mamba2) con bloques de atención en un patrón 3:1, con dimensión oculta de 384, 8 capas (6 Mamba2 y 2 de atención), vocabulario de 2.048 tokens con BPE a nivel de byte y una longitud de contexto de 512 tokens. Se entrenó sobre unos 25.000 millones de tokens con un esquema de optimizadores Muon + AdamW.
+El modelo base tiene 8 capas (6 Mamba2 y 2 de atención), dimensión oculta de 384, vocabulario de 2.048 tokens con BPE a nivel de byte y una longitud de contexto de 512 tokens. Se entrenó con unos 25.000 millones de tokens procedentes de FineWeb-Edu, DCLM, Cosmopedia-v2, FineMath-4+, FinePhrase y NPset, usando un esquema de optimizadores Muon + AdamW.
 
-La relevancia de esta variante concreta es que ofrece los pesos en dos formatos propietarios de Tenstorrent, `bfloat8_b` (bfp8-packed) y `bfloat4_b` (bfp4-packed), empaquetados en tiles para las 14 matrices lineales alineadas a tile del modelo (Mamba2 y atención). Las embeddings, normas, pesos conv1d y las capas `in_proj` de Mamba2 no alineadas a 32 quedan sin cuantizar. El repo ocupa 0,1 GB.
+La relevancia de esta ficha es doble: por un lado, documenta un caso poco habitual de cuantización orientada a hardware específico (tiles Tensix) con métricas de paridad en espacio de pesos publicadas; por otro, sirve de referencia sobre qué esperar de un modelo de 10M parámetros, cuyas capacidades reales son muy limitadas y cuyos benchmarks apenas superan la línea base aleatoria en la mayoría de tareas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba2 / Transformer, patrón 3 bloques Mamba2 : 1 bloque de atención |
-| Parametros totales | ~10M (la model card del export indica 11M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Híbrida Mamba2 / Transformer (patrón 3 bloques Mamba2 : 1 bloque de atención, repetido) |
+| Parametros totales | ~10M (~11M según la model card de la exportación) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | BFP8 (`bfp8-packed`, 28,82 MB) y BFP4 (`bfp4-packed`, 26,17 MB), tile-packed para Tensix |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | bfp8 (bfloat8_b, tile-packed) y bfp4 (bfloat4_b, ~4,5 bits, tile-packed) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en carpetas tile-packed (`bfp8-packed/`, `bfp4-packed/`); se pueden desempaquetar a BF16 con `tensix_bfp` |
+| Formato de pesos | safetensors (carpetas `bfp8-packed/` y `bfp4-packed/`), más pesos sin cuantizar en el modelo base |
+
+Detalles adicionales del modelo base: dimensión oculta 384, 8 capas (6 Mamba2, 2 de atención), vocabulario de 2.048 tokens (BPE a nivel de byte), precisión de entrenamiento fp32 con autocast bf16. La exportación cuantiza 14 matrices lineales alineadas a tiles (Mamba2 y atención); embeddings (`wte`, `lm_head`), normas, pesos de conv1d y las capas `in_proj` de Mamba2 no alineadas a 32 quedan sin cuantizar.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un híbrido autoregresivo con 8 capas: 6 bloques Mamba2 (state-space) y 2 bloques de atención, con dimensión oculta 384 y vocabulario de 2.048 tokens mediante BPE a nivel de byte. Se entrenó con pesos maestros en fp32 y autocast en bf16, usando Muon para los pesos ocultos 2D y AdamW para embeddings, normas y escalares.
+La arquitectura es un híbrido secuencial de capas: seis bloques Mamba2 (modelo de espacio de estados) intercalados con dos bloques de atención estándar, siguiendo el patrón 3:1. Esta combinación busca reducir el coste de atención cuadrática en secuencias cortas mientras conserva la capacidad de recuperación de contexto que aportan las capas de atención. El modelo base se entrenó sobre ~25.000 millones de tokens con la siguiente distribución: FineWeb-Edu 7,50B (30%), DCLM 5,00B (20%), Cosmopedia-v2 3,75B (15%), FineMath-4+ 3,75B (15%), FinePhrase 3,00B (12%) y NPset 2,00B (8%). El optimizador fue Muon para pesos ocultos 2D y AdamW para embeddings, normas y escalares, con pesos maestros en fp32 y autocast en bf16.
 
-El entrenamiento consumió aproximadamente 25.000 millones de tokens extraídos de FineWeb-Edu (30%, 7,5B), DCLM (20%, 5B), Cosmopedia-v2 (15%, 3,75B), FineMath-4+ (15%, 3,75B), FinePhrase (12%, 3B) y NPset (8%, 2B). No se menciona RLHF ni DPO en la información disponible. La implementación de Mamba2 depende de kernels CUDA/Triton (`causal-conv1d`, `mamba-ssm`) y recomienda GPU Ampere o superior.
-
-La variante de Xylolabs no reentrena el modelo: aplica cuantización GPTQ con empaquetado en tiles para Tensix sobre 14 matrices lineales alineadas a tile. El repo incluye utilidades `tensix_bfp.packed verify` y `unpack` para verificar y desempaquetar los pesos a BF16.
+La exportación de Xylolabs aplica una cuantización por bloques en el formato de tiles de Tenstorrent (`bfloat8_b` y `bfloat4_b`) sobre 14 matrices lineales, empaquetadas con la herramienta `tensix-bfp-gptq`. La model card reporta paridad en espacio de pesos medida en CPU con PyTorch 2.15.0: para bfp8, PCC mínimo 0,999928, PCC medio 0,999969 y rel-L2 medio 0,00774; para bfp4, PCC mínimo 0,992589, PCC medio 0,993578 y rel-L2 medio 0,11307. No se reportan métricas de perplejidad ni de benchmarks de tarea tras la cuantización.
 
 ## Capacidades
 
 - Generación de texto autorregresiva con contexto máximo de 512 tokens.
-- Capacidad de modelado de lenguaje básico y razonamiento elemental; el modelo rinde por encima del azar en varias pruebas de sentido común y aritmética, aunque con márgenes pequeños.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
-- Capacidades multilingües no disponibles; el tokenizador BPE a nivel de byte no implica cobertura lingüística garantizada.
-- No se documentan modos especiales (thinking, visión, audio).
-- La exportación Tensix está pensada para ejecutarse en hardware Tenstorrent o como fuente para desempaquetar a BF16 y usar en GPU.
+- Razonamiento y sentido común muy limitados: en la mayoría de benchmarks publicados el modelo se sitúa en el entorno de la línea base aleatoria.
+- Aritmética básica: ArithMark-2.0 27,64% y ArithMark-3.0 32,80% frente a un 25% de línea base.
+- Capacidad multilingüe: no documentada; el vocabulario de 2.048 tokens con BPE a nivel de byte sugiere un alcance muy restringido.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Ejecución en hardware Tenstorrent Tensix mediante pesos empaquetados en formato tile.
 
 ## Casos de uso
 
-- Prototipado de inferencia en hardware Tenstorrent: cargar los pesos tile-packed directamente en Tensix para validar el flujo de cuantización BFP8/BFP4 en aplicaciones de bajo consumo.
-- Experimentos de cuantización y reproducibilidad: verificar paridad de pesos frente al checkpoint original (PCC mínima 0,999928 en BFP8, 0,992589 en BFP4) para validar pipelines de cuantización GPTQ.
-- Evaluación comparativa de arquitecturas híbridas SSM+atención: usar este modelo de 10M como referencia de bajo coste para medir cómo se degrada el rendimiento al reducir a 4,5 bits.
-- Generación de texto corto en entornos con presupuesto de memoria mínimo: 26-29 MB de pesos permiten desplegar en dispositivos embebidos o como componente de pruebas de CI.
-- Benchmarking de kernels Mamba2: servir como carga ligera para medir throughput de kernels CUDA/Triton o de implementaciones para Tensix sin la complejidad de modelos mayores.
-- Educación y formación técnica: el tamaño reducido (8 capas, hidden 384) y el contexto de 512 tokens lo hacen apto para demostrar arquitecturas híbridas y técnicas de cuantización en cursos o talleres.
+- Validación de toolchains de cuantización Tensix: el modelo sirve como banco de pruebas pequeño y rápido para verificar el pipeline `tensix-bfp-gptq` (verificar y desempaquetar tiles bfp8/bfp4) antes de aplicarlo a modelos mayores.
+- Pruebas de integración en el Model Zoo de Xylolabs: permite comprobar el flujo de descarga, desempaquetado y carga en el runtime Tensix con un artefacto de menos de 30 MB.
+- Investigación sobre arquitecturas híbridas Mamba2/atención a escala reducida: con 8 capas y 384 de dimensión oculta, es útil para estudiar el comportamiento de la proporción 3:1 en ablaciones de bajo coste.
+- Educación y demostraciones de cuantización por bloques: las métricas de paridad en espacio de pesos (PCC y rel-L2) publicadas permiten ilustrar el compromiso entre bfp8 y bfp4 en un caso reproducible.
+- Prototipado de pipelines de generación de texto con `transformers` y `trust_remote_code=True`: sirve para validar scripts de carga, tokenización y generación sin consumir recursos significativos.
+- Referencia de línea base para modelos de 10M parámetros: útil como punto de comparación en estudios de escalado y en evaluaciones de modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del modelo base (evaluación zero-shot de opción múltiple, sin fine-tuning):
+Resultados publicados para el modelo base Pebble-10M (evaluación zero-shot de opción múltiple, sin fine-tuning específico de tarea):
 
 | Benchmark | Precisión | Línea base aleatoria |
 |---|---:|---:|
@@ -61,49 +62,51 @@ Resultados publicados en la model card del modelo base (evaluación zero-shot de
 | ArithMark-2.0 | 27,64% | 25,00% |
 | ArithMark-3.0 | 32,80% | 25,00% |
 
-Notas: ArithMark-2.0 y ArithMark-3.0 se evaluaron sobre el split de entrenamiento por falta de split de test adecuado. ARC-Challenge queda por debajo del azar.
+Notas de evaluación: PIQA, ARC-Easy, ARC-Challenge y HellaSwag se evaluaron en sus splits de test; ArithMark-2.0 y ArithMark-3.0 se evaluaron en el split de entrenamiento por falta de un test adecuado.
 
-Paridad de pesos de la cuantización frente al checkpoint original, medida en CPU con PyTorch 2.15.0 sobre las 14 matrices tile-packed:
+Paridad en espacio de pesos de la exportación cuantizada (medida en CPU con PyTorch 2.15.0 frente al checkpoint original, sobre las 14 matrices lineales empaquetadas):
 
-| Carpeta | Tamaño | Matrices | PCC mínima | PCC media | Rel-L2 media |
+| Carpeta | Tamano | Matrices empaquetadas | PCC minimo | PCC medio | rel-L2 medio |
 |---|---:|---:|---:|---:|---:|
-| BFP8 (`bfp8-packed/`) | 28,82 MB | 14 | 0,999928 | 0,999969 | 0,00774 |
-| BFP4 (`bfp4-packed/`) | 26,17 MB | 14 | 0,992589 | 0,993578 | 0,11307 |
+| Xylolabs BFP8 `bfp8-packed/` | 28,82 MB | 14 | 0,999928 | 0,999969 | 0,00774 |
+| Xylolabs BFP4 `bfp4-packed/` | 26,17 MB | 14 | 0,992589 | 0,993578 | 0,11307 |
+
+No se han publicado resultados de benchmarks de tarea para las versiones cuantizadas bfp8 y bfp4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos cuantizados ocupan entre 26 y 29 MB; en BF16 desempaquetados rondan los 20-25 MB. El modelo cabe holgadamente en cualquier GPU.
-- GPU recomendadas: para ejecutar el modelo base se requiere CUDA con Ampere o superior por las dependencias `causal-conv1d` y `mamba-ssm`; se puede usar RTX 30/40, A100, H100 o similares.
-- Hardware Tenstorrent: los formatos `bfloat8_b` y `bfloat4_b` son nativos de Tensix (Wormhole/Blackhole).
-- Compatibilidad con GPU de consumo: sí, cualquier GPU con al menos ~1 GB de VRAM, si bien las dependencias CUDA de Mamba2 condicionan el entorno.
-- Despliegue: `transformers` con `trust_remote_code=True` para el modelo base; para la exportación Tensix se usan las herramientas `tensix_bfp` (verify/unpack). No se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base ocupa del orden de decenas de MB en bf16 (10M parámetros); las exportaciones empaquetadas ocupan 28,82 MB (bfp8) y 26,17 MB (bfp4). Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: para el modelo base en PyTorch, la model card indica que la implementación Mamba2 depende de kernels CUDA/Triton y recomienda GPU Ampere o superior (por ejemplo, RTX 3090, RTX 4090, A100, H100). Para las exportaciones Tensix, el destino es hardware Tenstorrent (Tensix, Blackhole, Wormhole); no se detallan requisitos concretos de placa.
+- Cabe en GPU consumer: sí, en cualquier GPU con soporte CUDA Ampere o posterior; el cuello de botella es el soporte de kernels, no la memoria.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`, dependencias `causal-conv1d` y `mamba-ssm`; para los pesos empaquetados, la herramienta `tensix-bfp-gptq` (`python -m tensix_bfp.packed verify` y `unpack`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
-|---|---|---|---|---|---|
-| Pebble-10M (base) | ~10M | 512 | Mamba2/Transformer híbrida 3:1 | Apache-2.0 | Checkpoint original |
-| Pebble-10M-Tenstorrent-Tensix | ~10M | 512 | Igual, cuantizado BFP8/BFP4 | Apache-2.0 | Exportación para Tensix, 14 matrices packed |
-| Otros modelos pequeños tipo SmolLM/TinyLlama | 135M-1.1B | 2.048+ | Transformer denso | Apache-2.0 / MIT | Mucho mayores en parámetros y contexto |
+No se dispone de datos de modelos comparables de la misma categoría (modelos híbridos Mamba2/atención de ~10M parámetros con exportación a tiles Tensix) en la información proporcionada. Como referencia estructural, el propio modelo base basically-ai/Pebble-10M sería el punto de comparación natural frente a esta exportación cuantizada, con las diferencias ya detalladas en la tabla de paridad de pesos.
 
-No se dispone de otros modelos híbridos Mamba2 de ~10M en la información proporcionada para una comparación directa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Pebble-10M-Tenstorrent-Tensix (bfp8) | ~10-11M | 512 | Apache-2.0 | safetensors tile-packed | Exportación cuantizada para Tensix |
+| Pebble-10M-Tenstorrent-Tensix (bfp4) | ~10-11M | 512 | Apache-2.0 | safetensors tile-packed | ~4,5 bits, mayor error de cuantización |
+| basically-ai/Pebble-10M | ~10M | 512 | Apache-2.0 | safetensors (bf16/fp32) | Modelo base sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy limitado: con 10M de parámetros y contexto de 512 tokens, la utilidad práctica en tareas abiertas es muy reducida; solo PIQA supera de forma clara al azar.
-- Riesgo alto de alucinación y de generación incoherente en contextos largos o tareas complejas.
-- El vocabulario de 2.048 tokens con BPE a nivel de byte penaliza la calidad en idiomas distintos del inglés; no se confirma qué idiomas soporta.
-- La quantización BFP4 introduce un error relativo medio de ~11,3% en pesos, mayor que BFP8 (~0,77%); conviene validar tareas específicas antes de producción.
-- El modelo base depende de kernels CUDA (`mamba-ssm`, `causal-conv1d`) y de código personalizado (`trust_remote_code=True`), lo que añade riesgo de seguridad y de compatibilidad.
-- Las embeddings, normas, conv1d y ciertas `in_proj` no están cuantizadas, por lo que los archivos packed no son autosuficientes: hay que combinarlos con el modelo base o desempaquetarlos.
-- Los benchmarks incluyen evaluaciones sobre split de entrenamiento (ArithMark), lo que puede sobreestimar el rendimiento real.
-- Aviso legal: proyecto no afiliado a Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a sus titulares.
+- Capacidad muy limitada: con 10M parámetros y 512 tokens de contexto, el modelo apenas supera la línea base aleatoria en HellaSwag, ARC-Challenge y ArithMark; no es apto para tareas de producción que requieran razonamiento fiable.
+- Riesgo alto de alucinación y de texto incoherente en generaciones largas, dado el tamaño y la ventana de contexto.
+- Idiomas soportados no documentados; el vocabulario de 2.048 tokens con BPE a nivel de byte limita seriamente la cobertura lingüística.
+- La cuantización bfp4 introduce un error relativo L2 medio de 0,11307 frente a 0,00774 en bfp8; no hay evaluación de tarea que cuantifique el impacto en la calidad de generación.
+- La exportación está orientada a hardware Tenstorrent Tensix; usarla en GPU requiere desempaquetar los tiles con `tensix-bfp-gptq` y reconstruir los pesos.
+- El modelo base requiere `trust_remote_code=True` y kernels CUDA/Triton (`causal-conv1d`, `mamba-ssm`), lo que añade dependencias frágiles en producción.
+- Licencia Apache-2.0, permisiva para uso comercial, pero el proyecto es comunitario e independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc., y las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Pebble-10M-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Pebble-10M-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/basically-ai/Pebble-10M
-- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/pebble-10m-tenstorrent-tensix/
-- Otros enlaces (paper, demos): no disponibles.
+- Revisión concreta del modelo base: https://huggingface.co/basically-ai/Pebble-10M/tree/eebf5dadcf997917c35feb50b3052b3b9f44c0eb
+- Herramienta de cuantización tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/pebble-10m-tenstorrent-tensix/
+- BENCHMARKS.md, quant_report.json y MANIFEST: referenciados en la model card dentro del repositorio de Hugging Face.

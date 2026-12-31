@@ -2,96 +2,93 @@
 
 ## Resumen
 
-El modelo `ambitionmagician/drbrentallenjensen-semiconductor-fabrication` es una cuantización GGUF Q4_K_M de un ajuste especializado del modelo base `HuggingFaceTB/SmolLM3-3B-Base` (3.075.098.624 parámetros), orientado a la explicación de procesos de fabricación de semiconductores: crecimiento de cristales, fotolitografía, fotoresist, grabado, CVD, PVD, ALD, implantación iónica, difusión y pulido químico-mecánico. Lo publica el autor «ambitionmagician» (Dr. Brent Allen Jensen, investigador independiente, Radical Blueprinting Research) como demostración gratuita de su línea de kits especializados.
+`ambitionmagician/drbrentallenjensen-semiconductor-fabrication` es un modelo especializado en fabricación de semiconductores, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo licencia Apache-2.0. Se distribuye como una adaptación cuantizada en GGUF (Q4_K_M) del modelo base SmolLM3-3B-Base de HuggingFaceTB, con 3.075.098.624 parámetros y un tamaño de repositorio de 1,9 GB.
 
-Resuelve un nicho concreto: disponer de un asistente de estudio técnico sobre procesos de sala limpia que funcione de forma completamente offline, sin servicios en la nube ni cuentas de usuario, ejecutable en ordenadores convencionales mediante `llama.cpp` u Ollama. Su relevancia actual es acotada: se trata de un modelo de 3B cuantizado a Q4_K_M (repositorio de 1,9 GB) con 173 descargas, pensado como ayuda formativa y no como herramienta de producción para ingeniería de proceso.
+El modelo resuelve una necesidad muy concreta: ofrecer asistencia offline sobre procesos de sala limpia (crecimiento de cristal, fotolitografía, fotoresist, grabado, CVD, PVD, ALD, implantación iónica, difusión y pulido químico-mecánico) sin depender de servicios en la nube ni de cuentas de usuario. Es relevante para estudiantes, técnicos y curiosos que necesitan un compañero de estudio portátil, aunque el propio autor lo describe explícitamente como una demo pequeña y no como una fuente fiable para decisiones reales de proceso.
 
-El modelo se ha creado fusionando un adaptador especializado en el modelo base SmolLM3-3B y cuantizando el resultado a GGUF Q4_K_M. La documentación disponible no detalla la arquitectura interna del modelo base ni la longitud de contexto, por lo que estos datos figuran como no disponibles en la ficha.
+La ficha se construye con los datos disponibles en la model card y en los metadatos del Hub. No hay información técnica detallada sobre el dataset original, la arquitectura interna del modelo base ni resultados de benchmarks públicos, por lo que esos apartados indican "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base: HuggingFaceTB/SmolLM3-3B-Base) |
-| Parametros totales | 3.075.098.624 (~3,1 mil millones) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | transformer decoder-only (heredada de SmolLM3-3B-Base; no se detalla en la model card) |
+| Parámetros totales | 3.075.098.624 |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | GGUF Q4_K_M (única versión distribuida) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna en la informacion proporcionada. El modelo se presenta como una cuantizacion GGUF Q4_K_M de SmolLM3-3B-Base tras fusionarle un adaptador especializado en fabricacion de semiconductores. No se documentan innovaciones tecnicas especificas ni tecnicas como decodificacion especulativa o atencion lineal.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B-Base` y aplica un adaptador especializado que el autor indica haber fusionado (merged) con el modelo base antes de cuantizar a GGUF Q4_K_M. La model card no detalla la arquitectura interna más allá de la herencia del modelo base; no se especifican datos como número de capas, dimensión de atención o tipo de posición.
 
-El entrenamiento del adaptador se realizo sobre 6.000 pares de preguntas y respuestas de entrenamiento mas 320 pares de validacion, durante 750 pasos, con un tema por modelo. El autor indica que los datos son preguntas y respuestas sinteticas variadas, no ejercicios con plantilla, con fuga literal de 0/0 y un Jaccard maximo de 4-gramas de prompt de 0,12. Como evidencia de aprendizaje cita un examen bloqueado de 160 preguntas sobre fabricacion de semiconductores: F1 del modelo base 0,2115 frente a F1 del ajustado 0,3106 (delta +0,0991 en F1 medio de conjunto de tokens), con el umbral de delta >= +0,05 fijado antes del entrenamiento. El propio autor aclara que este delta demuestra aprendizaje sobre esa distribucion sintetica, no dominio del tema en el mundo real. No se indica el uso de RLHF, DPO ni datos de entrenamiento adicionales del modelo base.
+El entrenamiento se realizó según el autor con 6.000 pares de preguntas y respuestas de entrenamiento y 320 pares de validación, durante 750 pasos, con la política de "un tema por modelo". El autor reporta un examen interno congelado de 160 preguntas sobre fabricación de semiconductores, con F1 base de 0,2115 y F1 tras el ajuste de 0,3106 (delta +0,0991 en F1 de conjuntos de tokens). El propio autor advierte que ese delta demuestra aprendizaje sobre la distribución sintética del conjunto de entrenamiento y no dominio real del tema, con una tasa de fuga literal de 0/0 y un Jaccard máximo de 4-gramas de prompt de 0,12. No se especifica si hubo RLHF, DPO u otras fases de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto tecnico en ingles sobre procesos de fabricacion de semiconductores.
-- Explicacion de pasos de fabricacion de obleas: crecimiento de cristales, fotolitografia, fotoresist, grabado (etching), CVD, PVD, ALD, implantacion ionica, difusion y pulido quimico-mecanico (CMP).
-- Comparacion de metodos de grabado y deposicion, y explicacion de la importancia de salas limpias, mascaras y ventanas de proceso.
-- Apoyo al estudio: explicar conceptos de forma sencilla, desarrollar ejemplos practicos y formular preguntas tipo examen o autoexamen.
-- Ejecucion completamente offline en local con `llama.cpp` u Ollama.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, modo pensamiento ni capacidades multilingues adicionales distintas del ingles.
+- Generación de texto en inglés sobre temas de fabricación de semiconductores: obleas, fotolitografía, fotoresist, grabado, CVD, PVD, ALD, implantación iónica, difusión y CMP.
+- Explicaciones paso a paso de cada etapa del proceso de fabricación de obleas en lenguaje sencillo.
+- Comparación entre métodos de grabado y de deposición.
+- Explicaciones conceptuales sobre salas limpias, máscaras y ventanas de proceso.
+- Soporte de estudio: repaso de conceptos, ejemplos desarrollados y cuestionarios previos a exámenes.
+- Generación de preguntas para llevar a un ingeniero de procesos.
+- Funcionamiento completamente offline mediante llama.cpp u Ollama.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Estudio individual de procesos de sala limpia: el modelo responde en lenguaje llano sobre cada etapa de una fabrica de obleas, permitiendo repasar y profundizar sin conexion a internet.
-- Preparacion de examenes de cursos de microelectronica o ingenieria de materiales: el modelo puede desarrollar ejemplos explicados y formular preguntas de repaso a partir de la descripcion del temario.
-- Comparacion de tecnicas de grabado y deposicion: el usuario pregunta por diferencias entre opciones (por ejemplo, metodos de grabado o de deposicion CVD/PVD/ALD) y obtiene una panoramica para orientar su estudio.
-- Formulacion de preguntas para ingenieros de proceso: el modelo ayuda a redactar consultas mejor construidas sobre ventanas de proceso, mascaras o salas limpias antes de hablar con un profesional.
-- Consulta en entornos sin conectividad: al ejecutarse offline en un portatil con `llama.cpp` u Ollama, puede usarse en campo, en vuelo o en ubicaciones sin acceso a telecomunicaciones.
-- Apoyo a la formacion introductoria en entornos docentes: como ayuda de estudio en asignaturas de fabricacion de semiconductores, sirve para explicar conceptos basicos y responder dudas repetitivas sin dependencia de la nube.
-- Demostracion tecnica de ajuste especializado y cuantizacion GGUF: para desarrolladores que quieran evaluar el flujo de fusion de adaptadores sobre SmolLM3-3B y su empaquetado en Q4_K_M.
+- Estudio académico de fabricación de obleas: el modelo permite preguntar paso a paso por cada etapa (por ejemplo, de recubrimiento de fotoresist a revelado) y repasar comparativas entre métodos de deposición y grabado, gracias a que se ejecuta offline con una cuantización de 1,9 GB.
+- Preparación de exámenes o cuestionarios: el modelo permite generar preguntas de repaso y comprobar conceptos sobre ventanas de proceso y control de rendimiento en fábrica.
+- Uso en entornos sin conectividad: al cargarse con `ollama` o cualquier runner compatible con llama.cpp, sirve en aviones, campo o instalaciones aisladas donde no hay acceso a la nube ni cuentas de usuario.
+- Formación de curiosos y perfiles no ingenieros: la model card orienta a preguntas en lenguaje sencillo sobre cada paso del proceso, adecuado como primer contacto divulgativo.
+- Preparación de preguntas técnicas para un ingeniero de procesos: el modelo ayuda a redactar interrogantes concretos sobre rendimiento, pérdida de yield y control de proceso.
+- Prototipado de asistentes especializados offline: un desarrollador puede usar este GGUF como base de una demo local de asistente técnico en un portátil, sin coste de inferencia en la nube.
+- Evaluación educativa reproducible: el examen congélado de 160 preguntas que describe el autor permite comparar variantes del modelo sobre la misma distribución sintética.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica el resultado de su examen sintetico de 160 preguntas (F1 medio de conjunto de tokens):
+| Evaluación | Base | Ajustado | Delta |
+|---|---|---|---|
+| Examen interno de fabricación de semiconductores (F1 de conjuntos de tokens, 160 preguntas) | 0,2115 | 0,3106 | +0,0991 |
 
-| Modelo | F1 en examen de fabricacion de semiconductores |
-|---|---|
-| SmolLM3-3B-Base | 0,2115 |
-| drbrentallenjensen-semiconductor-fabrication | 0,3106 |
-| Delta | +0,0991 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible. El autor advierte que el delta demuestra aprendizaje sobre su distribucion sintetica, no dominio real del tema.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores provienen del propio autor y corresponden a un examen interno sintético congelado, no a evaluaciones independientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponibile como cifra oficial; el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB, por lo que se espera un uso de memoria del orden de unos pocos GB (incluida la cache de contexto), dependiendo del runner y de la longitud de contexto configurada.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Al tratarse de un modelo de 3B cuantizado a Q4_K_M, es apto para GPU de consumo domestico con memoria suficiente; no se citan modelos concretos.
-- Cabe en GPU de consumo: si, segun el tamano del archivo; las GPU con 4 GB o mas de memoria dedicada deberian poder cargarlo, aunque el dato no esta documentado en la informacion disponible.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-semiconductor-fabrication`), cualquier runner compatible con `llama.cpp` que cargue GGUF, y la propia infraestructura de descarga de Hugging Face (sin detalle de soporte en TGI o vLLM).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB con GGUF Q4_K_M de 1,9 GB, dependiendo de la longitud de contexto efectiva y del runner.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060, RTX 4090); en entornos profesionales, A10, L4 o superiores son suficientes con holgura.
+- Cabida en GPU consumer: sí, la cuantización Q4_K_M de 1,9 GB está pensada para ejecutarse en portátiles y equipos de gama media.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-semiconductor-fabrication`) y cualquier runner compatible con llama.cpp; el repositorio incluye el GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos detallados en la informacion proporcionada. Como referencia, el modelo base es SmolLM3-3B-Base, y la ficha del ajuste no compara con otros modelos especializados. Se indican los comparables mas directos con los datos disponibles:
+| Modelo | Parámetros | Contexto | Especialidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ambitionmagician/drbrentallenjensen-semiconductor-fabrication | 3,075 B | no disponible | Fabricación de semiconductores (EN) | Apache-2.0 | Hugging Face + Ollama |
+| SmolLM3-3B-Base (modelo base) | 3 B (aprox.) | no disponible | Modelo general de IM en inglés | Apache-2.0 (según modelo base) | Hugging Face |
+| Otros asistentes offline especializados de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| drbrentallenjensen-semiconductor-fabrication | 3,075.098.624 | no disponible | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B-Base | base de 3B (dato exacto no disponible) | no disponible | no disponible | Hugging Face |
-| Otros modelos de 3B de proposito general | no disponible | no disponible | no disponible | no disponible |
+La única comparación documentada en la model card es frente a SMOLM3-3B-Base, el modelo del que se parte, con la mejora de F1 descrita en el apartado de benchmarks. No se dispone de comparaciones con otros modelos especializados en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Modelo de demostracion pequeno: el propio autor advierte que puede ser fluido y, a la vez, incorrecto; recomienda verificar cualquier dato critico con fuentes primarias.
-- Riesgo de alucinacion: elevado en un modelo de 3B con datos de entrenamiento sinteticos; no debe usarse como referencia tecnica definitiva sin contraste.
-- Dominio y datos de entrenamiento limitados: el ajuste se hizo sobre 6.000 pares sinteticos y 750 pasos; el delta de F1 (+0,0991) muestra aprendizaje sobre esa distribucion, no dominio real del tema.
-- Idioma: solo ingles. No hay cobertura documentada de castellano ni de otros idiomas.
-- Contexto: longitud de contexto no documentada; puede limitar conversaciones largas o documentos extensos.
-- Uso previsto: ayuda educativa y de estudio. El autor indica explicitamente que el trabajo de proceso en fabrica exige formacion en instalaciones, EPI y procedimientos de seguridad quimica y de gases; no debe improvisarse con materiales peligrosos.
-- Licencia: Apache-2.0, sin restricciones comerciales conocidas documentadas en la informacion disponible, aunque al ser un ajuste sobre un modelo base conviene revisar la licencia del modelo base.
-- Sesgos: no se documentan sesgos especificos; al ser un modelo en ingles entrenado con datos sinteticos, la cobertura de terminologia local y de casos reales puede ser desigual.
-- Caveat de produccion: el autor hace referencia a versiones «Pro» de pago (Gumroad) con un especialista mayor y biblioteca de referencia; esta version gratuita es limitada por diseno.
+- Modelo pequeño y demostrativo: el propio autor advierte que puede ser fluido pero incorrecto, y recomienda verificar cualquier dato crítico con fuentes primarias.
+- Riesgo de alucinación: al tratarse de un modelo de 3 B cuantizado a Q4_K_M con entrenamiento sintético, la probabilidad de inventar detalles técnicos o referencias en temas de proceso es relevante.
+- Sesgos y dominio limitado: el entrenamiento cubre una distribución sintética concreta (6.000 pares de entrenamiento); la mejora medida demuestra aprendizaje sobre esa distribución, no dominio real de la materia.
+- Idioma: solo inglés; no hay soporte documentado de castellano ni de otros idiomas.
+- Contexto: no se especifica la longitud de contexto; no debe asumirse una ventana amplia.
+- Uso en producción: no apto para decisiones reales de fábrica; el autor indica explícitamente que es una ayuda de estudio. Cualquier trabajo de proceso en sala limpia exige formación de instalación, EPI y procedimientos de seguridad químicos y de gases.
+- Licencia: Apache-2.0, que permite uso comercial, pero conviene revisar la licencia del modelo base SmolLM3-3B-Base por si impone condiciones adicionales.
+- Financiación: la model card incluye direcciones de criptodotación y enlaces a kits "Pro" de pago en Gumroad, lo que conviene tener presente al evaluar el soporte y la evolución del proyecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-semiconductor-fabrication
-- Version en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-semiconductor-fabrication
-- Modelo base: HuggingFaceTB/SmolLM3-3B-Base (referenciado en la model card; sin URL directa en la informacion proporcionada)
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-semiconductor-fabrication
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-semiconductor-fabrication
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
 - Kits Pro del autor: https://drbrentallenjensen.gumroad.com
-- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada.
+- Paper, blog o repositorio adicionales: no disponible

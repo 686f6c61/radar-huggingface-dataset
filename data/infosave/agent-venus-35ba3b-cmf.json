@@ -40,8 +40,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 3115,
+  "likes": 2,
+  "downloads_30d": 3186,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -59,5 +59,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Adobe Ushers in a New Era of Creativity with New Creative Agent and ...",
+      "url": "https://news.adobe.com/news/2026/04/adobe-new-creative-agent",
+      "snippet": "Apr 15, 2026 · Adobe unveils Firefly AI Assistant, powered by its creative agent, enabling users to direct the assistant to orchestrate …"
+    }
+  ]
 }

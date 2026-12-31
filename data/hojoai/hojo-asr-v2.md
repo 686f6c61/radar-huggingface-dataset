@@ -2,105 +2,110 @@
 
 ## Resumen
 
-Hojo-ASR-V2 es un modelo de reconocimiento automático del habla (ASR) conversacional desarrollado por HojoAI, diseñado para transcribir audio en entornos reales complejos. Se construye sobre el marco clásico Encoder-Adapter-LLM, con un decodificador basado en Qwen3 y una arquitectura personalizada de fusión acústica multifotograma que combina características acústicas de grano fino con las capacidades semánticas del LLM. El modelo está entrenado con un enfoque modular en varias etapas y aprendizaje por refuerzo.
+Hojo-ASR-V2 es un modelo de reconocimiento automático del habla (ASR) conversacional desarrollado por HojoAI. Emplea el marco clásico Encoder-Adapter-LLM, con un decodificador basado en el LLM Qwen3 y una arquitectura personalizada de fusión acústica multi-trama que combina características acústicas de grano fino con las capacidades semánticas del LLM. Está diseñado para escenarios reales complejos: entornos ruidosos, pronunciación informal, correcciones orales y cambio de código chino-inglés.
 
-Destaca por su especialización en escenarios adversos: ambientes ruidosos, pronunciación informal, correcciones orales y cambio de código chino-inglés. Según la model card, reconoce con precisión mandarín, inglés, cantonés y dialecto de Sichuan, y está orientado al despliegue industrial equilibrando precisión y eficiencia de inferencia. Frente a Hojo-ASR-V1.5, incorpora normalización del texto de salida (puntuación, mayúsculas y formato), un modo limpio seleccionable mediante `transcript_mode=1` y mejoras en grabaciones ruidosas y de campo lejano.
+El modelo se ha optimizado mediante entrenamiento modular multi-etapa y aprendizaje por refuerzo, y soporta reconocimiento de mandarín, inglés, cantonés y dialecto de Sichuan. Respecto a Hojo-ASR-V1.5, incorpora normalización del texto de salida (puntuación y mayúsculas), un modo "clean" seleccionable mediante `transcript_mode=1`, y mejoras en grabaciones ruidosas y de campo lejano. El repositorio ocupa 12,0 GB y se distribuye bajo licencia Apache 2.0, lo que permite uso académico, personal y desarrollo comercial secundario.
 
-El repositorio ocupa 12,0 GB y se distribuye en formato safetensors bajo licencia Apache 2.0, lo que permite uso académico, personal y desarrollo comercial derivado.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-Adapter-LLM con decodificador Qwen3 y fusión acústica multifotograma personalizada |
+| Arquitectura | Encoder-Adapter-LLM con fusión acústica multi-trama y decodificador Qwen3 |
 | Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
 | Idiomas soportados | Mandarín, inglés, cantonés y dialecto de Sichuan (tags: zh, en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema Encoder-Adapter-LLM: un codificador acústico procesa la señal de audio, un adaptador alinea las representaciones acústicas con el espacio del LLM y un decodificador basado en Qwen3 genera el texto transcripto. La innovación principal reside en una arquitectura de fusión acústica multifotograma personalizada que explota características acústicas de grano fino junto con las capacidades semánticas del LLM, lo que permite manejar correcciones orales, ruido y cambio de código.
+Hojo-ASR-V2 sigue el esquema Encoder-Adapter-LLM: un encoder acústico procesa el audio, un adaptador lo proyecta al espacio del LLM y un decodificador Qwen3 genera la transcripción. La innovación principal es una arquitectura de fusión acústica multi-trama que explota características acústicas de grano fino junto con la capacidad semántica del LLM. El entrenamiento se realizó en múltiples etapas modulares seguido de aprendizaje por refuerzo (RL).
 
-El entrenamiento se realizó mediante un enfoque modular en varias etapas combinado con aprendizaje por refuerzo. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas concretas como RLHF o DPO, por lo que esos datos se consideran no disponibles. Se citan como trabajos de referencia Qwen, WenetSpeech-Yue y WenetSpeech-Chuan. La versión V2 incorpora normalización del texto de salida (puntuación, mayúsculas y formato) y un modo limpio activable con `transcript_mode=1`.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta de los datasets ni si se emplearon técnicas de RLHF o DPO más allá de la mención genérica a "reinforcement learning". El autor agradece el uso de WenetSpeech-Yue y WenetSpeech-Chuan como fuentes de datos para cantonés y dialecto de Sichuan.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en mandarín, inglés, cantonés y dialecto de Sichuan.
-- Manejo de entornos ruidosos, pronunciación informal y grabaciones de campo lejano.
-- Reconocimiento de cambio de código chino-inglés y correcciones orales en la transcripción.
+- Reconocimiento de voz conversacional en mandarín, inglés, cantonés y dialecto de Sichuan.
+- Manejo de cambio de código chino-inglés (code-switching).
+- Robustez en entornos ruidosos y grabaciones de campo lejano.
 - Normalización del texto de salida: puntuación, mayúsculas y formato consistente.
-- Modo limpio (clean mode) seleccionable mediante `transcript_mode=1`.
-- Inferencia por lotes con entrada en rutas de audio, ficheros scp o bytes WAV.
-- Decodificación de audio mediante FFmpeg y aceleración con Flash Attention.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio generativo.
+- Modo "clean" opcional (`transcript_mode=1`) además de la transcripción estándar.
+- Procesamiento por lotes (batch size configurable, por defecto 10) y entrada mediante rutas WAV, ficheros `.scp` o bytes en memoria.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada**: transcripción de llamadas multi-turno en mandarín e inglés con ruido de fondo, usando la salida normalizada para alimentar sistemas de análisis de sentimiento o búsqueda de motivos de contacto.
-- **Subtitulado y actas de reuniones**: generación de transcripciones de reuniones en sala con hablantes con acento o dialecto, aprovechando la resistencia a ruido y campo lejano.
-- **Transcripción de medios de comunicación**: procesado por lotes de vídeos y pódcast en inglés y chino; el modo limpio produce texto listo para publicación con puntuación normalizada.
-- **Entrevistas y encuestas telefónicas**: grabaciones de calidad variable (Earnings22, URGENT24) transcritas con WER entre 5,9 y 9,89 en los benchmarks publicados.
-- **Análisis de dialectos en atención pública**: soporte de cantonés y dialecto de Sichuan para servicios de organismos situados en regiones con esas lenguas.
-- **Pipelines de datos para entrenamiento de ASR**: uso del modelo para transcribir corpus masivos y generar etiquetas de alta calidad con normalización consistente.
-- **Accesibilidad en aplicaciones móviles y web**: transcripción en tiempo real de audio de usuario en dispositivos con GPU NVIDIA Ampere, Ada u Hopper.
+- Transcripción de reuniones y llamadas: el modelo está optimizado para habla conversacional y grabaciones ruidosas, por lo que resulta adecuado para actas automáticas de reuniones con múltiples hablantes y ruido de fondo.
+- Atención al cliente: la combinación de mandarín, inglés y cambio de código permite transcribir conversaciones bilingües de soporte técnico con normalización de puntuación para su posterior análisis.
+- Subtitulado y transcripción de medios: el throughput reportado (604,37× tiempo real en H200 con batch 64) permite procesar grandes volúmenes de audio de forma eficiente.
+- Análisis de llamadas de centros de contacto: el modo "clean" y la normalización facilitan la generación de transcripciones listas para minería de texto y detección de intenciones.
+- Sistemas de dictado en entornos ruidosos: el entrenamiento específico en escenarios ruidosos y de campo lejano lo hace apto para captura de voz en oficinas abiertas o exteriores.
+- Reconocimiento de habla en dialectos chinos: el soporte de cantonés y dialecto de Sichuan permite desplegar transcripción en regiones donde esos dialectos son de uso habitual.
+- Evaluación de asistentes de voz y benchmarks de código hablado: los resultados en VoiceCodeBench (CTEM 86,30 %) indican utilidad para transcribir dictado de código y comandos de programación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre WER (menor es mejor) en datasets públicos en inglés:
+Resultados de WER (%) en datasets públicos en inglés (↓ mejor):
 
-| Dataset | Hojo-ASR-V2 (WER ↓) |
-|---|---|
-| AMI-Cleaned | 7,26 |
-| Earnings22-Cleaned | 5,90 |
-| Gigaspeech-Cleaned | 7,33 |
-| LibriSpeech Clean | 1,15 |
-| LibriSpeech Other | 2,62 |
-| SPGISpeech | 1,70 |
-| URGENT24 | 9,89 |
-| Voice Arena Monsoon | 3,47 |
-| Voxpopuli-AA-Cleaned | 2,03 |
+| Dataset | Hojo-ASR-V1.5 WER (%) | Hojo-ASR-V2 WER (%) |
+|---|---:|---:|
+| AMI-Cleaned | 7,26 | 6,79 |
+| Earnings22-Cleaned-AA-chunked | 5,90 | 5,24 |
+| GigaSpeech-Cleaned | 7,33 | 6,96 |
+| SPGISpeech | 1,70 | 1,78 |
+| URGENT2024 | 9,89 | 8,81 |
+| Voice Arena Monsoon | 3,47 | 3,34 |
+| VoxPopuli-AA-Cleaned | 2,03 | 1,76 |
+| **Mean WER** | 5,37 | 4,95 |
 
-No se han publicado resultados de benchmarks para mandarín, cantonés ni dialecto de Sichuan, ni comparaciones directas con modelos similares en la información disponible.
+Benchmarks adicionales en inglés (excluidos de la media anterior):
+
+| Dataset | Métrica | Hojo-ASR-V1.5 | Hojo-ASR-V2 |
+|---|---|---:|---:|
+| URGENT2024-Clean | WER (%) ↓ | 4,13 | 4,20 |
+| VoiceCodeBench | WER (%) ↓ | 6,11 | 5,78 |
+| VoiceCodeBench | CTEM (%) ↑ | 80,36 | 86,30 |
+| LibriSpeech Clean | WER (%) ↓ | 1,15 | 1,18 |
+| LibriSpeech Other | WER (%) ↓ | 2,62 | 2,63 |
+
+Las evaluaciones se ejecutaron en GPU NVIDIA H200 mediante Hugging Face Jobs con batch size 64. El throughput agrupado fue de 644,64× tiempo real para V1.5 y 604,37× para V2. V2 usó el modo Clean únicamente en SPGISpeech.
 
 ## Requisitos de hardware
 
-- Entorno de ejecución: Python 3.10 o superior, Linux, GPU NVIDIA Ampere, Ada u Hopper (se requiere Flash Attention, con CUDA 12.0+ para compilarlo).
-- VRAM estimada: no disponible en la model card; el repositorio de 12,0 GB en safetensors sugiere una huella de pesos considerable, por lo que se recomienda GPU de alta capacidad.
-- GPU recomendadas: NVIDIA Ampere, Ada u Hopper; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada en la documentación.
-- Opciones de despliegue: paquete Python `hojo_asr_fa==0.2.0` con PyTorch 2.9.x, TorchAudio y Flash Attention 2.8.x; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la inferencia se realiza por lotes con `batch_size` configurable.
+- GPU NVIDIA Ampere, Ada o Hopper recomendadas; el autor reporta tiempos en H200.
+- CUDA toolkit 12.0 o superior y compilador de C++ para compilar Flash Attention.
+- El repo pesa 12,0 GB en safetensors, por lo que se requiere VRAM suficiente para cargar los pesos completos (el número exacto de parámetros no está disponible para estimar la VRAM en otras precisiones).
+- Las mediciones publicadas (604,37× tiempo real con batch 64) se obtuvieron en H200; no hay datos de latencia o throughput para GPU de consumo.
+- Despliegue mediante el paquete Python `hojo_asr_fa==0.2.0`, PyTorch 2.9.1 y Flash Attention 2.8.3 sobre Linux. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Requiere FFmpeg con bibliotecas compartidas para la decodificación de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Notas |
-|---|---|---|---|---|---|
-| Hojo-ASR-V2 | no disponible | no disponible | Apache 2.0 | zh, en, cantonés, sichuanés | ASR conversacional con decodificador Qwen3 |
-| Hojo-ASR-V1.5 | no disponible | no disponible | Apache 2.0 | zh, en | Predecesor; V2 añade normalización y modo limpio |
-| Hojo-ASR-Multi-V1 | no disponible | no disponible | Apache 2.0 | multilingüe y multidialecto | Variante multilingüe mencionada en la roadmap |
-| Qwen3 (decodificador base) | no disponible | no disponible | no disponible | multilingüe | LLM de referencia sobre el que se construye V2 |
+No se han proporcionado comparativas directas con modelos de ASR de terceros. La única referencia disponible es la comparación interna con Hojo-ASR-V1.5 y la mención a Hojo-ASR-Multi-V1 para multilingüe y multidialecto.
 
-No se dispone de comparativas cuantitativas frente a otros sistemas ASR (Whisper, paraformer, etc.) en la información proporcionada.
+| Modelo | Parámetros | Contexto | Mean WER (7 datasets) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Hojo-ASR-V2 | no disponible | no disponible | 4,95 | Apache 2.0 | Hugging Face |
+| Hojo-ASR-V1.5 | no disponible | no disponible | 5,37 | no disponible | Hugging Face |
+| Hojo-ASR-Multi-V1 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los datos de parámetros totales, longitud de contexto y cuantizaciones no están publicados; planificar el despliegue requiere validación propia de memoria y latencia.
-- Los benchmarks publicados cubren solo inglés en datasets públicos; no hay métricas oficiales para mandarín, cantonés ni dialecto de Sichuan.
-- La model card no detalla riesgos de sesgo, tasas de alucinación ni errores típicos por dominio; se recomienda evaluar en datos propios antes de producción.
-- Requiere GPU NVIDIA Ampere/Ada/Hopper con Flash Attention y CUDA 12.0+, lo que excluye hardware de consumo no NVIDIA o GPUs más antiguas.
-- Dependencia de Python 3.10+ con versiones específicas de PyTorch (2.9.x) y Flash Attention (2.8.x), lo que puede complicar la integración en entornos existentes.
-- La licencia Apache 2.0 permite uso comercial, pero HojoAI ofrece soporte comercial adicional con contacto `developer@hojoai.com`; no hay restricciones adicionales documentadas.
-- La versión V2 se publicó en diciembre de 2026 y no tiene descargas ni likes en Hugging Face al momento de redactar la ficha; la comunidad de usuarios es aún reducida.
+- El número de parámetros y la longitud de contexto no están publicados, lo que dificulta estimar requisitos de hardware y límites de audio por llamada.
+- Solo se publican benchmarks en inglés; no hay resultados publicados para mandarín, cantonés ni dialecto de Sichuan.
+- Riesgo de alucinación inherente a los modelos con decodificador LLM: el modelo puede generar texto plausible que no corresponde al audio.
+- Limitaciones al procesar acentos no cubiertos (más allá de mandarín, inglés, cantonés y Sichuan) o códigos de idioma distintos.
+- Los benchmarks se obtuvieron con H200 y batch 64; el rendimiento en GPU de menor capacidad no está documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor ofrece además soporte comercial y licencias empresariales cuyas condiciones no se detallan.
+- Dependencia de hardware NVIDIA y CUDA; no se documenta ejecución en CPU ni en Apple Silicon.
+- El paquete `hojo_asr_fa` está fijado a versiones concretas de PyTorch, TorchAudio y Flash Attention, lo que puede complicar la integración en entornos existentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HojoAI/Hojo-ASR-V2
 - Hojo-ASR-Multi-V1: https://huggingface.co/HojoAI/Hojo-ASR-Multi-V1
-- Qwen (organización): https://huggingface.co/Qwen
+- Repositorio Qwen (decodificador base): https://huggingface.co/Qwen
 - WenetSpeech-Yue: https://github.com/ASLP-lab/WenetSpeech-Yue
 - WenetSpeech-Chuan: https://github.com/ASLP-lab/WenetSpeech-Chuan
-- Contacto comercial: developer@hojoai.com

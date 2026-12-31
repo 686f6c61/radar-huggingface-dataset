@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "sumito3478/sifigan-libritts-r-clean-vocalset11-1000k",
+  "slug": "sumito3478-sifigan-libritts-r-clean-vocalset11-1000k",
+  "author": "sumito3478",
+  "url": "https://huggingface.co/sumito3478/sifigan-libritts-r-clean-vocalset11-1000k",
+  "created_at": "2026-12-31T06:36:48.000Z",
+  "updated_at": "2026-12-31T07:52:48.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "audio",
+    "vocoder",
+    "sifigan",
+    "world",
+    "pitch-control",
+    "arxiv:2210.15533",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11303652,
+  "parameters_human": "11.3M",
+  "storage_bytes": 45242888,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

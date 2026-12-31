@@ -5,9 +5,9 @@
   "author": "MoMarzouk",
   "url": "https://huggingface.co/MoMarzouk/FaseehLM-Tokenizer-64K-V0.2",
   "created_at": "2026-12-25T21:07:15.000Z",
-  "updated_at": "2026-12-25T21:07:16.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-30T20:56:05.000Z",
+  "license": "cc-by-nc-sa-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -15,6 +15,7 @@
     "en"
   ],
   "tags": [
+    "non-commercial",
     "tokenizer",
     "arabic",
     "bpe",
@@ -22,7 +23,7 @@
     "v0.2",
     "ar",
     "en",
-    "license:apache-2.0",
+    "license:cc-by-nc-sa-4.0",
     "region:us"
   ],
   "likes": 0,

@@ -2,102 +2,103 @@
 
 ## Resumen
 
-kev-4b-Glint-d1q es una version cuantizada en enteros de 8 bits del modelo de decision Kev-4B (jaredpalmer/kev-4b), publicada por NeuralNotwerk para su uso exclusivo en el servidor Glint Decision Server (gds). El modelo original es un adaptador LoRA de rango 16 con una cabeza de puntero montado sobre la base Qwen/Qwen3.5-4B-Base; esta build fusiona el adaptador en la base y recodifica 200 matrices del tronco (208 linears enteros) como codigos de 8 bits siguiendo el formato propietario d1q, con pesos y activaciones cuantizados a int8 (w8a8).
+Kev-4b-Glint-d1q es una conversión cuantizada del modelo `jaredpalmer/kev-4b` a los formatos `d1q` (enteros y coma flotante de baja precisión) del Glint Decision Server (`gds`), un servidor de inferencia especializado en responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado. Lo publica el usuario NeuralNotwerk el 28 de diciembre de 2026 con licencia Apache 2.0 y pipeline declarado `text-classification`.
 
-El modelo no genera texto libre: responde consultas tipadas (noul, choice, score) sobre un estado. Se distribuye en dos variantes de 4,9 GB cada una: w8a8 y w8a8e. El repositorio ocupa 9,8 GB e incluye ficheros safetensors, tokenizer.json, config.json y una receta de reproduccion (RECIPE.md). Es relevante para quienes despliegan decisiones deterministas en hardware de matrices enteras (Intel, AMD, NVIDIA o CPU) verificando la deriva numerica frente al modelo original en float32, documentada en la model card. La licencia es Apache 2.0.
+El modelo original es un adaptador LoRA de rango 16 más una cabeza de decisión montados sobre `Qwen/Qwen3.5-4B-Base` (revisión `1001bb4d826a52d1f399e183466143f4da7b741b`). El adaptador se fusionó en float32 con la base y, posteriormente, 200 matrices del tronco resultante (almacenadas como 208 lineales enteras) se recodificaron en formatos de 8 y 4 bits, enteros o flotantes, calibrados con GPTQ sobre estadísticas de activaciones reales.
+
+Su relevancia es de nicho: no es un modelo de chat ni de generación de texto libre, sino un clasificador/decisor pensado para ejecutarse únicamente dentro de Glint, sobre hardware de matriz entera de Intel, AMD y NVIDIA o en CPU. El repositorio ocupa 46,7 GB y reparte varios ficheros safetensors de distinto formato numérico (el mayor, 4,9 GB). Con 0 descargas y 1 like en el momento de la consulta, es un artefacto muy reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: gated-delta-net y atencion (32 capas), adaptador LoRA rango 16 y cabeza de puntero fusionados sobre Qwen/Qwen3.5-4B-Base |
-| Parametros totales | 4B en base (no se desglosa el conteo exacto tras la fusion) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como limite oficial; el mayor contexto medido en pruebas fue de 9.554 tokens |
-| Tipos de cuantizacion | int8 w8a8 con codigos d1q (pesos int8 x activaciones int8); variante w8a8e con ecualizacion previa de canales |
+| Arquitectura | Transformer derivado de Qwen3.5-4B-Base con adaptador LoRA de rango 16 fusionado y cabeza de decisión (`head.pt`) |
+| Parametros totales | no disponible (modelo base de 4B segun el nombre `kev-4b`) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 x int8 (`w8a8`, `w8a8e`), int4 x int8 (`w4a8`), int4 x int4 mixto (`int4`), int4 x int4 completo (`int4-all`), NVFP4 (mencionado, no ejecutado en Blackwell) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors d1q (kev-4b-w8a8.d1q.safetensors y kev-4b-w8a8e.d1q.safetensors, 4,9 GB cada uno); solo ejecutable en Glint Decision Server |
+| Formato de pesos | safetensors (`*.d1q.safetensors`), mas `tokenizer.json` y `config.json` en `release/` |
+
+Tamano de ficheros principales:
+
+| Fichero | Descripcion | Tamano |
+|---|---|---|
+| `kev-4b-w8a8.d1q.safetensors` | Pesos y activaciones int8 | 4,87 GB |
+| `kev-4b-w8a8e.d1q.safetensors` | Igual, desde modelo ecualizado | 4,87 GB |
+| `kev-4b-w4a8.d1q.safetensors` | Pesos int4, activaciones int8 | 3,08 GB |
+| `kev-4b-int4.d1q.safetensors` | int4 x int4 mixto con secciones criticas en int8 | 4,53 GB |
+| `kev-4b-int4-all.d1q.safetensors` | int4 x int4 en todas las matrices | 3,08 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo encadena una base Qwen/Qwen3.5-4B-Base (revision 1001bb4d826a52d1f399e183466143f4da7b741b) con un adaptador LoRA de rango 16 y una cabeza de puntero del proyecto original kev-4b. La fusion se hizo en float32 y despues 200 matrices del tronco concatenado (almacenadas como 208 linears enteros) se recodificaron en codigos int8. Permanecen en float: embeddings, normas, convolucion de la gated-delta-net, gates, recurrencia y norma de salida, productos de atencion y la cabeza de puntero.
+El modelo parte de `Qwen/Qwen3.5-4B-Base`, un transformer denso de la familia Qwen3.5, al que se le ha aplicado un adaptador LoRA de rango 16 junto con una cabeza de decisión. El adaptador se fusiona en float32 con la base y despues se recodifican 200 matrices del tronco, almacenadas como 208 lineales enteras, en formatos de 8 y 4 bits. La nomenclatura de la model card distingue capas `gdn_in`, `gdn_out`, `attention input`, `attention output`, `feed-forward input` y `feed-forward output` por nivel, lo que sugiere bloques híbridos con componentes tipo gated/delta-net en determinados niveles y atención en otros (L3, L7, L11, L15, L19, L23, L27, L31).
 
-Cada codigo entero se resolvio mediante GPTQ contra estadisticas de activacion extraidas de 250 peticiones reales de decision (724 preguntas, 328.240 tokens), sin redondeo directo de pesos. En la variante w8a8e, antes de la resolucion se escalan los canales de entrada de cada matriz entera frente a sus pesos para que los canales pequenos pierdan menos en el paso a 8 bits (herramienta eq.py), manteniendo la misma funcion computada. Las sumas enteras coinciden bit a bit con la simulacion en Python (208 de 208 productos en una peticion dorada) en el backend CPU.
+No se indica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el pipeline declarado es de clasificación, no de generación. La innovación técnica principal es la cuantización calibrada: GPTQ resuelve cada código de peso frente a estadísticas de activación de peticiones reales y las escalas de peso salen de una búsqueda sobre esas mismas estadísticas, sin redondeo simple. En los ficheros enteros, el factor de paso de las entradas se calibra por matriz; en los flotantes, el paso de cada fila se toma en ejecución de su valor máximo y los pesos se resuelven contando ese ruido. Se menciona además una variante "ecualizada" (`w8a8e`) que reduce ligeramente la deriva respecto al modelo en float32.
 
 ## Capacidades
 
-- Clasificacion y decision sobre un estado: responde preguntas tipadas noul (si/no), choice (eleccion entre opciones) y score (puntuacion).
-- Integracion exclusiva con Glint Decision Server (gds): el modelo solo se ejecuta dentro de ese servidor.
-- Ejecucion en hardware entero: matrices enteras en tarjetas Intel, AMD (HIP) y NVIDIA (CUDA, pendiente de medir) o en CPU.
-- Procesamiento de peticiones de texto con contextos medidos de hasta 9.554 tokens.
-- Reproducibilidad numerica: coincidencia bit a bit entre backend CPU y simulacion de Python.
-- No soporta generacion de texto libre, tool calling, agentes ni vision segun la informacion disponible.
+- Respuesta a preguntas tipadas sobre un estado: `noul`, `choice` y `score`, según el servidor Glint Decision Server.
+- Clasificación de texto y toma de decisiones discretas; el pipeline declarado es `text-classification`.
+- Ejecución restringida: los ficheros solo funcionan dentro de Glint (`gds`), no son pesos cargables en frameworks genéricos.
+- Multiples formatos numéricos seleccionables según el hardware: entero nativo en Intel, AMD y NVIDIA, con anchos de 8 y 4 bits.
+- No se documentan capacidades de generación libre, tool calling, agentes, visión, audio, matemáticas ni razonamiento multi-paso.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Clasificacion binaria en produccion (noul): decidir si una condicion se cumple a partir de un estado serializado; la naturaleza determinista y verificable frente a float32 encaja con logicas de gateo.
-- Seleccion de opcion entre alternativas (choice): enrutar una peticion hacia uno de varios destinos comparando puntuaciones; la model card demuestra 98,3% de acuerdo con el modelo original en las 58 respuestas choice del conjunto de validacion.
-- Puntuacion comparativa (score): ordenar candidatos con una puntuacion continua; en 40 peticiones inventadas (120 respuestas) la diferencia media fue de 0,0094 en w8a8 y 0,0082 en w8a8e.
-- Despliegue en CPU sin GPU: el backend CPU (EPYC 7532, 20 hilos no ociosos) completo 86 peticiones en 2.546,7 s, con mediana de 5.948 ms por peticion de menos de 1.500 tokens, viable para cargas de baja concurrencia.
-- Inspeccion de decisiones sensibles a empates: la model card desaconseja tratarlas como firmes; util en pipelines que marcan como "indecisa" toda respuesta con margen bajo (los cambios de decision se concentraron en margenes inferiores a 0,10).
-- Investigacion sobre cuantizacion GPTQ: el repo incluye RECIPE.md, calib/decider4b/kev_release.py y eq.py, lo que permite reproducir la conversion y la validacion numerica.
+- Enrutamiento de peticiones en un pipeline de decisión: el modelo responde `choice` o `score` sobre un estado y permite escoger rama o política en un servidor interno, con la ventaja de ejecutarse en formatos enteros de bajo coste.
+- Clasificación de tickets o incidencias dentro del servidor Glint: al ser un modelo de clasificación con respuesta tipada, encaja como paso previo a la asignación de colas o prioridades.
+- Decisión en el borde sobre CPU o NPU: los ficheros `w8a8` y `w4a8` incluyen rutas de ejecución en CPU y en Rockchip RK3588 (NPU), lo que permite desplegar el decisor fuera de un centro de datos, aunque con rendimientos documentados muy distintos.
+- Aceleración en GPU Intel con SYCL: la model card reporta 5.055 tokens/s con `w8a8` y 5.023 con `w8a8e` en SYCL nativo, útil para servidores de alto volumen que ya usen ese stack.
+- Aceleración en GPU AMD con HIP: se reportan 7.036 tokens/s con `w8a8`, 7.054 con `w8a8e` y 3 cambios de respuesta en el peor caso, adecuado para flotas AMD con requisitos de precisión moderados.
+- Aceleración en GPU NVIDIA con CUDA hasta Ada: se reportan 8.641 tokens/s (`w8a8`) y 8.735 tokens/s (`w8a8e`) con 4 y 5 respuestas cambiadas de 261 respectivamente, útil cuando se necesita el máximo rendimiento asumiendo una deriva pequeña frente al float32.
+- Despliegue con Vulkan en portátiles o equipos de escritorio: se documentan 2.739-2.784 tokens/s en Intel y AMD y 3.031-3.003 tokens/s en NVIDIA bajo Vulkan nativo, una vía para puestos de trabajo sin stack CUDA/SYCL/HIP.
+- Validación de precisión en entornos de investigación: los ficheros `int4` (3 cambios de 261 en el peor caso) y `int4-all` (42 cambios, no recomendado) permiten medir el coste de bajar de 8 a 4 bits antes de producción.
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks estandar (MMLU, HumanEval, GSM8K). La model card reporta validacion frente al modelo original en float32: 86 peticiones reales retenidas (261 respuestas: 203 noul, 58 choice; 219.834 tokens).
-
-| Run | Diferencia media | Percentil 99 | Mayor | Decisiones cambiadas |
-|---|---|---|---|---|
-| CPU (EPYC 7532, 20 hilos), w8a8 | 0,0120 | 0,057 | 0,082 | 4 (1,5%), fuera de limites |
-| HIP (Radeon AI PRO R9700), w8a8 | 0,0117 | 0,073 | 0,115 | 5 (1,9%), fuera de limites |
-| Simulacion entera exacta (40 peticiones), w8a8 | 0,0117 | 0,047 | 0,064 | 1 (0,8%), fuera de limites |
-| HIP, w8a8e | 0,0102 | 0,085 | 0,127 | 4 (1,5%), fuera de limites |
-| Simulacion entera exacta (40 peticiones), w8a8e | 0,0090 | 0,057 | 0,058 | 0 (0,0%) |
-
-Limites por defecto de `gds check` para backend float32: media 0,01, percentil 99 0,06, mayor 0,15, 1,5% de decisiones cambiadas. Acuerdo con el original: noul 98,0% (w8a8) y 98,5% (w8a8e); choice 98,3% en ambas.
-
-| Run | 86 peticiones en serie | Tokens/s | Mediana (<1.500 tokens) | Peticion mas larga (9.554 tokens) |
-|---|---|---|---|---|
-| CPU (EPYC 7532, 20 hilos) | 2.546,7 s | 86 | 5.948 ms | 104.216 ms |
-| HIP (Radeon AI PRO R9700) | 31,2 s | dato no disponible | no disponible | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni equivalentes). Lo que sí publica la model card son métricas de deriva frente al modelo float32 sobre 261 respuestas, con error medio, percentil 99 y máximo, además de 4 cambios en la mejor configuración. La model card marca todos los ficheros como "outside our limits", es decir, el autor considera que la deriva supera su umbral de aceptación; los valores se reproducen a continuación tal como aparecen.
 
 ## Requisitos de hardware
 
-- Tamanos de fichero: 4,9 GB por variante (w8a8 y w8a8e); el repo completo ocupa 9,8 GB.
-- Backends medidos: CPU (EPYC 7532, 20 hilos) y HIP/ROCm sobre Radeon AI PRO R9700.
-- Backends no medidos: CUDA (RTX 4090), Vulkan (Arc Pro B70 y R9700 y RTX 4090), SYCL (Arc Pro B70) y Metal.
-- Ejecucion en GPU de consumo: no se ha verificado, si bien el formato entero esta disenado para matrices enteras de tarjetas Intel, AMD y NVIDIA y el peso de 4,9 GB cabe en tarjetas con 8 GB o mas; no hay resultados publicados que lo confirmen.
-- Opciones de despliegue: exclusivamente Glint Decision Server (github.com/NeuralNotwerk/Glint-Decision-Server). No hay adaptacion documentada a vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: en HIP, 86 peticiones en serie en 31,2 s (mas de 2,7 peticiones por segundo); en CPU, mediana de 5.948 ms por peticion corta y 104,2 s para 9.554 tokens.
+- Tamano de los pesos cuantizados: 4,87 GB (`w8a8` y `w8a8e`), 4,53 GB (`int4` mixto) y 3,08 GB (`w4a8` e `int4-all`). Recomendable reservar VRAM o RAM por encima de esas cifras para activaciones y estado del servidor.
+- GPU con soporte nativo de operaciones enteras: Intel (SYCL), AMD (HIP) y NVIDIA (CUDA hasta arquitectura Ada). El soporte de NVFP4 es solo en Blackwell y no ha sido probado por el autor.
+- GPU sin soporte de las instrucciones: bajo Vulkan, AMD e NVIDIA requieren "no driver has it" y se ejecuta como int8 o como shader aritmético; Apple Metal está sin probar (shader aritmético en el caso `w8a8`).
+- CPU: los ficheros `w8a8` y `w8a8e` corren en CPU nativo a 86 y 75 tokens/s respectivamente, con 4 cambios de 261 respuestas. Los formatos `w4a8` e `int4` en CPU se ensanchan a int8 y no se juzgan.
+- NPU Rockchip RK3588: sin probar en los formatos int4, ensanchado a int8; opción nativa int4 más lenta en `w4a8`.
+- Rendimiento de tokens/s documentado en el peor caso: CPU 86 (`w8a8`) y 75 (`w8a8e`); SYCL 5.055 y 5.023; HIP 7.036 y 7.054; CUDA 8.641 y 8.735; Vulkan Intel 2.739 y 2.744; Vulkan AMD 2.784 y 2.772; Vulkan NVIDIA 3.031 y 3.003.
+- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`); no se documentan vLLM, llama.cpp, Ollama, TGI ni cuantizadores GGUF/AWQ/GPTQ estándar.
+- Latencia: no disponible más allá del throughput de tokens/s.
 
 ## Comparativa con modelos similares
 
-El modelo solo se ejecuta en Glint Decision Server y responde consultas tipadas, por lo que no es directamente comparable con clasificadores genericos. Se compara con su base y con el modelo original del que deriva.
-
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| kev-4b-Glint-d1q (este) | 4B | medido hasta 9.554 tokens | Decision tipada int8 (noul, choice, score) en Glint | Apache 2.0 | Hugging Face |
-| jaredpalmer/kev-4b | 4B sobre Qwen3.5-4B-Base | no disponible | Decision en float32; referencia de validacion | no disponible | Hugging Face |
-| Qwen/Qwen3.5-4B-Base | 4B | no disponible | Base generativa de proposito general | no disponible | Hugging Face |
+| `NeuralNotwerk/kev-4b-Glint-d1q` | base 4B (no disponible el detalle) | no disponible | d1q safetensors int8/int4/NVFP4 | Apache 2.0 | solo Glint (`gds`) |
+| `jaredpalmer/kev-4b` | base 4B con LoRA rango 16 + cabeza | no disponible | original (no d1q) | no disponible en esta fuente | no disponible |
+| `Qwen/Qwen3.5-4B-Base` | 4B denso | no disponible | safetensors float | no disponible en esta fuente | vLLM, llama.cpp, TGI, transformers |
+
+No se dispone de modelos comparables de la misma categoría (decisores tipados cuantizados para servidor Glint), por lo que la comparativa se limita a las tres entradas anteriores y queda marcada como "no disponible" en cuanto a rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Ambas variantes quedan fuera de los limites por defecto de `gds check` en media, percentil 99 y decisiones cambiadas (run HIP: media 0,0117 en w8a8 y 0,0102 en w8a8e frente al limite de 0,01).
-- Los cambios de decision se concentran en margenes inferiores a 0,10: en el run HIP, 3 de 6 respuestas con margen bajo 0,03 cambiaron en w8a8 y en w8a8e. Toda respuesta con margen pequeno debe tratarse como indecisa.
-- El servidor y la receta se calibraron con trafico propio; no hay evaluacion con respuestas correctas conocidas ni con peticiones fuera de ese trafico.
-- No se ha medido la precision en SYCL, CUDA, Vulkan ni Metal, ni en contextos superiores a 9.554 tokens, ni ninguno de los benchmarks publicados del modelo original.
-- La version score casi no cuenta con trafico real: su validacion (40 peticiones inventadas) solo sirve como indicacion.
-- Idiomas soportados no disponibles: solo hay evidencia de peticiones mayoritariamente en ingles segun la nomenclatura de la model card, sin documentar.
-- Dependencia total de Glint Decision Server: no hay pesos convertibles a GGUF ni a otros formatos, lo que bloquea su uso con motores estandar.
-- Licencia Apache 2.0 permite uso comercial, pero obliga a conservar avisos y, al tratarse de un modelo modificado de Qwen3.5-4B-Base y kev-4b, conviene revisar las condiciones y atribuciones del proyecto original.
-- Riesgo de deriva frente al modelo original: incluso validaciones correctas del mismo fichero difieren entre si (HIP frente a simulacion: media 0,013, 3 decisiones en 132 respuestas), por lo que las decisiones han de validarse en el backend de produccion.
+- La model card declara todos los ficheros como "outside our limits": en la mejor configuración (`w8a8e` en HIP y Vulkan AMD) cambian hasta 3 de 261 respuestas; en `int4-all` cambian 42 de 261 (16,1%), y el propio autor lo marca como "not recommended".
+- La cuantización int4 x int4 completa degrada gravemente la salida; el formato `int4` mixto (4,53 GB) es la alternativa recomendada.
+- El modelo solo funciona dentro de Glint Decision Server; no es portable a un runtime estándar de transformers ni a servidores de inferencia convencionales.
+- La ejecución en CUDA Blackwell (NVFP4 nativo) no ha sido probada; Apple Metal tampoco. El soporte en Vulkan para NVIDIA depende de drivers inexistentes según la model card.
+- En CPU el rendimiento es bajo (75-86 tokens/s) y la deriva es mayor (4 cambios de 261), por lo que no es adecuado para cargas interactivas.
+- Riesgo de alucinación no documentado, pero al ser un clasificador con respuesta tipada conviene tratar las salidas como probabilidad o decisión, no como texto verificado.
+- Idiomas soportados no disponibles; al estar en un pipeline de decisión restringido no hay garantía de cobertura multilingüe.
+- Licencia Apache 2.0, sin restricción de uso comercial conocida, pero se recomienda revisar la licencia del modelo base (Qwen3.5) antes de producción.
+- Repositorio muy reciente (creado el 28 de diciembre de 2026) con 0 descargas y 1 like: sin evidencia de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NeuralNotwerk/kev-4b-Glint-d1q
-- Modelo base de la cuantizacion: https://huggingface.co/jaredpalmer/kev-4b
-- Modelo base subyacente: https://huggingface.co/Qwen/Qwen3.5-4B-Base (revision 1001bb4d826a52d1f399e183466143f4da7b741b)
-- Servidor de inferencia (Glint Decision Server): https://github.com/NeuralNotwerk/Glint-Decision-Server
-- Ficheros del repo: kev-4b-w8a8.d1q.safetensors, kev-4b-w8a8e.d1q.safetensors, release/tokenizer.json, release/config.json, RECIPE.md
-- Revision de la que deriva el adaptador: jaredpalmer/kev-4b@6cfce5c2fa4b4bd64026336ab649c5ca78857d52
+- Modelo base: https://huggingface.co/jaredpalmer/kev-4b
+- Base subyacente: https://huggingface.co/Qwen/Qwen3.5-4B-Base (revisión `1001bb4d826a52d1f399e183466143f4da7b741b`)
+- Servidor Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- `RECIPE.md`: incluido en el repositorio del modelo (no se enlaza un enlace directo en la información disponible)
+- Paper, blog, demo: no disponible en la información proporcionada

@@ -2,93 +2,103 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Abliterated-IQ2_M-GGUF es una cuantización GGUF de tipo IQ2_M del modelo multimodal Muse-Glimmer-1.5-30B, publicada por el usuario laravi. El modelo base, desarrollado por meta-models bajo licencia Apache 2.0, es un transformer de 30B parámetros con capacidades de visión y texto (pipeline image-text-to-text) orientado a generación de código agéntico y tool calling. Esta variante aplica una "abliteración" (eliminación de mecanismos de rechazo) combinada con curación de alineamiento ORPO, manteniendo intacto el proyector de visión.
+Muse-Glimmer-1.5-30B-Abliterated-IQ2_M-GGUF es una cuantizacion GGUF en formato IQ2_M del modelo multimodal meta-models/Muse-Glimmer-1.5-30B (Apache 2.0), publicada por el usuario laravi. El autor aplica una ablacion de rechazos ("abliterated") mediante proyeccion triplicada post-norm, cuantiza a IQ2_M con asignacion de precision guiada por sondas de divergencia KL y anade una variante de decodificacion especulativa DFlash-2. El objetivo declarado es ejecutar un modelo denso de aproximadamente 27.850 millones de parametros, con vision integrada, en Macs Apple Silicon de 16 GB sin swap.
 
-La relevancia de esta ficha radica en su enfoque de despliegue: el archivo principal ocupa 9,17 GiB en cuantización IQ2_M con matriz de importancia (imatrix) de 52 capas, lo que permite ejecutar un modelo de 30B parámetros en un Mac Apple Silicon de 16 GB de memoria unificada. Incluye además un proyector de visión Q4_K_M (1,20 GiB) y un drafter especulativo DFlash-2 (1,47 GiB) para acelerar la inferencia entre 2x y 3x en llama.cpp. El modelo está optimizado para inglés y para flujos de trabajo de codificación agéntica local.
+La relevancia practica esta en la combinacion de tamano y requisitos: el fichero principal ocupa 9,17 GiB (IQ2_M), frente a los 23,9 GB del repositorio completo, e incluye un proyector de vision (`mmproj`) sin alterar, un borrador especulativo `Squeeze-Q2_K` de 1,21 GiB y un LoRA opcional de rango 32. El autor reporta contexto verificado de hasta 128k y un rendimiento de 18,7 tok/s en generacion de codigo (pico de 24,9) y 25,6-28,8 tok/s en JSON estructurado y llamadas a herramientas sobre un Apple M4 de 16 GB.
+
+La ficha se basa en la model card y en los metadatos del Hub; no hay informacion publicada sobre el entrenamiento del modelo base, su arquitectura interna detallada ni su longitud de contexto nativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con atención deslizante y atención global; 52 capas (39 con ventana deslizante fija de 2048 tokens y 13 con atención global de 2 cabezas KV) |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,85B según metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (128k) verificado en Apple M4 de 16 GB; el KV cache en q4_0 ocupa aproximadamente 480 MB a 131.072 tokens con -np 1 |
-| Tipos de cuantizacion | IQ2_M (modelo principal), Q4_K_M (proyector de visión mmproj), Q4_0 (drafter DFlash-2) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Modelo base de tipo multimodal texto-imagen (pipeline image-text-to-text); detalles internos de arquitectura no disponibles. El autor menciona 52 capas con cache atencion `attn_k/v` |
+| Parametros totales | 27.854.794.240 (27,85 B, drones del Hub para los pesos del modelo base) |
+| Parametros activos | No aplica; modelo denso segun la model card |
+| Longitud de contexto | Hasta 128k verificado en vivo por el autor; 64k configurados con cache KV f16 en las recetas de inicio rapido; contexto nativo de la arquitectura no disponible |
+| Tipos de cuantizacion | IQ2_M (fichero principal, 9,17 GiB); borrador DFlash-2 Squeeze-Q2_K con Q8_0 en fc.weight/selectores/KV y Q2_K en FFN; borrador Q4_0; proyector de vision Q4_K_M; LoRA opcional de rango 32 |
+| Idiomas soportados | Ingles (`en`) segun los metadatos del Hub |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); compatible con Ollama >= 0.40.25 y LM Studio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Muse-Glimmer-1.5-30B es un transformer multimodal de 52 capas que combina atención deslizante (sliding window) de 2048 tokens en 39 capas con atención global en 13 capas, lo que reduce drásticamente el crecimiento del KV cache en contextos largos. Esta variante cuantizada aplica una técnica denominada "Tri-Projected Post-Norm Abliteration", que elimina los mecanismos de rechazo del modelo base con una divergencia KL por token de 0,0090 frente al modelo BF16 original, según los datos declarados por el autor. El proyector de visión (mmproj) no ha sido alterado y se mantiene byte a byte idéntico al del modelo base.
+El modelo es una cuantizacion, no un entrenamiento: parte de meta-models/Muse-Glimmer-1.5-30B (27,85 B parametros, Apache 2.0) y aplica ablacion de rechazos con proyeccion triplicada post-norm, con una divergencia KL por token de 0,0090 frente al base en BF16 (medicion declarada por el autor, no verificada). Segun la model card, la torre de vision no se modifica (conservacion byte a byte) y el ajuste de alineamiento se recupera con ORPO.
 
-El proceso de cuantización emplea una matriz de importancia (imatrix) calculada sobre el 100% de las 52 capas (416/416 tensores) en GPU, lo que según el autor mejora la perplejidad en WikiText-2 (7,4684 frente a 7,6250 de la línea base comunitaria no censurada en IQ2_M) en 40 de 40 fragmentos evaluados. Además, se aplicó curación de alineamiento mediante ORPO para mitigar el degradado de calidad tras la abliteración. El modelo incluye un drafter especulativo DFlash-2 de 5 capas para decodificación especulativa en llama.cpp.
+La innovacion tecnica es la asignacion de precision "IsoPhysics": una sonda de divergencia KL en BF16 sobre las 52 capas (418/418 tensores) que decide que bloques reciben Q8_0 (todas las matrices `attn_k/v`, segun el autor) y cuales quedan en precision inferior, manteniendo el tamano de fichero en 9,17 GiB. El autor reporta que esta asignacion reduce la perplejidad de WikiText-2 de 7,6250 (cuantizacion IQ2_M de la comunidad) a 7,4684 en la v1 y 7,1032 en la v2.0. La decodificacion especulativa usa un borrador DFlash-2 ("block-diffusion") propio, `Squeeze-Q2_K`, que segun el autor pesa 258 MiB menos, acepta un 9,6 puntos porcentuales mas que el Q4_0 y no introduce perdida de calidad en el modelo objetivo.
+
+No hay datos publicados sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni proceso de alineamiento del modelo base. Tampoco se documenta la arquitectura exacta (transformer denso, attention linear, etc.).
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento configurable (reasoning effort low/medium/high).
-- Capacidades multimodales de visión: OCR, análisis de capturas de pantalla y gráficos mediante el proyector mmproj intacto.
-- Generación de código y codificación agéntica (agentic coding) con soporte de tool calling y function calling.
-- Soporte de agentes y razonamiento multi-paso, compatible con OpenCode y endpoints OpenAI-compatible.
-- Decodificación especulativa mediante DFlash-2 para acelerar la inferencia entre 2x y 3x.
-- Modelo "abliterated" o no censurado: se han eliminado los mecanismos de rechazo del modelo base.
-- Soporte de contexto largo de hasta 131.072 tokens con KV cache cuantizado en q4_0.
-- Compatibilidad con llama.cpp, Ollama, LM Studio, Jan y OpenCode.
+- Generacion de texto conversacional en ingles, con modo de razonamiento controlable (`--reasoning-effort low`) y etiquetas think gestionables en llama.cpp.
+- Vision multimodal: lectura de imagenes mediante el proyector `mmproj` Q4_K_M; el autor cita OCR y calculo de facturas verificados en la v2.0.
+- Generacion de codigo y "agentic coding": soporte de tool calling y function calling.
+- Salidas estructuradas: JSON y llamadas a herramientas con el mayor rendimiento reportado (25,6-28,8 tok/s).
+- Decodificacion especulativa con los borradores DFlash-2 (`--spec-type draft-dflash2`) para acelerar la generacion.
+- Razonamiento de varios pasos y uso como agente con configuracion de 128k para OpenCode.
+- Capacidades multilingues: solo ingles declarado.
+- Modelo "abliterated": no aplica filtros de rechazo, lo que permite a contenido que otros modelos evitan (con implicaciones legales y de seguridad).
+- Compatible con endpoints del Hub y con llamadas de tipo conversacional.
 
 ## Casos de uso
 
-- Codificación agéntica local en Mac de 16 GB: el modelo puede integrarse en OpenCode o cualquier cliente compatible con la API de OpenAI apuntando a llama-server en localhost:8080 con contexto de 131.072 tokens, permitiendo sesiones de programación multi-paso sin depender de la nube.
-- Atención al cliente automatizada multilingüe (inglés): con 128k de contexto y tool calling, puede gestionar conversaciones multi-turno con historial extenso e invocar funciones externas para consultas de pedidos o soporte.
-- Análisis de documentos e imágenes en local: el proyector de visión intacto permite extraer texto de capturas de pantalla, leer gráficos y procesar documentos escaneados sin enviar datos a servicios externos.
-- Asistente de desarrollo con razonamiento extendido: el modo de razonamiento configurable permite tareas de depuración compleja, revisión de código y generación de tests unitarios con pasos intermedios explícitos.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local en un Mac de 16 GB, es adecuado para sectores con restricciones de confidencialidad donde no se puede usar API en la nube.
-- Prototipado rápido de agentes con tool calling: la compatibilidad con el formato OpenAI permite conectar el modelo a frameworks de agentes existentes sin cambios de código, usando el drafter DFlash-2 para reducir la latencia.
-- Investigación sobre alineamiento y seguridad: al ser una variante abliterated con métricas de fidelidad publicadas (KLD = 0,0090), sirve como caso de estudio para evaluar el impacto de la eliminación de rechazos en modelos de 30B.
+- Asistencia de programacion agente en Mac de 16 GB: el modelo cabe en 9,17 GiB mas borrador y cache, y su soporte de tool calling y contexto de hasta 128k permite integrarlo en flujos tipo OpenCode o pipelines de edicion de codigo en local sin conexion a la nube.
+- Procesamiento de documentos con OCR y calculo sobre imagenes: facturas, recibos y formularios, usando el proyector de vision y el modelo de texto en una sola sesion para extraer campos y hacer aritmetica.
+- Generacion de JSON estructurado para integracion de sistemas: es el caso de mayor rendimiento declarado (25,6-28,8 tok/s), adecuado para rellenar esquemas o extraer entidades en backends locales.
+- Atencion al cliente automatizada en ingles: conversaciones multi-turno con contexto largo (hasta 128k verificado) y sin coste de API, siempre que se acepte el riesgo de respuesta sin filtros.
+- Analisis de imagenes en entornos sin conexion o con requisitos de privacidad: al ejecutarse en un portatil Apple Silicon con 16 GB, los datos no salen del equipo, algo relevante para empresas que no pueden usar servicios en la nube.
+- Investigacion sobre ablacion de rechazos: el modelo publica una metrica de fidelidad (KLD 0,0090) y permite reproducir experimentos sobre cuantizacion agresiva y perdida de capacidades, util para quien estudia tecnicas de compresion.
+- Prototipado de asistentes de voz/chat con coste cero en hardware de consumo: la receta de llama-server con `--jinja` y cuantizacion IQ2_M permite levantar un servidor OpenAI-compatible en un M4 de 16 GB.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados han sido declarados por el autor del modelo en la model card (no verificados de forma independiente):
+Datos declarados por el autor (no verificados):
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| WikiText-2 Perplexity (40x512 chunks) | 7,4684 | Cuantización IQ2_M con imatrix de 52 capas |
-| WikiText-2 Perplexity (línea base comunitaria IQ2_M) | 7,6250 | Referencia comparativa del autor |
-| Per-Token KL Divergence vs Base (BF16) | 0,0090 | Evaluación de fidelidad de la abliteración Tri-Projected |
-| Mejora en WikiText-2 | 40 de 40 fragmentos | Frente a la línea base comunitaria no censurada |
+| Metrica | Dataset / tarea | Valor | Nota |
+|---|---|---|---|
+| Perplejidad WikiText-2 (v2.0 IsoPhysics) | WikiText-2, test, 40x512 chunks | 7,1032 | Fichero de 9,17 GiB |
+| Perplejidad WikiText-2 (v1 baseline) | WikiText-2, test, 40x512 chunks | 7,4684 | Fichero de 9,17 GiB |
+| Divergencia KL vs base BF16 (ablacion) | Tri-Projected Abliteration | 0,0090 | Por token |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor anade resultados no estructurados: 18,7 tok/s en codigo (pico 24,9), 25,6-28,8 tok/s en JSON y llamadas a herramientas, 0,0 MB de swap, carga en 2,55 s y 0,661 J/tok en un Apple M4 de 16 GB. Tambien cita una perplejidad de referencia de 7,6250 para la cuantizacion IQ2_M de la comunidad y 7,0981 con el LoRA opcional. No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks multimodales.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 9,17 GiB para el modelo principal IQ2_M, más 1,20 GiB para el proyector de visión y 1,47 GiB para el drafter DFlash-2. En total, alrededor de 11,8 GiB de pesos, con un uso de RAM verificado por debajo de 11 GB en un Mac de 16 GB (sin swap con contexto de 16k).
-- GPU recomendadas: Apple M4 de 16 GB (verificado por el autor); cualquier Apple Silicon con al menos 16 GB de memoria unificada. No se proporcionan datos para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: sí, en Apple Silicon de 16 GB; no se indica compatibilidad con GPU de consumo NVIDIA de gama media.
-- Opciones de despliegue: llama.cpp (llama-server, versión b13550 o superior), Ollama (versión 0.40.25 o superior, solo texto), LM Studio, Jan, OpenCode.
-- Latencia y throughput: no se proporcionan cifras concretas de tokens por segundo; el autor indica una aceleración de 2x a 3x con el drafter DFlash-2 en llama.cpp.
-- Contexto máximo verificado: 131.072 tokens (128k) en Apple M4 de 16 GB con KV cache en q4_0 y -np 1, con un coste de KV cache de aproximadamente 480 MB.
+- VRAM/unified memory: el fichero principal IQ2_M ocupa 9,17 GiB; el borrador Squeeze-Q2_K 1,21 GiB; el proyector de vision 1,20 GiB; el LoRA 42,3 MiB. La receta del autor esta pensada para 16 GB de memoria unificada en Apple Silicon (M4) con cache KV f16 y contexto de 64k, sin swap.
+- GPU recomendadas: Apple M4 con 16 GB o superior es el objetivo principal; cualquier GPU con 12-16 GB de VRAM puede ejecutar el GGUF IQ2_M con llama.cpp, aunque el autor no publica pruebas fuera de Apple Silicon.
+- Consumer GPU: cabe en GPUs de 12 GB o mas con el fichero principal, y en 16 GB con borrador y proyector; con menos de 12 GB habria que reducir contexto o usar cuantizaciones aun mas agresivas (no publicadas).
+- Opciones de despliegue: llama.cpp (b13806+ verificado, Metal arm64), Ollama >= 0.40.25, LM Studio; el Hub indica compatibilidad con endpoints.
+- Latencia y rendimiento: 2,55 s de carga, 18,7 tok/s en codigo (pico 24,9), 25,6-28,8 tok/s en JSON y tool calls, 0,661 J/tok, segun el autor en Apple M4 de 16 GB. No hay datos de throughput en GPU NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Abliterated-IQ2_M-GGUF (este) | 27,85B | 131.072 tokens | Apache 2.0 | Hugging Face (GGUF) | Cuantización IQ2_M con imatrix, abliterated, visión intacta, drafter DFlash-2 |
-| Muse-Glimmer-1.5-30B (base) | 30B (según nombre) | No disponible | Apache 2.0 | Hugging Face | Modelo original sin abliterar; referencia BF16 |
-| Línea base comunitaria IQ2_M no censurada | No disponible | No disponible | No disponible | Comunidad | Referencia del autor; PPL 7,6250 en WikiText-2 frente a 7,4684 de este modelo |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Abliterated-IQ2_M-GGUF | 27,85 B | Hasta 128k verificado por el autor | Apache-2.0 | Vision intacta, borrador DFlash-2, pensado para 16 GB Mac |
+| meta-models/Muse-Glimmer-1.5-30B | 27,85 B | No disponible | Apache-2.0 | Modelo base sin ablacion ni cuantizar; mayor calidad de referencia |
+| Cuantizacion IQ2_M de la comunidad del mismo base | 27,85 B | No disponible | Apache-2.0 | Perplejidad WikiText-2 de 7,6250 segun el autor |
+| Mistral Small 3.1 24B | 24 B | 128k | Apache-2.0 | Alternativa multimodal de tamano cercano; no evaluada en esta ficha |
 
-No se dispone de datos suficientes para comparar con alternativas de otros fabricantes (por ejemplo, modelos de 30B de otras familias) en parámetros, contexto o rendimiento.
+La comparativa con otros modelos de la misma categoria (modelos multimodales abiertos de 20-35 B) no esta documentada en la informacion disponible, por lo que no se puede establecer una comparacion rigurosa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo abliterated, puede generar contenido que el modelo base rechazaría, lo que requiere filtros adicionales en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; la cuantización IQ2_M de 2 bits introduce pérdida de precisión frente al BF16 original, con una divergencia KL de 0,0090 por token respecto al base.
-- Limitaciones de contexto e idioma: el modelo solo soporta inglés (en); no se garantiza un rendimiento adecuado en castellano u otros idiomas. El contexto máximo verificado es de 131.072 tokens, pero con KV cache cuantizado en q4_0, lo que puede degradar la calidad en contextos muy largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la variante abliterated elimina mecanismos de seguridad del modelo base; el usuario debe evaluar el cumplimiento normativo en su jurisdicción.
-- Caveats para producción: Ollama no carga automáticamente el proyector de visión ni el drafter DFlash-2 (solo texto); para visión y aceleración especulativa es necesario usar llama.cpp o LM Studio. El modelo está optimizado para Apple Silicon de 16 GB; el rendimiento en otras plataformas no está documentado. Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Solo ingles declarado: no hay garantia de calidad multilingue, incluido el castellano.
+- Modelo abliterated: no aplica rechazos, por lo que puede generar contenido no seguro, sesgado o danino. Su uso en produccion exige filtros externos y evaluacion de riesgos.
+- Cuantizacion IQ2_M: perdida de precision notable frente al BF16; el propio autor documenta una brecha de perplejidad (7,1032 frente a 7,6250 en la variante de la comunidad) y la mejora con LoRA sugiere que el margen de error sigue presente.
+- Riesgo de alucinacion: sin datos de benchmarks de razonamiento ni de evaluaciones de fidelidad factua; los resultados publicados (perplejidad y KLD) no miden alucinacion.
+- La etiqueta de vision existe y el autor afirma OCR y calculo de facturas, pero no hay benchmarks multimodales publicados; el soporte visual podría degradarse en escenarios no probados.
+- Los datos de rendimiento y perplejidad son mediciones del autor no verificadas por terceros y obtenidas en un Apple M4 de 16 GB; no se garantiza su transferencia a otras GPUs.
+- Contexto: 128k verificado en vivo, pero las recetas de inicio rapido usan 64k con cache KV f16; a mayor contexto el consumo de memoria crece y la calidad puede caer.
+- Requisito de version: Ollama >= 0.40.25 y llama.cpp b13806+ para soportar el borrador DFlash-2 y las banderas usadas; versiones anteriores perderan la aceleracion especulativa.
+- Licencia Apache-2.0: permite uso comercial, pero el usuario asume la responsabilidad legal sobre la salida generada por un modelo sin filtros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/laravi/Muse-Glimmer-1.5-30B-Abliterated-IQ2_M-GGUF
+- Repositorio Hugging Face: https://huggingface.co/laravi/Muse-Glimmer-1.5-30B-Abliterated-IQ2_M-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repositorio con configuraciones, lanzadores y benchmarks reproducibles: https://github.com/lucky0612/muse-glimmer-1.5-16gb-mac
-- Benchmarks y scripts: https://github.com/lucky0612/muse-glimmer-1.5-16gb-mac/tree/main/benchmarks
+- Repositorio de lanzadores, configuracion de OpenCode y benchmarks: https://github.com/lucky0612/muse-glimmer-1.5-16gb-mac
+- Especificaciones para agentes (llms.txt): https://raw.githubusercontent.com/lucky0612/muse-glimmer-1.5-16gb-mac/main/llms.txt
+- Especificaciones completas (llms-full.txt): https://raw.githubusercontent.com/lucky0612/muse-glimmer-1.5-16gb-mac/main/llms-full.txt
+- Instrucciones de agente (AGENTS.md): https://raw.githubusercontent.com/lucky0612/muse-glimmer-1.5-16gb-mac/main/AGENTS.md

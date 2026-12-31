@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Potential-Unleashed-26B-A4B-GGUF",
+  "slug": "mradermacher-potential-unleashed-26b-a4b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Potential-Unleashed-26B-A4B-GGUF",
+  "created_at": "2026-12-31T07:24:05.000Z",
+  "updated_at": "2026-12-31T08:05:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:Sorihon/Potential-Unleashed-26B-A4B",
+    "base_model:quantized:Sorihon/Potential-Unleashed-26B-A4B",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25233142046,
+  "parameters_human": "25.23B",
+  "storage_bytes": 184858343616,
+  "storage_human": "184.9 GB",
+  "context_length": 262144,
+  "base_model": "Sorihon/Potential-Unleashed-26B-A4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Bard: Exploring the Capabilities of Google's AI Language Model",
+      "url": "https://tech.minena.ca/2023/03/exploring-capabilities-of-googles-ai.html",
+      "snippet": "Mar 30, 2023 · Discover the impressive capabilities of Google's AI language model, Bard. Explore the potential of natural language …"
+    }
+  ]
+}

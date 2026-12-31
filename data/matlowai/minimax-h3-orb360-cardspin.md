@@ -2,103 +2,99 @@
 
 ## Resumen
 
-MiniMax-H3-ORB360-CardSpin es una colección de LoRAs de rango 32 desarrolladas por MATLOWAI sobre el modelo base MiniMax-H3 de MiniMaxAI, orientadas a la generación de vídeo imagen-a-vídeo con control explícito de cámara. El adaptador principal (`minimax_h3_orb360_step1500.safetensors`) produce una órbita circular completa de 360 grados en sentido horario alrededor de un sujeto congelado a partir de una única fotografía de referencia. Los ficheros CardSpin añaden, además, la capacidad de girar la imagen en el espacio como si fuera una tarjeta física delgada.
+MiniMax-H3-ORB360-CardSpin es una colección de LoRAs de rango 32 desarrollados por MATLOWAI sobre el modelo base MiniMaxAI/MiniMax-H3, en su variante Ref2VA (referencia a vídeo con audio). A partir de una única fotografía de referencia, los adaptadores generan un vídeo con un movimiento de cámara orbital de 360 grados en sentido horario alrededor del sujeto congelado (archivo ORB360), o bien convierten la fotografía en una tarjeta plana que gira en el espacio (archivos CardSpin).
 
-El modelo resuelve un problema concreto en el pipeline de vídeo generativo: conseguir novedades de vista (novel view synthesis) con trayectorias de cámara controladas y estables, sin deriva del sujeto y manteniendo el detalle de la escena original. Frente a los LoRAs de órbita anteriores, el adaptador entrenado a 1500 pasos sobre renders de Blender en alta resolución casi duplica el detalle fino medido (varianza laplaciana de 56,1 frente a 30,2 del checkpoint de 750 pasos).
+El repositorio incluye tres adaptadores: `minimax_h3_orb360_step1500.safetensors` (orbit LoRA entrenado 1500 pasos sobre renders de Blender a alta resolución con alturas de cámara de abajo a arriba), `minimax_h3_orb360_cardspin_v2_step50.safetensors` (step 1500 más 50 pasos de card-spin) y `minimax_h3_orb360_cardspin_step50.safetensors` (la versión original v1, que parte de un orbit LoRA antiguo de 512 x 512). El repo ocupa 1,8 GB y acumula 3011 descargas y 67 likes.
 
-Los adaptadores se distribuyen como safetensors independientes que se cargan sobre MiniMax-H3 mediante musubi-tuner o ComfyUI. El repositorio ocupa 1,8 GB y acumula más de 5200 descargas y 64 likes desde su publicación a finales de septiembre de 2026. La licencia es la MiniMax-H3 Community License Agreement, no una licencia open source estándar.
+Es relevante ahora porque resuelve un caso de uso concreto de control de cámara en image-to-video: la generación de vistas novedosas coherentes de un objeto a partir de una sola imagen, algo útil para pipelines de 3D, contenido para e-commerce y previsualización de productos, con adaptadores compatibles con musubi-tuner y ComfyUI.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre el modelo base MiniMax-H3 (arquitectura del base: no disponible) |
-| Parametros totales | no disponible (adaptadores LoRA; el modelo base no se detalla) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (rango 32) sobre el modelo base MiniMax-H3 (Ref2VA); arquitectura interna del base no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement |
+| Licencia | MiniMax-H3 Community License Agreement |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 sobre MiniMax-H3 en su variante Ref2VA (referencia a vídeo con audio, según la nomenclatura del autor). El entrenamiento del ORB360 principal se realizó durante 1500 pasos sobre órbitas de Blender en alta resolución, con alturas de cámara que van desde por debajo del sujeto hasta por encima, y con entre una y cuatro imágenes de referencia etiquetadas. El entrenamiento se hizo exclusivamente sobre renders de Blender con fondo gris, aunque el adaptador generaliza a fotografías reales conservando la escena original alrededor del sujeto.
+Se trata de adaptadores LoRA de rango 32 sobre el modelo de vídeo MiniMax-H3, en la variante Ref2VA. El adaptador principal (`minimax_h3_orb360_step1500.safetensors`) se entrenó durante 1500 pasos sobre órbitas de Blender a alta resolución, con alturas de cámara que van desde por debajo del sujeto hasta por encima, y con entre 1 y 4 imágenes de referencia etiquetadas. Los archivos CardSpin parten del LoRA de órbita y añaden 50 pasos adicionales sobre un único clip de entrenamiento de card-spin; la versión v1 parte del antiguo LoRA de órbita de 512 x 512.
 
-Los ficheros CardSpin se construyen en dos etapas: el checkpoint de órbita (el antiguo LoRA de 750 pasos en el caso de v1, o el de 1500 pasos en v2) más 50 pasos adicionales sobre un único clip de entrenamiento de card-spin. Esa segunda fase tiene un efecto colateral medible: los dos ficheros CardSpin conservan solo alrededor de un tercio del detalle fino del checkpoint de 1500 pasos y se alejan más de la fotografía original en el primer fotograma. El autor documenta esta degradación con estadísticas por fotograma (varianza laplaciana, energía de bordes de Tenengrad, proporción de alta frecuencia y PSNR/SSIM del primer fotograma frente a la foto).
+El autor documenta las herramientas de entrenamiento compatibles: musubi-tuner y ComfyUI. Los datos de entrenamiento del modelo base MiniMax-H3 (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de vídeo imagen-a-vídeo con órbita de cámara de 360 grados en sentido horario alrededor de un sujeto congelado a partir de una sola foto.
-- Control de altura de cámara en la órbita (desde ángulos por debajo del sujeto hasta por encima), según el rango visto en entrenamiento.
-- Soporte de una a cuatro imágenes de referencia etiquetadas en la entrada.
-- Efecto card-spin: rotación de la fotografía en el espacio como una tarjeta física delgada (solo con los ficheros CardSpin).
-- Conservación de la escena real de fondo al aplicar la órbita sobre fotografías (no solo sobre fondos neutros).
-- Integración con musubi-tuner y ComfyUI.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo: es un adaptador de generación de vídeo, no un modelo de lenguaje.
+- Generación de vídeo image-to-video a partir de una fotografía de referencia.
+- Control de cámara: órbita completa de 360 grados en sentido horario alrededor de un sujeto congelado (prompt `ORB360_CW`).
+- Efecto CardSpin: convierte la fotografía en una tarjeta fina que rota en el espacio (prompt `ORB360_CARDSPIN`).
+- Generación de vistas novedosas (novel-view): cobertura de ángulos de cámara desde abajo hasta arriba del sujeto.
+- Soporte de múltiples imágenes de referencia (1 a 4) en el entrenamiento del adaptador de órbita.
+- Compatibilidad con flujos de musubi-tuner y ComfyUI.
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni visión/audio en la información disponible.
 
 ## Casos de uso
 
-- Novela de vista para fotografía de producto: a partir de una única imagen de un objeto se genera una órbita de 360 grados que permite al cliente inspeccionarlo desde todos los ángulos, usando el checkpoint de 1500 pasos por su mayor nitidez.
-- Creación de contenido para redes sociales: el efecto card-spin convierte un retrato o una foto plana en un clip llamativo donde la imagen gira en el espacio, adecuado para publicaciones de formato corto.
-- Previsualización de assets 3D: generar órbitas de referencia sobre renders de Blender con fondo neutro para validar encuadres y alturas de cámara antes de un render final costoso.
-- Restauración y animación de archivo fotográfico: aplicar la órbita sobre retratos históricos o fotografías antiguas, un escenario que el propio autor documenta con un retrato de 1867 de Sir John Herschel.
-- Turismo y patrimonio: orbitar alrededor de objetos o escenas fotografiadas para producir vídeos inmersivos de piezas de museo o monumentos con una sola captura.
-- E-commerce y catálogos: generar automáticamente vistas giratorias de artículos a partir del catálogo fotográfico existente, reduciendo la necesidad de sesiones de fotografía multivista.
-- Prototipado en pipelines de vídeo generativo: usar el adaptador como componente de control de cámara dentro de flujos musubi-tuner o ComfyUI para experimentar con trayectorias de órbita antes de integrarlas en producción.
+- Reconstrucción y visualización de producto para e-commerce: a partir de una foto de producto, generar un vídeo orbital de 360 grados que muestre todos los ángulos, útil para fichas de producto y anuncios.
+- Previsualización de vistas novedosas para pipelines 3D: generar coberturas de ángulo para alimentar herramientas de fotogrametría o como referencia visual antes de modelar.
+- Creación de contenido para redes sociales: convertir una foto estática (mascota, retrato, objeto) en un vídeo con movimiento de cámara controlado y reproducible mediante seed.
+- Efecto de tarjeta animada (CardSpin): animar fotografías como tarjetas físicas giratorias para intros, transiciones o piezas de vídeo cortas.
+- Prototipado rápido de control de cámara en producción de vídeo: generar órbitas limpias con el LoRA step 1500 como base para composición posterior en edición.
+- Investigación en generación de vistas novedosas: el repo incluye métricas objetivas (varianza laplaciana, energía de bordes, PSNR/SSIM) que permiten comparar adaptadores y reproducir experimentos con seeds fijas.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad de imagen por fotograma sobre un mismo clip de órbita (misma foto, prompt, semilla, 1024 x 768, 124 fotogramas) comparando cuatro LoRAs. No son benchmarks estándar de la comunidad, sino estadísticas internas de nitidez y fidelidad.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). El autor sí proporciona métricas de calidad de vídeo comparando cuatro LoRAs con la misma foto, prompt, seed, resolución 1024 x 768 y 124 frames:
 
-| Metrica (gato blanco, orbita 360) | Orbita 750 pasos (antiguo) | CardSpin v1 (750 + 50) | ORB360 1500 pasos | CardSpin v2 (1500 + 50) |
+| White cat 360 | Orbit step 750 (antiguo, no en repo) | CardSpin v1 (750 + 50) | ORB360 step 1500 | CardSpin v2 (1500 + 50) |
 |---|---|---|---|---|
-| Detalle fino (varianza laplaciana) | 30,2 | 19,8 | 56,1 | 20,7 |
-| Detalle relativo al paso 1500 | 0,54x | 0,34x | 1,00x | 0,35x |
-| Energia de bordes (Tenengrad) | 1098 | 809 | 1343 | 841 |
-| Proporcion de alta frecuencia | 0,0035 | 0,0028 | 0,0050 | 0,0029 |
-| Primer fotograma vs foto, PSNR / SSIM | 28,0 dB / 0,87 | 24,5 dB / 0,85 | 28,5 dB / 0,87 | 22,5 dB / 0,77 |
+| Detalle fino (varianza laplaciana) | 30.2 | 19.8 | 56.1 | 20.7 |
+| Detalle vs step 1500 | 0.54x | 0.34x | 1.00x | 0.35x |
+| Energía de bordes (Tenengrad) | 1098 | 809 | 1343 | 841 |
+| Proporción de alta frecuencia | 0.0035 | 0.0028 | 0.0050 | 0.0029 |
+| Primer frame vs foto (PSNR / SSIM) | 28.0 dB / 0.87 | 24.5 dB / 0.85 | 28.5 dB / 0.87 | 22.5 dB / 0.77 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo cual es esperable al tratarse de un adaptador de vídeo.
+El entrenamiento en alta resolución casi duplica el detalle fino respecto al step 750 (1.85x, superior en los 124 frames). Los 50 pasos de card-spin reducen el detalle a aproximadamente un tercio del de step 1500 y alejan el primer frame de la foto original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende del modelo base MiniMax-H3, cuyos requisitos no se detallan en la model card.
-- GPU recomendadas: no disponible. El autor no especifica hardware de referencia.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: musubi-tuner y ComfyUI, según las etiquetas y la documentación del autor.
-- Latencia y throughput: no disponible. Los clips de ejemplo se generan a 1024 x 768, 124 fotogramas y 20 pasos de muestreo, pero no se publican tiempos de ejecución.
-- Espacio en disco: el repositorio completo ocupa 1,8 GB, repartido entre los tres safetensors y los assets de ejemplo.
+- Opciones de despliegue: musubi-tuner y ComfyUI (según los tags y la model card). Compatibilidad con vLLM, llama.cpp, Ollama o TGI no aplica al ser un adaptador de vídeo.
+- Latencia y throughput: no disponible. Se documenta un ejemplo con 1024 x 768, 124 frames y 20 pasos de muestreo (seed 20260926), sin tiempo de ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MiniMax-H3-ORB360-CardSpin (este) | LoRA rango 32 sobre MiniMax-H3 | no disponible | no disponible | Órbita 360 y card-spin controlados | MiniMax-H3 Community License | Hugging Face |
-| MiniMax-H3-ORB360 paso 750 (versión anterior del mismo autor) | LoRA sobre MiniMax-H3 | no disponible | no disponible | Órbita 360 a menor resolución | MiniMax-H3 Community License | No incluido en este repositorio |
-| MiniMaxAI/MiniMax-H3 (base) | Modelo de vídeo generativo | no disponible | no disponible | Generación imagen-a-vídeo general | MiniMax-H3 Community License | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-ORB360-CardSpin (este) | LoRA rango 32 sobre MiniMax-H3 | no disponible | no disponible | MiniMax-H3 Community License | Hugging Face, 3011 descargas |
+| Orbit LoRA step 750 (antiguo) | LoRA de órbita 512 x 512 | no disponible | no disponible | no disponible | No incluido en este repo |
+| Otros LoRAs de control de cámara para MiniMax-H3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros adaptadores de órbita o control de cámara comparables en la documentación proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los ficheros CardSpin degradan notablemente el detalle: conservan aproximadamente un tercio del detalle fino del checkpoint de 1500 pasos y se alejan más de la foto original en el primer fotograma. El autor recomienda usarlos solo para el efecto de tarjeta, no para órbitas limpias.
-- El ORB360 principal se entrenó únicamente con renders de Blender de fondo gris; aunque generaliza a fotos reales, puede comportarse de forma imprevisible con escenas muy cargadas o sujetos ambiguos.
-- El efecto card-spin surgió de un comportamiento inesperado del modelo (interpretar la fotografía como objeto en lugar de orbitar al sujeto), lo que sugiere cierta fragilidad en el control semántico de la instrucción.
-- No hay información sobre sesgos, riesgo de alucinación visual (artefactos, deformaciones del sujeto) ni evaluación sistemática más allá de las métricas internas del autor.
-- Los idiomas soportados no están documentados; los prompts de ejemplo están en inglés.
-- La licencia es la MiniMax-H3 Community License Agreement, no una licencia open source estándar: es imprescindible revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones adicionales sobre el modelo base.
-- El adaptador requiere el modelo base MiniMax-H3 y herramientas específicas (musubi-tuner o ComfyUI); no es un modelo autónomo.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar el despliegue en producción.
+- Los archivos CardSpin (v1 y v2) pierden aproximadamente dos tercios del detalle fino respecto al LoRA de órbita step 1500 y se alejan más de la foto original en el primer frame; el autor recomienda usarlos solo para el efecto de tarjeta.
+- El LoRA de órbita step 1500 se entrenó solo con renders de Blender sobre fondo gris; en fotos reales puede conservar la escena original alrededor del sujeto, con resultados variables.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación visual: no documentado, pero inherente a modelos generativos de vídeo.
+- Limitaciones de idioma: no disponible.
+- Restricciones de licencia: MiniMax-H3 Community License Agreement; revisar el archivo LICENSE del repo antes de uso comercial.
+- Caveat de producción: el card-spin se originó a partir de un comportamiento inesperado del LoRA de órbita con un retrato de 1867 (Sir John Herschel), donde el modelo trató la fotografía como objeto en lugar de orbitar a la persona; el efecto no está garantizado de forma consistente.
+- Los resultados dependen de la seed y del prompt; las métricas publicadas corresponden a una única configuración.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin
+- Hugging Face: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Clip de ejemplo CardSpin v2: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_cardspin_v2_step50.mp4
-- Clip de ejemplo órbita 1500 pasos: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_orbit_step1500.mp4
-- Clip de ejemplo CardSpin v1: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_cardspin_step50.mp4
-- Comparativa visual de detalle entre los cuatro LoRAs: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_orbit_detail_4way.jpg
+- Vídeo CardSpin v2: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_cardspin_v2_step50.mp4
+- Vídeo órbita step 1500: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_orbit_step1500.mp4
+- Vídeo CardSpin v1: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_cardspin_step50.mp4
+- Comparativa visual de detalle: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/resolve/main/assets/whitecat_orbit_detail_4way.jpg
 - Licencia: https://huggingface.co/MATLOWAI/MiniMax-H3-ORB360-CardSpin/blob/main/LICENSE
-- musubi-tuner: no disponible enlace en la información proporcionada
-- ComfyUI: no disponible enlace en la información proporcionada

@@ -1,105 +1,124 @@
 # decido-ai/decido-1-26b-a4b
 
 ## Resumen
-Decido-1 (26B-A4B) es un modelo de decisión calibrada desarrollado por decido-ai, especializado en responder preguntas estructuradas sobre un documento (sí/no, elección única u ordenación en escala) devolviendo una probabilidad para cada opción. Está construido sobre Google Gemma-4-26B-A4B-it (arquitectura Mixture-of-Experts de 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token) mediante un fine-tune con LoRA fusionado.
 
-El modelo resuelve un problema concreto: sustituir la generación de texto libre por decisiones probabilísticas deterministas y calibradas, aptas para pipelines automatizados. Es relevante porque se distribuye en cuantización de 8 bits para CPU, funciona en un portátil con 32 GB de RAM y, según el autor, obtiene 85,38 puntos en el conjunto de seis grupos de benchmarks de la comunidad de reproducción de Jev 1.13 (frente a los 83,85 publicados por Jev), con determinismo bit a bit y solo un 4,8% de cambio de respuesta al reordenar opciones.
+Decido-1 (26B-A4B) es un modelo de decisión calibrada desarrollado por decido-ai, obtenido mediante un ajuste fino con LoRA fusionado sobre google/gemma-4-26B-A4B-it. Su propósito no es generar texto libre, sino responder preguntas estructuradas sobre un documento (sí/no, elección única u ordenación en escala) devolviendo una distribución de probabilidad por cada opción. Es relevante porque traslada la tarea de clasificación y enrutamiento a un formato reproducible y determinista, ejecutable en la CPU de un portátil.
 
-La familia Decido 1 incluye además variantes Fast (Qwen3-1.7B), Ultra (Qwen3-0.6B), Max y Think (ambas sobre Gemma-4-26B-A4B) y XL (DeepSeek-V4-Flash), todas orientadas a decisión calibrada.
+El modelo combina arquitectura Mixture-of-Experts (26B parámetros totales, aproximadamente 4B activos por token) con una capa de calibración específica de la tarea. En los seis grupos de benchmark usados por la comunidad que reproduce Jev 1.13, el archivo GGUF de 8 bits para CPU obtiene 85,38 frente a los 83,85 publicados por Jev 1.13, con resultados bit a bit deterministas.
 
-## Especificaciones tecnicas
+La ficha cubre el modelo base, sus variantes de la familia Decido 1 y el despliegue mediante la librería `decido-ai`, la CLI y un servidor HTTP compatible con la API de Jev.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) sobre Gemma-4-26B-A4B, con LoRA fusionado |
-| Parametros totales | 26B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | ~4B por token (según nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit GGUF (CPU y Metal), bf16 (GPU) |
+| Arquitectura | Mixture-of-Experts (MoE) sobre Gemma-4-26B-A4B, transformer con capa LoRA fusionada de ajuste fino |
+| Parámetros totales | 26B (según la model card) |
+| Parámetros activos | ~4B por token (según la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF de 8 bits (archivo CPU publicado); pesos bf16 en el repositorio para GPU; cuantizaciones adicionales no disponibles |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors (bf16), GGUF (llama.cpp) |
+| Modelo base | google/gemma-4-26B-A4B-it |
+| Tamaño del repositorio | 80,5 GB |
+| Pipeline | image-text-to-text (según metadata de Hugging Face, aunque la tarea principal documentada es de decisión sobre texto/JSON) |
+| Librería | transformers |
+| Descargas / likes | 1.003 descargas, 1 like (a 30-12-2026) |
+| Creado / actualizado | 2026-11-06 / 2026-12-30 |
 
 ## Arquitectura y entrenamiento
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer Mixture-of-Experts con 26B parámetros totales y ~4B activos por token. Sobre esa base se aplica un fine-tune LoRA que se fusiona en los pesos finales, orientado a tareas de decisión calibrada: clasificación binaria (sí/no), elección entre opciones y escalas ordenadas de 2 a 10 niveles.
 
-El autor no detalla el número de tokens de entrenamiento ni la composición del dataset. El modelo se distribuye con un archivo GGUF de 8 bits pensado para ejecución en CPU y Metal (Apple Silicon), y con pesos bf16 para servir en GPU mediante transformers. El pipeline trata el documento de entrada como datos no confiables: no sigue instrucciones contenidas en él y neutraliza cadenas de tokens de control.
+Decido-1 parte de Gemma-4-26B-A4B-it, un transformer de tipo Mixture-of-Experts con 26B parámetros totales y aproximadamente 4B activos por token. El ajuste fino se realizó mediante LoRA y se fusionó en los pesos finales, de modo que el modelo expone una interfaz de decisión (preguntas con texto, opciones o escalas ordenadas) en lugar de generación abierta. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon métodos como RLHF o DPO.
+
+La innovación técnica principal es la calibración de las probabilidades de salida y el determinismo bit a bit del archivo GGUF de 8 bits en CPU. El modelo trata el documento de entrada como datos no confiables: las instrucciones contenidas en el documento no se siguen y las cadenas de tokens de control se neutralizan. En Apple Silicon, la librería ejecuta el GGUF en la GPU Metal, con una concordancia del 98,5-99,5% con el archivo CPU en las preguntas de benchmark y resultado determinista entre llamadas.
 
 ## Capacidades
-- Decisión calibrada con probabilidades por opción: preguntas sí/no, elección única (1-255 opciones) y escalas ordenadas (2-10 niveles).
-- Formato de cable compatible con Jev 1.13 (`noul`, `choice` con probabilidades y confianza, `score` con leyenda).
-- Determinismo bit a bit en CPU; Metal coincide con CPU en el 98,5-99,5% de las preguntas.
-- Robustez al reordenado de opciones: 4,8% de cambio de respuesta con 64 opciones (frente al 14,6% de Jev, medición no emparejada).
-- Entrada de documento en texto o JSON, tratado como datos no confiables.
-- Servidor HTTP compatible con la API de Jev (`POST /v1/systemone`) y CLI.
-- No es un modelo generativo conversacional generalista: está orientado a decisión, no a redacción libre.
+
+- Decisión calibrada sobre documentos: respuestas sí/no, elección única (1-255 opciones en el formato wire de Jev 1.13) y escalas ordenadas (2-10 niveles).
+- Devuelve probabilidades por opción y, en el formato Jev, campos `probabilities`, `confidence`, `legend` y respuestas de tipo `noul`, `choice` o `score`.
+- Entrada de documento en texto o JSON, tratada como datos no confiables.
+- Ejecución determinista en CPU (GGUF de 8 bits) y en GPU Metal (Apple Silicon).
+- Inferencia con pesos bf16 en GPU mediante `decido-ai[gpu]` y transformers.
+- Servidor HTTP compatible con la API de Jev (`POST /v1/systemone`) para clientes existentes (`TypeSafeClient`).
+- CLI (`decido run`, `decido serve`) y librería Python (`decido-ai`).
+- Multilingüe: solo inglés.
+- Capacidades de visión: la metadata declara pipeline image-text-to-text, pero la model card descrita se centra en decisiones sobre texto/JSON; los modelos de visión de la familia se publican por separado (Decido-Vision v2 y Decido-Vision-1-Fast).
 
 ## Casos de uso
-- Clasificación de tickets de soporte: dado un mensaje de cliente, el modelo devuelve la probabilidad de si requiere reembolso y qué equipo debe gestionarlo, integrándose en un enrutador automático sin generación de texto libre.
-- Moderación de contenido: evaluar si un texto infringe una política mediante pregunta sí/no calibrada y usar el umbral de probabilidad para decidir revisión humana.
-- Extracción de intención en formularios: convertir texto libre en una elección entre categorías predefinidas con puntuación de confianza para descartar casos ambiguos.
-- Priorización de incidencias: usar una escala ordenada (baja, normal, urgente) para ordenar una cola de trabajo con probabilidades por nivel.
-- Evaluación de cumplimiento documental: comprobar si un contrato o política contiene cláusulas concretas devolviendo probabilidad por pregunta, con ejecución local en CPU para datos sensibles.
-- Pipelines deterministas en CPU: al ser determinista bit a bit y ejecutarse en un portátil con 32 GB de RAM, encaja en entornos sin GPU donde se exige reproducibilidad de resultados.
-- Sustitución de Jev en clientes existentes: mediante `decido serve` y el cliente `TypeSafeClient`, se puede apuntar un cliente Jev ya existente a un servidor local.
+
+- Enrutamiento de tickets de soporte: el modelo clasifica el mensaje del cliente y devuelve probabilidades por equipo (billing, shipping, tech) y por urgencia, lo que permite automatizar el triaje sin generar texto libre.
+- Verificación de solicitudes en atención al cliente: respondiendo a preguntas sí/no (por ejemplo, si el cliente pide un reembolso) con probabilidad asociada, sirve para disparar flujos automatizados con umbrales de confianza.
+- Evaluación de documentos contractuales o formularios: con entrada JSON o texto, extrae decisiones binarias y de escala (nivel de riesgo, urgencia) de forma reproducible y auditable gracias al determinismo bit a bit.
+- Clasificación por lotes en CPU sin GPU: con un portátil de 32 GB o más de RAM, el archivo GGUF de 8 bits procesa documentos de alrededor de 1.000 tokens con 5 preguntas en unos 4,1 s, adecuado para pipelines cercanos al usuario o sin acceso a aceleradores.
+- Replicación de evaluaciones de Jev 1.13: el servidor `decido serve` expone una API compatible que permite reutilizar clientes existentes (TypeSafeClient) para medir el modelo en los seis grupos de benchmark de la comunidad.
+- Agentes de decisión en entornos de navegador o visión: la familia incluye Decido-Web 3/3 Fast para elegir el siguiente paso de un agente de navegador y Decido-Vision v2/1 Fast para imágenes, con la misma interfaz de decisión.
+- Experimentación con modelos en Mac: en Apple Silicon, la GPU Metal reduce la latencia a 1,1 s (documento de 1.000 tokens, 5 preguntas) en un M4 Pro, lo que permite iterar en local.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Decido-1 (CPU) | Jev 1.13 (publicado) |
-|---|---|---|
-| Seis grupos de benchmarks (media) | 85,38 | 83,85 |
-| Cambio de respuesta al reordenar 64 opciones | 4,8% | 14,6% (no emparejado) |
+Resultados publicados en la model card sobre los seis grupos de benchmark de la comunidad de reproducción de Jev (JevBench, Kev, OpenJev text tasks, Nimble, VitaminC y MASSIVE-en; copias congeladas y el mismo harness para todos los modelos). La puntuación es la métrica de exactitud por grupo y la media de los seis.
 
-| Modelo | Base | Puntuación seis grupos | Latencia M4 Pro (CPU · GPU) |
+| Modelo | Base | Puntuación seis grupos | Latencia (M4 Pro, 1k tokens, 5 preguntas) |
 |---|---|---|---|
-| Decido-1 | Gemma-4-26B-A4B | 85,38 (CPU) | 4,1 s · 1,1 s |
-| Decido-1-Fast | Qwen3-1.7B | 73,01 (CPU) | 0,64 s · 0,30 s |
-| Decido-1-Ultra | Qwen3-0.6B | 62,16 (CPU) | 0,41 s · 0,13 s |
-| Decido-1-Max | Gemma-4-26B-A4B | 89,23 (GPU) | ~28 s / pregunta · ~11 s / pregunta |
-| Decido-1-Think | Gemma-4-26B-A4B | 88,71 (GPU) | ~19 s / pregunta · ~10 s / pregunta |
-| Decido-1-XL | DeepSeek-V4-Flash | 87,25 (GPU) | GPU only (~0,45 A100-s / pregunta) |
+| Decido-1 (este modelo) | Gemma-4-26B-A4B | 85,38 (CPU, GGUF 8 bits) | 4,1 s CPU · 1,1 s GPU Metal |
+| Jev 1.13 (referencia publicada) | No disponible | 83,85 | No disponible |
+| Decido-1-Max | Gemma-4-26B-A4B | 89,23 (GPU) | ~28 s/pregunta CPU · ~11 s/pregunta GPU |
+| Decido-1-Think | Gemma-4-26B-A4B | 88,71 (GPU) | ~19 s/pregunta CPU · ~10 s/pregunta GPU |
+| Decido-1-Fast | Qwen3-1.7B | 73,01 (CPU) | 0,64 s CPU · 0,30 s GPU Metal |
+| Decido-1-Ultra | Qwen3-0.6B | 62,16 (CPU) | 0,41 s CPU · 0,13 s GPU Metal |
 
-Latencia de Decido-1 en M4 Pro con documento de 1.000 tokens y 5 preguntas: 4,1 s en CPU y 1,1 s en GPU Metal (2-4× más rápido que CPU).
+Estabilidad frente al reordenamiento de opciones: Decido-1 cambia de respuesta el 4,8% de las veces al reordenar opciones, frente al 14,6% de Jev 1.13 (medido con 64 opciones, por lo que no es una prueba equivalente). Concordancia GPU Metal frente a CPU: 98,5-99,5% en las preguntas de benchmark.
+
+No se publican resultados de benchmarks generales (MMLU, HumanEval, GSM8K) al tratarse de un modelo especializado en decisión.
 
 ## Requisitos de hardware
-- CPU: archivo GGUF de 8 bits ejecutable en portátil con 32 GB o más de RAM; el autor indica que funciona en CPU.
-- GPU Apple Silicon: ejecución en Metal por defecto con `decido` ≥ 1.0.3; 1,1 s en M4 Pro para 1.000 tokens y 5 preguntas.
-- GPU NVIDIA: pesos bf16 con `pip install "decido-ai[gpu]"` (Python ≥ 3.10) y `device="cuda"`; no se especifica VRAM mínima.
-- Despliegue: paquete `decido-ai` (pip), CLI `decido run`, servidor HTTP `decido serve` con API compatible con Jev, y transformers puro mediante `example_transformers.py`.
-- Throughput y latencia en GPU NVIDIA: no disponibles.
+
+- VRAM/RAM para inferencia en CPU: el archivo GGUF de 8 bits requiere aproximadamente 32 GB o más de RAM (según la model card para portátiles).
+- GPU: pesos bf16 en el repositorio (80,5 GB) para servir en GPU; la model card no especifica GPUs recomendadas concretas.
+- Apple Silicon: ejecución en GPU Metal por defecto (librería `decido` ≥ 1.0.3); 1,1 s en M4 Pro con documento de 1.000 tokens y 5 preguntas, frente a 4,1 s en CPU.
+- Opciones de despliegue: librería Python `decido-ai` (con extra `[gpu]` para CUDA), CLI `decido run` y `decido serve` (API HTTP compatible con Jev, `POST /v1/systemone`), llama.cpp (archivo GGUF), transformers (ejemplo `example_transformers.py` en el repositorio).
+- Latencia: ~4,1 s (CPU) y 1,1 s (GPU Metal) para documento de 1.000 tokens y 5 preguntas en M4 Pro; el rendimiento no se ha especificado para otras GPU.
+- No cabe en GPUs de consumo típicas con pesos bf16 completos (80,5 GB de repositorio); el archivo GGUF de 8 bits está orientado a CPU o Mac con memoria unificada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Base | Parámetros | Puntuación seis grupos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Decido-1 | Gemma-4-26B-A4B | 26B (A4B) | 85,38 (CPU) | Apache-2.0 | Hugging Face |
-| Decido-1-Max | Gemma-4-26B-A4B | 26B (A4B) | 89,23 (GPU) | Apache-2.0 | Hugging Face |
-| Decido-1-Think | Gemma-4-26B-A4B | 26B (A4B) | 88,71 (GPU) | Apache-2.0 | Hugging Face |
-| Decido-1-Fast | Qwen3-1.7B | 1,7B | 73,01 (CPU) | Apache-2.0 | Hugging Face |
-| Jev 1.13 | no disponible | no disponible | 83,85 (publicado) | no disponible | no disponible |
+| Decido-1 (este modelo) | Gemma-4-26B-A4B | 26B totales, ~4B activos | 85,38 (CPU) | Apache-2.0 | Hugging Face, PyPI (`decido-ai`) |
+| Decido-1-Max | Gemma-4-26B-A4B | 26B totales, ~4B activos | 89,23 (GPU) | No disponible | Hugging Face |
+| Decido-1-Think | Gemma-4-26B-A4B | 26B totales, ~4B activos | 88,71 (GPU) | No disponible | Hugging Face |
+| Decido-1-Fast | Qwen3-1.7B | 1,7B | 73,01 (CPU) | No disponible | Hugging Face |
+| Jev 1.13 | No disponible | No disponible | 83,85 (publicado) | No disponible | No disponible |
+
+La ficha no dispone de datos suficientes para comparar frente a otros modelos de decisión de terceros al margen de Jev 1.13.
 
 ## Limitaciones y advertencias
-- Solo soporta inglés; no hay datos de rendimiento en otros idiomas.
-- El recuento de parámetros del repositorio no está verificado; el tamaño de 26B/A4B proviene del nombre y del modelo base.
-- La ventana de contexto no está documentada; el rendimiento con documentos muy largos no está cuantificado.
-- La comparación de robustez al reordenado (4,8% frente a 14,6%) no es un test emparejado, según el propio autor.
-- El modelo está orientado a decisión calibrada, no a generación de texto libre ni a conversación general; usarlo fuera de ese dominio no está respaldado por los benchmarks.
-- La latencia en CPU (~4,1 s para 1.000 tokens y 5 preguntas en M4 Pro) puede ser insuficiente para cargas de alta concurrencia.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Gemma-4 tiene sus propios términos que conviene revisar.
-- El documento de entrada se trata como datos no confiables, pero no se documentan evaluaciones de seguridad frente a inyección de prompts más allá de la neutralización de tokens de control.
+
+- El modelo solo soporta inglés; no hay evidencia de rendimiento en castellano.
+- Las puntuaciones publicadas corresponden a benchmarks específicos de decisión (seis grupos), no a tareas generales de generación o razonamiento.
+- La model card indica `inference: false` y la metadata declara pipeline image-text-to-text, lo que contradice el pipeline principal de decisión; la ejecución recomendada es mediante la librería `decido-ai` o llama.cpp, no directamente con el pipeline estándar de transformers.
+- Riesgo de alucinación en la formulación de probabilidades: el modelo devuelve distribuciones, pero no se documenta calibración fuera de los benchmarks citados; conviene validar con datos propios.
+- El determinismo bit a bit solo está garantizado en el archivo CPU; en GPU Metal la concordancia es del 98,5-99,5% y no bit a bit.
+- El coste de memoria en CPU es alto (32 GB o más de RAM), lo que excluye portátiles de gama media con el GGUF de 8 bits.
+- La licencia del modelo es Apache-2.0, pero los derechos del modelo base (Gemma-4-26B-A4B) deben verificarse por separado antes de uso comercial, ya que la model card no detalla los términos del modelo base.
+- El modelo base aparece marcado como `google/gemma-4-26B-A4B-it`; el sufijo Gemma puede implicar restricciones adicionales que deben comprobarse.
+- No hay información sobre sesgos, seguridad de contenido ni política de datos de entrenamiento.
+- El modelo trata los documentos como datos no confiables, pero no se garantiza protección frente a todos los ataques de inyección de prompts.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/decido-ai/decido-1-26b-a4b
-- Colección Decido 1: https://huggingface.co/collections/decido-ai/decido-1-6aed66fd09af05c057795ca8
+
+- Hugging Face: https://huggingface.co/decido-ai/decido-1-26b-a4b
+- Variantes de la familia:
+  - https://huggingface.co/decido-ai/decido-1-max-26b-a4b
+  - https://huggingface.co/decido-ai/decido-1-think-26b-a4b
+  - https://huggingface.co/decido-ai/decido-1-fast-1.7b
+  - https://huggingface.co/decido-ai/decido-1-ultra-0.6b
+  - https://huggingface.co/decido-ai/decido-web-3
+  - https://huggingface.co/decido-ai/decido-web-3-fast
+  - https://huggingface.co/decido-ai/decido-vision-v2
+  - https://huggingface.co/decido-ai/decido-vision-1-fast
+- Colección Decido 1 en Hugging Face: https://huggingface.co/collections/decido-ai/decido-1-6aed66fd09af05c057795ca8
 - Documentación y playground: https://getdecido.ai
 - Paquete PyPI: https://pypi.org/project/decido-ai/
-- Decido-1-Fast: https://huggingface.co/decido-ai/decido-1-fast-1.7b
-- Decido-1-Ultra: https://huggingface.co/decido-ai/decido-1-ultra-0.6b
-- Decido-1-Max: https://huggingface.co/decido-ai/decido-1-max-26b-a4b
-- Decido-1-Think: https://huggingface.co/decido-ai/decido-1-think-26b-a4b
-- Decido-1-XL: https://huggingface.co/decido-ai/decido-1-xl
-- Decido-Web 3: https://huggingface.co/decido-ai/decido-web-3
-- Decido-Web 3 Fast: https://huggingface.co/decido-ai/decido-web-3-fast
-- Decido-Vision v2: https://huggingface.co/decido-ai/decido-vision-v2
-- Decido-Vision-1-Fast: https://huggingface.co/decido-ai/decido-vision-1-fast
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Modelo base: google/gemma-4-26B-A4B-it (no se proporcionó URL directa en la información disponible)

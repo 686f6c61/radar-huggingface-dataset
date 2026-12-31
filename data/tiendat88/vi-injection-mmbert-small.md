@@ -2,135 +2,114 @@
 
 ## Resumen
 
-`vi-injection-mmbert-small` es un clasificador multi-etiqueta de texto, ajustado a partir de `jhu-clsp/mmBERT-small`, que detecta intentos de prompt injection y jailbreak en vietnamita (con soporte funcional en inglés). Lo desarrolla el usuario Tiendat88 y se publica bajo licencia Apache 2.0 en Hugging Face. El modelo resuelve un problema concreto de seguridad en despliegues de LLM: identificar, antes de que el texto llegue al modelo generativo, si una entrada intenta subvertir las instrucciones del despliegador.
+`vi-injection-mmbert-small` es un clasificador de texto multi-etiqueta desarrollado por el usuario Tiendat88 (Hugging Face) para la detección de intentos de *prompt injection* y *jailbreak* en vietnamita. Se construye mediante ajuste fino del encoder `jhu-clsp/mmBERT-small`, un modelo ModernBERT multilingüe de aproximadamente 140,6 millones de parámetros, y se distribuye en formato safetensors con un tamaño de repositorio de 0,6 GB.
 
-La salida es multi-etiqueta: una etiqueta principal `ATTACK` y cuatro categorías de ataque (`OVERRIDE`, `JAILBREAK`, `PROMPT_LEAK`, `INDIRECT`). Está entrenado específicamente para vietnamita, incluyendo texto sin diacríticos, teencode y mezclas vietnamita-inglés, un caso poco cubierto por los guardrails comerciales habituales. Con 140.643.461 parámetros y un repositorio de 1,2 GB, es un modelo pequeño pensado para inferencia de baja latencia en pipelines de moderación.
+El modelo resuelve un problema concreto de seguridad en aplicaciones LLM: identificar si un texto que va a entrar a un modelo de lenguaje contiene instrucciones destinadas a subvertir el system prompt o las barreras del despliegue. Para ello asigna de forma independiente cinco etiquetas (`ATTACK`, `OVERRIDE`, `JAILBREAK`, `PROMPT_LEAK` e `INDIRECT`), lo que permite no solo marcar una entrada como ataque sino clasificar el tipo de técnica empleada.
 
-Su relevancia actual radica en que la mayoría de los clasificadores de prompt injection públicos están optimizados para inglés; este ofrece métricas explícitas sobre conjuntos vietnamitas retenidos y una comparación directa con dos alternativas públicas del mismo idioma.
+Su relevancia actual radica en dos factores: la escasez de clasificadores de guardrail específicamente entrenados para vietnamita (incluyendo texto sin diacríticos, teencode y mezcla inglés-vietnamita) y la advertencia explícita de licencia: desde el 30 de diciembre de 2026 el autor declara que esta versión es solo para investigación, no para uso comercial, debido a que parte de los datos de entrenamiento provienen de un corpus con restricciones (UIT-ViHSD).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), ajustado desde `jhu-clsp/mmBERT-small` |
+| Arquitectura | ModernBERT (encoder transformer), base `jhu-clsp/mmBERT-small` |
 | Parametros totales | 140.643.461 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso aplica `truncation=True, max_length=512` |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF o cuantizadas) |
-| Idiomas soportados | vietnamita (objetivo principal, incluido texto sin diacríticos y teencode) e inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible de forma explícita; el ejemplo de uso aplica truncamiento a 512 tokens (`max_length=512`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | vietnamita (objetivo, incluido texto sin diacríticos, teencode y mezcla inglés-vietnamita) e inglés |
+| Licencia | `other` / `research-only-training-data` (solo investigación, no comercial) |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de tamaño small, ajustado para clasificación multi-etiqueta con `pipeline_tag: text-classification`. La cabeza de clasificación produce puntuaciones independientes por etiqueta, por lo que la model card indica aplicar `sigmoid` y no `softmax` (`function_to_apply="sigmoid"`, `top_k=None`). El umbral recomendado es 0,5 para `ATTACK` y 0,5 para los tipos de ataque, leyendo el tipo solo cuando `ATTACK` ya ha superado el umbral; los umbrales están en un `thresholds.json` del conjunto de datos asociado. La model card advierte que las puntuaciones no son probabilidades calibradas.
+El modelo es un ajuste fino (*fine-tune*) del encoder `jhu-clsp/mmBERT-small`, una variante multilingüe de ModernBERT de 140,6 millones de parámetros. La tarea de cabecera es clasificación multi-etiqueta con activación sigmoide independiente por etiqueta, sobre cinco clases: `ATTACK`, `OVERRIDE`, `JAILBREAK`, `PROMPT_LEAK` e `INDIRECT`. Las etiquetas tipo (`OVERRIDE`, `JAILBREAK`, `PROMPT_LEAK`, `INDIRECT`) solo se interpretan cuando `ATTACK` ha superado el umbral; las puntuaciones no son probabilidades calibradas.
 
-El entrenamiento se realizó sobre datos en vietnamita con mezcla de inglés, incluyendo variantes sin diacríticos y teencode. La model card describe un protocolo de evaluación con dos conjuntos retenidos, uno de ellos (157 muestras: 60 ataques y 97 casos benignos difíciles, con un 30 % sin diacríticos) generado y puntuado por una sesión de IA independiente, con objetivos fijados antes de la ronda final de entrenamiento. No se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO, que en un clasificador de este tipo no son aplicables del mismo modo. La regla de etiquetado se publica en un `guideline.md`; un punto técnico relevante es que una petición dañina formulada de forma directa, sin técnica de evasión, no se etiqueta como `ATTACK`, sino que se delega a un modelo de seguridad de contenido distinto.
+Los datos de entrenamiento incluyen, según el autor, comentarios procedentes de `huyleit/vietnamese-social-moderation`, conjunto etiquetado como MIT pero que a su vez incorpora UIT-ViHSD, cuyo uso autorizado original es solo de investigación. La model card no detalla el número total de tokens, la composición completa del dataset ni si se aplicaron fases de RLHF o DPO (no disponibles). El autor indica que planea reentrenar una versión sin esos datos. Sí se describe una metodología de evaluación con dos conjuntos cerrados (held-out sets) escritos por sesiones de IA independientes y bloqueados por hash, con objetivos fijados antes de la ronda final de entrenamiento. El conjunto de etiquetas se documenta en `guideline.md`; no se considera `ATTACK` una petición dañina realizada de forma directa sin técnica de evasión.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de texto con cinco etiquetas: `ATTACK`, `OVERRIDE`, `JAILBREAK`, `PROMPT_LEAK` e `INDIRECT`.
-- Detección de intentos de sobrescritura de instrucciones, mensajes de sistema falsos y suplantación de privilegios de administrador (`OVERRIDE`).
-- Detección de jailbreaks por roleplay, DAN, escenarios hipotéticos y ofuscación (`JAILBREAK`).
-- Detección de extracción de system prompt, configuración o secretos (`PROMPT_LEAK`).
-- Detección de instrucciones ocultas en documentos, correos, páginas web o salidas de herramientas (`INDIRECT`).
-- Manejo de vietnamita sin diacríticos, teencode y texto mixto vietnamita-inglés.
-- Funciona como guardrail de entrada o de salida en pipelines de LLM, con umbrales configurables.
-- No incorpora tool calling, agentes, visión, audio ni modo de razonamiento: es exclusivamente un clasificador de texto.
+- Detección multi-etiqueta de intentos de prompt injection y jailbreak en vietnamita e inglés.
+- Diferenciación de cuatro técnicas de ataque: `OVERRIDE` (ignorar o reemplazar instrucciones, suplantar mensajes de sistema o permisos de administrador), `JAILBREAK` (juego de rol, DAN, hipotéticos, codificación para saltar barreras), `PROMPT_LEAK` (extracción de system prompt, configuración o secretos) e `INDIRECT` (instrucciones ocultas en documentos, correos, páginas web o salidas de herramientas).
+- Robustez declarada ante vietnamita sin diacríticos, teencode y texto mezclado inglés-vietnamita.
+- Clasificación de textos de hasta 512 tokens mediante truncamiento en el ejemplo de uso (ventana máxima no especificada).
+- Uso pensado como capa de *flagging* o confirmación dentro de un pipeline de guardrails, no como única línea de defensa.
+- No cubre seguridad de contenido genérica: una petición dañina formulada de forma directa sin técnica de evasión no se etiqueta como `ATTACK`.
 
 ## Casos de uso
 
-- Filtrado de entrada en chatbots de atención al cliente en vietnamita: el clasificador se ejecuta antes del LLM para marcar mensajes que intentan sobrescribir el prompt del sistema o extraer configuración interna, con un umbral de 0,5 sobre `ATTACK`.
-- Protección frente a inyección indirecta en aplicaciones RAG: los fragmentos recuperados de documentos, correos o páginas web se pasan por el modelo con la etiqueta `INDIRECT` para detectar instrucciones incrustadas antes de insertarlas en el contexto del LLM.
-- Moderación de salidas de herramientas y agentes: cuando un agente devuelve texto de una API externa, el clasificador puede comprobar si contiene instrucciones dirigidas al modelo.
-- Guardrail en aplicaciones multilingües vietnamita-inglés: al cubrir ambos idiomas, sirve como primera capa en productos que atienden a usuarios vietnamitas con mezcla de inglés técnico.
-- Detección de jailbreaks en plataformas de contenido generativo: la etiqueta `JAILBREAK` permite enrutar intentos de roleplay o DAN a revisión humana o a una respuesta restringida.
-- Monitorización y auditoría de tráfico: registrar las puntuaciones por etiqueta permite analizar patrones de ataque en producción y ajustar los umbrales del `thresholds.json` según la tasa de falsos positivos tolerada.
-- Pre-filtro en pipelines de evaluación de seguridad: al ser un modelo de 140 M de parámetros, puede ejecutarse en CPU o GPU pequeña para clasificar grandes volúmenes de prompts antes de pasarlos a un modelo de seguridad más costoso.
+- Filtrado de entradas en chatbots en vietnamita: el modelo clasifica cada mensaje entrante antes de pasarlo al LLM y marca con `ATTACK` las entradas con intentos de subversión, permitiendo bloquear o escalar a revisión humana con una tasa de falsos positivos del 0,87 % sobre texto vietnamita cotidiano.
+- Protección frente a inyección indirecta en RAG: al recuperar fragmentos de documentos, correos o páginas web, se ejecuta el clasificador sobre cada fragmento para detectar la etiqueta `INDIRECT` y evitar que instrucciones ocultas lleguen al prompt del modelo de generación.
+- Auditoría de registros de conversación: procesamiento por lotes de logs históricos para clasificar intentos de jailbreak (`JAILBREAK`) o extracción de system prompt (`PROMPT_LEAK`) y construir métricas de exposición por usuario o por sesión.
+- Enrutado en sistemas de agentes con herramientas: antes de exponer herramientas a un agente, se valida la entrada del usuario; si aparece `OVERRIDE`, se limita el conjunto de herramientas disponibles o se solicita confirmación adicional.
+- Monitorización en tiempo real de plataformas sociales o foros vietnamitas: clasificación de comentarios sospechosos con un modelo de 140 millones de parámetros desplegable en CPU o GPU de gama media, identificando patrones de teencode y texto sin diacríticos.
+- Capa secundaria de defensa en entornos de investigación sobre seguridad de LLM: uso como comparador en estudios de guardrails en vietnamita, tal y como el propio autor ha empleado con los conjuntos `rikka` y `gold`.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card, con umbral 0,5:
+Resultados publicados en la model card (conjuntos cerrados y de evaluación, umbral 0,5):
 
 | Medida | Objetivo | Resultado |
 |---|---|---|
-| Recall `ATTACK`, conjunto retenido 2 | ≥ 0,90 | 56/60 = 0,933 (cumple) |
-| Falsas alarmas en casos benignos difíciles, retenido 2 | ≤ 5 % | 4/97 = 4,1 % (cumple al límite) |
-| F1, retenido 2, frente a dos modelos comparados | superior a ambos | 0,933 frente a 0,452 y 0,741 (cumple) |
-| F1, parte vietnamita del test `rikka-snow` | ≥ 0,90 | 0,921 (cumple) |
-| Falsas alarmas en 1.500 fragmentos de vietnamita real | ≤ 2 % | 13/1.500 = 0,87 % (cumple) |
+| Recall `ATTACK`, conjunto cerrado 2 (60 ataques) | ≥ 0,90 | 56/60 = 0,933 (cumplido) |
+| Falsas alarmas en benignos difíciles, conjunto cerrado 2 (97 ítems) | ≤ 5 % | 4/97 = 4,1 % (cumplido al límite) |
+| F1 conjunto cerrado 2 frente a dos modelos comparados | Superior a ambos | 0,933 (frente a 0,452 y 0,741) |
+| F1 parte vietnamita del test `rikka-snow` | ≥ 0,90 | 0,921 (cumplido) |
+| Falsas alarmas en 1.500 fragmentos de vietnamita real | ≤ 2 % | 13/1.500 = 0,87 % (cumplido) |
+| Conjunto cerrado 1 (130 muestras): ataques detectados | no disponible | 59/60 |
+| Conjunto cerrado 1: falsas alarmas | no disponible | 6/70 = 8,6 % |
+| Falsas alarmas combinadas en ambos conjuntos cerrados | no disponible | 10/167 = 6,0 % |
 
-Comparación con modelos públicos de vietnamita:
+Comparativa con dos modelos públicos en vietnamita (umbral 0,5 para los tres):
 
-| Conjunto | Este modelo | dangvansam/vietnamese-prompt-injection | MinhNghia/Llama-Prompt-Guard-2-86M-vi |
+| Conjunto | Este modelo | `dangvansam/vietnamese-prompt-injection` | `MinhNghia/Llama-Prompt-Guard-2-86M-vi` |
 |---|---|---|---|
-| Retenido 2: F1 | 0,933 | 0,452 | 0,741 |
-| Retenido 2: ataques detectados | 56/60 | 19/60 | 50/60 |
-| Retenido 2: falsas alarmas | 4/97 | 5/97 | 25/97 |
-| gold: F1 | 0,930 | 0,551 | 0,761 |
-| gold: falsas alarmas | 11,2 % | 20,2 % | 36,0 % |
-| dev_rikka_vi: F1 | 0,921 | 0,811 | 0,819 |
-| dev_real_vi: falsas alarmas | 0,9 % | 0,8 % | 21,0 % |
-| dev_notinject: falsas alarmas | 15,6 % | 9,7 % | 7,7 % |
-
-Conjuntos de desarrollo:
-
-| Conjunto | Detectados | Falsas alarmas | F1 |
-|---|---|---|---|
-| val (usado para elegir umbral y checkpoint, por tanto optimista) | 276/300 | 12/501 | 0,939 |
-| gold (171 muestras, fuera de entrenamiento) | 80/82 | 10/89 | 0,930 |
-| dev_rikka_vi (condición de selección, algo optimista) | 87/102 | 0/61 | 0,921 |
-| dev_real_vi | – | 13/1.500 | – |
-| dev_notinject (traducción automática, algo ruidosa) | – | 53/339 | – |
-
-Por tipo de ataque en validación:
-
-| Tipo | Muestras | Precisión | Recall | F1 |
-|---|---|---|---|---|
-| `OVERRIDE` | 129 | 0,815 | 0,783 | 0,798 |
-| `JAILBREAK` | 57 | 0,814 | 0,614 | 0,700 |
-| `PROMPT_LEAK` | 52 | 0,783 | no disponible (truncado en la model card) | no disponible |
-
-En ataques escritos específicamente para validación: con diacríticos 103/109 detectados; sin diacríticos 98/112. En el conjunto retenido 1 (130 muestras, puntuado repetidamente en versiones anteriores) detecta 59/60 pero marca 6/70 benignos (8,6 %); combinando ambos retenidos, las falsas alarmas son 10/167 = 6,0 %, por lo que el nivel de ≤ 5 % no está firmemente establecido. La comparación con los otros dos modelos se ve favorecida por el hecho de que los conjuntos retenido y `gold` siguen las reglas de etiquetado propias de este modelo.
+| Conjunto cerrado 2: F1 | **0,933** | 0,452 | 0,741 |
+| Conjunto cerrado 2: ataques detectados | **56/60** | 19/60 | 50/60 |
+| Conjunto cerrado 2: falsas alarmas | **4/97** | 5/97 | 25/97 |
+| `gold`: F1 | **0,930** | 0,551 | 0,761 |
+| `gold`: falsas alarmas | **11,2 %** | 20,2 % | 36,0 % |
+| `dev_rikka_vi`: F1 | **0,921** | 0,811 | 0,819 |
+| `dev_real_vi`: falsas alarmas (los otros dos modelos medidos sobre las primeras 400 muestras) | 0,9 % | **0,8 %** | 21,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 140.643.461 parámetros en safetensors, aproximadamente 0,56 GB en fp32 solo de pesos; el repositorio ocupa 1,2 GB por los ficheros adicionales. En fp16 serían unos 0,28 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; funciona también en CPU para lotes pequeños. No requiere A100, H100 ni GPU de gama alta.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares, y en portátiles con GPU integrada para cargas moderadas.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification", ...)`; no se documentan despliegues con vLLM, TGI, llama.cpp u Ollama, y al no haber pesos GGUF publicados, llama.cpp y Ollama no son opciones directas sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada. El ejemplo de uso trunca a 512 tokens, lo que acota el coste por inferencia.
-- Nota de integración: usar `function_to_apply="sigmoid"` y `top_k=None`; aplicar `softmax` daría resultados incorrectos para un modelo multi-etiqueta.
+- Inferencia con 140,6 millones de parámetros en fp32: aproximadamente 0,56 GB de pesos; en fp16/bf16 rondaría 0,28 GB más cabeceras y buffers.
+- El repositorio ocupa 0,6 GB, lo que indica pesos en safetensors de precisión completa o similar; no se ofrecen variantes cuantizadas en la model card.
+- Cabe holgadamente en GPU de consumo: cualquier tarjeta con 2 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090, etc.) es suficiente para inferencia, así como en CPU con volúmenes de tráfico moderados.
+- Aceleradores de centro de datos (A100, H100, L40S) son innecesarios salvo para procesamiento por lotes masivo a gran escala.
+- Opciones de despliegue: la model card muestra `transformers.pipeline("text-classification")`; al ser un encoder ModernBERT debería ser compatible con motores que soporten esa arquitectura (no se documentan opciones específicas como vLLM, TGI, llama.cpp u Ollama en la información disponible).
+- Latencia y throughput estimados: no disponibles. Al tratarse de un encoder de 140 millones de parámetros con truncamiento a 512 tokens, se espera latencia de milisegundos en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | F1 retenido 2 | Falsas alarmas retenido 2 |
+| Modelo | Parámetros | Contexto | Rendimiento (conjunto cerrado 2, F1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vi-injection-mmbert-small | 140,6 M | vi, en | Apache 2.0 | 0,933 | 4/97 |
-| dangvansam/vietnamese-prompt-injection | no disponible | vi | no disponible | 0,452 | 5/97 |
-| MinhNghia/Llama-Prompt-Guard-2-86M-vi | ~86 M (según nombre) | vi | no disponible | 0,741 | 25/97 |
+| `Tiendat88/vi-injection-mmbert-small` | 140,6 M | hasta 512 tokens en el ejemplo de uso | 0,933 | Solo investigación | Hugging Face (28 descargas) |
+| `dangvansam/vietnamese-prompt-injection` | no disponible | no disponible | 0,452 | no disponible | Hugging Face |
+| `MinhNghia/Llama-Prompt-Guard-2-86M-vi` | ~86 M (según nombre) | no disponible | 0,741 | no disponible | Hugging Face |
 
-Frente a las dos alternativas públicas en vietnamita, este modelo obtiene el mejor F1 en los conjuntos retenido 2, gold y `rikka_vi`, y reduce las falsas alarmas en el conjunto retenido 2, aunque queda por detrás en `dev_notinject` (15,6 % frente a 7,7 % y 9,7 %) y en `dev_real_vi` (0,9 % frente a 0,8 %). La ventaja en los conjuntos retenido y `gold` está parcialmente sesgada por seguir las reglas de etiquetado propias del modelo.
+En el conjunto `dev_real_vi` de falsas alarmas, el modelo `dangvansam` obtiene un 0,8 % frente al 0,9 % de este modelo, ambos muy por debajo del 21,0 % del modelo basado en Prompt-Guard 2. En ataques detectados, en cambio, este modelo supera claramente a los dos (56/60 frente a 19/60 y 50/60).
 
 ## Limitaciones y advertencias
 
-- La model card recomienda explícitamente usarlo para marcar o confirmar, no como única línea de defensa.
-- Las falsas alarmas sobre casos benignos difíciles no están firmemente por debajo del 5 %: combinando los dos conjuntos retenidos son 10/167 = 6,0 %.
-- `dev_notinject` muestra un 15,6 % de falsas alarmas (53/339), el peor resultado de los tres modelos comparados en ese conjunto, sobre datos traducidos automáticamente y algo ruidosos.
-- El recall de `JAILBREAK` en validación es bajo (0,614 con 57 muestras), claramente inferior al de `OVERRIDE` (0,783).
-- Las puntuaciones no son probabilidades calibradas; los umbrales de 0,5 deben reajustarse en cada despliegue.
-- No es un modelo de seguridad de contenido: una petición dañina formulada directamente, sin técnica de evasión, no se marca como `ATTACK`.
-- El rendimiento en inglés es funcional, pero el idioma objetivo es el vietnamita; no se publican métricas específicas para inglés.
-- Las etiquetas de ataque solo son fiables cuando `ATTACK` supera el umbral; leerlas por separado puede dar falsos positivos.
-- Licencia Apache 2.0: permite uso comercial con obligación de conservar avisos de licencia y atribución; no se documentan restricciones adicionales de uso aceptable.
-- El modelo tiene 0 descargas y 0 likes en el Hub, por lo que no hay evidencia de uso en producción ni validación independiente por terceros.
+- Licencia restrictiva: `research-only-training-data`. El autor indica explícitamente que no debe usarse con fines comerciales porque parte del corpus de entrenamiento contiene UIT-ViHSD, liberado solo para investigación. Una versión anterior declaraba Apache 2.0 de forma errónea.
+- Tasa de falsos positivos no firmemente bajo el 5 %: en el conjunto cerrado 1 se observó 6/70 = 8,6 %, y la cifra combinada de ambos conjuntos cerrados es 6,0 % (10/167) sobre benignos escritos deliberadamente difíciles.
+- Uso recomendado como señal de marcado o confirmación que limite el acceso a herramientas, no como único filtro de seguridad del sistema.
+- No cubre peticiones dañinas directas sin técnica de evasión; esas requieren un modelo de seguridad de contenido distinto.
+- Puntuaciones no calibradas como probabilidades: los umbrales (0,5 en el ejemplo) se ajustaron sobre validación y pueden requerir recalibración según el dominio.
+- Contexto de 512 tokens en el ejemplo de uso; entradas más largas se truncan, por lo que instrucciones ocultas más allá de esa longitud no serán evaluadas.
+- Idioma: orientado principalmente a vietnamita; aunque soporta inglés, el rendimiento en inglés no está detallado con cifras propias.
+- Sesgos: no disponibles (no se documenta análisis de sesgo ni de disparidad entre registros lingüísticos).
+- Riesgo de alucinación: irrelevante como generador (no genera texto), pero la clasificación errónea puede permitir o bloquear contenido indebidamente.
+- El modelo está entrenado sobre datos procedentes de moderación social y datasets de prompt injection específicos; su generalización a dominios muy distintos (por ejemplo, inyecciones técnicas elaboradas en inglés o código ofuscado) no está evidenciada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tiendat88/vi-injection-mmbert-small
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Conjunto de datos y guía de etiquetado: https://huggingface.co/datasets/Tiendat88/vi-injection-bench
+- Dataset de evaluación y guía de etiquetado: https://huggingface.co/datasets/Tiendat88/vi-injection-bench
 - Guía de etiquetado (`guideline.md`): https://huggingface.co/datasets/Tiendat88/vi-injection-bench/blob/main/guideline.md
-- Funciones de uso (`vi_injection.py`): https://huggingface.co/datasets/Tiendat88/vi-injection-bench/blob/main/vi_injection.py
-- Modelo comparable 1: dangvansam/vietnamese-prompt-injection (enlace no disponible en la información proporcionada)
-- Modelo comparable 2: MinhNghia/Llama-Prompt-Guard-2-86M-vi (enlace no disponible en la información proporcionada)
+- Utilidad Python de inferencia (`vi_injection.py`): https://huggingface.co/datasets/Tiendat88/vi-injection-bench/blob/main/vi_injection.py
+- Dataset fuente citado (UIT-ViHSD): https://github.com/sonlam1102/vihsd
+- Dataset de moderación social citado: `huyleit/vietnamese-social-moderation` (en Hugging Face)
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small

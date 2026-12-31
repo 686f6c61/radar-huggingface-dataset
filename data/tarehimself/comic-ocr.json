@@ -5,7 +5,7 @@
   "author": "TareHimself",
   "url": "https://huggingface.co/TareHimself/comic-ocr",
   "created_at": "2026-12-30T05:46:33.000Z",
-  "updated_at": "2026-12-30T05:46:50.000Z",
+  "updated_at": "2026-12-30T06:19:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -39,7 +39,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 34983168,

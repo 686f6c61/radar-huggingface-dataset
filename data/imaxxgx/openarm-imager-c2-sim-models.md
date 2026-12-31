@@ -2,98 +2,98 @@
 
 ## Resumen
 
-`openarm-imager-c2-sim-models` es un repositorio de politicas de robotica de tipo vision-language-action (VLA) basadas en pi0.5 y ajustadas para la tarea "cell imager" sobre el brazo robotico OpenArm. El autor (iMaxxgx) publica varios checkpoints exportados a OpenVINO para su uso con Physical AI Runtime, combinando modelos entrenados exclusivamente en simulacion (v1, v2, v3 parcial, v4) con modelos mas recientes entrenados con 72 demostraciones reales (`imager_real_v1_30k_*` e `imager_real_v1_cut_10k_*`).
+`openarm-imager-c2-sim-models` es un repositorio de politicas robóticas de tipo imager para una celda de manipulación OpenArm, basadas en pi0.5 y exportadas a OpenVINO para su uso con Physical AI Runtime. El autor, iMaxxgx, publica en un mismo repositorio varias variantes experimentales: un modelo entrenado solo con demostraciones reales (30.000 pasos y una versión posterior con finales recortados), un modelo entrenado en simulación (v6, 120.000 pasos) y un modelo mixto más reciente (25.000 pasos adicionales a partir del de simulación, mitad con datos reales y mitad simulados).
 
-La tarea consiste en coger una placa de cultivo, llevarla al dispositivo de imagen, leer la pantalla del aparato (verde = lista para dividir, naranja = necesita mas tiempo) y depositar la placa en un soporte cian o rojo segun el resultado. El repo ocupa 37,6 GB y contiene multiples variantes de checkpoints con nombres muy descriptivos del entrenamiento aplicado.
+La tarea de la celda es denominada "cell imager" y consiste en manipular un plato, escanearlo y colocarlo en el soporte adecuado (rojo o cian), además de abrir y cerrar una bandeja. El repositorio ocupa 50,2 GB y no especifica licencia ni idiomas soportados. Ninguno de los modelos ha sido todavía validado en un robot real: las métricas publicadas corresponden a simulación y a comparaciones de trayectorias planificadas contra demostraciones reales no utilizadas en entrenamiento.
 
-Es relevante ahora porque ilustra un flujo real de robotica open source de extremo a extremo: entrenamiento sim-to-real con pi0.5, exportacion a OpenVINO y despliegue en runtime de robot fisico, incluyendo detalles poco frecuentes en model cards como posiciones de soportes medidas en milimetros, orden de camaras y parametros de real-time chunking. No obstante, los modelos reales aun no han sido validados en robot fisico segun el propio autor.
+La relevancia actual reside en que combina un modelo de política robótica (pi0.5) con exportación a OpenVINO para ejecución en tiempo real con chunking, lo que apunta a despliegue en hardware de borde; sin embargo, la información disponible es incompleta en arquitectura, contexto y licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en pi0.5 |
+| Arquitectura | no disponible (modelo de politica pi0.5, exportado a OpenVINO; detalles de arquitectura no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (exportado a OpenVINO) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tarea de robotica, no de lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | OpenVINO (runtime Physical AI) |
+| Formato de pesos | OpenVINO (exportacion para Physical AI Runtime); otros formatos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de pi0.5 para la tarea de imaginar placas de cultivo con un brazo OpenArm, exportado a OpenVINO. pi0.5 es una politica VLA que combina un modelo de vision-lenguaje con un modulo de accion condicionado por prompt en lenguaje natural y observaciones de camara. El runtime utiliza real-time chunking (RTC) con horizonte 25, guidance 5 y delay de 3 pasos como configuracion sugerida.
+El modelo parte de pi0.5, una politica de manipulación robótica, ajustada para la tarea de la celda imager y exportada a OpenVINO para su ejecución en el Physical AI Runtime con chunking en tiempo real (`_ov_rtc_noisefix` aparece en el nombre de las variantes). El repositorio no documenta número de parámetros, configuración de capas ni detalles del proceso de exportación.
 
-El entrenamiento se divide en dos familias. Por un lado, los modelos simulados: v1 y v2 (detalles truncados en la model card), v4 entrenado 10.000 pasos (batch 33) sobre demostraciones simuladas nuevas, continuando desde v2 pasando por un v3 no publicado; v4 introduce un nuevo agarre (la pinza permanece abierta hasta rodear la placa y luego cierra despacio), mano izquierda mas suave, soportes cian y rojo en posiciones variables y datos de camara cenital con iluminacion desde oscura hasta sobreexpuesta. Por otro, los modelos reales: `imager_real_v1_30k_30000` entrenado 30.000 pasos (batch 16) sobre 72 demostraciones recogidas por una persona en el robot real, continuando desde v4; y `imager_real_v1_cut_10k_10000`, entrenado 10.000 pasos adicionales sobre las mismas 72 demostraciones con los finales recortados para evitar que la politica confunda la posicion de reposo con el inicio de la tarea.
-
-Las metricas reportadas son mayoritariamente de simulacion: error de posicion de mano a 1,6 s de horizonte (14 mm), precision de prediccion de apertura/cierre de pinza (99,3-100 %), acierto de soporte correcto (98-100 %) y tasa de exito completa en simulacion (3 de 12 en los modelos reales, 18 de 48 en v4 con un test mas dificil). El autor advierte explicitamente que la simulacion aun no demuestra predecir el exito en robot fisico.
+El entrenamiento se reparte en tres linajes documentados. El modelo de datos reales (`imager_real_v1_30k_30000_ov_rtc_noisefix`) se entrenó durante 30.000 pasos con batch 16 sobre 72 demostraciones grabadas por una persona, continuando un modelo v4 anterior; una versión posterior (`imager_real_v1_cut_10k_10000_ov_rtc_noisefix`) añade 10.000 pasos sobre esas mismas 72 demostraciones con los finales recortados. El modelo de simulación (`imager_pi05_v6_120000_ov_rtc_noisefix`) se entrenó 120.000 pasos con batch 16 sobre 1.017 demostraciones simuladas, partiendo del modelo de 30.000 pasos pero sin imágenes reales posteriores. El modelo mixto (`imager_pi05_mix_30k_25000_ov_rtc_noisefix`) se entrenó 25.000 pasos más con batch 16 a partir del de simulación v6, mitad sobre las 72 demostraciones reales con finales recortados y mitad sobre 1.347 simuladas (las de v6 más 330 nuevas sobre abrir y cerrar la bandeja). No se documenta uso de RLHF, DPO ni otros métodos de alineación.
 
 ## Capacidades
 
-- Generacion de trayectorias de accion para un brazo robotico de dos brazos (OpenArm) condicionada por prompt en lenguaje natural y observaciones de tres camaras (`useful_right`, `overhead`, `useful_left`).
-- Percepcion visual para leer el estado de la pantalla del dispositivo de imagen (verde = lista para dividir, naranja = necesita mas tiempo).
-- Manipulacion: agarre de placa de cultivo, apertura y cierre de maquina, colocacion en soporte cian o rojo.
-- Real-time chunking (RTC) con horizonte 25, guidance 5 y delay 3 pasos.
-- Ejecucion multi-paso encadenada: coger placa -> llevar a maquina -> abrir maquina -> cerrar maquina -> depositar placa en soporte.
-- No hay soporte documentado de tool calling, agentes de texto, vision general, audio ni thinking mode.
+- Control de un brazo robótico de dos garras (izquierda y derecha) para abrir la máquina, colocar el plato, escanearlo y dejarlo en el soporte correcto (rojo o cian).
+- Predicción de cierres y aperturas de garra: el modelo mixto predice el 99,3 % de los cierres y aperturas en demostraciones reales no vistas; el modelo de 30.000 pasos, el 99,6 %.
+- Planificación de movimiento con horizonte de 1,6 s: error de posición de mano de 15 mm en el modelo mixto y 14 mm en el de 30.000 pasos, medido sobre 8 demostraciones reales no utilizadas en entrenamiento.
+- Ejecución con chunking en tiempo real mediante OpenVINO y Physical AI Runtime.
+- Gestión de variaciones de iluminación y entorno en simulación (el modelo v6 logró finalizar 70 de 96 ejecuciones completas, 34 de ellas en habitaciones no vistas en entrenamiento).
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión general, tool calling ni multilingüismo más allá de la tarea robótica descrita.
 
 ## Casos de uso
 
-- Automatizacion de laboratorio celular: la politica ejecuta el ciclo completo de imagen de placa y clasificacion en soporte cian/rojo basandose en la lectura visual de la pantalla del dispositivo, reduciendo manipulacion manual repetitiva.
-- Prototipado sim-to-real de politicas VLA: el repositorio sirve como base para evaluar transferencia de pi0.5 ajustado en simulacion a robot fisico, con checkpoints comparables simulados frente a entrenados con datos reales.
-- Investigacion en chunking en tiempo real: los parametros RTC (horizonte, guidance, delay) estan documentados y son ajustables, lo que permite estudiar latencia y estabilidad de politicas VLA en tareas de manipulacion.
-- Despliegue con OpenVINO en hardware de borde: los pesos estan exportados para Physical AI Runtime, lo que facilita ejecutar el modelo en plataformas Intel sin necesidad de GPUs de datacenter.
-- Generacion de demostraciones sinteticas para entrenamiento: los checkpoints simulados y el setup descrito (nuevo agarre, iluminacion variable, posiciones de soporte aleatorias) permiten construir pipelines de aumento de datos para tareas de manipulacion.
-- Evaluacion comparativa de politicas en mismo entorno: el repositorio incluye multiples checkpoints (v1, v2, v4, 10k, 30k, endings cut) con tablas de metricas sobre los mismos 12 o 24 arranques, util para estudiar efecto de datos reales, longitud de entrenamiento y recorte de finales.
+- Automatización de una celda de lavado y escaneado de platos: el modelo controla apertura de máquina, colocación, escaneo y depósito en soporte, gestionando la secuencia completa con horizonte de predicción de 1,6 s.
+- Validación previa en simulación antes de despliegue real: las variantes v6 y mixta permiten ejecutar 96 arranques en simulación con habitaciones, luces y errores de posición variados para identificar fallos de la política antes de tocar el robot.
+- Investigación sobre sim-a-real en robótica: el repositorio ofrece datos comparativos de tres regímenes de entrenamiento (solo real, solo simulación y mixto) sobre la misma tarea, útil para estudiar transferencia entre dominios.
+- Integración en pipelines de Physical AI Runtime sobre OpenVINO: al estar exportados a OpenVINO, los modelos pueden desplegarse en el runtime de Intel para ejecución en hardware de borde con chunking en tiempo real.
+- Evaluación de políticas mediante comparación con demostraciones humanas: las métricas de error de posición de mano y porcentaje de decisiones correctas de soporte permiten comparar variantes sin necesidad de ejecutar el robot.
+- Uso como punto de partida para ajuste fino en tareas de manipulación con dos garras: el modelo de 30.000 pasos entrenado con datos reales sirve como base documentada para nuevos entrenamientos (como hicieron las variantes posteriores).
+- Pruebas de apertura y cierre de bandeja: la variante mixta incorpora 330 demostraciones simuladas específicas sobre abrir y cerrar la bandeja, útiles para estudiar esa subtarea aislada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible en el sentido de benchmarks estandar de LLM (MMLU, HumanEval, GSM8K). El autor reporta metricas especificas de la tarea en simulacion y sobre 8 demostraciones reales no usadas en entrenamiento:
+Los datos publicados no son benchmarks estándar (MMLU, HumanEval, etc.), sino métricas de la tarea robótica. Se recogen a continuación.
 
-| Metrica | 10k real | 30k real | 10k cut | v4 (sim) |
+| Metrica | Simulacion v6 | Mixto (25000 pasos) | Real 30k (endings cut) | Real 30k |
 |---|---|---|---|---|
-| Error posicion mano 1,6 s (mm) | 17 | 14 | 14 | no disponible |
-| Prediccion apertura/cierre pinza (%) | 98,6 | 99,3 | 100 | no disponible |
-| Soporte correcto (%) | 95 | 98 | 99 | 33/33 placas en soporte correcto |
-| Runs completos en sim (even light) | 0/12 | 3/12 | 3/12 | 18/48 (test mas dificil) |
-| Placa caida en sim (even light) | 10/12 | 4/12 | 7/12 | 0 |
-| Abre maquina en 30 s con luz variable (sim) | no disponible | no disponible | 10/24 | no disponible |
+| Ejecuciones completas en simulacion | 64/96 (v6) frente a 69/96 (mixto, misma tanda) | 69/96 | 3/12 (luz constante) | 3/12 (luz constante) |
+| Platos en soporte correcto en simulacion | 80/80 | 78/78 | no disponible | no disponible |
+| Error de posicion de mano en reales no vistas (1,6 s) | 54 mm | 15 mm | 14 mm | 14 mm |
+| Decision correcta de soporte en reales no vistas | 61 % | 98 % (cian 100 %, rojo 97 %) | 99 % | 99 % |
+| Prediccion de cierres y aperturas de garra | 35 % | 99,3 % | 100 % | 99,6 % |
+| Abre la maquina en 30 s con luz cambiante (simulacion) | no aplica | no aplica | 10/24 | 8/24 |
+| Plato caido en simulacion, luz constante | 0 caidos en 84 platos | no disponible | 7/12 | 4/12 |
 
-El autor indica que las metricas sobre 8 demostraciones reales no son una tasa de exito, que una diferencia de 2 en 24 arranques esta dentro del azar y que la simulacion no esta demostrada como predictiva del exito en robot.
+Los fallos conocidos del modelo v6 en simulación se concentran en la bandeja: no se empuja del todo tras colocar el plato (9 de 96), no se coloca el plato en el soporte tras el escaneo (6) y la bandeja no queda del todo cerrada (5). El autor advierte que las diferencias de hasta 5 ejecuciones están dentro del azar y que la simulación no ha demostrado predecir el éxito en el robot real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo ocupa 37,6 GB, pero el tamano de un checkpoint individual no esta detallado.
-- GPU recomendadas: no disponibles. Al estar exportado a OpenVINO, esta orientado a CPU, iGPU y NPU Intel, y a GPUs Intel Arc; no se recomienda ninguna GPU Nvidia en concreto.
-- Compatibilidad con consumer GPU: no disponible.
-- Opciones de despliegue: Physical AI Runtime con backend OpenVINO. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son modelos de accion, no de texto).
-- Latencia y throughput: no disponibles. El runtime emplea real-time chunking con horizonte 25, delay 3 pasos y guidance 5 como configuracion sugerida, sin cifras de latencia publicadas.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 50,2 GB, que incluye varias variantes de modelo, no un único checkpoint.
+- GPU recomendadas: no disponibles. Los modelos están exportados a OpenVINO, lo que sugiere despliegue en hardware compatible con OpenVINO, incluido Intel, pero el autor no especifica modelos de GPU.
+- ¿Cabe en GPU de consumo? No disponible.
+- Opciones de despliegue: Physical AI Runtime con OpenVINO y chunking en tiempo real; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| openarm-imager-c2-sim-models (pi0.5 fine-tuned) | VLA para manipulacion OpenArm | no disponible | no disponible | Metricas de tarea en sim y 8 demos reales | no disponible | Hugging Face |
-| pi0.5 base (referencia) | VLA generalista | no disponible | no disponible | no comparable sin evaluacion en misma tarea | no disponible | Checkpoint base del autor |
-| Alternativas VLA open source (p. ej. OpenVLA, pi0) | VLA generalista | no disponible | no disponible | no disponibles en la informacion proporcionada | no disponible en la informacion proporcionada | no disponibles en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| openarm-imager-c2-sim-models (este) | no disponible | no disponible | 64-69/96 ejecuciones completas en simulacion; 14-54 mm de error de posicion | no disponible | Hugging Face, 50,2 GB |
+| imager_real_v1_30k_30000_ov_rtc_noisefix (misma familia, linea real) | no disponible | no disponible | 3/12 ejecuciones completas en simulacion con luz constante | no disponible | Incluido en el repositorio |
+| imager_pi05_v6_120000_ov_rtc_noisefix (misma familia, linea sim) | no disponible | no disponible | 80/80 platos en soporte correcto en simulacion | no disponible | Incluido en el repositorio |
 
-No se dispone en la informacion proporcionada de comparativas cuantitativas con otros modelos VLA en la misma tarea ni de datos de parametros y licencia de los modelos competidores.
+No se han identificado modelos comparables externos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los modelos reales (`imager_real_v1_30k_*` e `imager_real_v1_cut_10k_*`) no han sido probados en robot fisico segun el propio autor.
-- El modelo con finales recortados puede iniciar una nueva ronda automaticamente tras terminar; el autor recomienda pararlo manualmente cuando la bandeja este cerrada.
-- Todos los datos reales provienen de una unica sala, una unica posicion de maquina y una unica iluminacion. En simulacion, cambios de luz impidieron arrancar al modelo de 10.000 pasos, por lo que se recomienda usarlo en las mismas condiciones de luz que en las grabaciones.
-- La simulacion no esta demostrada como predictiva del exito en robot fisico.
-- Principales fallos conocidos: caida de la placa al recogerla o colocarla en la bandeja, apertura y cierre repetidos de la maquina, mano izquierda que deja de empujar la bandeja 1-15 mm antes de estar completamente insertada (v4), y confusion entre la posicion de reposo y el inicio de tarea (mitigada en la version cut).
-- Licencia no disponible en la model card, por lo que no se puede confirmar el uso comercial.
-- Idiomas no especificados. El prompt esta definido en ingles y debe usarse sin modificar: "Image the culture dish, then put it on the cyan stand if it is ready to split or on the red stand if it needs more time."
-- Se recomienda mantener una mano en la parada de emergencia y verificar la posicion de camara y maquina antes de la primera ejecucion.
-- Requiere camaras con nombres exactos `useful_right`, `overhead`, `useful_left` y un runtime Physical AI actualizado (posterior al 28 de octubre de 2026) para ordenarlas automaticamente por nombre.
-- Riesgo de alucinacion: no aplica en sentido clasico de generacion de texto; los errores se manifiestan como acciones fisicas incorrectas, lo que aumenta el riesgo material en entornos con humanos.
+- Ninguno de los modelos ha sido probado en un robot real; todas las métricas de rendimiento en ejecución provienen de simulación y las de comparación con reales son de trayectorias planificadas, no de tasas de éxito.
+- La simulación aún no ha demostrado predecir el éxito en el robot real, según el propio autor.
+- El modelo mixto puede iniciar una nueva ronda por sí mismo al terminar; debe detenerse a mano cuando la bandeja esté cerrada.
+- El modelo de datos reales puede quedarse quieto al inicio porque el inicio y el final de las demostraciones completas son la misma pose doméstica; la variante con finales recortados mitiga esto, pero en simulación no se ha demostrado la mejora.
+- El modelo real de 30.000 pasos se entrenó en una sola habitación, una sola posición de máquina y una sola luz; se recomienda probarlo en las mismas condiciones.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinación: no aplica de forma directa al ser un modelo de política robótica; sin embargo, la política puede ejecutar acciones erróneas (por ejemplo, dirigirse al soporte cian cuando corresponde el rojo) sin señal de detección.
+- Restricciones de licencia para uso comercial: la licencia no está disponible, por lo que no puede asumirse uso comercial sin confirmación del autor.
+- Limitaciones de idioma: no disponibles.
+- Advertencia de seguridad explícita del autor: mantener la mano sobre la parada de emergencia y verificar la posición de la cámara y de la máquina antes de la primera ejecución.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iMaxxgx/openarm-imager-c2-sim-models
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos. La model card menciona la referencia "physicalai #411" (issue/PR sobre orden de camaras por nombre en el runtime Physical AI), pero no se incluye URL.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

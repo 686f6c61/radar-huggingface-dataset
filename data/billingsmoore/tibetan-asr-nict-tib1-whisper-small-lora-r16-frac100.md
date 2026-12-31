@@ -2,99 +2,100 @@
 
 ## Resumen
 
-`billingsmoore/tibetan-asr-nict-tib1-whisper-small-lora-r16-frac100` es un adaptador LoRA de rango 16 sobre `openai/whisper-small` para reconocimiento automatico del habla (ASR) en tibetano de Lhasa (བོད་སྐད), desarrollado por Jacob Moore (billingsmoore) en el marco de un estudio academico sobre evaluacion de ASR tibetano. El adaptador se entrena sobre el 100 % del conjunto de entrenamiento de NICT-Tib1, un corpus publico de habla de Lhasa distribuido en OpenSLR SLR158.
+`tibetan-asr-nict-tib1-whisper-small-lora-r16-frac100` es un adaptador LoRA de rango 16 entrenado sobre `openai/whisper-small` para reconocimiento automático del habla (ASR) en tibetano de Lhasa (dialecto u-tsang), desarrollado por Jacob Moore (usuario `billingsmoore`) en el marco de un estudio academico sobre ASR tibetano. Resuelve un problema de muy bajos recursos: la transcripcion de voz tibetana, idioma con escasa representacion en corpus publicos y con metricas de evaluacion mal adaptadas a su escritura silabica.
 
-El modelo no pretende ser un checkpoint de produccion, sino un punto de control de investigacion publicado para permitir la reproduccion y verificacion de los resultados del articulo arXiv:2610.27002. Forma parte de una ablacion de rango LoRA por fraccion de datos que compara el ajuste fino con LoRA frente al ajuste completo en cinco subconjuntos dialectales (Amdo, Kham, Lhasa y Shigatse).
+El adaptador se ha ajustado con el 100 % del conjunto de entrenamiento de NICT-Tib1 (Lhasa Tibetan, repackaging de OpenSLR SLR158) y se publica como checkpoint de investigacion para reproducir los resultados del preprint arXiv:2610.27002 sobre ablacion de rango LoRA y fraccion de datos. Sobre el conjunto de test original de 1.547 enunciados obtiene CER 0.1006, SER 0.1489 y BoTok-SWER 0.1756. El repositorio ocupa 0,1 GB y contiene solo los pesos del adaptador PEFT, no el modelo fusionado ni el procesador.
 
-Es relevante porque el tibetano es un idioma de bajos recursos con escasez de modelos ASR publicos y con metricas de evaluacion poco estandarizadas. El trabajo propone y reporta metricas mas alla del CER clasico, como BoTok-SWER (WER segmentado por silabas) y BERT-SWER, lo que permite evaluar de forma mas fiel la calidad de transcripcion en una lengua de escritura no segmentada por espacios.
+Su relevancia actual es metodologica: documenta una receta reproducible de adaptacion parametro-eficiente (LoRA r=16, alpha=32, 4,24 epocas) para un idioma de bajos recursos y aporta una metrica segmentada (BoTok-SWER) que complementa CER y WER, insuficientes en tibetano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible en la informacion (base `openai/whisper-small`, ~244 M) |
-| Parametros activos | No aplica (no es MoE); LoRA r=16, alpha=32 |
-| Longitud de contexto | No disponible (ventana de audio estandar de Whisper small: 30 s) |
-| Tipos de cuantizacion | No disponible (adaptador PEFT en safetensors; cuantizacion del modelo fusionado no documentada) |
-| Idiomas soportados | Tibetano (`bo`), variante de Lhasa |
+| Arquitectura | Transformer encoder-decoder (Whisper Small) con adaptador LoRA PEFT (rank 16, alpha 32) |
+| Parametros totales | No disponible (adaptador LoRA de rango 16 sobre `openai/whisper-small`; el modelo base tiene 244 M de parametros, dato no declarado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper; no declarado explicitamente en la ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Tibetano (`bo`), dialecto de Lhasa; el modelo base Whisper Small es multilingue |
 | Licencia | Apache 2.0 (heredada de `openai/whisper-small`) |
-| Formato de pesos | PEFT LoRA en safetensors (adaptador, no modelo fusionado) |
+| Formato de pesos | Safetensors (adaptador PEFT); requiere cargar el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-small`, un transformer encoder-decoder con encoder de audio y decoder autoregresivo de texto, y anade un adaptador LoRA de rango 16 y alpha 32 sobre las capas del modelo base. El adaptador se entrena sobre el 100 % del split de entrenamiento de NICT-Tib1 (tibetano de Lhasa), con una tasa de aprendizaje de 1e-3 seleccionada sobre dos hablantes de validacion del propio corpus y un presupuesto fijo de 4,24 epocas independientemente de la fraccion de datos usada. Se publica con los pesos finales, sin seleccion de checkpoint.
+Se trata de un fine-tuning parametro-eficiente con LoRA (rank 16, alpha 32) sobre el modelo `openai/whisper-small`, un transformer encoder-decoder de Whisper para transcripcion de audio. El adaptador se entrena sobre el conjunto completo de entrenamiento de NICT-Tib1 (tibetano de Lhasa), con tasa de aprendizaje 1e-3 seleccionada sobre dos hablantes de validacion del propio conjunto de entrenamiento, y un presupuesto fijo de 4,24 epocas independientemente de la fraccion de datos usada. La version publicada usa los pesos finales, sin seleccion de checkpoint.
 
-El entrenamiento no incluye RLHF ni DPO; es un ajuste supervisado estandar de ASR (cross-entropy sobre transcripciones). La innovacion metodologica principal no reside en la arquitectura, sino en el protocolo de evaluacion: el estudio introduce metricas como BoTok-SWER (WER segmentado por silabas) y BERT-SWER para lenguas sin delimitadores de palabra, junto con PER (Phonological Error Rate). El adaptador se carga con `peft.PeftModel` sobre el modelo base; el processor (feature extractor y tokenizer) no se modifica y debe cargarse desde `openai/whisper-small`.
+El adaptador forma parte de una rejilla de ablacion rango-de-LoRA por tamano-de-datos del estudio, que compara distintos rangos y fracciones de datos frente a full fine-tuning. En la inferencia se aplica decodificacion greedy con un maximo de 444 tokens nuevos. La feature extractor y el tokenizer son los de `openai/whisper-small` sin modificar (el repositorio no incluye procesador).
 
 ## Capacidades
 
-- Transcripcion de voz a texto (speech-to-text) en tibetano de Lhasa.
-- Generacion autoregresiva de transcripciones con decodificacion greedy.
-- Soporte de decodificacion con hasta 444 tokens nuevos por segmento de audio.
-- Integracion con el ecosistema Hugging Face `transformers` + `peft` (carga del adaptador sobre el modelo base).
-- Capacidades multilingues: limitadas al idioma `bo`; el modelo base Whisper small soporta multitud de idiomas, pero el adaptador esta especializado en tibetano.
-- No dispone de tool calling, function calling, modo thinking, vision ni audio mas alla del ASR estandar.
+- Transcripcion de voz a texto en tibetano de Lhasa (dialecto u-tsang).
+- Decodificacion greedy con limite de 444 tokens nuevos por segmento.
+- Evaluacion multigranular: CER, SER, BoTok-SWER, BERT-SWER y PER (Phonological Error Rate).
+- Integracion via PEFT sobre Whisper Small, lo que permite combinarla con cualquier pipeline de Whisper y con el procesador de `openai/whisper-small`.
+- No soporta tool calling, agentes, vision, audio mas alla de ASR ni modos de razonamiento extendido: es un adaptador de ASR, no un modelo generativo generalista.
+- Capacidad multilingue del modelo base (Whisper Small), pero el adaptador esta entrenado unicamente en tibetano `bo`.
 
 ## Casos de uso
 
-- Transcripcion de grabaciones de campo en tibetano de Lhasa: el modelo puede transcribir audio de hablantes del dialecto de Lhasa para digitalizar corpus linguisticos, aprovechando que fue entrenado sobre el corpus NICT-Tib1 y reporta CER de 0,1006 en su conjunto de test.
-- Investigacion academica en ASR de bajos recursos: sirve como linea base reproducible para comparar tecnicas de adaptacion (LoRA vs. ajuste completo) y metricas alternativas (BoTok-SWER, BERT-SWER) en tibetano.
-- Prototipado de subtitulado o transcripcion para archivos orales tibetanos: al ser un adaptador ligero (~0,1 GB de repo), permite experimentar con un coste de almacenamiento y computo bajo sobre el modelo base Whisper small.
-- Evaluacion comparativa de dialectos: al formar parte de una coleccion de checkpoints (Amdo, Kham, Lhasa, Shigatse), permite medir el rendimiento cruzado entre variedades del tibetano.
-- Construccion de datasets etiquetados: puede usarse para pre-anotar audio tibetano y acelerar la creacion de corpus corregidos manualmente, siempre con revision humana por el riesgo de errores.
-- Docencia y demostraciones de PEFT/LoRA: ejemplo practico de como adaptar un modelo Whisper a un idioma de bajos recursos con un adaptador de rango 16 y un presupuesto de entrenamiento fijo.
+- Transcripcion de grabaciones de campo en linguistica tibetana: el adaptador convierte audio de Lhasa Tibetan en texto tibetano con CER ~10 %, util para anotacion asistida y corpus orales.
+- Reproduccion de resultados academicos: cargando el adaptador junto a `openai/whisper-small` y evaluando sobre el split `test` de `billingsmoore/nict-tib1`, un investigador verifica CER, SER y BoTok-SWER del preprint.
+- Punto de partida para fine-tuning adicional: al ser un adaptador LoRA aislado, permite seguir entrenando con mas datos o cambiar el rango sin tocar los pesos base.
+- Evaluacion comparativa de metricas de ASR en idiomas de escritura silabica: el checkpoint sirve para contrastar CER frente a BoTok-SWER (0.1006 frente a 0.1756), mostrando la brecha que introduce la segmentacion.
+- Integracion en pipelines de transcripcion offline sobre Whisper: mediante `PeftModel.from_pretrained`, se puede sustituir el Whisper base en un flujo existente para audio tibetano.
+- Generacion de datasets de audio etiquetado: transcripcion preliminar de horas de audio tibetano para revision humana, con coste computacional bajo dado el tamano del modelo base.
+- Prototipado de interfaces de voz para comunidades tibetanohablantes: experimentacion temprana en aplicaciones de dictado o subtitulado en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de test de NICT-Tib1 (1.547 enunciados, micro-promediados, decodificacion greedy con maximo 444 tokens nuevos):
+Datos declarados por el autor (`model-index`, no verificados) sobre el split `test` de `billingsmoore/nict-tib1` (NICT-Tib1, Lhasa Tibetan), 1.547 enunciados originales, micro-promediado, decodificacion greedy con maximo de 444 tokens nuevos.
 
 | Metrica | Valor |
 |---|---|
-| CER (Character Error Rate) | 0,1006 |
-| SER (Syllable Error Rate) | 0,1489 |
-| BoTok-SWER (Segmented WER) | 0,1756 |
-| BERT-SWER | 0,3002 |
-| PER (Phonological Error Rate) | 0,0921 |
+| CER | 0.1006 |
+| SER | 0.1489 |
+| BoTok-SWER (segmented WER) | 0.1756 |
+| BERT-SWER | 0.3071 |
+| PER (Phonological Error Rate) | 0.0921 |
 
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en la model card; las metricas anteriores son las unicas reportadas y no estan verificadas (`verified: false`).
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA ocupa ~0,1 GB; el modelo base `whisper-small` (~244 M de parametros) requiere aproximadamente 1-2 GB en fp16/bf16, y menos de 1 GB en cuantizacion de 8 o 4 bits.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien cabe en CPU para inferencia por lotes pequenos.
-- Cabe en GPU consumer: si, con amplio margen, incluso en GPUs de gama media y en portatiles con GPU integrada de suficiente memoria.
-- Opciones de despliegue: `transformers` + `peft` (carga del adaptador sobre el modelo base); para produccion se puede fusionar el adaptador con `merge_and_unload()` y servir con vLLM, TGI o `whisper.cpp` tras conversion a GGUF. Ollama y llama.cpp no soportan directamente adaptadores PEFT sin fusion previa.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y de la duracion del audio (ventana estandar de 30 s por segmento en Whisper).
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un adaptador sobre Whisper Small (244 M de parametros en el base, dato no declarado en la ficha), el requisito es el del modelo base mas el adaptador.
+- GPU recomendadas: no indicadas por el autor; por el tamano del modelo base, no se requiere GPU de centro de datos.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs de consumo con pocos GB, ya que el modelo base es Whisper Small; no se ofrecen cifras concretas en la informacion disponible.
+- Opciones de despliegue: PEFT/transformers (`PeftModel` + `WhisperForConditionalGeneration`) es la ruta documentada; otros backend (vLLM, llama.cpp, Ollama, TGI) no se mencionan y no aplican de forma directa al formato de adaptador LoRA.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | CER (NICT-Tib1 test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `billingsmoore/...-whisper-small-lora-r16-frac100` | ~244 M (base) + LoRA r16 | 30 s (Whisper small) | 0,1006 | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| `openai/whisper-small` (base, sin ajuste tibetano) | ~244 M | 30 s | No disponible en la informacion | Apache 2.0 | Hugging Face |
-| Otros checkpoints de la coleccion Tibetan ASR de billingsmoore (Amdo, Kham, Lhasa, Shigatse) | ~244 M (base) + LoRA | 30 s | No disponible en la informacion | Apache 2.0 | Hugging Face (coleccion) |
-| Whisper Large v3 (multilingue, sin ajuste tibetano especifico) | ~1.550 M | 30 s | No disponible en la informacion | Apache 2.0 | Hugging Face |
+| `billingsmoore/tibetan-asr-nict-tib1-whisper-small-lora-r16-frac100` | No disponible (LoRA r16 sobre Whisper Small) | No disponible | CER 0.1006, SER 0.1489 en NICT-Tib1 test | Apache 2.0 | Hugging Face |
+| `openai/whisper-small` (base) | 244 M (no declarado en la ficha) | No disponible | Resultado "Standard" sobre el mismo test citado en la model card, valor no incluido en la informacion disponible | Apache 2.0 | Hugging Face |
+| Otros checkpoints de la coleccion Tibetan ASR del autor | No disponible | No disponible | No disponible | No disponible | Hugging Face (coleccion) |
 
-La comparativa directa con otros modelos tibetanos no esta disponible en la informacion proporcionada; el estudio de referencia (arXiv:2610.27002) contiene la rejilla completa de ablaciones de rango y datos.
+Otras alternativas de ASR tibetano no se han incluido en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigacion, no de produccion: el propio autor advierte que fue entrenado para un estudio de evaluacion y benchmarking, no para ser el mejor modelo tibetano disponible.
-- Sesgo dialectal: entrenado solo con tibetano de Lhasa; el rendimiento sera peor en hablantes de otros dialectos (Amdo, Kham, Shigatse) o en condiciones de grabacion distintas.
-- Riesgo de alucinacion y errores de transcripcion: el CER de 0,1006 y el SER de 0,1489 implican errores notables; en dominios fuera del corpus de entrenamiento se esperan tasas mayores.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el adaptador heredan las condiciones de `openai/whisper-small`; el dataset NICT-Tib1 tiene licencia CC BY 4.0 y requiere atribucion.
-- Dependencia del modelo base: el repositorio solo contiene el adaptador LoRA, no el modelo fusionado ni el processor; es necesario cargar `openai/whisper-small` para usarlo.
-- Sin verificacion independiente: las metricas del model-index estan marcadas como `verified: false`.
-- Contexto de audio limitado a la ventana estandar de Whisper small (30 s por segmento); audios mas largos requieren segmentacion previa.
+- Checkpoint de investigacion, no de produccion: el propio autor advierte que no es el mejor modelo disponible de ASR tibetano y que solo debe usarse como punto de partida.
+- Rendimiento degradado fuera de las condiciones del test: el autor anticipa mas errores con otros hablantes, dialectos (Amdo, Kham, Shigatse) y condiciones de grabacion.
+- Licencia heredada de `openai/whisper-small` (Apache 2.0); los datos de entrenamiento son NICT-Tib1 bajo CC BY 4.0, lo que exige atribucion al uso del dataset.
+- Riesgo de alucinacion y errores de sustitucion propios de Whisper en idiomas de bajos recursos; sin verificar por el autor (metricas `verified: false`).
+- Dependencia obligatoria del modelo base: no es un modelo autocontenido; requiere `openai/whisper-small` y su procesador.
+- Sesgo geografico: entrenado solo con tibetano de Lhasa (u-tsang), no cubre otros dialectos ni registros.
+- Sin checkpoint selection: se publican los pesos finales, lo que puede no corresponder al mejor punto de la curva de entrenamiento.
+- No se documentan cuantizaciones ni optimizaciones de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/billingsmoore/tibetan-asr-nict-tib1-whisper-small-lora-r16-frac100
-- Modelo base: https://huggingface.co/openai/whisper-small
-- Dataset NICT-Tib1 (repackaged): https://huggingface.co/datasets/billingsmoore/nict-tib1
-- Dataset original OpenSLR SLR158: https://www.openslr.org/158/
+- Dataset: https://huggingface.co/datasets/billingsmoore/nict-tib1
+- Corpus original OpenSLR SLR158: https://www.openslr.org/158/
+- Articulo O-COCOSDA 2022 sobre NICT-Tib1: doi 10.1109/O-COCOSDA202257103.2022.9997917
+- Preprint arXiv: https://arxiv.org/abs/2610.27002 (doi: 10.48550/arXiv.2610.27002)
+- Articulo IEEE Access (2026): doi 10.1109/ACCESS.2026.3709206
 - Coleccion Tibetan ASR: https://huggingface.co/collections/billingsmoore/tibetan-asr-6b297ea763ed64dff0417ab2
-- Preprint arXiv:2610.27002: https://arxiv.org/abs/2610.27002
-- Articulo IEEE Access (doi): https://doi.org/10.1109/ACCESS.2026.3709206
-- Articulo NICT-Tib1 (O-COCOSDA 2022, doi): https://doi.org/10.1109/O-COCOSDA202257103.2022.9997917
+- Modelo base: https://huggingface.co/openai/whisper-small

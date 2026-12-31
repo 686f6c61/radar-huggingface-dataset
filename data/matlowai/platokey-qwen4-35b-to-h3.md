@@ -2,110 +2,109 @@
 
 ## Resumen
 
-PlatoKey (`Qwen4-35B → H3`) es un conjunto de adaptadores de proyección desarrollado por MATLOWAI que permite reutilizar un modelo de lenguaje ya cargado en memoria (`Qwen/Qwen4-35B-A3B`) como codificador de texto y visión para el generador de vídeo `MiniMax-H3`. En lugar de cargar un codificador de texto dedicado de 17,45 GiB (`Qwen3-VL-32B`), PlatoKey proyecta las activaciones internas del backbone congelado de Qwen4 hacia la manifold de condicionamiento de la capa 50 del DiT de MiniMax-H3 mediante un archivo de 50,28 MB en texto puro o 84,59 MB en la variante multimodal `PlatoKey-VL v4`.
+PlatoKey (`Qwen4-35B → H3`) es un adaptador de proyección publicado por MATLOWAI que permite reutilizar un `Qwen4-35B-A3B` ya cargado en memoria como codificador de texto para el modelo de generación de vídeo `MiniMax-H3`, eliminando la dependencia de un codificador externo independiente de 17,45 GiB (`Qwen3-VL-32B`). En lugar de entrenar un nuevo encoder, el proyecto entrena pesos de puente que proyectan las activaciones congeladas del modelo base hacia el manifold de condicionamiento de la capa 50 del DiT de MiniMax-H3. La versión recomendada, `PlatoKey-VL v4`, ocupa 84,59 MB en BF16 (211 veces menos que el encoder sustituido) e incluye un puente visual y un paso de refinado de las claves y valores (H3-KV) de 4,91 MB.
 
-El proyecto se enmarca en una investigación en fase alfa (`v0.4-alpha`) y no modifica ningún peso de Qwen4-35B ni de MiniMax-H3: el núcleo de texto puro mantiene un delta congelado de 0,00000000. Su relevancia radica en la reducción de huella de memoria (211× menor que el codificador nativo) y en la eliminación de un componente separado del pipeline de generación de vídeo con audio sincronizado (`Ref2VA`).
+El modelo se apoya en la arquitectura MoE de Qwen4-35B-A3B y en su ViT nativo de 27 capas, y su entrenamiento emplea una métrica pullback riemanniana sobre el Jacobiano del DiT, además de un rebalanceo de dominio orientado a arte estilizado. No actualiza ningún peso ni del modelo base ni del DiT de MiniMax-H3.
 
-El repositorio ocupa 0,2 GB, tiene 34 descargas y 0 likes, y se distribuye bajo licencia Apache-2.0.
+Es relevante porque ataca un cuello de botella de memoria muy concreto en pipelines de vídeo generativo multimodal: mantener simultáneamente dos encoders de decenas de miles de millones de parámetros. Es un proyecto de investigación en estado alpha (`v0.4-alpha`), con muy poca adopción pública (52 descargas, 0 likes) y documentación limitada a la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores de proyección (puente de capas) sobre backbone Qwen4-35B-A3B congelado hacia el DiT de MiniMax-H3 (capa 50) |
-| Parámetros totales | No disponible (el repo contiene adaptadores de 50,28 MB en texto puro y 84,59 MB en multimodal; el backbone base Qwen4-35B-A3B no se incluye) |
-| Parámetros activos | No disponible |
+| Arquitectura | Adaptador de proyección sobre transformer MoE (Qwen4-35B-A3B) hacia el DiT de MiniMax-H3; incluye puente visual sobre ViT de 27 capas y refinado H3-KV |
+| Parametros totales | No disponible para el adaptador (pesos de 84,59 MB en BF16); el modelo base `Qwen/Qwen4-35B-A3B` declara 35B en el identificador |
+| Parametros activos | No disponible (el base es A3B, es decir, MoE con 3B activos segun su nomenclatura, no confirmado en la informacion) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | BF16 (pesos de los adaptadores); no se documentan otras cuantizaciones |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 (la model card menciona tambien MIT para componentes) |
+| Formato de pesos | safetensors (repo de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-PlatoKey no es un modelo generativo autónomo, sino un conjunto de módulos de proyección entrenados sobre representaciones intermedias de Qwen4-35B-A3B. El núcleo de texto puro (`PlatoKey Core`, 50,28 MB en BF16) toma las capas de texto 10, 19, 27, 34, 38 y 39 del backbone congelado y las proyecta a la manifold de condicionamiento de la capa 50 del DiT de MiniMax-H3. La variante multimodal `PlatoKey-VL v4` añade un puente visual de 21,86 MB (profundidades ViT 20, 23, 25 y 26 más capas L19 y L34, con RMSNorm y Pos2D), un residual de sufijo multimodal de 7,54 MB y una pasada de pulido de un paso (`H3-KV Polish`, 4,91 MB) que corrige las claves y valores de texto del DiT.
+PlatoKey es un puente de proyección: toma activaciones de capas concretas del `Qwen4-35B-A3B` congelado (capas de texto [10, 19, 27, 34, 38, 39]) y las mapea al manifold de condicionamiento de la capa 50 del DiT de MiniMax-H3, que tiene dimensión 5120. La variante multimodal añade una ruta visual: envía cuatro profundidades del ViT nativo (capas 20, 23, 25 y 26) más las capas 19 y 34 con normalización RMSNorm y posición 2D al puente visual (21,86 MB), aplica un paso de refinado H3-KV (4,91 MB) y una residua multimodal de sufijo post-`vision_end` (7,54 MB). El núcleo de texto puro (50,28 MB) se mantiene con un delta nulo respecto a la versión congelada.
 
-El entrenamiento emplea una métrica de pullback riemanniano no lineal sobre el DiT (`g_c = J_D(c)^T J_D(c)`), reequilibrado de dominio para arte estilizado y una pasada de autocrrección de un paso. El autor reporta una reducción del MSE de `(K_text, V_text)` del −17,1 % frente a la versión anterior, y mejoras en `Ref2VA` de −35,8 % de MSE de píxel en un caso OOD no visto (`Red Fox Explorer Study`) y +18,78 puntos en `DINOv2 vs Native` en el caso `Observatory`. No se documentan el número de tokens de entrenamiento ni la composición del dataset.
+El entrenamiento se describe como una métrica de pullback riemanniana sobre el DiT (`g_c = J_D(c)^T J_D(c)`), combinada con rebalanceo de dominio para arte estilizado y un pase de autocorrección de un paso sobre las claves y valores del DiT. No se indican cifras de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. Se declara explícitamente que no hay actualizaciones de pesos ni en Qwen4-35B ni en MiniMax-H3.
 
 ## Capacidades
 
-- Proyección de representaciones de texto de Qwen4-35B-A3B a la manifold de condicionamiento del DiT de MiniMax-H3 (capa 50) sin cargar un codificador de texto dedicado.
-- Proyección multimodal de visión (ViT nativo de 27 capas de Qwen4) para generación de vídeo condicionada por imagen (`Ref2VA`).
-- Generación de vídeo con audio hablado sincronizado (`p302`) a través de MiniMax-H3, con resultados reportados de 12/12 y 13/13 de fidelidad literal en los casos de prueba.
-- Pasada de pulido de un paso (`1-Step Self-Correcting H3-KV Polish Pass`) que corrige las claves y valores de texto del DiT.
-- Vista previa `x0` en el paso 4 de 20 sin pasadas adicionales del DiT (`TAEH3` Step-4 Live Eye), con 12/12 (100 %, AUROC 1,000) y 5,0× de cómputo ahorrado.
-- Integración con el ecosistema `ComfyUI-MAINodes v4` y `KVDeck`.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso propias; estas dependen del backbone Qwen4-35B-A3B subyacente.
+- Proyección de representaciones de texto de Qwen4-35B-A3B al espacio de condicionamiento de MiniMax-H3 para generar vídeo.
+- Proyección visual de un ViT nativo de 27 capas (variante `PlatoKey-VL`), con soporte de `Ref2VA` (referencia a vídeo y audio) en un único archivo de 84,59 MB.
+- Generación de audio hablado sincronizado en el pipeline de salida (la model card reporta 12/12 y 13/13 de coincidencia literal en el dialogo de prueba `p302`).
+- Previsualización temprana del paso 4 de 20 en el muestreo del DiT sin pasadas adicionales del DiT.
+- Sondeo de calidad en vivo (`TAEH3` Step-4/20) mediante una rebanada de 8,73 ms más el ViT de Qwen4 de 19,33 ms (28,06 ms en total), con un ahorro declarado de 5,0x en cómputo y 12/12 (AUROC 1,000).
+- Integración con nodos de ComfyUI-MAINodes v4 (`MAINodes_H3SurgicalRetake`) dentro del proyecto KVDeck.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni multilingüismo; el adaptador es un puente de condicionamiento, no un modelo conversacional.
 
 ## Casos de uso
 
-- Generación de vídeo condicionada por texto en pipelines existentes de MiniMax-H3: sustituir el codificador de texto `Qwen3-VL-32B` de 17,45 GiB por el adaptador de 50,28 MB permite liberar memoria en GPUs con VRAM limitada sin cambiar el DiT ni el backbone.
-- Generación de vídeo con imagen de referencia (`Ref2VA`) y audio hablado sincronizado: la variante `PlatoKey-VL v4` unifica texto y visión en un único archivo de 84,59 MB, adecuada para escenarios donde se requiere coherencia entre la imagen de referencia y el diálogo generado.
-- Prototipado rápido en ComfyUI: la integración con `ComfyUI-MAINodes v4` y `KVDeck` permite construir flujos de generación de vídeo con memoria de mundo (`kvdeck-world-memory-mainodes`) reutilizando un backbone Qwen4 ya cargado.
-- Investigación en adaptadores de proyección entre backbones: el enfoque de pullback riemanniano y la pasada de pulido de un paso son reproducibles como técnica para conectar un LLM congelado a un modelo de difusión sin reentrenar ninguno de los dos.
-- Evaluación de calidad de condicionamiento en tiempo real: la `TAEH3` Step-4 Live Eye (8,73 ms de slice más 19,33 ms de ViT de Qwen4, 28,06 ms totales) permite inspeccionar la calidad de la condición en el paso 4 de 20 con 5,0× menos cómputo, útil para depurar prompts y referencias antes de lanzar la generación completa.
-- Despliegue en entornos con presupuesto de memoria ajustado: al eliminar el codificador de 17,45 GiB, el pipeline completo cabe en configuraciones donde antes no era viable, manteniendo el DiT de MiniMax-H3 y el backbone Qwen4-35B-A3B.
+- Generación de vídeo con diálogo hablado sincronizado: el puente condiciona el DiT de MiniMax-H3 a partir de un prompt de texto y produce vídeo de 864x480 x 141 fotogramas en 20 pasos junto con audio hablado, con coincidencia literal del guion en las pruebas del autor.
+- Pipelines de vídeo en GPU con memoria limitada: al evitar cargar un encoder de 17,45 GiB, se liberan decenas de gibas de VRAM en el mismo nodo de inferencia, lo que permite encajar el DiT y el codificador en una sola GPU.
+- Servicios que ya tienen Qwen4-35B-A3B desplegado: un backend de chat o de razonamiento puede reutilizar el mismo proceso y el mismo conjunto de pesos como codificador de su generación de vídeo, sin un segundo modelo grande.
+- Retoques quirúrgicos sobre tomas generadas (`H3SurgicalRetake` en ComfyUI-MAINodes v4): se recondiciona una toma existente con nuevas instrucciones de texto o imagen de referencia sin regenerar desde cero.
+- Investigación en destilación de codificadores: el repositorio sirve como referencia reproducible para estudiar si las representaciones de un LLM MoE congelado contienen la información que necesita el DiT de un modelo de difusión.
+- Evaluación rápida de calidad antes de generar la secuencia completa: la sonda Step-4/20 y el sondeo del paso 4 permiten descartar prompts defectuosos en 28 ms por sondeo en lugar de ejecutar 20 pasos de DiT completos.
+- Evaluación comparativa de fidelidad visual frente a un encoder nativo ya entrenado: la model card proporciona métricas reproducibles de DINOv2, CLIP, MSE de píxel y SSIM sobre sujetos no vistos.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Métrica | Resultado reportado |
-|---|---|---|
-| `Observatory` (Archmage Penguin), `Ref2VA` 864×480×141f, 20 pasos | `DINOv2 vs Native` | +18,78 pts (0,6466 → 0,8344) |
-| `Observatory` | `CLIP vs Ref` | 0,7939 (nativo 32B: 0,7886) |
-| `Observatory` | MSE de píxel vs. nativo | −7,0 % |
-| `Observatory` | Fidelidad de habla `p302` | 12/12 literal, 0 clips, −1,09 dBFS |
-| `Greenhouse` (no visto) | `DINOv2 vs Ref` | 0,6089 (nativo 32B: 0,5909) |
-| `Greenhouse` | MSE de píxel vs. v3 | −6,0 % (SSIM 0,276 → 0,290) |
-| `Greenhouse` | Fidelidad de habla `p302` | 14/14 léxica, 0 clips, −0,40 dBFS |
-| `Red Fox Explorer Study` (no visto) | MSE de píxel vs. nativo 32B | −35,8 % |
-| `Red Fox Explorer Study` | `DINOv2` | 0,9368 |
-| `Red Fox Explorer Study` | Fidelidad de habla `p302` | 13/13 literal |
-| `TAEH3` Step-4/20 Live Eye | Acierto / AUROC | 12/12 (100 %) / 1,000 |
-| `TAEH3` Step-4/20 Live Eye | Latencia | 8,73 ms slice + 19,33 ms ViT Qwen4 = 28,06 ms (5,0× cómputo ahorrado) |
-| Núcleo de texto puro | Delta congelado | 0,00000000 |
-| Reducción de MSE `(K_text, V_text)` del DiT | vs. versión anterior | −17,1 % |
+Los datos publicados corresponden a métricas de calidad del condicionamiento sobre tres pruebas `Ref2VA` (864x480 x 141 fotogramas, 20 pasos), comparando la referencia nativa de 17,45 GiB, `PlatoKey-VL v3` y `PlatoKey-VL v4`. No hay resultados de benchmarks estandarizados como MMLU o HumanEval.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prueba | Metrica | Nativa 32B | PlatoKey-VL v4 |
+|---|---|---|---|
+| Archmage Penguin Observatory | DINOv2 vs Native | 0,6466 (v3) | 0,8344 (+18,78 pts) |
+| Archmage Penguin Observatory | CLIP vs Ref | 0,7886 | 0,7939 |
+| Archmage Penguin Observatory | Dialogo `p302` literal | — | 12/12 |
+| Botanical Greenhouse (sujeto no visto) | DINOv2 vs Ref | 0,5909 | 0,6089 (+5,08 pts) |
+| Botanical Greenhouse | SSIM | — | 0,290 (v3: 0,276) |
+| Red Fox Explorer Study (sujeto no visto) | DINOv2 | — | 0,9368 |
+| Red Fox Explorer Study | MSE de píxel vs nativa | linea base | -35,8% |
+| Red Fox Explorer Study | Dialogo `p302` literal | — | 13/13 |
+| Sonda `TAEH3` Step-4/20 | Aciertos (AUROC) | — | 12/12 (1,000) |
+
+Además se declara una reducción del 17,1% en el MSE de (K_text, V_text) del DiT congelado y una reducción adicional del 6,0% al 7,0% del MSE de píxel frente a la referencia nativa en dos de las tres pruebas.
 
 ## Requisitos de hardware
 
-- VRAM de los adaptadores: 50,28 MB (texto puro) o 84,59 MB (multimodal `PlatoKey-VL v4`) en BF16, más el backbone Qwen4-35B-A3B y el DiT de MiniMax-H3 que deben estar cargados.
-- Ahorro de VRAM: elimina el codificador de texto `Qwen3-VL-32B` de 17,45 GiB del pipeline.
-- GPU recomendadas: no disponible en la información proporcionada; el requisito dominante es el del backbone Qwen4-35B-A3B y el DiT de MiniMax-H3.
-- Cabe en GPU de consumo: no disponible; depende del backbone y del DiT, no de los adaptadores.
-- Opciones de despliegue: `ComfyUI-MAINodes v4` (`MATLOWAI/kvdeck-world-memory-mainodes`), `KVDeck` (`matlowai/KVDeck`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: `TAEH3` Step-4 Live Eye con 8,73 ms de slice y 19,33 ms de ViT de Qwen4 (28,06 ms totales). No se documenta throughput de generación completa.
+- El adaptador en sí ocupa 84,59 MB en BF16 (50,28 MB en la versión de texto puro), por lo que su coste de VRAM es despreciable.
+- Requiere tener cargado el `Qwen4-35B-A3B` (35B de parámetros totales, MoE) y también el DiT de `MiniMax-H3`, de ahí que el ahorro de los 17,45 GiB del encoder sea el factor determinante de la huella total.
+- No se ofrecen cifras oficiales de VRAM para el pipeline completo; esta depende del DiT de MiniMax-H3 y de la cuantización elegida para el base, datos no disponibles en la información proporcionada.
+- No se especifican GPU recomendadas ni si cabe en GPU de consumo.
+- Integración documentada: ComfyUI mediante ComfyUI-MAINodes v4 (rama `kvdeck-text-bricks`) y el repositorio `matlowai/KVDeck` en el commit `a2a6e9f`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que en principio no aplican a un adaptador de condicionamiento de difusión.
+- Tiempos declarados: 8,73 ms para la rebanada `TAEH3` de 5 filas y 19,33 ms para el ViT de Qwen4, es decir, 28,06 ms por sondeo en el paso 4/20.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PlatoKey (`Qwen4-35B → H3`) | Adaptador de proyección texto | 50,28 MB | No disponible | Apache-2.0 | Hugging Face (34 descargas) |
-| PlatoKey-VL v4 (`Qwen4-35B → H3`) | Adaptador de proyección multimodal | 84,59 MB | No disponible | Apache-2.0 | Hugging Face |
-| Codificador nativo `Qwen3-VL-32B` | Codificador de texto/visión dedicado | 17,45 GiB | No disponible | No disponible | Uso en pipeline MiniMax-H3 |
-| `PlatoEar (MOSS-0.6B → Qwen4-35B)` | Adaptador de audio a Qwen4 | 52 MB | No disponible | Apache-2.0 / MIT | Hugging Face (`MATLOWAI/platoear-moss-to-qwen4-35b`) |
+No se conocen porcentajes, pesos ni repositorios comparables publicados en la información disponible: la propuesta de reutilizar un LLM MoE congelado como codificador de texto de un DiT de vídeo no tiene una alternativa directa documentada. Como referencias funcionales de la misma tarea:
 
-La comparativa se limita a los componentes del mismo ecosistema `Plato*` y al codificador nativo que sustituye; no se dispone de alternativas externas equivalentes en la información proporcionada.
+| Referencia | Encoder de texto | Tamano del encoder | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Pipeline nativo de MiniMax-H3 | `Qwen3-VL-32B` | 17,45 GiB | no disponible | integrado en MiniMax-H3 |
+| PlatoKey (texto puro) | `Qwen4-35B-A3B` congelado + puente | 50,28 MB de puente | Apache-2.0 | HF `MATLOWAI/platokey-qwen4-35b-to-h3` |
+| PlatoKey-VL v4 | `Qwen4-35B-A3B` + ViT nativo + puente | 84,59 MB de puente | Apache-2.0 | HF `MATLOWAI/platokey-qwen4-35b-to-h3` |
+| PlatoEar (`MOSS-0.6B → Qwen4-35B`) | alternativa para la ruta de audio | 52 MB de puente | no disponible | HF `MATLOWAI/platoear-moss-to-qwen4-35b` |
 
 ## Limitaciones y advertencias
 
-- Estado de investigación alfa (`v0.4-alpha`): el autor lo etiqueta como "Active Research Alpha", por lo que la API y los pesos pueden cambiar sin aviso.
-- Dependencia estricta del backbone: requiere `Qwen/Qwen4-35B-A3B` cargado y congelado; no funciona de forma autónoma ni con otros backbones.
-- Dependencia del DiT: los adaptadores están entrenados específicamente para la capa 50 de `MiniMax-H3`; no son portables a otros modelos de difusión.
-- Las métricas reportadas (`DINOv2`, `CLIP`, MSE de píxel, fidelidad `p302`) provienen del propio autor y no de una evaluación independiente.
-- El autor reconoce una nota menor de pronunciación (`"peetal"`) en el caso `Greenhouse`, lo que indica que la fidelidad de habla no es perfecta en todos los casos.
-- No se documentan sesgos, cobertura de idiomas ni comportamiento fuera de los dominios de prueba (arte estilizado, escenas OOD).
-- Licencia Apache-2.0 para los adaptadores; las licencias del backbone Qwen4-35B-A3B y del DiT MiniMax-H3 deben verificarse por separado antes de uso comercial.
-- El repositorio ocupa 0,2 GB y no incluye el backbone ni el DiT; el despliegue completo requiere descargar esos componentes aparte.
+- Estado `v0.4-alpha` de investigación: los pesos y las interfaces pueden cambiar sin aviso.
+- Adopción muy limitada: 52 descargas y 0 likes en el momento de la ficha; no hay validación independiente de los resultados declarados.
+- Todas las métricas proceden del propio autor; no hay evaluaciones de terceros ni comparaciones con pipelines ajenos.
+- La model card reconoce defectos de pronunciación menores en el audio generado (por ejemplo, la vocal de una palabra en la prueba del invernadero).
+- No se documentan sesgos, idiomas soportados ni comportamiento frente a prompts fuera de dominio; las pruebas usan arte estilizado y sujetos concretos.
+- Riesgo de alucinación en el contenido generado: el modelo produce vídeo y voz, no texto verificable, por lo que las salidas deben revisarse en cualquier uso publicado.
+- Restricciones de licencia: el adaptador es Apache-2.0 y se menciona también MIT, pero los modelos dependientes (`Qwen4-35B-A3B` y `MiniMax-H3`) tienen sus propias condiciones que deben verificarse antes de uso comercial.
+- El adaptador no funciona de forma aislada: exige el modelo base exacto `Qwen/Qwen4-35B-A3B` y la versión compatible de MiniMax-H3.
+- No hay contexto multilenguaje, tool calling ni soporte de agentes; su aplicación es exclusivamente de condicionamiento multimodal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3
+- Modelo en Hugging Face: https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- PlatoEar: https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b
-- ComfyUI-MAINodes v4 (Hugging Face): https://huggingface.co/MATLOWAI/kvdeck-world-memory-mainodes
-- ComfyUI-MAINodes (GitHub): https://github.com/matlowai/ComfyUI-MAINodes/tree/kvdeck-text-bricks
-- KVDeck: https://github.com/matlowai/KVDeck
-- Vídeo de prueba 1 (Observatory): https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3/resolve/main/assets/prompt1_observatory_native_v3_v4_1x3_discord20mb.mp4
-- Vídeo de prueba 2 (Greenhouse): https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3/resolve/main/assets/prompt2_greenhouse_native_v3_v4_1x3_discord20mb.mp4
-- Vídeo de prueba 3 (Red Fox Explorer Study): https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3/resolve/main/assets/prompt3_fox_study_native_v3_v4_1x3_discord20mb.mp4
+- Modelo relacionado PlatoEar: https://huggingface.co/MATLOWAI/platoear-moss-to-qwen4-35b
+- Nodos ComfyUI (modelo): https://huggingface.co/MATLOWAI/kvdeck-world-memory-mainodes
+- Repositorio ComfyUI-MAINodes: https://github.com/matlowai/ComfyUI-MAINodes/tree/kvdeck-text-bricks
+- Repositorio KVDeck: https://github.com/matlowai/KVDeck
+- Vídeo de prueba 1: https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3/resolve/main/assets/prompt1_observatory_native_v3_v4_1x3_discord20mb.mp4
+- Vídeo de prueba 2: https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3/resolve/main/assets/prompt2_greenhouse_native_v3_v4_1x3_discord20mb.mp4
+- Vídeo de prueba 3: https://huggingface.co/MATLOWAI/platokey-qwen4-35b-to-h3/resolve/main/assets/prompt3_fox_study_native_v3_v4_1x3_discord20mb.mp4

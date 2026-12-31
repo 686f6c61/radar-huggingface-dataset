@@ -2,113 +2,120 @@
 
 ## Resumen
 
-GeoRas2Vec es un modelo de vision por computador especializado en la vectorizacion automatica de mapas geologicos escaneados o rasterizados. Lo desarrolla el autor independiente PerfectWin y su objetivo es convertir una imagen de mapa geologico en un GeoPackage listo para abrir en QGIS o ArcGIS, con tres capas: poligonos de unidades geologicas (con codigo, nombre, edad y litologia cuando son legibles), lineas de fallas y la tabla de leyenda con estilos QGIS por defecto. Los nombres de las unidades se extraen exclusivamente del texto impreso en el mapa y de su leyenda, nunca se infieren.
+RiX 2.3 (*Raster Intelligence eXtraction*, de ArkheOx) es un modelo de segmentación de imágenes especializado en cartografía geológica escaneada. Su tarea es convertir un mapa geológico raster georreferenciado en un GeoPackage listo para abrir en QGIS o ArcGIS, con tres capas: polígonos de unidades geológicas (con código, nombre, edad y litología), líneas de fallas y la tabla de leyenda con estilos de QGIS ya aplicados.
 
-Tecnicamente es un pipeline de segmentacion de imagenes compuesto por una U-Net con backbone ResNet-34 que separa las capas de tinta del fondo (plate de color mas siete clases de tinta) y una U-Net++ con backbone EfficientNet-B4 que produce 10 mapas de afinidad de pixeles mas un mapa de fallas. A esto se suman varios modelos auxiliares en scikit-learn y redes pequenas para el reconocimiento de codigos, la comparacion de muestras de leyenda y la propagacion de nombres por color.
+El modelo se distribuye en el repositorio `PerfectWin/geocarto-model` de Hugging Face (2,8 GB, pesos en PyTorch) y se usa a través de la herramienta de línea de comandos del proyecto RiX en GitHub, que descarga los pesos automáticamente. La segmentación se apoya en un separador de capas que aísla la plancha de color del mapa topográfico de fondo, una cabeza relacional que compara colores en CIE-Lab entre píxeles vecinos y una cabeza dedicada a fallas que explora franjas largas y estrechas para mantener las trazas continuas. Los nombres de unidad se extraen únicamente del texto impreso en el mapa y de su leyenda.
 
-La version actual es v0.8, una research preview publicada en noviembre de 2026. Su relevancia radica en que aborda un problema real de digitalizacion cartografica: la mayoria de mapas geologicos historicos solo existen en papel o raster, y su conversion manual a SIG es lenta y costosa. La innovacion principal de v0.8 es la separacion previa de capas impresas, que permite manejar mapas detallados con fondo topografico (curvas de nivel, carreteras) donde la version anterior fallaba.
+Es relevante porque la vectorización de mapas geológicos escaneados es un cuello de botella habitual en flujos GIS: el modelo reporta, sobre mapas reales nunca vistos en entrenamiento (USGS *Geologic Map of North America*, 78 teselas), un 94,1 % de unidades grandes encontradas, un 97,6 % de área correcta y un F1 de fallas de 0,75. El entrenamiento usó 54 572 teselas de 512 × 512 px de seis continentes (17 450 reales y 37 122 sintéticas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de segmentacion: U-Net (ResNet-34) para separacion de capas + U-Net++ (EfficientNet-B4) para segmentacion; modelos auxiliares scikit-learn y redes pequenas para nombres |
+| Arquitectura | Red de segmentación con separador de capas, cabeza relacional de color (contraste de Weber en CIE-Lab), cabeza de unidades y cabeza dedicada de fallas; arquitectura base no detallada |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, procesa teselas de imagen) |
-| Tipos de cuantizacion | fp16 (pesos `best_fp16.pt`); no se documentan otras |
-| Idiomas soportados | no disponible (procesa texto impreso en mapas, principalmente codigos geologicos y leyendas) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | PyTorch (`.pt`) y pickles de scikit-learn (`.pkl`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de imagen; entrada por teselas de 512 × 512 px) |
+| Tipos de cuantizacion | no disponible (se distribuye un checkpoint `best_fp16.pt` en fp16) |
+| Idiomas soportados | no disponible (los nombres de unidad se leen del texto impreso en el mapa y la leyenda) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | PyTorch (`.pt`, checkpoint `v2.3d/best_fp16.pt` en fp16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se estructura en dos etapas. La primera es un separador de capas basado en U-Net con backbone ResNet-34 que predice, pixel a pixel, el plate de color (el mapa sin tinta) y siete clases de tinta distintas. La segunda etapa es una red de segmentacion U-Net++ con backbone EfficientNet-B4 que recibe la imagen RGB junto con las capas separadas y produce 10 mapas de afinidad de pixeles mas un mapa de fallas. La v0.8 parte de los pesos de la v0.7 y anade el entrenamiento del separador de capas.
+El pipeline de RiX 2.3 encadena varias etapas. Primero, un *layer separator* recupera la plancha de color como si no hubiera tinta impresa encima y clasifica el tipo de tinta de cada píxel; la red de segmentación lee la imagen junto con esas capas, lo que ayuda a distinguir una carretera de un contacto geológico. Después, una cabeza relacional compara el color de cada píxel con el de sus vecinos mediante contraste de Weber en CIE-Lab y comprueba si hay una línea de tinta entre ellos. Una cabeza específica de fallas analiza franjas largas y estrechas, con la forma típica de una falla, y está entrenada para mantener las trazas continuas. La extracción de nombres combina OCR del texto del mapa y de la leyenda con propagación de color desde las muestras de la leyenda.
 
-El pipeline de nombres combina varios componentes: un lector de codigos geologicos (`code_reader.pt`) que maneja caracteres especiales como Є, Ʀ, superindices, versalitas y el asterisco de zonas offshore; un comparador aprendido de muestras de leyenda y poligonos (`swatch_enc.pt`) que compara color y patron; un ranker de candidatos (`legend_ranker.pkl`) que puntua codigos usando evidencia textual, lineas guia y muestras de leyenda; y un modelo de propagacion (`prop_model.pkl`) que decide cuando un codigo leido puede propagarse a poligonos del mismo color. Se entreno sobre el dataset `PerfectWin/georas2vec`, con teselas de mapas reales (USGS GMNA, BRGM) y mapas sinteticos de cuatro continentes. No se documentan en la informacion disponible el numero de tokens ni detalles de RLHF/DPO (no aplica a un modelo de vision).
+El entrenamiento se realizó sobre `rix-dataset-v4` (no público todavía): 54 572 teselas de 512 × 512 px, de las cuales 17 450 proceden de mapas escaneados reales y 37 122 de un generador de mapas sintéticos, con partición por área geográfica. Los datos cubren seis continentes; el conjunto de test cubre cinco (ninguna región sudamericana se reservó para test). No se indica en la información disponible si hubo RLHF, DPO u otras etapas de ajuste por preferencias.
 
 ## Capacidades
 
-- Segmentacion de instancias de unidades geologicas en mapas escaneados o rasterizados.
-- Deteccion y vectorizacion de fallas geologicas como capas de lineas.
-- Separacion de capas de tinta impresa (plate de color frente a siete clases de tinta), lo que permite procesar mapas con fondo topografico.
-- Lectura de codigos geologicos con caracteres especiales (Є, Ʀ, superindices, versalitas, asterisco offshore).
-- Extraccion de nombres de unidades a partir del texto impreso en el mapa y de la leyenda.
-- Comparacion de muestras de leyenda por color y patron para asignar codigos a poligonos.
-- Propagacion controlada de codigos a poligonos del mismo color cuando la evidencia lo permite.
-- Reconocimiento de regiones de agua y zonas fuera del mapa (`water_model.pkl`).
-- Exportacion directa a GeoPackage con tabla de leyenda y estilos QGIS por defecto.
-- No soporta tool calling, agentes ni razonamiento multi-step; es un modelo de vision especializado, no un LLM.
+- Segmentación de instancias de unidades geológicas en mapas escaneados, con polígonos por unidad y atributos de código, nombre, edad y litología.
+- Detección y trazado de fallas como capa de líneas, con F1 por píxel de 0,75 en mapas USGS reales y 0,68 en hojas BRGM 1:50 000.
+- Separación de capas de tinta: aísla la plancha de color del mapa topográfico de fondo (curvas de nivel, carreteras, núcleos de población, topónimos) y clasifica el tipo de tinta por píxel.
+- Discriminación de colores mediante contraste de Weber en CIE-Lab entre píxeles vecinos, con verificación de líneas de tinta intermedias.
+- Lectura de leyendas impresas: detección de cajas de muestra (swatch), lectura de códigos geológicos y medición de colores, con un comparador de muestras entrenado.
+- Extracción de nombres únicamente a partir del texto impreso en el mapa y de su leyenda, sin generación de nombres por conocimiento previo.
+- Propagación de color para asignar nombres a polígonos no etiquetados directamente.
+- Exportación a GeoPackage con tabla de leyenda y estilos de QGIS ya aplicados, legible por QGIS y ArcGIS.
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, visión general ni audio.
 
 ## Casos de uso
 
-- Digitalizacion de cartografia geologica historica: convertir mapas en papel escaneados a 300 dpi en capas SIG editables, reduciendo el trabajo manual de trazado de poligonos y fallas. La v0.8 alcanza un 96.8 % de area en el poligono correcto en mapas con fondo topografico.
-- Integracion en flujos de trabajo QGIS: el GeoPackage de salida se abre directamente con estilos por defecto, lo que permite a geologos revisar y corregir el resultado sin pasos intermedios de conversion.
-- Actualizacion de bases de datos geologicas nacionales: procesar series completas de mapas 1:50 000 (por ejemplo, hojas BRGM) para poblar bases de datos con unidades, fallas y leyendas de forma semiautomatica.
-- Analisis de riesgo geologico: extraer la traza de fallas de mapas regionales para alimentar modelos de peligrosidad sismica o estudios de tectonica.
-- Investigacion en cartografia automatica: el pipeline documenta curvas de entrenamiento, experimentos fallidos y protocolos en `docs/EXPERIMENTS.md`, lo que sirve como base reproducible para experimentos de segmentacion cartografica.
-- Control de calidad de leyendas: el ranker y el modelo de propagacion permiten detectar inconsistencias entre el texto impreso y los colores de leyenda, generando sugerencias cuando un codigo no es legible.
-- Procesamiento por lotes de mapas sinteticos: con un F1 de fallas de 0.97 en mapas sinteticos de cuatro continentes, es util para generar datasets de entrenamiento o validar pipelines de vectorizacion.
+- Digitalización de cartografía histórica: convertir hojas geológicas escaneadas (por ejemplo, series 1:50 000 del BRGM o mapas USGS) en GeoPackage con polígonos y fallas, reduciendo el trabajo manual de trazado en QGIS.
+- Actualización de bases de datos geológicas regionales: integrar las capas generadas en un SIG corporativo para revisar y corregir atributos de código, edad y litología antes de su publicación.
+- Análisis de riesgo geológico: extraer la red de fallas de una hoja escaneada para alimentar estudios de sismicidad o de planificación territorial, aprovechando el F1 de 0,75 en mapas USGS reales.
+- Cartografía de recursos mineros: vectorizar mapas de unidades litológicas de distritos mineros para cruzar polígonos con datos de sondeos o de geoquímica.
+- Docencia e investigación en geología estructural: generar capas editables a partir de mapas de ejercicios o de publicaciones antiguas para su uso en prácticas y análisis cuantitativos.
+- Control de calidad de digitalizaciones existentes: comparar los polígonos predichos con una vectorización oficial y detectar discrepancias de área o de trazado de fallas.
+- Procesamiento por lotes en pipelines GIS: la herramienta CLI `scripts/vectorize.py` admite entrada de mapa georreferenciado (`my_map.tif`) más leyenda (CSV o imagen) y salida directa a `.gpkg`, lo que facilita su automatización.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre conjuntos no vistos durante el entrenamiento (IoU >= 0.5; small = menos de 1000 px; F1 de fallas a 2 px; escala de inferencia x1.25 en v0.7 y x1.5 en v0.8):
+Resultados de segmentación medidos con la herramienta completa y su configuración por defecto, sobre mapas nunca vistos en entrenamiento y de regiones separadas de las de entrenamiento:
 
-| Test | v0.7 (unidades grandes / pequenas / area correcta / F1 fallas) | v0.8 (unidades grandes / pequenas / area correcta / F1 fallas) |
-|---|---|---|
-| Escaneos reales USGS GMNA 300 dpi (78 teselas) | 94.5 / 77.0 / 98.5 / 0.78 | 93.4 / 78.7 / 98.2 / 0.78 |
-| Mismos escaneos con fondo topografico | 85.5 / 73.0 / 73.7 / 0.44 | 90.6 / 75.6 / 96.8 / 0.79 |
-| Hoja BRGM 1:50 000 Calvados (serie no vista) | 83.1 / 63.4 / 70.4 / 0.07 | 84.7 / 45.8 / 90.8 / 0.45 |
-| Mapas sinteticos, 4 continentes (530 teselas) | 87.5 / 76.2 / 91.2 / 0.98 | 88.0 / 76.6 / 91.8 / 0.97 |
+| Test | Unidades grandes encontradas | Unidades pequenas encontradas | Area correcta | F1 de fallas |
+|---|---|---|---|---|
+| Escaneos reales, USGS *Geologic Map of North America* (78 teselas) | 94,1 % | 77,7 % | 97,6 % | 0,75 |
+| Escaneos reales, hojas BRGM 1:50 000, Francia (80 teselas) | 83,3 % | 37,7 % | 91,8 % | 0,68 |
+| Escaneos sintéticos, 5 continentes (60 teselas) | 90,4 % | 76,6 % | 92,8 % | 0,95 |
 
-Rendimiento de nombres (region retenida de 6144 x 6144 px de la hoja norte GMNA, leyenda idealizada):
+Criterios: una unidad se considera encontrada cuando un polígono predicho coincide con IoU ≥ 0,5; «pequeña» significa menos de 1000 px. Área correcta: proporción del mapa que cae en una unidad encontrada. F1 de fallas: por píxel, con tolerancia de 2 px (1 = perfecto).
 
-| Metodo | Area nombrada | Nombres correctos | Area correctamente nombrada |
+Resultados de extracción de nombres (región reservada de 6144 × 6144 px del USGS *Geologic Map of North America*, polígonos y nombres ambos predichos). El autor advierte que estas tablas se midieron con una red de segmentación anterior y no se han vuelto a medir con la actual:
+
+| Configuracion | Area con nombre | Nombres correctos | Area correctamente nombrada |
 |---|---|---|---|
-| Solo texto | 65.9 % | 94.1 % | 62.0 % |
-| Con propagacion por color | 74.7 % | 93.7 % | 69.9 % |
+| Solo texto | 65,9 % | 94,1 % | 62,0 % |
+| + propagación de color (RiX) | 74,7 % | 93,7 % | 69,9 % |
 
-Configuracion realista con leyenda impresa leida automaticamente (v0.7, cuatro zonas retenidas de la hoja sur):
+En ese experimento la leyenda era idealizada: los colores de la leyenda se midieron en el propio escaneo (color mediano de los polígonos de cada unidad en otras hojas de la misma serie).
 
-| Metodo | Texto + leyenda | Con propagacion por color | Nombres correctos |
+Escenario realista, con leyenda impresa (hoja de explicación del USGS) leída automáticamente, polígonos predichos y 4 zonas reservadas de la hoja sur (los modelos de nombres y el comparador de muestras se entrenaron solo con la hoja norte):
+
+| Configuracion | Texto + leyenda | + propagación de color | Nombres correctos |
 |---|---|---|---|
-| Leyenda real, solo firmas de color | 17.2 % | 23.6 % | 90.1 % |
-| Leyenda real + comparador aprendido (v0.7) | 31.8 % | 37.5 % | 87.6 % |
+| Leyenda real, solo firmas de color | 17,2 % | 23,6 % | 90,1 % |
+| Leyenda real + comparador de muestras aprendido | 31,8 % | 37,5 % | 87,6 % |
+
+Media de 4 zonas de 2048 × 2048 px; por zona, el área correctamente nombrada oscila entre el 11,6 % y el 69,0 %. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de PNL: el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio pesa 0.2 GB y los pesos se distribuyen en fp16, lo que sugiere requisitos moderados, pero no se detallan.
-- GPU recomendadas: no disponible. El pipeline usa PyTorch y procesa teselas de imagen de gran tamano (hasta 6144 x 6144 px en los tests), lo que probablemente requiere GPU con memoria suficiente para inferencia por teselas.
-- Cabe en GPU de consumo: no disponible; no se documenta el consumo de memoria por tesela.
-- Opciones de despliegue: la herramienta de linea de comandos del repositorio GitHub descarga los modelos automaticamente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de vision de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El checkpoint es `best_fp16.pt` dentro de un repositorio de 2,8 GB, lo que da una cota superior del peso en memoria de los pesos, pero no se documenta el consumo total en inferencia.
+- GPU recomendadas: no disponible. No se especifica hardware de referencia ni requisitos de CUDA en la información disponible.
+- Cabe en GPU de consumo: no disponible; no se indica.
+- Opciones de despliegue: herramienta de línea de comandos del proyecto RiX (`scripts/vectorize.py`), con dependencias instalables por `pip install -r requirements.txt`; los pesos se descargan automáticamente. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este modelo de segmentación.
+- Latencia y throughput: no disponibles. Las métricas publicadas son de calidad de segmentación por teselas de 512 × 512 px, no de tiempo de ejecución.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El autor no incluye comparativas con otras soluciones de vectorizacion cartografica ni con modelos genericos de segmentacion. Se indica "no disponible".
+No se han encontrado en la información proporcionada modelos comparables de vectorización de mapas geológicos escaneados con los que establecer una tabla de comparación.
+
+| Modelo | Parametros | Contexto / entrada | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RiX 2.3 (`PerfectWin/geocarto-model`) | no disponible | teselas de 512 × 512 px | 94,1 % unidades grandes, 97,6 % área correcta, F1 fallas 0,75 (USGS real) | cc-by-sa-4.0 | Hugging Face y GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Una unidad cuyo codigo nunca aparece impreso o no es legible queda como "Unite non identifiee" con tres sugerencias; no se infiere el nombre.
-- Las unidades hermanas con colores casi identicos (por ejemplo, `lK` frente a `K`) causan la mayoria de los errores de propagacion.
-- El rendimiento en series de mapas nunca vistas en entrenamiento cae notablemente: en la hoja BRGM Calvados, las unidades pequenas bajan al 45.8 % y el F1 de fallas al 0.45 en v0.8.
-- En la configuracion realista con leyenda impresa leida automaticamente, solo el 37.5 % del area queda nombrada (v0.7), lo que limita su uso sin revision humana.
-- La v0.8 pierde 1.1 puntos en unidades grandes de escaneos limpios respecto a la v0.7; el autor recomienda usar `revision="v0.7"` si se trabaja solo con mapas de escala pequena sin fondo topografico.
-- Los archivos `.pkl` son pickles de scikit-learn: solo deben cargarse desde el repositorio oficial, ya que los pickles pueden ejecutar codigo arbitrario.
-- Licencia CC BY-SA 4.0: permite uso comercial pero obliga a compartir las obras derivadas bajo la misma licencia y a atribuir al autor.
-- Es una research preview (v0.8) con cero descargas en el momento de la consulta; no hay evidencia de uso en produccion.
-- No se documentan sesgos conocidos ni riesgos de alucinacion en el sentido de LLM, pero el modelo puede producir segmentaciones incorrectas en mapas con estilos graficos muy distintos a los de entrenamiento.
+- La asignación de nombres es el punto débil: en el escenario realista con leyenda impresa, el área correctamente nombrada es del 31,8 %–37,5 %, con un rango por zona del 11,6 % al 69,0 %. Distinguir cientos de muestras de leyenda parecidas sigue siendo la principal limitación; se recomienda validación rápida por parte del usuario, ya que la primera sugerencia suele ser correcta.
+- Las tablas de la sección de nombres se midieron con una red de segmentación anterior y no se han recalculado con la red actual.
+- El experimento con leyenda idealizada usa colores medidos en el propio escaneo, por lo que sobreestima el rendimiento en un caso real.
+- El rendimiento en hojas BRGM 1:50 000 es notablemente inferior al de USGS: 83,3 % de unidades grandes y 37,7 % de unidades pequeñas frente a 94,1 % y 77,7 %; el F1 de fallas baja a 0,68.
+- El conjunto de test cubre cinco continentes y no incluye ninguna región sudamericana reservada, por lo que el comportamiento en esa zona no está medido.
+- Todas las medidas son por teselas y requieren un mapa georreferenciado (`my_map.tif`) más una leyenda en CSV o imagen; no se documenta el comportamiento sin georreferenciación.
+- Los nombres proceden solo del texto impreso en el mapa y su leyenda: si el texto es ilegible o la leyenda está ausente, no hay nombres.
+- No hay información sobre sesgos, tasas de alucinación (en el sentido de generación de texto) ni sobre evaluación en idiomas distintos de los de los mapas de entrenamiento.
+- La licencia cc-by-sa-4.0 permite uso comercial, pero obliga a atribución y a compartir las obras derivadas bajo la misma licencia; conviene revisarlo antes de integrar las capas generadas en productos propietarios.
+- El conjunto de datos `rix-dataset-v4` no es público, lo que limita la reproducibilidad del entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/PerfectWin/geocarto-model
-- Repositorio GitHub: https://github.com/PerfectWin7777/georas2vec
-- Guia de inicio rapido: https://github.com/PerfectWin7777/georas2vec#quick-start
-- Experimentos y protocolos: https://github.com/PerfectWin7777/georas2vec/blob/main/docs/EXPERIMENTS.md
-- Dataset: https://huggingface.co/datasets/PerfectWin/georas2vec
-- Figura de resultados en escaneos reales: https://huggingface.co/PerfectWin/georas2vec-model/resolve/main/figures/results_real_scans.png
-- Figura de separacion de capas en hoja BRGM: https://huggingface.co/PerfectWin/georas2vec-model/resolve/main/figures/layers_brgm.png
-- Figura de resultados en cuatro continentes: https://huggingface.co/PerfectWin/georas2vec-model/resolve/main/figures/results_continents.png
-- Figura de region de nombres: https://huggingface.co/PerfectWin/georas2vec-model/resolve/main/figures/naming_region.png
-- Figura de metodo de geometria: https://huggingface.co/PerfectWin/georas2vec-model/resolve/main/figures/method_geometry.png
-- Figura de metodo de nombres: https://huggingface.co/PerfectWin/georas2vec-model/resolve/main/figures/method_naming.png
+- Hugging Face: https://huggingface.co/PerfectWin/geocarto-model
+- Repositorio del modelo referenciado en la model card: https://huggingface.co/arkheox/rix-model
+- Código, instalación y documentación (GitHub): https://github.com/Arkheox/rix
+- Generador de mapas sintéticos: https://github.com/Arkheox/rix#synthetic-map-generator-near-real-scanned-maps
+- Inicio rápido: https://github.com/Arkheox/rix#quick-start
+- Figuras del modelo (banner, resultados, capas, método, mundo): https://huggingface.co/arkheox/rix-model/resolve/main/figures/
+- Paper: no disponible
+- Demo: no disponible

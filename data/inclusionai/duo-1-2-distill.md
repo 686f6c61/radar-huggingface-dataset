@@ -1,94 +1,84 @@
 # inclusionAI/Duo-1.2-distill
 
 ## Resumen
+Duo-1.2-distill es la variante destilada a cuatro pasos de Duo 1.2, un modelo del mundo multimodal y full-duplex desarrollado por inclusionAI (equipo de Ant Group) para generacion e interaccion en tiempo real de audio y video. No es un modelo de lenguaje clasico: actua como "world model" reciproco que modela conjuntamente audio y video para mantener una interaccion bidireccional continua, con latencia reducida gracias a la destilacion respecto de la version base causal.
 
-Duo-1.2-distill es la variante destilada en cuatro pasos del modelo de mundo multimodal Duo 1.2, desarrollado por inclusionAI (equipo de Ant Group). Se trata de un world model de interacción audio-visual en tiempo real, capaz de generar vídeo y audio de forma acoplada y recíproca, orientado a aplicaciones de interacción full-duplex donde el modelo reacciona de forma continua a estímulos del usuario.
+Este repositorio contiene exclusivamente los pesos destilados de la capa de "Realization", en formato PyTorch Distributed Checkpoint (DCP), y depende obligatoriamente del paquete `inclusionAI/Duo-1.2-causal-base`, que aporta la arquitectura compartida, el modulo Intent v2.1.3, los codecs y los modelos de voz. El sampler por defecto es Euler con 4 pasos y flow shift 5.0.
 
-El paquete publicado en este repositorio no es un modelo autocontenido: contiene únicamente los pesos de "Realization" destilados en formato PyTorch Distributed Checkpoint (DCP), y depende obligatoriamente del paquete `inclusionAI/Duo-1.2-causal-base`, que aporta el componente Intent v2.1.3, los códecs, los modelos de voz y el backbone compartido de Realization. El repositorio ocupa 2,8 GB.
-
-La relevancia de esta release radica en la destilación a cuatro pasos con sampler Euler y flow shift 5.0, que reduce el coste de inferencia frente al modelo base y facilita despliegues de baja latencia en entornos de streaming audio-visual. Los pesos se inicializaron a partir de MiniMax H3 y fueron entrenados posteriormente por el equipo de Duo bajo la licencia comunitaria MiniMax H3.
+Es relevante porque propone una arquitectura de interaccion reciproca (audio-visual full-duplex) en lugar del paradigma clasico de turnos, y porque la version destilada reduce la inferencia a 4 pasos, lo que acerca estos modelos del mundo al rango de la generacion interactiva en tiempo real. El repositorio ocupa 2,8 GB y acumula unas 15.900 descargas desde su publicacion el 27 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World model multimodal audio-visual de interaccion full-duplex (detalles de arquitectura interna no disponibles) |
+| Arquitectura | World model multimodal reciproco full-duplex (audio + video); backbone no detallado en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license (etiqueta `license: other`) |
-| Formato de pesos | PyTorch Distributed Checkpoint (DCP) |
-| Version | Duo 1.2 |
-| Variante | Four-step distilled Realization |
-| Dependencia base | inclusionAI/Duo-1.2-causal-base |
-| Sampler por defecto | Euler, 4 pasos, flow shift 5.0 |
-| Libreria | duo-world-model |
-| Tamano del repositorio | 2,8 GB |
+| Licencia | minimax-h3-community-license (campo `license: other` con `license_name: minimax-h3-community-license`) |
+| Formato de pesos | PyTorch Distributed Checkpoint (DCP); paquete de superposicion "Realization" que requiere `inclusionAI/Duo-1.2-causal-base` |
 
 ## Arquitectura y entrenamiento
+Duo 1.2 se presenta como un modelo del mundo multimodal reciproco para interaccion full-duplex en tiempo real. La variante `distill` corresponde al paquete "Realization" destilado a cuatro pasos: el sampler por defecto es Euler con 4 pasos y flow shift 5.0, lo que indica un esquema de generacion por flujo (flow matching) acelerado mediante destilacion. Los pesos compartidos (Intent v2.1.3, codecs de audio, modelos de voz y el backbone de Realization) residen en el bundle `Duo-1.2-causal-base`, no en este repositorio.
 
-El modelo se presenta como un world model recíproco para interacción full-duplex: genera simultáneamente audio y vídeo y responde de forma continua a la entrada del usuario, en lugar de operar como un generador texto-a-vídeo convencional. La arquitectura interna concreta (tipo de backbone, mecanismo de atención, número de capas) no está detallada en la información disponible.
-
-El entrenamiento de esta variante consiste en una destilación a cuatro pasos del modelo Duo 1.2 completo, con un sampler Euler y un flow shift de 5.0 por defecto, lo que sugiere un modelo de difusión o flow matching destilado para reducir el número de pasos de muestreo. Los pesos se inicializaron desde MiniMax H3 y se entrenaron posteriormente por el equipo de Duo. No se dispone de datos sobre el número de tokens, la composición del dataset ni sobre si se aplicaron técnicas de RLHF o DPO.
+Segun la model card, los pesos se inicializaron a partir de MiniMax H3 y fueron posteriormente entrenados por el equipo de Duo. No se detallan en la informacion disponible el numero de tokens o horas de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica el tipo exacto de backbone (transformer, MoE o hibrido) ni el mecanismo de atencion.
 
 ## Capacidades
-
-- Generación de vídeo condicionada por contexto multimodal.
-- Generación de audio acoplada a la generación de vídeo.
-- Interacción full-duplex: el modelo puede reaccionar de forma continua a estímulos del usuario en lugar de responder por turnos.
-- Comportamiento de world model: modela la evolución recíproca de audio y vídeo en una escena interactiva.
-- Integración con el componente Intent v2.1.3, suministrado por el paquete `Duo-1.2-causal-base`.
-- Inferencia destilada en cuatro pasos, pensada para despliegues de baja latencia.
-- Soporte de tool calling, agentes, razonamiento multi-paso, matemáticas, código y capacidades multilingües: no disponible en la información proporcionada.
+- Generacion conjunta de video y audio en una misma pasada, orientada a interaccion continua.
+- Interaccion full-duplex: el modelo modela flujos de entrada y salida simultaneos en lugar de turnos alternos.
+- Generacion acelerada a 4 pasos de difusion/flujo mediante destilacion (sampler Euler, flow shift 5.0).
+- Integracion con el modulo Intent v2.1.3 y los codecs y modelos de voz suministrados por el bundle causal-base.
+- Soporte de runtime via vLLM-Omni y el script de preparacion del runtime de Duo.
+- Identificacion programatica del modelo destilado mediante el fichero `realization/complete.json`.
+- No se documentan en la informacion disponible capacidades de tool calling, razonamiento multi-paso, agentes ni soporte multilingue explicito.
 
 ## Casos de uso
-
-- Avatares conversacionales en tiempo real: el modelo puede generar vídeo y voz de forma acoplada y reaccionar de manera continua a la entrada del usuario, lo que es adecuado para agentes virtuales que deben mantener una interacción full-duplex en lugar de una conversación por turnos.
-- Streaming interactivo de bajo coste: la destilación a cuatro pasos con sampler Euler reduce el número de pasos de muestreo frente al modelo base, lo que permite plantear despliegues con menor latencia por frame en pipelines de generación audio-visual.
-- Prototipado de escenas interactivas para investigación: el world model recíproco permite estudiar cómo evoluciona conjuntamente el audio y el vídeo ante cambios en la entrada, útil en laboratorios de modelos generativos multimodales.
-- Demos de interacción audio-visual en navegador o cliente ligero: al depender de un paquete base separado, la arquitectura de dos directorios facilita servir el backbone compartido y superponer los pesos destilados según la carga esperada.
-- Evaluación comparativa de destilación: al publicarse como overlay sobre `Duo-1.2-causal-base`, permite medir el impacto de la destilación a cuatro pasos frente al modelo no destilado en tareas de generación audio-visual.
-- Integración en runtimes de inferencia: el repositorio está pensado para vLLM-Omni mediante los parámetros `--model-root` y `--realization-dcp`, lo que permite incorporarlo a infraestructuras de servicio existentes basadas en ese runtime.
+- Avatares conversacionales en tiempo real: el modelo puede generar video y audio sincronizados de forma reciproca, lo que permite construir un interlocutor digital que reacciona de forma continua a la entrada del usuario sin esperar a que este termine su turno.
+- Prototipado de agentes embodied: sirve para simular entornos donde un agente debe percibir y responder en bucle cerrado, usando la naturaleza full-duplex del modelo para mantener coherencia temporal entre audio y video.
+- Investigacion en world models: la variante destilada a 4 pasos permite iterar experimentos de generacion audio-visual con muchas menos evaluaciones del backbone que la version base, reduciendo coste computacional en ciclos de investigacion.
+- Generacion de clips audio-visuales de corta duracion: con el sampler Euler a 4 pasos se pueden producir muestras de audio y video sincronizados para demostraciones, storyboards o prototipos de producto.
+- Integracion en pipelines con vLLM-Omni: desplegar la capacidad de generacion audio-visual dentro de una infraestructura de servicio ya basada en vLLM-Omni, reutilizando el runtime y los componentes compartidos del bundle causal-base.
+- Evaluacion comparativa de estrategias de destilacion: al existir la base causal y la variante destilada, este paquete permite medir el impacto de la destilacion a 4 pasos sobre la calidad audio-visual en tareas reproducibles.
+- Sistemas de interaccion con voz y video para entornos interactivos (kioscos, simulacion de entrevistas), donde la latencia baja de la variante destilada es el factor critico.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio de pesos ocupa 2,8 GB, pero el modelo requiere además el paquete `Duo-1.2-causal-base`, cuyo tamaño no se indica en la información proporcionada.
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio destilado ocupa 2,8 GB, pero el uso real requiere cargar tambien el bundle `Duo-1.2-causal-base`, cuyo tamano no se indica en la informacion disponible.
+- GPU recomendadas: no disponible. El runtime de referencia es vLLM-Omni; no se detallan configuraciones de GPU soportadas.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM-Omni, con preparación del runtime mediante `--model-root weights/Duo-1.2-causal-base` y `--realization-dcp weights/Duo-1.2-distill`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible; la destilación a cuatro pasos sugiere una reducción del coste de muestreo, pero no se aportan cifras.
+- Opciones de despliegue: vLLM-Omni, mediante el script de preparacion del runtime de Duo con los argumentos `--model-root weights/Duo-1.2-causal-base` y `--realization-dcp weights/Duo-1.2-distill`. No se documentan opciones con llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible, aunque la destilacion a 4 pasos con sampler Euler esta disenada para reducir el numero de pasos de inferencia frente a la version no destilada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La única referencia explícita es el propio modelo base `inclusionAI/Duo-1.2-causal-base`, del que esta variante es una destilación a cuatro pasos.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Duo-1.2-distill | World model audio-visual full-duplex (destilado a 4 pasos) | no disponible | no disponible | No publicado | minimax-h3-community-license | Hugging Face, ModelScope, GitHub |
+| Duo-1.2-causal-base | Version base causal del mismo modelo | no disponible | no disponible | No publicado | minimax-h3-community-license | Hugging Face, ModelScope |
+| MiniMax H3 | Modelo del que se inicializaron los pesos | no disponible | no disponible | No publicado en la informacion disponible | no disponible | no disponible |
+| Otros modelos de generacion video+audio | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Duo-1.2-distill | no disponible | no disponible | no disponible | minimax-h3-community-license | Hugging Face, requiere Duo-1.2-causal-base |
-| Duo-1.2-causal-base | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face, paquete base obligatorio |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparativa mas directa disponible es con `Duo-1.2-causal-base`: misma familia, pero sin destilacion a 4 pasos y con los componentes compartidos (Intent v2.1.3, codecs, modelos de voz, backbone de Realization). El resto de alternativas de la categoria no aparecen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Este repositorio no es autocontenido: sin el paquete `inclusionAI/Duo-1.2-causal-base` no se dispone de Intent, códecs, modelos de voz ni backbone de Realization.
-- Los pesos se inicializaron desde MiniMax H3 y están sujetos a la licencia comunitaria MiniMax H3; deben revisarse `LICENSE` y `NOTICE` antes de cualquier uso comercial.
-- No se especifican idiomas soportados, por lo que no puede asumirse cobertura multilingüe.
-- No se especifican parámetros totales, longitud de contexto ni requisitos de hardware, lo que impide dimensionar un despliegue en producción sin consultar el repositorio base y el runtime.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una release muy reciente y sin validación comunitaria extensa.
-- No hay benchmarks publicados que permitan evaluar la calidad de la destilación frente al modelo base.
-- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
+- Este repositorio no es autocontenido: solo contiene los pesos destilados de Realization; sin `inclusionAI/Duo-1.2-causal-base` el modelo no puede ejecutarse.
+- La licencia es `minimax-h3-community-license` (campo `license: other`): es necesario revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial, ya que las condiciones concretas no se detallan en la informacion disponible.
+- Los pesos se inicializaron desde MiniMax H3, por lo que pueden heredar sesgos, datos o restricciones del modelo origen; no se documenta un analisis de sesgo.
+- Al tratarse de un modelo generativo de audio y video existe riesgo de artefactos visuales, desincronizacion audio-video y contenido inconsistente; no hay metricas publicadas de fidelidad.
+- No se especifican idiomas soportados, por lo que no se puede garantizar cobertura multilingue en la generacion de voz.
+- No hay informacion sobre longitudes maximas de contexto ni duracion maxima de la interaccion, lo que limita el diseno de aplicaciones de larga duracion.
+- Las prestaciones de latencia y throughput no estan cuantificadas, de modo que la idoneidad para tiempo real debe validarse en el hardware objetivo.
+- Version muy reciente (creada el 27 de diciembre de 2026): el ecosistema, la documentacion y las integraciones de runtime pueden ser inmaduros.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/inclusionAI/Duo-1.2-distill
-- Paquete base: https://huggingface.co/inclusionAI/Duo-1.2-causal-base
-- Coleccion de modelos: https://huggingface.co/collections/inclusionAI/duo-v1
+- Modelo en Hugging Face: https://huggingface.co/inclusionAI/Duo-1.2-distill
+- Bundle base requerido: https://huggingface.co/inclusionAI/Duo-1.2-causal-base
+- Coleccion de modelos Duo v1: https://huggingface.co/collections/inclusionAI/duo-v1
+- Paper (arXiv 2611.15131): https://arxiv.org/abs/2611.15131
 - Pagina del proyecto: https://duo-v1.github.io/
-- Codigo: https://github.com/inclusionAI/Duo
-- Informe tecnico: https://github.com/inclusionAI/Duo/blob/main/assets/Duo_Technical_Report.pdf
+- Repositorio de codigo: https://github.com/inclusionAI/Duo
+- ModelScope: https://www.modelscope.cn/collections/inclusionAI/Duo-v1

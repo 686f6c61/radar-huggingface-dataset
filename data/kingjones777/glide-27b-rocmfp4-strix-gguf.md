@@ -2,100 +2,111 @@
 
 ## Resumen
 
-GLiDE-27B-ROCmFP4-STRIX-GGUF es una cuantizacion GGUF de 4 bits del modelo fastino/GLiDE-27B, publicado por kingjones777 y optimizado especificamente para AMD Strix Halo (gfx1151, Ryzen AI Max+ 395). El modelo base es un transformer de 27B de parametros derivado de Qwen3.8-27B, orientado a toma de decisiones mediante una cabeza de lectura de 255 vias en un unico forward pass. Esta version cuantizada conserva unicamente el backbone de texto: excluye el codificador visual y la cabeza de decision del repositorio original.
+GLiDE-27B-ROCmFP4-STRIX-GGUF es una cuantización en formato ROCmFP4 del modelo base fastino/GLiDE-27B, empaquetada en GGUF y optimizada específicamente para GPUs AMD Strix Halo (arquitectura gfx1151, chip Ryzen AI Max+ 395). El modelo base cuenta con 25.624.600.064 parámetros (unos 27B nominales) con embeddings atados y un vocabulario de 248.320 tokens, derivado de una variante modificada de la familia Qwen3.8-27B.
 
-La cuantizacion emplea el formato ROCmFP4 (tipos ggml 100-106), un esquema de 4 bits disenado para GPUs AMD con 4,25-4,5 bits por peso, ponderado mediante matriz de importancia (imatrix) generada con 531 fragmentos de 512 tokens de texto de calibracion agentico. El archivo ocupa 14,07 GB con una media de 4,39 bits por peso, lo que permite ejecutar el modelo en dispositivos con memoria unificada como Strix Halo. Requiere un runtime que soporte ROCmFP4 (llama.cpp estandar rechaza estos tipos de tensor).
+La particularidad de este GGUF es que contiene únicamente el backbone transformer de texto del modelo original: no incluye el encoder de visión ni la readout de decisión de 255 vías que caracteriza a GLiDE, por lo que funciona como un servidor de generación de siguiente token, no como el modelo de decisión completo. La cuantización ocupa 14,07 GB con una media de 4,39 bits por peso, lo que permite ejecutar un modelo de 27B en un chip con memoria unificada como el Ryzen AI Max+ 395, algo imposible con el BF16 original (48.880 MiB).
 
-Su relevancia actual radica en que habilita la inferencia de un modelo de 27B en hardware AMD de consumo con memoria unificada, empleando rutas de prefill native int4 y decodificacion especulativa con el drafter Qwen3.8-27B-DFlash2.
+Su relevancia ahora reside en que es una de las primeras implementaciones de ROCmFP4 (tipos ggml 100-106) aplicadas a un modelo de este tamaño para hardware AMD consumer/edge, un espacio donde hasta la fecha dominaban las optimizaciones para NVIDIA y Apple Silicon. El lanzamiento requiere un runtime específico (Super ROC) y un drafter especulativo Qwen3.8-27B-DFlash2.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (qwen35) con capas recurrentes y de atencion; 64 bloques, vocabulario 248320, embeddings tied |
-| Parametros totales | 25.624.600.064 (~25,6B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262144 nativo en GGUF; el ejemplo de despliegue usa 131072 |
-| Tipos de cuantizacion | ROCmFP4 (4,25-4,5 bits por peso), Q6_K para embedding de entrada, FP32 para capas recurrentes y normas |
-| Idiomas soportados | No disponible |
-| Licencia | fastino-community (license: other) |
-| Formato de pesos | GGUF (tipos ggml 100-106, 101, 353 F32 y 1 Q6_K); archivos de ruta .a4w y .a4r |
-| Bits por peso medio | 4,39 BPW (14,07 GB) |
-| Tamano del repositorio | 25,6 GB (incluye archivos de ruta de prefill) |
+| Arquitectura | Transformer con capas recurrentes de atención lineal (derivada de Qwen3.8-27B) |
+| Parámetros totales | 25.624.600.064 (según metadatos del Hub) |
+| Parámetros activos | No disponible (no es un MoE) |
+| Longitud de contexto | 262.144 tokens nativos en el GGUF; ejemplo de despliegue con 131.072 |
+| Tipos de cuantización | ROCmFP4 (4,25 bits/peso con una escala por 32 pesos; 4,5 bits/peso con dos escalas por 32 pesos) para capas feed-forward, atención y recurrentes; Q6_K para el embedding de entrada; FP32 para capas recurrentes, normas y escalas. Media de 4,39 bits/peso |
+| Idiomas soportados | No disponibles |
+| Licencia | fastino-community (licencia "other" con términos publicados en fastino/GLiDE-27B/LICENSE) |
+| Formato de pesos | GGUF (tipos ggml 100-106 ROCmFP4, Q6_K, F32), más dos ficheros de ruta prefill .a4w / .a4r |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLiDE-27B deriva de Qwen3.8-27B y se describe como un modelo de decision con una cabeza de lectura de 255 vias que puntua preguntas tipadas en un unico forward pass. La version GGUF conserva el transformer de texto (64 bloques, vocabulario de 248320 tokens, embeddings tied sin `output.weight`). Los tensores visuales y la lectura de 255 vias del repositorio original no se incluyeron en el GGUF. No contiene tensores nextn ni MTP.
+El modelo base GLiDE-27B es un transformer de 64 bloques con embeddings atados (no existe tensor `output.weight` separado) y vocabulario de 248.320 tokens. Las etiquetas del repositorio indican ascendencia Qwen3.5/Qwen3.8 y descripción como "decision model": upstream, GLiDE produce una readout de 255 vías que puntúa preguntas tipadas en un único forward pass. Esta cuantización conserva únicamente el transformer de texto; se descartaron los tensores visuales y la readout de 255 vías del repositorio original.
 
-La cuantizacion se realizo con `llama-quantize` usando una matriz de importancia calculada sobre un Q8_0 de GLiDE (531 fragmentos x 512 tokens de texto agentico de calibracion, 496 entradas de imatrix). El proceso convirtio 850 tensores desde un GGUF BF16 de 48880 MiB (16,00 BPW) a 13421,67 MiB (4,39 BPW) en 188,5 segundos. Se generaron dos archivos de ruta de prefill Super ROC en int4 (`.a4w` para `ffn_gate, ffn_up, attn_gate, attn_q, attn_qkv` y `.a4r` rotado para `ffn_down`), redondeados desde los pesos BF16 del modelo. No se ha publicado informacion sobre datos de entrenamiento originales, RLHF/DPO ni innovaciones de entrenamiento del modelo base.
+La construcción se ha realizado en dos fases: conversión de los safetensors BF16 de fastino/GLiDE-27B a un único GGUF BF16 (850 tensores, 48.880,09 MiB, 16,00 BPW) y posterior cuantización mediante un método imatrix propio con dos ficheros de ruta prefill 4-bit ("route" .a4w de 8.640.268.824 bytes y "down-rot256" .a4r de 2.878.866.208 bytes) derivados de los propios pesos BF16 del modelo. Los tipos de tensor en el fichero final son: 416 de tipo 101, 80 de tipo 100, 353 F32 y 1 Q6_K, sumando 13.421,67 MiB a 4,39 BPW. El proceso completo tardó 188,5 s.
+
+No consta información sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO o SFT en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva como servidor next-token del backbone de texto.
-- El modelo base es un modelo de decision con lectura de 255 vias, pero esta version GGUF no expone la API de decision nativa.
-- Soporte de decodificacion especulativa mediante el drafter Qwen3.8-27B-DFlash2 (`--speculative dflash2`).
-- Prompt lookup habilitado en la configuracion de servidor de ejemplo.
-- Modo pensamiento (think) desactivable mediante flag; la configuracion recomienda `--think off`.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes multi-paso: no documentadas para esta version cuantizada.
+- Generación de texto autoregresiva (servidor de siguiente token).
+- Ejecución con decodificación especulativa mediante el drafter externo Qwen3.8-27B-DFlash2 (arquitectura DFlash2) y prompt lookup.
+- Reutilización de caché de prefijo: se documenta reutilización de 1.802 de 1.802 tokens en el segundo turno de un prefijo de 1.802 tokens, y 1.802 de 1.899 en el turno siguiente.
+- Ventana de contexto larga: 262.144 tokens nativos, con ejemplo de despliegue a 131.072.
+- El modelo NO expone la API de decisión nativa de GLiDE (readout de 255 vías).
+- El modelo NO soporta visión en este paquete.
+- No se han documentado capacidades de razonamiento, código, matemáticas ni tool calling: las pruebas del autor con una petición de herramienta de clima devolvieron HTTP 200 con `finish_reason=length` y sin `tool_calls`.
+- Idiomas: no disponibles.
 
 ## Casos de uso
 
-- Despliegue local en Ryzen AI Max+ 395 (Strix Halo): el archivo de 14,07 GB cabe en la memoria unificada del chip y aprovecha ROCmFP4 y las rutas de prefill int4 para inferencia en hardware AMD de consumo.
-- Generacion en contexto largo: la ventana nativa de 262144 tokens permite procesar documentos extensos o conversaciones de multiples turnos con contexto amplio (el ejemplo usa 131072).
-- Servidor de next-token como componente de un pipeline mas amplio: al ser el backbone de texto de un modelo de decision, puede servir como generador en arquitecturas que combinen generacion y clasificacion.
-- Investigacion de cuantizacion en hardware AMD: sirve como referencia reproducible de cuantizacion ROCmFP4 con imatrix en un modelo de 27B, con trazabilidad completa de sha256 y receta de construccion.
-- Evaluacion comparativa de formatos int4 en AMD: los archivos de ruta int4 permiten medir la degradacion de perplexity (frente al Q8_0 de referencia) y el impacto en velocidad de prefill.
-- Prototipado con decodificacion especulativa: uso del drafter DFlash2 junto al modelo principal para acelerar la generacion en entornos locales.
-- Despliegue en GPUs RDNA 3, RDNA 3.5 y RDNA 4 (preview): el build AMD Preview 1 amplia la ejecucion a otras arquitecturas AMD, con posible offload parcial de capas a memoria del sistema.
+- Evaluación de cuantizaciones ROCmFP4 en Strix Halo: medir la degradación frente a Q8_0 en perplexity (1,0193× con la pila completa de rutas activas, 1,0319× con solo la ruta de cinco tensores) y validar estabilidad numérica en capas recurrentes.
+- Servidor de inferencia local en Ryzen AI Max+ 395: usar el modelo como columna vertebral de texto con 131k de contexto y memoria unificada, aprovechando que 14,07 GB caben junto al sistema operativo.
+- Investigación sobre decodificación especulativa con drafter DFlash2: el paquete sirve como referencia para medir speedups de `--speculative dflash2` + `--prompt-lookup` sobre un Qwen3.8-27B cuantizado.
+- Benchmark de runtime Super ROC: usar el GGUF y sus rutas .a4w/.a4r como caso de prueba reproducible de los tipos ggml 100-106, útil para desarrolladores que integren ROCmFP4 en sus propios runtimes.
+- Experimentación con arquitecturas recurrentes de contexto largo: los 262.144 tokens nativos permiten probar recuperación de información en documentos extensos sin sharding de KV.
+- Reproducción de研究成果 de cuantización: el corpus con sha256 `167d6b72...` y el dato de PPL Q8_0 = 373.673 permiten reproducir la comparativa exacta del autor.
+- Base de partida para reinyectar la readout de decisión: desarrolladores que quieran recuperar la capacidad de decisión nativa de GLiDE pueden usar este GGUF como punto de partida y añadir la cabeza en FP32 o BF16.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada es la perplexity (PPL) con `qwen35_ppl` de Super ROC sobre texto reservado, contexto 4096, 5 fragmentos y 10235 tokens puntuados (corpus sha256 `167d6b72...`). El autor advierte que la cabeza nativa de GLiDE es una lectura de decision de 255 vias, no un `lm_head` generativo, por lo que la PPL absoluta es elevada; la cifra util es la ratio frente al Q8_0 del propio archivo. En la informacion proporcionada la tabla de PPL aparece truncada, por lo que no se dispone del valor numerico final.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor publica, sin embargo, una medición de perplexity sobre texto retenido, contexto 4096, 5 chunks y 10.235 tokens evaluados (segunda mitad de cada chunk), con corpus sha256 `167d6b72bcaf3e0139fa407889b7b1aeee18e304ec5b5ce6135efb669b9647f8`:
+
+| Fichero / configuración | PPL | Ratio vs Q8_0 |
+|---|---:|---:|
+| Q8_0 de referencia (no distribuido) | 373.673 | 1,000 |
+| STRIX con ruta de cinco tensores activa | 385.580 | 1,0319 |
+| STRIX con ruta de cinco tensores + down rotada + attention VW plegada | 380.893 | 1,0193 |
+
+La PPL absoluta es elevada porque la cabeza nativa de GLiDE es una readout de 255 vías, no un `lm_head` generativo; el autor indica que la cifra comparable relevante es el ratio frente a Q8_0. El umbral de referencia de 1,02× Q8_0 se sitúa en PPL 381.146,46 y la pila completa lo supera por poco (1,0193×).
+
+No se publican datos de throughput ni latencia en tokens por segundo para Strix Halo en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,07 GB para el GGUF principal; los archivos de ruta opcionales suman ~11,5 GB adicionales (8,64 GB `.a4w` y 2,88 GB `.a4r`) si se cargan completos.
-- GPU objetivo: Strix Halo (Ryzen AI Max+ 395, gfx1151), donde se midieron las velocidades.
-- GPUs AMD adicionales en preview: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
-- Offload a memoria del sistema: posible en GPUs con menos memoria que el modelo, a menor velocidad.
-- Despliegue: runtime Super ROC (`superroc serve llm`); el llama.cpp estandar rechaza los tipos de tensor ROCmFP4 (ggml 100-106).
-- Dependencias: ROCm 7.2.4 con `LD_LIBRARY_PATH` apuntando a sus librerias.
-- Decodificacion especulativa: drafter Qwen3.8-27B-DFlash2-Q4_K_M.gguf (repositorio externo z-lab).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el fichero GGUF ocupa 14.084.639.424 bytes (13,1 GiB), con 4,39 BPW. La suma de la pila completa con los dos ficheros de ruta prefill (.a4w de 8,64 GB y .a4r de 2,88 GB) excede los 26 GB si se cargan simultáneamente.
+- Hardware de referencia: Ryzen AI Max+ 395 con GPU Strix Halo (gfx1151). Es la única configuración con velocidades medidas; no se publican cifras concretas.
+- GPUs adicionales: vista previa del runtime Super Roc para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas. No consta soporte para NVIDIA ni Apple Silicon (los tipos ggml 100-106 son específicos de ROCm/AMD).
+- Si la GPU tiene menos memoria que el modelo, el runtime puede mantener algunas capas en memoria de sistema a menor velocidad.
+- Opciones de despliegue: únicamente Super Roc (`superroc serve llm`), con entorno ROCm 7.2.4, `SUPERROC_ATTN_FOLDED=1`, `SUPERROC_ATTN_VW=1`, `SUPERROC_INT4_WEIGHTS`, `SUPERROC_INT4_TENSORS=ffn_gate,ffn_up,attn_gate,attn_q,attn_qkv`, `SUPERROC_INT4_DOWN_WEIGHTS`, `SUPERROC_INT4_DOWN_ROT=256`, `--context 131072`, `--think off`, `-t 0`, `--presence-penalty 0`, `--speculative dflash2` y `--prompt-lookup`. Stock llama.cpp rechaza estos tipos de tensor.
+- Drafter especulativo: `Qwen3.8-27B-DFlash2-Q4_K_M.gguf` de z-lab/Qwen3.8-27B-DFlash2-GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| GLiDE-27B-ROCmFP4-STRIX-GGUF | 25,6B | 262144 | ROCmFP4 4,39 BPW (14,07 GB) | fastino-community | AMD Strix Halo (gfx1151) |
-| fastino/GLiDE-27B (original) | 25,6B | no disponible | BF16 safetensors | fastino-community | GPU generica |
-| Qwen3.8-27B-DFlash2-GGUF (drafter) | no disponible | no disponible | Q4_K_M | no disponible | GPU generica / AMD |
-| Qwen3.8-27B STRIX (referencia del autor) | no disponible | no disponible | ROCmFP4 STRIX | no disponible | AMD Strix Halo |
+| Modelo | Parámetros | Contexto | Cuantización / formato | Hardware objetivo | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| GLiDE-27B-ROCmFP4-STRIX (este) | 25.624.600.064 | 262.144 nativos | GGUF ROCmFP4 (4,39 BPW, 14,07 GB) | AMD Strix Halo (gfx1151), vista previa RDNA 3/3.5/4 | PPL 380.893 con pila completa (1,0193× Q8_0) | fastino-community | Repo HF público; runtime propio Super Roc |
+| fastino/GLiDE-27B (BF16) | 25,6B nominales | No disponible | Safetensors BF16 (48.880 MiB, 16 BPW) | GPU con ≥48 GB | No disponible | fastino-community | Repo HF público |
+| Qwen3.8-27B (familia base) | ~27B | No disponible | safetensors, GGUF (vía conversiones comunitarias) | GPU NVIDIA/AMD, Apple Silicon | No disponible en esta ficha | No disponible | Repo Qwen |
+| Qwen3.8-27B-DFlash2-GGUF (drafter) | No disponible | No disponible | GGUF Q4_K_M | Complemento de decodificación especulativa | No disponible | No disponible | Repo HF de z-lab |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks comunes que permitan una comparativa cuantitativa frente a un modelo alternativo de mismo tamaño orientado a hardware AMD.
 
 ## Limitaciones y advertencias
 
-- Requiere un runtime que cargue los tipos ggml 100-106 (ROCmFP4); llama.cpp estandar no es compatible.
-- Los archivos de ruta `.a4w` y `.a4r` solo son validos para este GGUF concreto: el motor comprueba numero de capas y anchura, pero usarlos con otro archivo de 27B carga y produce respuestas incorrectas.
-- No incluye el codificador visual ni la cabeza de decision de 255 vias del repositorio original; no expone la API de decision nativa de GLiDE.
-- No contiene tensores nextn/MTP; la aceleracion depende del drafter DFlash2 externo.
-- La PPL absoluta es elevada por la naturaleza del modelo (sin `lm_head` generativo); comparar solo contra el Q8_0 del propio archivo.
-- Las velocidades en GPUs AMD distintas de Strix Halo no estan publicadas (build en preview).
-- Licencia fastino-community: revisar los terminos en el enlace de licencia antes de uso comercial.
-- Idiomas soportados no documentados.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplican como en cualquier modelo generativo de 27B.
-- Configuracion recomendada: thinking off, presence penalty 0.
+- Salida incoherente: el autor documenta que las completaciones de chat sobre este GGUF devuelven HTTP 200 con `finish_reason=length` y texto que no es inglés coherente, porque GLiDE no tiene un `lm_head` generativo entrenado y la readout de 255 vías se ha eliminado.
+- Sin tool calling: una petición de herramienta de clima devolvió HTTP 200 con `finish_reason=length` y sin `tool_calls`.
+- Sin visión: los tensores visuales del modelo base no se incluyen.
+- Sin API de decisión: no se puede usar el comportamiento nativo de GLiDE (readout 255 vías).
+- Requiere runtime no estándar: llama.cpp de serie rechaza los tipos ROCmFP4 (ggml 100-106); solo Super Roc, y con ROCm 7.2.4 exacto.
+- Los ficheros de ruta .a4w/.a4r son específicos de este GGUF: el motor valida número de capas y anchura, pero usarlos con otro modelo de 27B las rutas cargan y devuelven respuestas incorrectas.
+- Compatibilidad limitada: velocidades solo medidas en Strix Halo; el soporte en RDNA 3, RDNA 4 y otros RDNA 3.5 es "preview" y sin datos de rendimiento.
+- Licencia fastino-community: es una licencia "other" con términos separados; el autor indica que el modelo requiere atribución/comunidad Fastino, pero el uso comercial debe verificarse contra el texto de LICENSE antes de producción.
+- Idiomas no documentados: no se indica qué idiomas cubre el backbone, lo cual es relevante dado que el modelo base no está caracterizado lingüísticamente.
+- Sin datos de sesgo ni de alucinación publicados; no hay evaluación de robustez ni de seguridad en la información disponible.
+- PPL absoluta elevada (373.673 en Q8_0) por ausencia de `lm_head` generativo; no interpretar este número como calidad de lenguaje del modelo original.
+- Embeddings atados en Q6_K: no existe un `output.weight` independiente, lo que limita ajustar la precisión de la capa de salida por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kingjones777/GLiDE-27B-ROCmFP4-STRIX-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/GLiDE-27B-ROCmFP4-STRIX-GGUF
 - Modelo base: https://huggingface.co/fastino/GLiDE-27B
-- Licencia: https://huggingface.co/fastino/GLiDE-27B/blob/main/LICENSE
-- Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
-- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issues Super ROC: https://github.com/kingjones30/superroc/issues/4
+- Licencia del modelo base: https://huggingface.co/fastino/GLiDE-27B/blob/main/LICENSE
+- Drafter especulativo: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF
+- Release del runtime AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issues del runtime Super Roc: https://github.com/kingjones30/superroc/issues/4

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "harryfrz/malflow-50m-tts",
+  "slug": "harryfrz-malflow-50m-tts",
+  "author": "harryfrz",
+  "url": "https://huggingface.co/harryfrz/malflow-50m-tts",
+  "created_at": "2026-12-29T16:10:21.000Z",
+  "updated_at": "2026-12-31T07:09:39.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "ml"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "tts",
+    "speech-synthesis",
+    "malayalam",
+    "indic",
+    "flow-matching",
+    "vocos",
+    "multi-speaker",
+    "expressive-tts",
+    "code-mixed",
+    "manglish",
+    "onnxruntime-web",
+    "webgpu",
+    "pytorch",
+    "ml",
+    "dataset:ai4bharat/Rasa",
+    "dataset:ai4bharat/indicvoices_r",
+    "dataset:SPRINGLab/IndicTTS_Malayalam",
+    "dataset:vrclc/openslr63",
+    "dataset:sachin6624/malayalam-tts-pro-voice",
+    "dataset:deepvk/NonverbalTTS",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 12523491686,
+  "storage_human": "12.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Rasa, Malayalam test split (47 sentences)",
+      "metric": "Character error rate, % (lower is better)",
+      "value": 30.36
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "Rasa, Malayalam test split (47 sentences)",
+      "metric": "Word error rate, % (lower is better)",
+      "value": 102.05
+    }
+  ],
+  "sources": []
+}

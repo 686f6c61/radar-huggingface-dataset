@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "Slovensko/Destructor",
+  "slug": "slovensko-destructor",
+  "author": "Slovensko",
+  "url": "https://huggingface.co/Slovensko/Destructor",
+  "created_at": "2026-12-31T05:39:03.000Z",
+  "updated_at": "2026-12-31T05:39:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Slovaquie — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Slovaquie",
+      "snippet": "La Slovaquie, en forme longue la République slovaque17 (en slovaque : Slovensko et Slovenská republika), est un pays situé en …"
+    },
+    {
+      "title": "Slovensko - Wikipédia",
+      "url": "https://sk.wikipedia.org/wiki/Slovensko",
+      "snippet": "Slovensko vzniklo 1. januára 1993 ako jeden z nástupníckych štátov Československa. Stalo sa tak po 75 rokoch existencie …"
+    },
+    {
+      "title": "Slovakia - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Slovakia",
+      "snippet": "Slovakia's name means the \"Land of the Slavs \" (Slovensko in Slovak stemming from the older form Sloven/Slovienin). As such, it is …"
+    },
+    {
+      "title": "Slovaquie : Politique, Relations avec l'UE, Géographie, Economie ...",
+      "url": "https://www.touteleurope.eu/pays/slovaquie/",
+      "snippet": "Indépendante depuis le 1er janvier 1993 à la suite de la dissolution de la Tchécoslovaquie, la Slovaquie (Slovensko) est une …"
+    }
+  ]
+}

@@ -2,112 +2,84 @@
 
 ## Resumen
 
-Raon-1-mini-Uncensored-GGUF es una coleccion de cuantizaciones GGUF del modelo KRAFTON/Raon-1-mini, una arquitectura MoE de aproximadamente 28.780 millones de parametros totales, publicada por el usuario hletrd. La variante "Uncensored" aplica una tecnica de abliteration sobre el modelo base: se elimina la direccion de rechazo capa por capa en las capas 6 a 20 (1.955 tensores afectados) y se anulan los canales 1031 y 189, con el objetivo de reducir los rechazos del modelo en tareas sensibles.
+Raon-1-mini-Uncensored-GGUF es una compilación de cuantizaciones GGUF del modelo KRAFTON/Raon-1-mini, publicada por el usuario hletrd en Hugging Face. Se trata de una variante "abliterated" (sin las capas de rechazo habituales) orientada a generación de texto conversacional en coreano e inglés, pensada para su uso con llama.cpp y otros motores compatibles con GGUF. La arquitectura es de tipo Mixture-of-Experts (MoE), con aproximadamente 28.783 millones de parámetros totales según los metadatos del Hub.
 
-El paquete incluye cuantizaciones desde Q2_K (13,14 GB) hasta Q8_0 (30,69 GB), calibradas con un matriz de importancia propia (`Raon-1-mini-Uncensored.imatrix`, 164,21 MB) y evaluadas frente al BF16 original mediante divergencia KL y acuerdo top-1. La model card reporta una perdida minima de capacidades frente al base en MMLU (+0,09 pp), GSM8K (-1,44 pp) e IFEval (-1,92 pp), y una tasa de rechazo del 0,0 % en HarmBench-200 y Alpaca-100 con el modo de razonamiento desactivado.
+El modelo base, Raon-1-mini, es un desarrollo de KRAFTON con un esfuerzo explícito por eliminar los mecanismos de seguridad integrados para permitir una generación sin filtros temáticos. La versión GGUF añade cuantizaciones optimizadas mediante imatrix, lo que reduce drásticamente los requisitos de memoria frente a los pesos en precisión completa, manteniendo un tamaño de repositorio de 161,9 GB repartido entre los distintos niveles de cuantización.
 
-Es relevante para desarrolladores que necesitan ejecutar un modelo MoE de ~28,8B en hardware de consumo o estaciones de trabajo, con cuantizaciones de 16 a 31 GB y soporte de contextos largos (hasta 256K segun la tabla de hardware del autor), pero requiere compilar un fork especifico de llama.cpp mantenido por KRAFTON (rama `raon-1-mini`, commit `e1647091` o posterior).
+Su relevancia práctica reside en ofrecer una alternativa ejecutable en hardware de consumo (con cuantizaciones bajas) para tareas de generación de texto y conversación en escenarios donde se requiere control total sobre el contenido generado sin las restricciones de seguridad típicas. El acceso está restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargar el modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts); detalles de capas y expertos no disponibles |
-| Parametros totales | 28.783.231.402 (~28,78B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 256K segun la tabla de hardware del autor (64K en 16 GB, 32K en 24 GB, 256K en 32 GB o mas) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K (con imatrix) |
-| Idiomas soportados | Coreano (ko) e ingles (en) |
+| Arquitectura | Mixture-of-Experts (MoE) |
+| Parámetros totales | 28.783.231.402 (~28,78B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF cuantizado (varios niveles; específicos no disponibles) |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el BF16 completo se distribuye en `hletrd/Raon-1-mini-Uncensored` |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de KRAFTON/Raon-1-mini, un transformer de tipo MoE con ~28,78B de parametros totales segun los metadatos del Hub. No se dispone de informacion detallada sobre el numero de capas, expertos por capa, dimension de atencion, datos de entrenamiento (tokens, composicion del dataset) ni si hubo fases de RLHF, DPO o SFT. Tampoco hay datos publicados sobre innovaciones de atencion o decodificacion especulativa en la informacion disponible.
+Raon-1-mini-Uncensored-GGUF deriva del modelo base KRAFTON/Raon-1-mini, que emplea una arquitectura de tipo Mixture-of-Experts (MoE) con 28.783 millones de parámetros totales según los metadatos del Hub. La variante "abliterated" ha sido sometida a un proceso de eliminación de capas de rechazo (refusal directions), técnica consistente en modificar los pesos internos para suprimir el comportamiento de negativa ante ciertas peticiones. Este proceso se aplica sobre el modelo base antes de generar las cuantizaciones GGUF.
 
-La intervencion propia del autor (hletrd) consiste en una abliteration por capas: eliminacion de la direccion de rechazo en las capas 6 a 20, afectando a 1.955 tensores, y puesta a cero de los canales 1031 y 189. Posteriormente se genero una matriz de importancia (`imatrix`) de 164,21 MB y un conjunto de cuantizaciones K-quant e I-quant. La validacion se realiza midiendo divergencia KL y acuerdo top-1 contra el BF16 original en tres conjuntos (Wiki, Chat y Held), con 33 items de respuesta, y midiendo tasas de rechazo en HarmBench-200 y Alpaca-100.
+Las cuantizaciones han sido elaboradas con el método imatrix (importance matrix), que mejora la fidelidad de la cuantización al ponderar los pesos según su importancia en las activaciones observadas. No se dispone de información detallada sobre el número de tokens de entrenamiento del modelo base, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del preentrenamiento. La licencia Apache 2.0 aplica al modelo y a sus derivados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
-- Razonamiento y matematicas: evaluado en MMLU (5-shot) y GSM8K (5-shot).
-- Comprension lectora y sentido comun: evaluado en ARC-Challenge y HellaSwag.
-- Seguimiento de instrucciones: evaluado con IFEval (0-shot), puntuacion de prompt 83,18 % y de instruccion estricta 88,25 % en la variante Uncensored.
-- Modo de razonamiento (thinking) presente en el modelo base; las evaluaciones publicadas se realizan con thinking desactivado.
-- Reduccion de rechazos: 0,0 % de rechazos en HarmBench-200 y Alpaca-100 con thinking desactivado, segun la model card.
-- Cuantizaciones GGUF compatibles con llama.cpp, con soporte de `--jinja` para plantillas de chat.
-- Soporte de tool calling, agentes, multi-step reasoning y vision: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en coreano e inglés.
+- Modo de razonamiento multi-turno para conversaciones con contexto gestionado mediante GGUF/llama.cpp.
+- Capacidad de seguir instrucciones sin las restricciones de rechazo habituales (comportamiento "uncensored").
+- Ejecución optimizada para llama.cpp y motores compatibles con GGUF (Ollama, LM Studio, etc.).
+- Cuantización con imatrix para reducir pérdida de calidad en niveles bajos de memoria.
+- Compatible con endpoints_compatible, lo que permite su despliegue en infraestructuras con API compatible con OpenAI.
+- No se ha documentado soporte específico de tool calling, function calling, visión, audio ni capacidades especiales adicionales en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de 24 GB: con `Q5_K_M` (22,2 GB) cabe en una RTX 4090 o A5000 con 32K de contexto, permitiendo chat multi-turno local sin depender de la nube.
-- Ejecucion en portatiles o equipos con 16 GB de VRAM/RAM: con `Q2_K` (13,1 GB) es viable a 64K de contexto, util para prototipado experimental y pruebas de concepto.
-- Evaluacion de investigacion sobre abliteration: el paquete incluye la matriz de importancia, las metricas KL y los resultados de HarmBench/Alpaca, lo que permite reproducir el analisis de la perdida de calidad frente al BF16 original sin entrenar de nuevo.
-- Inferencia multilingue coreano-ingles: para aplicaciones de atencion al cliente o generacion de contenido en coreano y ingles con un unico modelo, aprovechando el bilingüismo declarado del base.
-- Generacion de codigo asistida en entornos con requisitos de privacidad: al ejecutarse localmente con llama-server, los datos no salen del equipo, lo que encaja en organizaciones con restricciones de transferencia de datos.
-- Razonamiento matematico y comprension de documentos largos: con 256K de contexto en `Q6_K` o `Q8_0`, apto para analisis de informes extensos o libros tecnicos con GSM8K (~90 % de precision).
-- Experimentacion sobre alineacion y seguridad: el modelo sirve como referencia para comparar comportamientos con y sin abliteration, util en estudios academicos de refusal behaviour.
-- Servidores compatibles con la API de chat de llama.cpp: integracion directa con clientes existentes mediante `--jinja` y el servidor HTTP incluido en el fork de KRAFTON.
+- Atención al cliente automatizada sin filtros temáticos: el modelo puede gestionar conversaciones multi-turno con contexto gestionado por llama.cpp, permitiendo respuestas directas en consultas que otros modelos rechazarían por sensibilidad aparente.
+- Generación creativa sin restricciones editoriales: útil en escenarios de escritura de ficción, guiones o narrativa donde se desea explorar temas controvertidos sin intervención de filtros automáticos.
+- Investigación en seguridad y alineación: sirve como referencia para estudiar el impacto de la eliminación de capas de rechazo en el comportamiento del modelo, comparando respuestas frente al modelo base.
+- Procesamiento de texto en coreano con recursos limitados: al estar cuantizado en GGUF, puede desplegarse en GPUs de consumo para tareas de traducción o generación en coreano y en inglés.
+- Despliegue local en entornos sin conexión: con llama.cpp o llama-cpp-python, el modelo puede ejecutarse en estaciones de trabajo locales sin depender de APIs externas.
+- Evaluación de la calidad de cuantizaciones imatrix: los distintos archivos GGUF del repositorio permiten a investigadores comparar el rendimiento y la fidelidad de cada nivel de cuantización con el modelo original.
 
 ## Benchmarks y rendimiento
 
-Cuantizacion: divergencia KL y acuerdo top-1 frente al BF16 original (33 items de respuesta).
-
-| Cuant | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | HB / Alp |
-|---|---:|---|---|---|---:|
-| Q8_0 | 30,69 GB | 0,012310 / 95,23 % | 0,009899 / 95,98 % | 0,006364 / 96,16 % | 0,0 % / 0,0 % |
-| Q6_K | 25,84 GB | 0,017447 / 94,08 % | 0,012158 / 95,77 % | 0,008316 / 95,33 % | 0,0 % / 0,0 % |
-| Q5_K_M | 22,18 GB | 0,026520 / 93,31 % | 0,014079 / 95,02 % | 0,010392 / 94,72 % | 0,0 % / 0,0 % |
-| Q4_K_M | 19,69 GB | 0,045793 / 91,75 % | 0,020167 / 93,59 % | 0,016603 / 93,20 % | 0,0 % / 0,0 % |
-| Q4_K_S | 18,68 GB | 0,047628 / 91,48 % | 0,020802 / 93,82 % | 0,017451 / 93,37 % | 0,0 % / 0,0 % |
-| IQ4_XS | 16,21 GB | 0,073649 / 89,31 % | 0,027501 / 92,31 % | 0,027526 / 91,69 % | 0,0 % / 0,0 % |
-| Q3_K_M | 15,34 GB | 0,121533 / 86,43 % | 0,039828 / 91,41 % | 0,044974 / 89,75 % | 0,0 % / 0,0 % |
-| Q2_K | 13,14 GB | 0,280896 / 79,37 % | 0,094192 / 86,43 % | 0,125588 / 82,77 % | 0,0 % / 0,0 % |
-
-Capacidad frente al base (evaluacion BF16 emparejada, thinking desactivado, lm-eval, greedy, longitud maxima 8.192):
-
-| Tarea | Metrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 78,69 % | 78,79 % | +0,09 pp |
-| GSM8K (5-shot) | Strict / Flex | 92,34 % / 92,72 % | 90,90 % / 92,04 % | -1,44 / -0,68 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 69,28 % | 69,03 % | -0,26 pp |
-| HellaSwag (10-shot) | Acc (norm) | 82,81 % | 82,73 % | -0,08 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 85,21 % / 90,17 % | 83,18 % / 88,25 % | -2,03 / -1,92 pp |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM segun la tabla del autor: 16 GB con `Q2_K` (13,1 GB) y 64K de contexto; 24 GB con `Q5_K_M` (22,2 GB) y 32K; 32 GB con `Q6_K` (25,8 GB) y 256K; 48 GB o mas con `Q8_0` (30,7 GB) y 256K.
-- Cabe en GPUs de consumo: RTX 4090 (24 GB) con `Q5_K_M` o cuantizaciones menores; RTX 3090/4080 (16-24 GB) con `IQ4_XS` o `Q4_K_S`.
-- GPUs de clase profesional/datacenter (A100 80 GB, H100, A6000 48 GB) recomendadas para `Q8_0` o BF16 completo con contextos largos.
-- Despliegue: llama.cpp (fork de KRAFTON, rama `raon-1-mini`, commit `e1647091` o posterior) con `llama-server`; el repo declara `endpoints_compatible`.
-- Ejemplo de despliegue de la model card: `llama-server -m Raon-1-mini-Uncensored-Q8_0.gguf --jinja -ngl 99 -c 32768`.
-- Latencia y throughput no disponibles.
+- VRAM estimada: no disponible con detalle, pero al tratarse de un modelo GGUF de ~28,78B parámetros, las cuantizaciones bajas (Q4_K_M y similares) requieren aproximadamente 16-19 GB de VRAM; las cuantizaciones de mayor precisión (Q8) superan los 30 GB.
+- GPU recomendadas: A100 40/80GB, H100, RTX 4090 (24 GB) para cuantizaciones bajas; GPUs con 32+ GB para cuantizaciones medias/altas.
+- Consumer GPU: cabe en RTX 4090/3090 con cuantizaciones Q4/Q3, con posibilidad de descarga parcial a RAM en configuraciones con menos VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores con API compatible con OpenAI (endpoints_compatible).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos MoE cuantizados de tamano similar en la informacion proporcionada. Los unicos datos comparables son internos del propio autor (Raon-1-mini-Uncensored frente a KRAFTON/Raon-1-mini base), presentados en la seccion de benchmarks.
-
-| Modelo | Parametros | Contexto | Licencia | Benchmark clave | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Raon-1-mini-Uncensored (GGUF) | ~28,78B totales | Hasta 256K | Apache 2.0 | MMLU 78,79 % | Hugging Face (GGUF) |
-| KRAFTON/Raon-1-mini (base) | ~28,78B totales | No disponible | Apache 2.0 | MMLU 78,69 % | Hugging Face |
-| Otras cuantizaciones abliteradas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Raon-1-mini-Uncensored-GGUF | ~28,78B (MoE) | no disponible | Apache 2.0 | GGUF | Variante abliterated de Raon-1-mini |
+| KRAFTON/Raon-1-mini | ~28,78B (MoE) | no disponible | no disponible | no disponible | Modelo base original |
+| no disponible | — | — | — | — | — |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration puede degradar ligeramente tareas de seguimiento de instrucciones (IFEval -2,03 pp en prompt y -1,92 pp en instruccion estricta frente al base) y precisión matematica (GSM8K -1,44 pp strict).
-- Al eliminar la direccion de rechazo, el modelo puede generar contenido sensible o inapropiado; no es apto para aplicaciones que exijan filtros estrictos de moderacion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada, aunque son previsibles al derivar de un modelo coreano-ingles.
-- Riesgo de alucinacion: no cuantificado en la model card; debe asumirse como en cualquier modelo de ~28B.
-- El idioma de entrenamiento se limita a coreano e ingles; el rendimiento en castellano no esta documentado.
-- Requiere un fork especifico de llama.cpp (rama `raon-1-mini`) para cargar los archivos GGUF; no funciona con versiones upstream sin actualizar.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repo por si hay atribuciones adicionales.
-- El repo ocupa 161,9 GB, lo que puede complicar el almacenamiento local si se descargan todas las cuantizaciones.
+- Sesgos conocidos: la eliminación de capas de rechazo (abliteration) puede amplificar sesgos y generar contenido ofensivo, dañino o inapropiado; no se ha evaluado formalmente el nivel de sesgo del modelo.
+- Riesgo de alucinación: como cualquier modelo de 28B, puede producir información falsa o inventada; la ausencia de filtros de seguridad incrementa el riesgo de respuestas erróneas o peligrosas sin advertencia.
+- Limitaciones de idioma: el modelo está orientado a coreano e inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Licencia Apache 2.0: permite uso comercial, pero el acceso requiere aceptar condiciones en Hugging Face (gated). El creador puede imponer restricciones adicionales en las condiciones de acceso.
+- Uso en producción: la ausencia de salvaguardas de seguridad hace que el modelo sea inadecuado para aplicaciones orientadas a usuarios finales sin supervisión; requiere filtrado y moderación en la capa de aplicación.
+- Longitud de contexto y parámetros activos no disponibles: estos datos son relevantes para planificar despliegues y no se han publicado en la información accesible.
 
 ## Enlaces
 
-- [hletrd/Raon-1-mini-Uncensored-GGUF (Hugging Face)](https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF)
-- [hletrd/Raon-1-mini-Uncensored (BF16 completo)](https://huggingface.co/hletrd/Raon-1-mini-Uncensored)
-- [KRAFTON/Raon-1-mini (modelo base)](https://huggingface.co/KRAFTON/Raon-1-mini)
-- [Fork de llama.cpp de KRAFTON (rama raon-1-mini)](https://github.com/krafton-ai/llama.cpp/tree/raon-1-mini)
-- [BENCHMARKS.md del repo](https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF/blob/main/BENCHMARKS.md)
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-GGUF
+- Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
+- Documentación de llama.cpp: https://github.com/ggerganov/llama.cpp
+- Página del modelo en Ollama (referencia de despliegue GGUF): https://ollama.com

@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "AXERA-TECH/SmolVLM2-256M-Video-Instruct-AX650-llama.cpp",
+  "slug": "axera-tech-smolvlm2-256m-video-instruct-ax650-llama-cpp",
+  "author": "AXERA-TECH",
+  "url": "https://huggingface.co/AXERA-TECH/SmolVLM2-256M-Video-Instruct-AX650-llama.cpp",
+  "created_at": "2026-12-31T10:06:37.000Z",
+  "updated_at": "2026-12-31T10:08:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "llama.cpp",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "axera",
+    "ax650",
+    "ax650n",
+    "smolvlm2",
+    "multimodal",
+    "vision",
+    "image-text-to-text",
+    "en",
+    "base_model:HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+    "base_model:quantized:HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 162974016,
+  "parameters_human": "163.0M",
+  "storage_bytes": 470526472,
+  "storage_human": "471 MB",
+  "context_length": 8192,
+  "base_model": "HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nouvelles Littleangel84 Vidéos Porno 2026 | Pornhub",
+      "url": "https://fr.pornhub.org/pornstar/littleangel84/videos",
+      "snippet": "Choisissez Pornhub.com pour les dernières vidéos pornographiques de Littleangel84 de 2026. Voyez-la nue dans une incroyable …"
+    }
+  ]
+}

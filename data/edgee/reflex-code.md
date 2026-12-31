@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Reflex Code v0.2.1 es un clasificador de texto de 0,6 mil millones de parametros desarrollado por Edgee, afinado a partir del modelo base Qwen/Qwen3-0.6B-Base. Su funcion no es generar codigo, sino ayudar a un agente de programacion a decidir si debe cambiar de modelo o reintentar una tarea. A partir de un mensaje de desarrollador (y, opcionalmente, del intercambio anterior) devuelve tres senales: el tipo de tarea, la complejidad del razonamiento requerido y la reaccion del desarrollador ante el ultimo intento.
+Reflex Code es un modelo de 0,6B parámetros desarrollado por Edgee, pensado como "modelo reflex" para agentes de programación. No genera código ni respuestas: es un clasificador de texto (pipeline `text-classification`) que, a partir del mensaje de un desarrollador —y opcionalmente del mensaje previo y la respuesta del agente— predice cuatro señales: tipo de tarea, complejidad, sensibilidad del dato y reacción de feedback del desarrollador. Con esas señales, un router externo decide qué modelo usar o cuándo enviar una petición a un endpoint privado.
 
-El modelo esta pensado para ejecutarse en el cliente, antes de llamar a una pasarela de inferencia (Edgee Gateway, LiteLLM Proxy, OpenRouter), y decidir a que modelo enrutar la peticion. Con 596,05 millones de parametros en pesos completos y un repo de 1,2 GB, su propuesta de valor es un coste de enrutamiento minimo con inferencia en CPU y sin dependencia de API externa.
+Es un ajuste fino del modelo base Qwen/Qwen3-0.6B-Base (596.049.920 parámetros, 1,2 GB en formato safetensors/PyTorch) publicado bajo licencia Apache 2.0. Su relevancia actual reside en que separa la predicción de señales de la política de enrutamiento: el modelo no llama a ningún modelo de código, de modo que el operador mantiene el control total del enrutamiento, la privacidad y la escalada de capacidades.
 
-Su relevancia actual radica en el auge de los agentes de codigo multi-modelo: reflex-code aporta una senal de enrutamiento estructural (tipo, complejidad y reaccion) que permite politicas de enrutado ajustables de forma independiente a los pesos, algo que un clasificador de dificultad convencional no captura.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-0.6B-Base); no disponen de mas detalle en la informacion disponible |
-| Parametros totales | 596.049.920 (~0,6 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Arquitectura | Transformer derivada de Qwen3 (modelo base Qwen/Qwen3-0.6B-Base) |
+| Parámetros totales | 596.049.920 (0,6B) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (la model card menciona ejecución en FP16 en CUDA y FP32 en Metal/CPU; no se listan cuantizaciones GGUF) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PyTorch); el runbook incluye script Python y manifiesto |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B-Base, un transformer de ~0,6 B de parametros, y se ha afinado (base_model_relation: finetune) para una tarea de clasificacion de texto con etiquetas estructuradas: tipo de tarea (p. ej. `testing`, `debugging`), complejidad (`medium`, ademas de niveles `high`/`max` mencionados en la politica de ejemplo) y feedback (`refinement`, `correction`). La salida incluye probabilidades por etiqueta, visibles en el JSON de inspeccion del playground.
+Reflex Code se deriva por ajuste fino de Qwen/Qwen3-0.6B-Base, un transformer de 0,6B parámetros. La model card no documenta los datos de entrenamiento, el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; toda esa información debe considerarse no disponible.
 
-La informacion disponible no detalla el volumen ni la composicion del dataset de afinado, ni si hubo RLHF o DPO. La model card destaca una separacion de responsabilidades: los pesos producen las senales de clasificacion y la politica de enrutado (`choose_model`) decide el modelo final, de modo que la regla (p. ej. enrutar a un modelo mas potente ante una `correction` o complejidad `high`/`max`) puede modificarse sin tocar los pesos. El pipeline incluye un script de inferencia en PyTorch para CPU que descarga las dependencias y ~1,21 GB de ficheros de modelo.
+La función técnica del modelo es de clasificación multi-cabeza: genera en JSON campos como `task_type`, `capability` (tier y score), `reaction_context` y `data_sensitivity`, cada uno con su confianza y su distribución completa de probabilidades. El runner Python prueba primero CUDA, después Apple Metal (MPS) y por último CPU, y valida las predicciones contra un archivo `reference.json` de 24 predicciones de referencia; si la validación falla en GPU se cae a CPU. Los scripts fijan los pesos de la versión v0.2.1 (commit 4ec2c299ce62909de3180d160c06183d50336bab). Existe también integración con Candle, según las etiquetas del repositorio.
 
 ## Capacidades
 
-- Clasificacion de mensajes de desarrollador en categorias de tarea (p. ej. `testing`, `debugging`).
-- Estimacion del nivel de complejidad/razonamiento requerido (`medium`, `high`, `max`).
-- Deteccion del tipo de reaccion del desarrollador ante el ultimo intento del agente (`refinement`, `correction`).
-- Clasificacion con contexto: acepta el mensaje actual junto con la peticion previa y la respuesta del agente para emitir la etiqueta de feedback.
-- Salida con probabilidades por etiqueta (inspeccionable en JSON).
-- Ejecucion local en CPU sin cuenta, API key ni GPU.
-- Integracion cliente-servidor con pasarelas compatibles con Chat Completions (Edgee Gateway, LiteLLM Proxy, OpenRouter) mediante un ejemplo de enrutado en Python.
-- No realiza generacion de codigo ni conversacion abierta: es puramente un modelo de clasificacion (`pipeline: text-classification`).
-- Capacidades multilingues: no disponible (no se especifican idiomas soportados).
+- Clasificación del tipo de tarea de una petición de desarrollador (por ejemplo `testing` o `debugging`).
+- Estimación de complejidad o capacidad requerida con un nivel (`medium`, etc.), un score numérico y su confianza.
+- Clasificación de la sensibilidad del dato (`standard` frente a `restricted`), orientada a enru­tar hacia endpoints privados.
+- Predicción de feedback del desarrollador cuando se aportan los campos `--previous` y `--reply`: valores como `refinement` o `correction`.
+- Devuelve distribuciones de probabilidad completas y confianza por cada campo, inspeccionables en JSON.
+- No soporta tool calling, generación de texto ni agentes por sí mismo: es un modelo de clasificación que alimenta a un router externo.
+- No se documentan capacidades multilingües ni de visión o audio. No usa modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Enrutado de peticiones en agentes de codigo: el modelo clasifica el mensaje del desarrollador antes de llamar a la pasarela y permite elegir entre un modelo estandar y uno mas potente segun tipo, complejidad y reaccion; al ser un clasificador de 0,6 B, el coste de esta decision es minimo.
-- Deteccion de correcciones para escalar de modelo: si el desarrollador responde con una correccion ("It still charges the customer twice..."), reflex-code emite `correction` y la politica puede enviar la peticion a un modelo mas capaz, evitando reintentos con el mismo modelo debil.
-- Gestion de reintentos y bucles de refinamiento: la etiqueta `refinement` frente a `correction` permite distinguir una peticion de mejora incremental de un fallo real, y decidir si conviene reintentar, cambiar de modelo o detener el bucle.
-- Ahorro de costes en pasarelas LLM: al clasificar primero en CPU y enrutar solo las tareas complejas (`high`/`max`) o las correcciones a modelos caros, se reducen las llamadas a modelos grandes en tareas simples de `medium` complexity.
-- Telemetria y supervision de agentes: las etiquetas de tarea, complejidad y feedback permiten registrar, por turno, que tipo de trabajo pide el usuario y como esta reaccionando a las respuestas del agente, util para analizar calidad de rutas.
-- Despliegue en entornos sin GPU o air-gapped: el playground y el script `reflex.py` funcionan en CPU y de forma local (sin enviar mensajes a un modelo de codigo), adecuado para entornos con requisitos de privacidad o sin acceso a API.
-- Experimentacion con politicas de enrutado: como la regla `choose_model` esta desacoplada de los pesos, se pueden comparar politicas (p. ej. enrutar a "strong" solo ante `correction` o ante complejidad `high`/`max`) con el mismo clasificador.
-- Integracion en proxies existentes: el ejemplo en Python permite conectar el clasificador a LiteLLM Proxy o OpenRouter, usando alias de modelo configurados en el proxy para enrutar las peticiones.
+- Enrutamiento de peticiones a modelos: el router consume `task_type` y `capability` para elegir un modelo barato o uno más potente antes de invocar al agente de código.
+- Escalada ante correcciones del desarrollador: con los campos `--previous` y `--reply`, cuando la reacción es `correction` se puede reintentar la tarea con un modelo superior; con `refinement` se mantiene el actual.
+- Cumplimiento y residencia de datos: el campo `data_sensitivity` permite enviar peticiones con datos reales de nóminas (`restricted`) a un endpoint privado y las peticiones con datos sintéticos (`standard`) al endpoint habitual.
+- Supervisión de agentes en entornos de desarrollo: integrar el modelo en un gateway que intercepte el mensaje del desarrollador antes de que el agente responda y aplique las reglas de política configuradas.
+- Generación de metadatos para analítica de开发者 tools: clasificar cada interacción para construir métricas de qué tipo de tareas solicita el equipo y con qué complejidad.
+- Ejecución local sin conexión: el runner admite `--model-dir` para inferencia offline con configuración, tokenizador, manifiesto y los dos archivos de pesos.
+- Pruebas de políticas en el playground: simular distintas combinaciones de política (escalar en correcciones, enrutar datos sensibles) sin volver a ejecutar inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente muestra ejemplos cualitativos de predicciones de v0.2.1 en CPU (dos turnos con `testing`/`medium`/`refinement` y `debugging`/`medium`/`correction`), sin metricas numericas de evaluacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se indica; el modelo (596 M parametros, ~1,21 GB de ficheros descargados) esta disenado para ejecutarse en CPU.
-- GPU recomendadas: no disponibles; la model card enfatiza que no se requiere GPU, cuenta ni API key.
-- Ejecucion en consumer GPU/CPU: si cabe en CPU (el playground se ejecuta en CPU); no se especifican GPU concretas.
-- Opciones de despliegue: script `reflex.py` con PyTorch CPU (torch==2.9.1), tokenizers==0.22.2, safetensors==0.7.0, huggingface_hub==0.36.0, numpy y openai; lanzamiento via `uv run`; descarga reproducible con hash de commit. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles numericamente; se describe un "Classify turn" interactivo en CPU dentro de un playground local.
-- Integraciones de pasarela: Edgee Gateway (`https://api.edgee.ai/v1`), LiteLLM Proxy (`http://localhost:4000/v1`) y OpenRouter (`https://openrouter.ai/api/v1`), mediante un ejemplo cliente en Python; no se incluyen integraciones nativas.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa aproximadamente 1,2 GB (1,21 GB según la model card) y la inferencia se realiza en FP16 en CUDA o FP32 en Metal/CPU.
+- GPU recomendadas: no se indican modelos concretos; el runner valida 24 predicciones de referencia y admite CUDA con proyecciones en FP16.
+- Cabe en GPU de consumo y en CPU: el runner prioriza CUDA, luego Apple Metal (MPS) y por último CPU, con caída automática a CPU si la validación de GPU falla. También funciona en macOS y Linux.
+- Opciones de despliegue: script Python de Hugging Face autoejecutable con `uv`, CLI de Edgee (`edgee reflex playground`), biblioteca PyTorch y etiqueta Candle; no se documentan despliegues con vLLM, llama.cpp o TGI.
+- Latencia y throughput: no disponibles. El diagnóstico se escribe en stderr y stdout queda reservado para el JSON.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Reflex Code v0.2.1 (Edgee) | ~0,6 B | no disponible | Clasificacion de turnos para enrutado de agentes de codigo | no disponible | Hugging Face (`edgee/reflex-code`) |
-| Qwen/Qwen3-0.6B-Base | ~0,6 B | no disponible | Modelo base de generacion (punto de partida del afinado) | no disponible en la informacion dada | Hugging Face |
-| Clasificador de dificultad convencional | no disponible | no disponible | Clasificacion de dificultad | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Tarea | Licencia |
+|---|---|---|---|---|
+| edgee/reflex-code | 0,6B | No disponible | Clasificación para enrutamiento de agentes de código | Apache 2.0 |
+| Qwen3-0.6B-Base (base) | 0,6B | No disponible | Modelo base generativo de texto | Apache 2.0 |
+| Clasificadores de enrutamiento alternativos | No disponible | No disponible | Enrutamiento general | No disponible |
 
-No se dispone de datos de benchmarks ni de otros modelos de enrutamiento comparables en la informacion proporcionada, por lo que no se puede realizar una comparativa cuantitativa fiable. Frente al modelo base Qwen3-0.6B-Base, reflex-code no genera texto, sino que emite etiquetas estructuradas (tarea, complejidad, feedback) con probabilidades, lo que lo situa en una categoria distinta.
+No se dispone de datos de benchmarks ni de otros clasificadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de clasificacion, no un generador: no debe usarse para producir codigo ni respuestas conversacionales.
-- Licencia no disponible: antes de un uso comercial en produccion hay que confirmar los terminos de la licencia en el repositorio.
-- Idiomas soportados no disponibles: no hay garantia de comportamiento fuera del ingles y no se documenta el rendimiento multilingue.
-- Contexto maximo no disponible: al depender del intercambio previo (peticion anterior + respuesta del agente), la longitud del contexto es un parametro critico que no se especifica.
-- Riesgo de clasificacion erronea: al ser un modelo de 0,6 B afinado, cabe esperar errores en mensajes ambiguos o muy tecnicos; las politicas de enrutado deberian tratar las senales como probabilidades y no como etiquetas absolutas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precision/recall por etiqueta en la informacion disponible.
-- Las integraciones con LiteLLM y OpenRouter son ejemplos cliente, no integraciones nativas; el ejemplo solo envia la peticion si se descomenta manualmente la llamada (y el proveedor puede cobrar).
-- Dependencia de versiones fijadas en el ejemplo (torch==2.9.1, tokenizers==0.22.2, safetensors==0.7.0, huggingface_hub==0.36.0) y de un hash de commit para reproducibilidad.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinación o error en la clasificación: una predicción `standard` puede pasar por alto contenido sensible; la propia model card advierte de que las reglas de acceso deben aplicarse de forma independiente en el gateway.
+- El modelo solo predice señales; no controla el enrutamiento, no llama a modelos de código y nunca genera respuestas.
+- La validación en GPU puede fallar y forzar el uso de CPU; los diagnósticos van a stderr.
+- El playground alojado en Hugging Face recibe el mensaje antes de simular cualquier decisión de enrutamiento, incluso cuando la política bloquea; para datos reales se recomienda ejecución local.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones estándar de atribución y aviso.
+- Idiomas, contexto máximo y sesgos conocidos no están documentados.
+- El script Python fija los pesos a la versión v0.2.1; el lanzador en navegador descarga la última versión, lo que puede introducir diferencias entre ejecuciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/edgee/reflex-code
-- Script de inferencia/playground (commit fijado v0.2.1): https://huggingface.co/edgee/reflex-code/blob/6a0a8f5f80df9cec88b94b3f883b2655ac87700b/reflex.py
-- Script directo (raw): https://huggingface.co/edgee/reflex-code/raw/main/reflex.py
-- Pagina del producto: https://www.edgee.ai/reflex-code
+- Hugging Face: https://huggingface.co/edgee/reflex-code
+- Playground: https://huggingface.co/spaces/edgee/reflex-code
+- Script de inferencia: https://huggingface.co/edgee/reflex-code/blob/main/reflex.py
+- Pesos v0.2.1: https://huggingface.co/edgee/reflex-code/tree/4ec2c299ce62909de3180d160c06183d50336bab
 - Web de Edgee: https://www.edgee.ai/
-- Documentacion de Edgee Gateway: https://www.edgee.ai/docs/introduction
-- Directorio de la pagina del autor: https://www.edgee.fr/
-- Instalacion de uv: https://docs.astral.sh/uv/getting-started/installation/
-- Documentacion de LiteLLM Proxy (claves de usuario): https://docs.litellm.ai/docs/proxy/user_keys
-- Inicio rapido de OpenRouter: https://openrouter.ai/docs/quickstart
+- Página del producto Reflex Code: https://www.edgee.ai/reflex-code
+- Instalación de Edgee CLI: https://www.edgee.ai/install
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Guía de uv: https://docs.astral.sh/uv/getting-started/installation/

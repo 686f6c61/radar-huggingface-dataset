@@ -1,96 +1,118 @@
 # gzmo/Dory1.0-4B-RL-v4-GGUF
 
 ## Resumen
-Dory1.0-4B-RL-v4-GGUF es una version cuantizada en GGUF del modelo NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16 publicado por el autor gzmo. Se trata de un transformer con arquitectura nGPT (Normalized-GPT) de tipo looped transformer, con 72 subcapas fisicas (16 de entrada, 40 recurrentes y 16 de salida) que se ejecutan en bucle un numero configurable de veces (L=2 por defecto en la evaluacion). Los pesos completos suman aproximadamente 3.975 millones de parametros, y el modelo esta orientado a generacion de texto en ingles.
 
-El valor del release esta en el post-entrenamiento aplicado (SFT multi-etapa con LoRA mas RL on-policy con DAPO/GRPO sobre openai/gsm8k) y en la cuantizacion sin tensores BF16, con las 40 subcapas recurrentes en Q8_0 y las de entrada/salida en Q5_K_M, calibradas con imatrix y Scale-QAD. El resultado son mejoras significativas en IFEval (+6,28 pp estrictos, p=0,00059) y GSM8K (+2,96 pp, 92,04%), manteniendo el rendimiento en codigo practicamente plano.
+Dory1.0-4B-RL-v4-GGUF es una recuantizacion y post-entrenamiento de un modelo de 4B parametros desarrollado originalmente por NVIDIA (Nemotron Labs) y adaptado por el usuario gzmo. Se trata de un transformer "looped" (nGPT, Normalized GPT) con 72 subcapas fisicas organizadas en 16 de entrada, 40 recurrentes y 16 de salida, lo que permite reutilizar parametros en profundidad y ejecutar un numero variable de bucles de recurrencia (`num_loops`) en tiempo de inferencia.
 
-Es relevante para desarrolladores que quieren servir un modelo de 4B con buena adherencia de instrucciones antes de los 8 GiB de VRAM (6,05 GiB a 32K de contexto con KV en F16 sobre una GTX 1070) y con decodificacion especulativa por lazo que acelera L=4 en 1,47x sin VRAM adicional de pesos.
+La relevancia de esta version GGUF radica en dos aspectos practicos: (1) un post-entrenamiento conciso con `enable_thinking=False` combinado con profundidad auto-destilada y RL on-policy (DAPO/GRPO) sobre `openai/gsm8k`, que mejora instrucciones y matematicas sin degradar codigo, y (2) una cuantizacion mixta "zero-BF16" con `--imatrix` y Scale-QAD que elimina todos los tensores BF16 y mantiene las 217 escalas 1-D del nGPT en F32, permitiendo ejecucion nativa en GPUs antiguas como GTX 1070 (Pascal) ademas de Ampere/Ada/Blackwell.
+
+El modelo se distribuye como dos ficheros GGUF (uno primario de 4,1 GB de alta fidelidad y otro rapido de 3,5 GB para edge) y requiere un fork de `llama.cpp` con soporte para el parametro `dory.num_loops` y el modo de cache KV recurrente `last_loop`. Su licencia es OpenMDW 1.1 y esta orientado principalmente a idioma ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer nGPT (Normalized-GPT) con 72 subcapas fisicas: 16 de entrada, 40 recurrentes, 16 de salida |
-| Parametros totales | 3.975.229.440 (aprox. 4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32.768 tokens en la configuracion de referencia (-c 32768) |
-| Tipos de cuantizacion | RecQ8-IOQ5-imatrix-qad (blk.16..55 en Q8_0, entrada/salida Q5_K_M, embeddings y cabeza en F16, 217 vectores de escala en F32) y opt-v2 Q5_K_M uniforme |
-| Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW License Agreement 1.1 (campo license: other) |
-| Formato de pesos | GGUF (llama.cpp, con parches de grafo Dory) |
+| Arquitectura | Looped Normalized GPT (nGPT), transformer recurrente; 72 subcapas fisicas (16 input + 40 recurrent + 16 output), numero de bucles configurable en inferencia (`num_loops`) |
+| Parametros totales | 3.975.229.440 (~4B) |
+| Parametros activos | no disponible (no es MoE; el numero de parametros activos varia con los bucles ejecutados) |
+| Longitud de contexto | 32.768 tokens (configurado en los ejemplos de `llama-server` con `-c 32768`) |
+| Tipos de cuantizacion | Primario: recurrentes `Q8_0` + input/output `Q5_K_M` + `--imatrix` + Scale-QAD; rapido: `Q5_K_M` uniforme; embeddings/cabeza en `F16`, escalas 1-D en `F32`, sin tensores BF16 |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | OpenMDW 1.1 (`license: other`) |
+| Formato de pesos | GGUF (safetensors BF16 solo en el modelo base) |
 
 ## Arquitectura y entrenamiento
-Dory1.0-4B se basa en nGPT, una variante de transformer en la que las representaciones se normalizan en la esfera unidad y los pesos se parametrizan por angulos. La estructura es un looped transformer: una pila de 40 subcapas recurrentes que se recorre varias veces (num_loops), flanqueada por 16 subcapas de entrada y 16 de salida. En la evaluacion se usa L=2 con cache KV compartida por lazo (recurrent_kv_cache_mode=last_loop), lo que mantiene la memoria baja. Este derivado conserva los 217 vectores de escala 1D del nGPT en F32, que actuan como parametros criticos para la fidelidad tras cuantizar.
 
-El post-entrenamiento (RL-v4) combina tres fases: SFT y DPO con LoRA en todas las proyecciones lineales (r=16, alpha=32) manteniendo congelados los 217 vectores de escala, seguidas de RL on-policy con DAPO/GRPO (200 grupos de rollouts no saturados, 50 pasos de optimizador, kl_beta=0,01, mean_kl <= 0,0016) sobre el split de entrenamiento publico de openai/gsm8k. La optimizacion persigue respuestas concisas con enable_thinking=False. Despues, la cuantizacion se hace en precision mixta sin BF16, con --imatrix y un post-scale QAD transmitido en streaming que calibra solo los 217 vectores de escala contra el profesor BF16 (lr <= 2e-6), aislado al Top-128.
+El modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16` es un nGPT de 4B parametros con 72 subcapas fisicas divididas en 16 de entrada, 40 recurrentes y 16 de salida. Las esta internas del nGPT estan normalizadas (de ahi "Normalized GPT"), con 217 vectores de escala 1-D que el autor preserva en `F32` durante toda la cuantizacion. El numero de loops de recurrencia de las subcapas centrales es configurable en inferencia (`num_loops=2` es la configuracion evaluada) y el modo de cache KV recurrente es `last_loop`.
+
+El post-entrenamiento RL-v4 del autor introduce tres fases: LoRA multi-etapa sobre proyecciones lineales (`r=16, alpha=32`, con las 217 escalas 1-D congeladas durante SFT/DPO/RL), auto-destilacion de profundidad, y RL on-policy con DAPO/GRPO sobre el split de entrenamiento publico de `openai/gsm8k` (200 grupos de rollout no saturados, 50 pasos de optimizador, `kl_beta=0.01`, `mean_kl <= 0.0016`). El objetivo declarado es `enable_thinking=False` (salida concisa), sin optimizar el modo thinking-on con cadenas de razonamiento largas.
+
+La cuantizacion combina precisión mixta (recurrentes Q8_0, entrada/salida Q5_K_M con matriz de importancia), eliminacion completa de BF16 y una fase de Scale-QAD posterior a la cuantizacion (`lr <= 2e-6`) que recalibra solo los 217 vectores de escala 1-D frente al profesor BF16. Se incluye tambien decodificacion auto-especulativa `L=1 → L=4` sin VRAM adicional de pesos.
 
 ## Capacidades
-- Generacion de texto en ingles, con modo conversacional y plantilla de chat Jinja.
-- Sigue instrucciones con restricciones verificables: IFEval estricto 80,78% y laxo 82,62% en modo thinking off.
-- Razonamiento matematico: 92,04% en GSM8K (1214/1319) a L=2 con presupuesto de razonamiento 0.
-- Generacion de codigo funcional: HumanEval 82,93% y MBPP 69,26%.
-- Tool calling y function calling: BFCL v3 Simple 90,25% (361/400).
-- Escalonado de lazo (num_loops) y decodificacion especulativa por lazo (L=1 como borrador para L=4), con hasta 6 tokens draft por paso.
-- Soporte de etiquetas think en la plantilla de chat, aunque no es el objetivo del release; en produccion se recomienda reasoning budget 0.
+
+- Generacion de texto en ingles con salida concisa (`enable_thinking=False`).
+- Razonamiento matematico: entrenamiento RL sobre GSM8K, con mejora medible en el benchmark (92,04%).
+- Seguimiento de instrucciones: mejora significativa en IFEval estricto y laxo respecto al upstream congelado.
+- Generacion de codigo funcional (HumanEval, MBPP) con rendimiento estadisticamente plano respecto al upstream.
+- Tool calling / function calling: evaluado en BFCL v3 Simple (90,25%).
+- Ajuste por numero de bucles (`num_loops`) para intercambiar calidad por latencia.
+- Decodificacion auto-especulativa (`--spec-dory-draft-loops`), que acelera ~1,47x a L=4 con aceptacion del 76,31%.
+- No dispone de vision, audio ni soporte multilingue declarado (solo `en`).
+- Modo thinking-on no es objetivo de optimizacion de esta release; el chat template incluye etiquetas think pero se recomienda desactivarlo con `--reasoning-budget 0` y `chat_template_kwargs` con `enable_thinking: false`.
 
 ## Casos de uso
-- Atencion al cliente automatizada: puede sostener conversaciones multi-turno con un contexto de hasta 32.768 tokens y una tasa de adherencia estricta a instrucciones del 80,78%, lo que reduce respuestas fuera de formato.
-- Asistente de redaccion con restricciones: tareas de longitud, formato o exclusiones verificables, aprovechando el techo de IFEval estricto y la reduccion del 40% en truncamientos de longitud.
-- Resolucion de problemas matematicos en lotes: su 92,04% en GSM8K lo hace adecuado para pipelines de clasificacion y calculo de problemas aritmeticos de enunciado corto.
-- Agente con llamadas a herramientas: el 90,25% en BFCL v3 Simple permite orquestar APIs en flujos de varios pasos sobre un servidor llama-server compatible con OpenAI.
-- Copiloto de codigo para relleno y pruebas unitarias: con HumanEval 82,93% y MBPP 69,26% es util en autocompletado y generacion de tests, aunque no supera al modelo base en esta tarea.
-- Despliegue en GPUs antiguas o edge: la cuantizacion sin BF16 le permite correr en Pascal (GTX 1070, sm_61) y Turing, con 6,05 GiB a 32K; la variante opt-v2 alcanza 153,9 tok/s a L=1 en RTX 5070 Ti.
-- Servicio de bajo consumo energetico: la especulacion por lazo reduce la energia GPU medida por RAPL en un 32,03%, util en nodos limitados por energia.
+
+- Atencion al cliente automatizada en ingles: con 32K de contexto y salida concisa (`enable_thinking=False`), el modelo puede gestionar conversaciones multi-turno sin gastar presupuesto de tokens en cadenas de razonamiento largas.
+- Asistente de matematicas basicas y problemas de aritmetica: el post-entrenamiento RL sobre GSM8K aporta 92,04% en este benchmark, adecuado para tutoria interactiva o resolucion de problemas escolares.
+- Pipelines con llamadas a funciones y herramientas: BFCL v3 Simple en 90,25% permite integrar el modelo como motor de agentes sencillos con function calling en `llama-server` con `--jinja`.
+- Inferencia en hardware legacy (GTX 1070, Pascal `sm_61`): al eliminar tensores BF16, la variante primaria ocupa 6,05 GiB de VRAM a `-c 32768` con cache KV F16, habilitando despliegues en GPUs consumer antiguas.
+- Despliegue edge de alta eficiencia energetica: la variante `opt-v2 Q5_K_M` alcanza 153,9 tok/s a L=1 en RTX 5070 Ti, indicada para entornos con presupuesto de energia restringido.
+- Servicio de bajo coste via `llama-server`: se expone como endpoint HTTP compatible con OpenAI, con alias (`--alias dory`) util para sustituir modelos mayores en tareas de generacion sencilla.
+- Generacion de codigo en tareas acotadas: HumanEval 82,93% y MBPP 69,26% permiten asistencia de codigo en IDE o autocompletado de funciones simples (no es un modelo de codigo especializado, pero mantiene rendimiento respecto al upstream).
+- Aceleracion de inferencia en produccion mediante auto-especulacion: con `--spec-dory-draft-loops 1 --spec-draft-n-max 6` se obtiene 1,473x de speedup y -32,03% de energia RAPL de GPU en RTX 5070 Ti respecto a L=4 vanilla.
 
 ## Benchmarks y rendimiento
 
-Evaluados en RTX 5070 Ti con llama.cpp Dory fork, L=2, reasoning budget 0, temperatura 0, n=2.681 en total; significancia con McNemar bilateral exacto y bootstrap emparejado de 10.000 remuestreos.
+Evaluados sobre `NVIDIA GeForce RTX 5070 Ti` con `llama.cpp` Dory fork, `num_loops=2`, `recurrent_kv_cache_mode=last_loop`, `temperature=0`, `--reasoning-budget 0`, `n = 2.681` en total. Significancia estadistica con McNemar bilateral exacto y bootstrap pareado con 10.000 remuestreos.
 
-| Benchmark (n) | Base congelado Q5_K_M | RL-v4 RecQ8-IOQ5-QAD | Delta | p exacto |
+| Benchmark (`n`) | Upstream frozen Q5_K_M | RL-v4 RecQ8-IOQ5-QAD | Delta vs frozen | p-value McNemar |
 |---|---:|---:|---:|---:|
-| IFEval Strict Prompt (541) | 74,49% | 80,78% | +6,28 pp | 0,00059 |
-| IFEval Loose Prompt (541) | 77,63% | 82,62% | +4,99 pp | 0,00796 |
-| GSM8K (1.319) | 89,08% | 92,04% | +2,96 pp | significativo |
-| BFCL v3 Simple (400) | 89,25% | 90,25% | +1,00 pp | no regresivo |
-| MBPP (257) | 70,04% | 69,26% | -0,78 pp | no regresivo |
-| HumanEval (164) | 83,54% | 82,93% | -0,61 pp | no regresivo |
+| IFEval strict prompt (541, thinking off) | 74,49% (403/541) | 80,78% (437/541) | +6,28 pp (IC95 [+2,77; +9,80]) | 0,00059 |
+| IFEval loose prompt (541, thinking off) | 77,63% (420/541) | 82,62% (447/541) | +4,99 pp (IC95 [+1,29; +8,50]) | 0,00796 |
+| GSM8K (1.319) | 89,08% (1.175/1.319) | 92,04% (1.214/1.319) | +2,96 pp | significativo |
+| BFCL v3 Simple (400) | 89,25% (357/400) | 90,25% (361/400) | +1,00 pp | no regresivo |
+| MBPP (257) | 70,04% (180/257) | 69,26% (178/257) | -0,78 pp | no regresivo |
+| HumanEval (164) | 83,54% (137/164) | 82,93% (136/164) | -0,61 pp | no regresivo |
 
-Datos adicionales: truncamientos de longitud en IFEval max_tokens=4096 reducidos de 40 a 24 (-40%) sin respuestas vacias; velocidad L=1 en RTX 5070 Ti de 153,9 tok/s con la variante opt-v2; especulacion L=1 a L=4 a 80,21 tok/s frente a 54,45 tok/s vanilla (1,473x velocidad, 76,31% de aceptacion).
+Observaciones adicionales reportadas:
+
+- Truncamientos por longitud en IFEval (`max_tokens=4096`, thinking off): reducidos un 40% (40 → 24), con 0 respuestas vacias.
+- Auto-especulacion `L=1 → L=4`: 80,21 tok/s frente a 54,45 tok/s con L=4 vanilla (1,473x de speedup, -32,03% de energia RAPL de GPU, aceptacion del 76,31% en RTX 5070 Ti).
+- Throughput de la variante rapida: 153,9 tok/s a L=1 en RTX 5070 Ti.
 
 ## Requisitos de hardware
-- VRAM estimada: 6,05 GiB a 32.768 tokens de contexto con KV en F16 y cache last_loop, sobre 8 GiB de VRAM.
-- Peso en disco: 4,1 GB (RecQ8-IOQ5) y 3,5 GB (opt-v2 Q5_K_M).
-- Compatible con GPUs sin BF16: funcional en Pascal y Turing (GTX 1070, sm_61) ademas de Ampere, Ada y Blackwell.
-- GPU de referencia en la evaluacion: NVIDIA GeForce RTX 5070 Ti; tambien probado en GTX 1070 de 8 GiB.
-- Despliegue: llama-server de la rama Dory de llama.cpp (por ejemplo brianchmielNV/llama.cpp), con -ngl 999, -ctk f16, -ctv f16, -fa off, --no-context-shift, --jinja, --reasoning-budget 0 y overrides dory.num_loops y dory.recurrent_kv_cache_mode. No funciona en llama.cpp upstream sin los parches de grafo Dory.
-- Rendimiento: 153,9 tok/s a L=1 (opt-v2) y 80,21 tok/s a L=4 con especulacion (1 -> 4) en RTX 5070 Ti.
-- Latencia/throughput a L=2 sin especulacion: no disponible en la informacion proporcionada.
+
+- VRAM para la variante primaria (`RecQ8-IOQ5-imatrix-qad`, 4,1 GB en disco): 6,05 GiB en `-c 32768` con cache KV F16 y `last_loop`, medido en una GTX 1070 de 8 GiB (`sm_61`).
+- VRAM para la variante `opt-v2 Q5_K_M` (3,5 GB en disco): no disponible el pico exacto, pero al ser de menor tamano es previsiblemente inferior a la primaria.
+- GPUs compatibles: funciona sin BF16 nativo, por lo que soporta GTX 1070/1080 (Pascal), Turing, Ampere (RTX 30xx), Ada (RTX 40xx) y Blackwell (RTX 50xx). Recomendada al menos 8 GiB para la primaria a contexto completo.
+- Cabe en GPUs consumer: si, en cualquier GPU con >=6 GiB en la primaria a 32K; con contexto reducido o la variante rapida cabe previsiblemente en GPUs de 6-8 GiB sin problema.
+- No requiere GPUs de datacenter (A100/H100) aunque puede ejecutarse en ellas si el fork Dory de `llama.cpp` lo soporta.
+- Opciones de despliegue: exclusivamente via `llama.cpp` con fork Dory (por ejemplo `brianchmielNV/llama.cpp`), usando `llama-server` o `llama-cli`. vLLM, TGI, Ollama o llama.cpp upstream sin fork no estan soportados por las extensiones `dory.num_loops` y `dory.recurrent_kv_cache_mode`.
+- Latencia y throughput: 153,9 tok/s a L=1 (variante rapida) y 80,21 tok/s con auto-especulacion L=4 en RTX 5070 Ti; 54,45 tok/s con L=4 vanilla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dory1.0-4B-RL-v4-GGUF (este) | 3,975B | 32.768 | GSM8K 92,04%, IFEval estricto 80,78%, HumanEval 82,93% | OpenMDW 1.1 | GGUF |
-| NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16 (base) | 3,975B | no disponible | GSM8K 89,08%, IFEval estricto 74,49%, HumanEval 83,54% (en Q5_K_M evaluado) | no disponible | safetensors BF16 |
-| Dory2.0-4B-Wave14-DAPO-GGUF (sucesor del mismo autor) | no disponible | no disponible | no disponible | no disponible | GGUF |
+| Dory1.0-4B-RL-v4-GGUF (esta ficha) | ~4B (looped nGPT) | 32K | GSM8K 92,04%, IFEval strict 80,78%, HumanEval 82,93% | OpenMDW 1.1 | GGUF en Hugging Face |
+| nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16 (upstream) | ~4B | no disponible | GSM8K 89,08%, IFEval strict 74,49%, HumanEval 83,54% | no disponible en la informacion | BF16 en Hugging Face |
+| gzmo/GZ-Dory2-4B-GGUF (nueva version citada por el autor) | ~4B | no disponible | no disponible | no disponible en la informacion | GGUF en Hugging Face |
+| Otros 4B transformers densos (Llama 3.2 3B, Qwen2.5 3B) | ~3-4B | 128K / 32K | no evaluados en esta informacion | Llama / Apache-2.0 (fuera de la informacion) | disponibles en Hugging Face |
 
-La comparativa con otros modelos de 4B fuera de la familia Dory no esta disponible con datos verificables en la informacion proporcionada.
+Nota: los datos comparativos de modelos ajenos a la informacion proporcionada no se han medido aqui; la comparativa se limita a los tres modelos Dory conocidos y a alternativas generales de categoria similar sin cifras verificadas.
 
 ## Limitaciones y advertencias
-- Optimizado para enable_thinking=False (reasoning-budget 0) a L=2; el modo thinking-on con cadenas largas no es objetivo de este release y no se reportaron datos.
-- Solo ingles: los tags declaran language en; no hay evaluacion multilingue.
-- Las mejoras significativas son en IFEval y GSM8K; en codigo (HumanEval, MBPP) el rendimiento es estadisticamente plano frente al base congelado, con ligeras caidas no significativas.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como modelo de 4B sin evaluacion de factualidad reportada, el uso en dominios sensibles requiere verificacion.
-- Requiere build de llama.cpp con parches Dory (dory.num_loops, dory.recurrent_kv_cache_mode); un llama.cpp estandar no carga la arquitectura correctamente.
-- La licencia OpenMDW 1.1 tiene terminos propios y se clasifica como "other" en el Hub; conviene revisar el texto completo antes de uso comercial.
-- Los datos de benchmark se obtuvieron con temperatura 0 y en modo conciso; el rendimiento en modo conversacional abierto puede diferir.
-- Los 217 vectores de escala 1D se mantienen en F32; cuantizarlos degradaria la fidelidad tras Scale-QAD.
+
+- Evaluado principalmente en `enable_thinking=False` (`--reasoning-budget 0`) a `L=2`; el comportamiento en modo thinking-on con cadenas de razonamiento largas no es objetivo de la release y puede degradar el rendimiento.
+- Idiomas: solo ingles declarado; no hay garantias en castellano ni en otros idiomas.
+- Codigo: HumanEval y MBPP son estadisticamente planos frente al upstream; no se debe esperar una mejora en generacion de codigo.
+- Requiere un fork especifico de `llama.cpp` (rama Dory) para los parametros `num_loops` y `recurrent_kv_cache_mode`; no funciona en despliegues estandar con Ollama, vLLM o TGI sin integracion adicional.
+- Licencia OpenMDW 1.1 (`license: other`): conviene revisar los terminos exactos en https://openmdw.ai/license/1-1/ antes de uso comercial, especialmente las clausulas sobre redistribucion.
+- Riesgo de alucinacion propio de un modelo de 4B: las mejoras de RL en GSM8K e IFEval no eliminan el riesgo en tareas abiertas, por lo que conviene verificar salidas en dominios sensibles.
+- Sesgos derivados del dataset de entrenamiento publico (`openai/gsm8k` y datos del upstream NVIDIA) que el autor no documenta en detalle.
+- La cuantizacion Scale-QAD calibra solo las 217 escalas 1-D frente al profesor BF16; errores residuales de cuantizacion pueden existir aunque los benchmarks reportados no muestren regresion.
+- Cache KV recurrente solo probado en modo `last_loop`; no hay datos de otros modos.
+- El modelo ha sido re-versionado a `gzmo/GZ-Dory2-4B-GGUF`; esta ficha corresponde a RL-v4, no a la nueva generacion.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/gzmo/Dory1.0-4B-RL-v4-GGUF
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
+
+- Repositorio GGUF: https://huggingface.co/gzmo/Dory1.0-4B-RL-v4-GGUF
+- Modelo base BF16 (NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
+- Nueva version citada: https://huggingface.co/gzmo/GZ-Dory2-4B-GGUF
+- Modelo predecesor GGUF: https://huggingface.co/gzmo/GZ-Dory1-4B-GGUF
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Dataset de RL: https://huggingface.co/datasets/openai/gsm8k
-- Sucesor anunciado: https://huggingface.co/gzmo/Dory2.0-4B-Wave14-DAPO-GGUF
-- Fork de llama.cpp con soporte Dory (mencionado en la model card): rama Dory de brianchmielNV/llama.cpp
+- Fork Dory de `llama.cpp` (mencionado en la model card): https://github.com/brianchmielNV/llama.cpp
+- Dataset de entrenamiento RL: https://huggingface.co/datasets/openai/gsm8k
+- Forge / pagina del autor: https://gzmo.at
+- VRAM Picker (utilidad del autor): https://gzmo.at/#foundry

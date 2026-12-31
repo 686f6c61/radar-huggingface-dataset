@@ -2,85 +2,106 @@
 
 ## Resumen
 
-`naxa-developers/open-ground-unet-resnet34` es un repositorio de pesos publicado por el usuario `naxa-developers` en Hugging Face el 28 de diciembre de 2026. Por el identificador se deduce que se trata de un modelo de segmentacion de imagenes basado en la arquitectura U-Net con un backbone ResNet-34, orientado probablemente a tareas de "open grounding", es decir, segmentacion guiada por texto o por categorias abiertas. No obstante, esta interpretacion procede unicamente del nombre del repositorio: la model card no aporta descripcion, y el unico contenido disponible es la declaracion de licencia Apache 2.0.
+Open Ground U-Net ResNet34 (Nepal v0.1.0) es un modelo de segmentación semántica de imágenes aéreas RGB desarrollado por naxa-developers, una cuenta de carácter investigador. Su propósito es identificar suelo abierto candidato y suelo desarrollado en imágenes aéreas de Nepal, clasificando cada píxel en cinco categorías de cobertura del terreno. Se publica como un lanzamiento preliminar de investigación y no establece si una ubicación es segura, accesible o legalmente disponible.
 
-El repositorio no incluye metadatos de pipeline, idiomas, tamanos, contexto ni resultados de evaluacion. Tampoco registra descargas ni "likes" en el momento de la consulta, lo que indica que es un artefacto recien creado y sin validacion publica por parte de la comunidad. Cualquier uso en produccion deberia ir precedido de una inspeccion directa de los archivos de pesos y de la configuracion del modelo.
+El modelo emplea una arquitectura U-Net con codificador ResNet34, implementada con la librería segmentation-models-pytorch y exportada a ONNX para inferencia. El repositorio ocupa 0,2 GB e incluye un checkpoint de PyTorch restringido, el grafo ONNX, un esquema de anotación y ficheros de verificación de la exportación. Las etiquetas de entrenamiento son provisionales y el checkpoint distribuido corresponde al ajuste fino sobre imágenes privadas de Nepal en la época 6.
 
-La relevancia de esta ficha es, por tanto, limitada pero informativa: documenta un checkpoint de segmentacion con backbone ResNet-34 bajo licencia permisiva, un perfil que puede interesar a quienes buscan alternativas ligeras a los modelos de segmentacion con foundation models de mayor tamano, siempre que se verifiquen sus pesos y su procedencia.
+Su relevancia actual es limitada pero concreta: sirve como línea base reproducible para segmentación de cobertura del terreno en contexto humanitario y como ejemplo de flujo completo (entrenamiento, exportación ONNX, verificación numérica y contrato de anotación) publicado de forma abierta bajo licencia Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | U-Net con backbone ResNet-34 (inferida del identificador; no confirmada en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de vision; no aplica en sentido estricto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | U-Net con codificador ResNet34 (segmentation-models-pytorch) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada fija de 256 × 256 píxeles RGB |
+| Tipos de cuantización | no disponible; exportación en float32 (ONNX y checkpoint PyTorch) |
+| Idiomas soportados | no disponible (modelo de visión; la model card declara `en` en metadatos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | checkpoint.pt (diccionario de estado PyTorch) y model.onnx |
+
+Clases de salida (5 canales):
+
+| ID | Nombre almacenado | Significado |
+|---|---|---|
+| 0 | candidate_open_ground | Suelo natural expuesto candidato o vegetación baja abierta |
+| 1 | agriculture | Terreno agrícola, incluidos túneles agrícolas identificados |
+| 2 | tree | Cubierta arbórea |
+| 3 | pavement | Suelo desarrollado, separado para revisión |
+| 4 | other | Edificios, carreteras para vehículos, agua y otra cobertura excluida |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura. El identificador `open-ground-unet-resnet34` sugiere un encoder ResNet-34 acoplado a un decoder tipo U-Net con conexiones de salto, un diseno habitual en segmentacion semantica e instancias por su equilibrio entre coste computacional y capacidad de recuperar detalle espacial. "Open ground" apunta a un esquema de segmentacion abierta, posiblemente condicionada por texto o por embeddings de categoria, pero no hay evidencia en el repositorio que lo confirme.
+La red es una U-Net estándar (paper arXiv:1505.04597) con codificador ResNet34 (arXiv:1512.03385). Se preentrenó en regiones seleccionadas de OpenEarthMap y después se ajustó fino sobre imágenes privadas de Nepal con anotaciones de referencia provisionales. El checkpoint liberado corresponde a la época 6, seleccionada por IoU macro de sitio en la clase candidata sobre validación. No se distribuyen las imágenes privadas, las etiquetas, los manifiestos de entrenamiento ni el estado del optimizador.
 
-No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset, resolucion de entrada, funcion de perdida, tecnicas de aumento de datos ni sobre si se aplico ajuste fino supervisado o alineamiento posterior. Tampoco se documentan innovaciones tecnicas como attention lineal, decodificacion especulativa u otras.
+El valor de ignorado 255 queda excluido de la pérdida de entrenamiento y de las métricas de referencia; no existe un sexto canal de salida. La configuración de entrenamiento registra 0,08 metros por píxel de resolución nativa. La política de inferencia registrada consiste en ventanas alineadas de 256 píxeles, sin solapamiento, sin redimensionado de imagen y sin TTA con volteos. El grafo ONNX no incluye normalización, gestión de nodata ni poligonización: esas etapas deben implementarse fuera del modelo.
 
 ## Capacidades
 
-- Segmentacion de imagenes: capacidad inferida del identificador (U-Net + ResNet-34), no documentada en la model card.
-- Segmentacion guiada por categorias abiertas o por texto: posible segun el termino "open ground" del nombre, sin confirmar.
-- Generacion de texto: no disponible; no hay indicios de que sea un modelo de lenguaje.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo "thinking", vision multimodal o audio: no disponible.
+- Segmentación semántica densa de imágenes aéreas RGB en cinco clases de cobertura del terreno.
+- Detección de suelo abierto candidato (suelo expuesto natural o vegetación baja abierta) frente a suelo desarrollado, mantenidos como clases separadas para revisión.
+- Distinción de cubierta arbórea, terreno agrícola (incluidos túneles agrícolas según la convención de anotación de Nepal) y cobertura excluida.
+- Exportación a ONNX con entrada `image` float32 de forma [batch, 3, 256, 256] y salida `logits` float32 de forma [batch, 5, 256, 256].
+- Inferencia en CPU mediante onnxruntime con `CPUExecutionProvider`.
+- Integración con torch mediante reconstrucción de la U-Net (`encoder_name="resnet34"`, `encoder_weights=None`, `in_channels=3`, `classes=5`) y carga estricta del `state_dict`.
+- No soporta tool calling, agentes, razonamiento multimodal ni capacidades de lenguaje natural: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Segmentacion de imagenes en pipelines de vision por computador: el modelo podria cargarse como checkpoint de segmentacion y aplicarse a lotes de imagenes para obtener mascaras, siempre que se verifiquen los pesos y la configuracion del repositorio.
-- Prototipado de segmentacion abierta: si el checkpoint implementa de verdad un esquema de grounding, permitiria segmentar objetos a partir de indicaciones textuales o de categorias definidas en tiempo de inferencia, util en anotacion asistida.
-- Anotacion y etiquetado de datasets: uso como preanotador para reducir el trabajo manual en herramientas de etiquetado, con revision humana posterior.
-- Segmentacion en dispositivos con recursos limitados: un backbone ResNet-34 es sensiblemente mas ligero que los backbones ViT grandes, lo que lo hace candidato para despliegue en GPU de gama media o en el borde, sujeto a medicion real.
-- Analisis de imagenes medicas o industriales: aplicable a tareas de segmentacion binaria o multiclase tras ajuste fino, siempre que la licencia Apache 2.0 y la procedencia de los datos lo permitan.
-- Investigacion en comparativas de arquitecturas: util como linea base U-Net/ResNet-34 frente a modelos de segmentacion con foundation models en experimentos academicos.
-- Integracion en servicios de inspeccion visual: combinado con un detector o un clasificador previo, podria generar mascaras de regiones de interes en flujos automaticos de control de calidad.
+- Mapeo preliminar de suelo abierto candidato en imágenes aéreas de Nepal: el modelo clasifica píxeles en las cinco clases y permite generar máscaras de candidatos para revisión humana posterior con herramientas GIS.
+- Identificación de suelo desarrollado separable de suelo abierto: la clase `pavement` (suelo desarrollado) se mantiene separada de la clase candidata para que un analista decida su tratamiento, sin uniones automáticas entre ambas salidas.
+- Cartografía de cubierta arbórea y agrícola a escala de chip: la segmentación por ventanas de 256 píxeles permite construir mapas temáticos por bloques a partir de ortoimágenes georreferenciadas.
+- Línea base reproducible para investigación en teledetección: al publicarse checkpoint, ONNX, esquema de anotación y ficheros de verificación, sirve como referencia para comparar modelos de segmentación en el mismo dominio.
+- Integración en pipelines de análisis con GDAL o QGIS: las máscaras de clase pueden convertirse a polígonos conservando el transform afín y el CRS de cada chip, según indica la model card.
+- Prototipado de flujos de detección de túneles agrícolas: la convención de anotación de Nepal incorpora los túneles agrícolas dentro de la clase `agriculture`, lo que permite evaluar detectores específicos en ese subdominio.
+- Evaluación de despliegue en CPU: la exportación ONNX con onnxruntime permite ejecutar inferencia sin GPU en entornos de validación o preprocesado por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de validación publicados en la model card (etiquetas provisionales; el checkpoint de Nepal se seleccionó usando el IoU macro de sitio de la clase candidata, por lo que no constituyen una estimación independiente de test):
+
+| Métrica | Línea base original OEM | Ajuste fino Nepal seleccionado |
+|---|---:|---:|
+| IoU macro de sitio, clase candidata | 0,1568 | 0,4396 |
+| Mean IoU | 0,2359 | 0,5788 |
+
+No se han publicado resultados de benchmarks adicionales en la información disponible. La model card indica que el modelo produjo predicciones preliminares sobre imágenes adicionales de Nepal sin etiquetas de referencia ni exactitud cuantitativa, y que una imagen se marcó por solapamiento con datos de entrenamiento o validación previos. Las puntuaciones sobre polígonos en conjuntos retenidos y la evidencia de transferencia geográfica independiente quedan pendientes para esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. A modo orientativo, un U-Net con backbone ResNet-34 suele situarse en el orden de decenas de millones de parametros, lo que permite inferencia en GPUs de consumo, pero no hay datos confirmados en el repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; previsiblemente si, dado el perfil ligero del backbone, pendiente de verificacion.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje y no aplicables a un segmentador); para segmentacion habria que usar PyTorch o un runtime de vision.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con entrada fija de 256 × 256 y backbone ResNet34, el modelo es pequeño (repositorio de 0,2 GB incluyendo checkpoint y ONNX) y cabe con holgura en cualquier GPU de consumo; la estimación exacta de parámetros no se publica.
+- GPU recomendadas: cualquiera con soporte ONNX Runtime o PyTorch CUDA; no se especifican modelos concretos (A100, H100, RTX 4090 u otros) en la información disponible.
+- Cabe en GPU de consumo: sí, con toda probabilidad, dado el tamaño de la arquitectura; no hay datos verificados de consumo de memoria en la model card.
+- Opciones de despliegue: onnxruntime (la model card muestra `CPUExecutionProvider` como ejemplo), PyTorch con `torch.load(..., map_location="cpu", weights_only=True)` y reconstrucción de la U-Net. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La política de inferencia registrada es de ventanas alineadas de 256 píxeles sin solapamiento, sin redimensionado y sin TTA, lo que minimiza el coste por chip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| naxa-developers/open-ground-unet-resnet34 | no disponible | no aplica | no disponible | Apache 2.0 | Hugging Face, sin descargas registradas |
-| U-Net con backbone ResNet-34 (referencia generica) | no disponible en esta ficha | no aplica | no disponible | variable segun implementacion | multiple |
-| Otros segmentadores "open grounding" | no disponible | no aplica | no disponible | variable | multiple |
+| Modelo | Tarea | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Open Ground U-Net ResNet34 (Nepal v0.1.0) | Segmentación semántica de cobertura del terreno en imágenes aéreas RGB, 5 clases | U-Net + ResNet34 | Apache-2.0 | Hugging Face, ONNX y checkpoint PyTorch |
+| Línea base original OpenEarthMap (proxy OEM) | Segmentación semántica multirregión | no disponible en detalle | términos regionales de OEM para imágenes | requiere acceso a OpenEarthMap; el modelo base no se distribuye en este repositorio |
+| Alternativas específicas de segmentación de Nepal | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone en la información proporcionada de modelos comparables publicados con el mismo esquema de cinco clases y el mismo dominio geográfico; la comparativa cuantitativa se limita a la línea base OEM incluida en la model card (Mean IoU 0,2359 frente a 0,5788 del ajuste fino de Nepal).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia; no hay descripcion de arquitectura, datos, entrenamiento ni evaluacion.
-- Riesgo de que el contenido del repositorio no coincida con lo que sugiere el nombre: la arquitectura U-Net con ResNet-34 y el caracter "open ground" son inferencias, no hechos verificados.
-- Sin validacion de la comunidad: cero descargas y cero "likes" en el momento de la consulta.
-- Riesgo de sesgos y de alucinacion visual: no evaluable sin datos de entrenamiento ni pruebas; en segmentacion, los fallos se manifiestan como mascaras incorrectas o incompletas.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y aviso de cambios, pero no cubre posibles restricciones derivadas de los datos de entrenamiento, que se desconocen.
-- Sin informacion sobre resolucion de entrada, normalizacion ni formato de pesos, lo que complica la integracion directa en produccion.
-- No apto para decisiones criticas sin evaluacion previa en el dominio objetivo.
+- Anotaciones provisionales: las etiquetas de referencia no están revisadas ni estaban actualizadas respecto a revisiones posteriores en el momento del lanzamiento; el modelo no debe describirse como entrenado sobre esas revisiones.
+- Confusión entre clases visualmente similares: campos, matorral, roca desnuda, suelo compactado, tejados y otras cubiertas parecidas pueden confundirse, según la propia model card.
+- Transferencia geográfica limitada: las clases de OpenEarthMap son aproximaciones de las categorías superficiales objetivo; la geografía, la resolución, las sombras y las condiciones de adquisición de las imágenes afectan al rendimiento.
+- Validación no independiente: las métricas publicadas proceden de etiquetas provisionales y de la selección de checkpoint por el IoU macro de sitio de la clase candidata; no hay estimación de test independiente, ni puntuaciones de polígonos en conjuntos retenidos, ni evidencia de transferencia geográfica independiente.
+- Predicciones preliminares sin cuantificación: las predicciones sobre imágenes adicionales de Nepal no tienen etiquetas de referencia ni exactitud reportada, y una imagen se marcó por solapamiento con datos previos.
+- Riesgo de alucinación de material operativo: el modelo no evalúa idoneidad humanitaria, riesgos, pendientes, drenaje, accesos ni titularidad; se requiere revisión humana y evaluaciones separadas.
+- Restricción operativa: las salidas de suelo candidato y suelo desarrollado no deben unirse automáticamente, y los umbrales de confianza o área mínima para poligonización no están calibrados en esta versión.
+- Licencia: el código y el modelo se publican bajo Apache-2.0, pero las imágenes y etiquetas de origen no se relicencian; las imágenes de OpenEarthMap tienen términos específicos por región (open-earth-map.org/attribution.html).
+- Entrada restringida: entrada fija de 256 × 256 píxeles RGB normalizados con media y desviación de ImageNet; el grafo ONNX no realiza normalización, gestión de nodata ni poligonización, y las máscaras alfa o píxeles inválidos deben excluirse explícitamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/naxa-developers/open-ground-unet-resnet34
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/naxa-developers/open-ground-unet-resnet34
+- Paper U-Net: https://arxiv.org/abs/1505.04597
+- Paper ResNet: https://arxiv.org/abs/1512.03385
+- OpenEarthMap: https://open-earth-map.org/
+- Términos de atribución de OpenEarthMap: https://open-earth-map.org/attribution.html

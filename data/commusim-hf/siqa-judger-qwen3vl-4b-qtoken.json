@@ -5,7 +5,7 @@
   "author": "commusim-hf",
   "url": "https://huggingface.co/commusim-hf/SIQA-Judger-Qwen3VL-4B-QToken",
   "created_at": "2026-12-29T15:09:05.000Z",
-  "updated_at": "2026-12-30T04:40:48.000Z",
+  "updated_at": "2026-12-31T07:49:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 4437155328,

@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`MoMarzouk/marzouk-llm-code` es un repositorio de Hugging Face cuyo identificador sugiere un modelo de lenguaje orientado a codigo, pero cuya model card describe en realidad un pipeline de recopilacion y construccion de un corpus de datos en arabe (300 GB–1 TB+) distribuido en Parquet con compresion Zstd. El autor, MoMarzouk, plantea este corpus como base de preentrenamiento para entrenar desde cero un modelo de lenguaje en arabe de 7B+ parametros con pesos inicializados aleatoriamente.
+`MoMarzouk/marzouk-llm-code` es un repositorio de Hugging Face publicado por Mohamed Elsayed Ahmed Ahmed Marzouk (Faseeh AI Research Lab) cuyo contenido no es un modelo con pesos entrenados, sino un pipeline de recopilacion y construccion de un corpus de preentrenamiento en arabe. Segun la model card, el objetivo es agregar entre 300 GB y 1 TB de datos en formato Parquet con compresion Zstd para entrenar un modelo de lenguaje arabe de 7B o mas parametros desde cero con pesos aleatorios.
 
-El proyecto se organiza en cuatro fases: la biblioteca Shamela completa (40 categorias, 8.538 libros), fuentes como Hindawi, poesia arabe y Wikimedia en arabe, fuentes masivas web (OpenITI, FineWeb-2 Arabic, 101B Arabic, ArabicWeb24) y, por ultimo, unos 2,41 millones de conversaciones y pares de pregunta-respuesta en arabe listos para preentrenamiento y SFT. El pipeline incluye scripts CLI, notebooks de Colab, pruebas y sincronizacion atomica con Hugging Face con reanudacion automatica.
+El contenido esta organizado en cuatro fases: la biblioteca Shamela (unos 17,7 GB de texto crudo en 40 categorias y 8.538 libros), Hindawi junto con poesia arabe, Wikipedia arabe y Wikisource (unos 6,8 GB), fuentes masivas como OpenITI, FineWeb-2 Arabic, 101B Arabic Words y ArabicWeb24 (560-700 GB), y por ultimo unos 2,41 millones de conversaciones y pares de pregunta-respuesta en arabe destinados a preentrenamiento y SFT.
 
-No se han publicado especificaciones de un modelo entrenado en la informacion disponible: no hay arquitectura, numero de parametros, contexto, licencia ni pesos asociados en la ficha. La relevancia actual del repositorio radica en su valor como infraestructura de datos para el desarrollo de LLM en arabe, no como modelo listo para inferencia.
+La relevancia actual reside en la escasez de corpus arabes abiertos y estructurados de gran escala con esquema unificado y scripts reproducibles para Colab y CLI. No obstante, el repositorio no incluye pesos, tokenizador, arquitectura ni resultados de evaluacion, por lo que no es un modelo desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el corpus del pipeline es en arabe) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el pipeline distribuye datos en Parquet con Zstd) |
+| Arquitectura | No disponible (el repositorio contiene una pipeline de datos, no un modelo) |
+| Parametros totales | No disponible (el objetivo declarado es entrenar un modelo de 7B+ desde cero) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Arabe (el corpus esta orientado exclusivamente a arabe) |
+| Licencia | CC BY-NC-SA 4.0 (solo uso no comercial) |
+| Formato de pesos | No disponible (los datos se almacenan en Parquet con Zstd, con campo `metadata["messages"]` en la fase 4) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre una arquitectura de modelo entrenada en el repositorio. La model card documenta exclusivamente el pipeline de datos: un esquema unificado con PyArrow (`schema.py`), un escritor de Parquet comprimido con Zstd y particionado automatico (`sharding.py`), sincronizacion atomica con Hugging Face con reanudacion automatica (`hf_sync.py`) y una serie de colectores en `collectors/` para cada fuente.
+No hay arquitectura de modelo en el repositorio. La model card describe una pipeline de datos modular con un esquema PyArrow unificado (`schema.py`), escritura en Parquet comprimido con Zstd y particionado automatico (`sharding.py`), y sincronizacion atomica con Hugging Face con reanudacion automatica y actualizacion del README (`hf_sync.py`).
 
-El plan declarado es construir un corpus de 300 GB a 1 TB+ para entrenar un modelo de 7B+ parametros desde cero con pesos aleatorios. Las fuentes estimadas incluyen Shamela (~17,7 GB de texto bruto), Hindawi, poesia arabe (~254.630 poemas), Wikipedia en arabe (~1,22 M articulos) y Wikisource (~38,2 K obras), OpenITI 2023.1.8 (~8,2 GB Parquet), FineWeb-2 Arabic (~331,5 GB, 62 M documentos), 101B Arabic Words (~213 GB, 33 M documentos), ArabicWeb24 (~120–160 GB) y 9 fuentes de conversacion y QA (~2,41 M conversaciones con `metadata["messages"]` listas para preentrenamiento y SFT). No se detalla el numero de tokens ni la composicion final del dataset.
+Los recolectores cubren cuatro fases: `shamela_hf.py` y `shamela_sqlite.py` (40 categorias, 8.538 libros, unos 17,7 GB de texto crudo); `hindawi.py`, `poetry_ar.py` (254.630 poemas), `wikimedia_ar.py` (1,22 millones de articulos de Wikipedia arabe y 38,2 mil obras de Wikisource); `openiti.py` (OpenITI 2023.1.8, unos 8,2 GB en Parquet) y `web_mega.py` (FineWeb-2 Arabic de unos 331,5 GB con 62 millones de documentos, 101B Arabic Words de unos 213 GB con 33 millones de documentos, y ArabicWeb24 de 120-160 GB); y `qa_chat.py`, que agrega 9 fuentes abiertas (CIDAR, ShareGPT-Arabic, Alpaca-GPT4-Arabic, Evol-Instruct-Arabic, Code-Alpaca-Arabic, Arabic-Reasoning-30K, Medical-Arabic-QA, IslamWeb arabe y ArabicQA de 2,1 millones de entradas) para un total de unos 2,41 millones de conversaciones y pares de pregunta-respuesta. No se documenta ningun entrenamiento, ajuste por RLHF/DPO ni evaluacion del modelo resultante.
 
 ## Capacidades
 
-- Recopilacion y normalizacion de fuentes de texto en arabe hacia un esquema PyArrow unificado.
-- Escritura de conjuntos de datos en Parquet comprimido con Zstd con particionado automatico.
-- Sincronizacion atomica con Hugging Face Hub con reanudacion automatica tras interrupciones.
-- Ejecucion por fases (1 a 4) mediante scripts CLI y notebooks de Google Colab.
-- Extraccion directa desde SQlite de Shamela v4 y desde Hugging Face para Shamela, Hindawi, poesia, Wikimedia, OpenITI, FineWeb-2, 101B Arabic y ArabicWeb24.
-- Preparacion de datos de conversacion y QA en arabe en formato de doble uso (preentrenamiento y SFT).
-- No se documentan capacidades de inferencia: generacion de texto, razonamiento, codigo, tool calling ni agentes no estan disponibles en la informacion proporcionada.
+- Recopilacion y normalizacion de texto arabe desde fuentes heterogeneas (libros, poesia, enciclopedias, prensa y web) a un esquema PyArrow unificado.
+- Escritura y particionado en Parquet con compresion Zstd, con reanudacion automatica en caso de interrupcion.
+- Sincronizacion atomica con el Hugging Face Hub y actualizacion automatica del README del repositorio destino.
+- Ejecucion mediante cuadernos de Google Colab y mediante CLI con parametros como `--repo-id`, `--dry-run`, `--sources` y `--max-units`.
+- Acumulacion de conversaciones y pares de pregunta-respuesta en formato dual para preentrenamiento y SFT (`metadata["messages"]`).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes, al no existir un modelo entrenado asociado.
 
 ## Casos de uso
 
-- Entrenamiento de modelos base en arabe: usar el corpus Parquet como conjunto de preentrenamiento para modelos de 7B+ parametros, con particionado automatico que facilita el entrenamiento distribuido.
-- Ajuste supervisado (SFT) en arabe: la fase 4 entrega unas 2,41 M conversaciones en `metadata["messages"]` listas para fine-tuning de modelos conversacionales.
-- Investigacion sobre calidad de datos en arabe: el pipeline permite comparar fuentes (Shamela, OpenITI, FineWeb-2, ArabicWeb24) y medir volumetria por fase antes de entrenar.
-- Construccion de datasets de dominio especifico: la arquitectura modular de `collectors/base.py` permite anadir nuevas fuentes con interfaz comun para corpus juridico, religioso o literario arabe.
-- Reproducibilidad de experimentos academicos: la sincronizacion con Hugging Face y los notebooks de Colab permiten regenerar el corpus en entornos gratuitos con reanudacion automatica.
-- Procesamiento de poesia y literatura arabe: la fase 2 aporta ~254.630 poemas y la obra de Hindawi, util para tareas de analisis literario o modelos de generacion poetica.
-- Gestion de corpus en entornos con cuota: `--max-units N` permite dividir la carga masiva (fase 3) en sesiones de Colab o de maquina con recursos limitados.
+- Preentrenamiento de un modelo arabe de 7B o superior desde cero: la pipeline produce el corpus en Parquet con esquema uniforme y particionado, listo para alimentar un cargador de datos distribuido.
+- Ajuste supervisado (SFT) en arabe: la fase 4 genera unos 2,41 millones de ejemplos en el campo `metadata["messages"]`, formato consumible directamente por frameworks de entrenamiento conversacional.
+- Reproducibilidad de experimentos academicos: los scripts y cuadernos permiten reconstruir el corpus en Colab o CLI con reanudacion automatica, util para comparar configuraciones de mezcla de datos.
+- Estudio de proporciones de dominio en arabe (literatura clasica, poesia, enciclopedia, web, medicina, religion): los subsets independientes permiten fijar pesos de mezcla y medir su efecto en la evaluacion.
+- Investigacion sobre calidad y filtrado de datos arabes: los recolectores documentan el volumen por fuente, lo que facilita analizar duplicados, cobertura y coherencia ortografica antes del entrenamiento.
+- Creacion de un corpus espejo propio: cualquier tercero puede ejecutar la pipeline con su propio `TARGET_REPO_ID` para alojar los datos en su organizacion, siempre que respete la licencia no comercial.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia: no aplica, no se distribuyen pesos de modelo.
-- Almacenamiento: el plan de corpus alcanza 300 GB–1 TB+ en Parquet con Zstd, segun la model card.
-- Procesamiento: los notebooks de Colab sugieren ejecucion en entornos gratuitos con disco temporal, dividiendo la fase 3 con `--max-units N`.
-- No se especifican GPU recomendadas, VRAM ni requisitos de memoria RAM para el pipeline.
-- No se detallan frameworks de despliegue (vLLM, llama.cpp, Ollama, TGI) porque no hay modelo.
-- No se publican latencias ni throughput del pipeline.
+- No hay inferencia ni pesos, por lo que no aplica una estimacion de VRAM por cuantizacion.
+- La recoleccion es intensiva en almacenamiento y red: requiere espacio para los 300 GB a 1 TB de Parquet en el Hub o en disco, mas el doble aproximadamente si se materializan intermedios; la fase 3 (FineWeb-2 Arabic, 101B Arabic Words y ArabicWeb24) concentra la mayor parte del volumen.
+- La model card indica ejecucion en Google Colab, lo que sugiere que las fases 1, 2 y 4 son viables en una instancia de CPU con almacenamiento temporal de decenas de GB; la fase 3 exige particionado con `--max-units N` para repartir el trabajo en varias sesiones.
+- Para el entrenamiento posterior del modelo objetivo de 7B+ se necesitarian GPU de clase A100 80 GB u H100 con paralelismo de datos; esto no se documenta en el repositorio y es una extrapolacion del tamano objetivo declarado.
+- No se documentan cifras de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo entrenado y su model card no lo compara con alternativas.
+| Aspecto | marzouk-llm-code | The Pile / SlimPajama (referencia) | FineWeb-2 Arabic (fuente usada) |
+|---|---|---|---|
+| Tipo | Pipeline de datos arabe | Corpus generico en ingles | Subconjunto web arabe |
+| Volumen | 300 GB - 1 TB objetivo | ~800 GB (The Pile) | ~331,5 GB (62M documentos) |
+| Esquema | PyArrow unificado, Parquet Zstd | Parquet/JSONL | Parquet en el Hub |
+| Licencia | CC BY-NC-SA 4.0 | Mixta segun fuente | MIT/ODC-By segun componente |
+| Modelo incluido | No | No | No |
+| Reproducibilidad | Scripts CLI y cuadernos Colab | Scripts y documentacion | Pipeline publicado |
 
 ## Limitaciones y advertencias
 
-- El identificador `marzouk-llm-code` sugiere un modelo de codigo, pero el contenido documenta un pipeline de datos en arabe; existe una discrepancia clara entre nombre y contenido.
-- No hay licencia indicada: no puede asumirse uso comercial del pipeline ni del corpus derivado.
-- La licencia de las fuentes subyacentes (Shamela, Hindawi, FineWeb-2, ArabicWeb24, etc.) no se detalla y puede imponer restricciones adicionales.
-- Los tamanos del corpus son estimaciones de la model card y pueden variar segun la ejecucion.
-- Los datos de conversacion de la fase 4 provienen de fuentes con generacion sintetica (Alpaca-GPT4, Evol-Instruct, Code-Alpaca, ShareGPT) que pueden introducir sesgos, errores y datos derivados de terceros.
-- La descripcion inicial de la ficha de Hugging Face mostro 0 descargas y 0 likes y el campo de pipeline vacio, consistente con un repositorio de datos recien creado y no validado por la comunidad.
-- No hay informacion sobre validacion experimental del corpus para entrenar modelos, ni sobre calidad, deduplicacion o filtrado de contenido sensible.
+- El repositorio no contiene pesos, tokenizador ni arquitectura: no puede evaluarse como modelo, solo como pipeline de datos.
+- La licencia CC BY-NC-SA 4.0 prohibe expresamente el uso comercial, la monetizacion, el despliegue como SaaS o API y el entrenamiento de modelos comerciales sin permiso escrito de Mohamed Elsayed Ahmed Ahmed Marzouk (Faseeh AI Research Lab).
+- La licencia ShareAlike obliga a que las obras derivadas del corpus se publiquen bajo la misma licencia, lo que condiciona los modelos o datasets derivados.
+- La mezcla de fuentes con licencias propias (FineWeb-2, 101B Arabic, ArabicWeb24, OpenITI, Shamela, Hindawi, Wikipedia, Wikisource) puede imponer restricciones adicionales no listadas en el README.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 23 de diciembre de 2026, por lo que no existe validacion externa del funcionamiento de los scripts ni de la calidad del corpus resultante.
+- Los idiomas y el pipeline de inferencia figuran como "no disponibles" en los metadatos del Hub; el contenido de la model card esta mayoritariamente en arabe.
+- El corpus procede en gran parte de web rastreada (FineWeb-2, 101B, ArabicWeb24): presenta riesgo de contenido sesgado, duplicado, de baja calidad o con problemas de derechos de autor, y requerira filtrado y deduplicacion antes de un entrenamiento en produccion.
+- El texto proviene de fuentes religiosas, clasicas y enciclopedicas con sesgos editoriales propios (Shamela, IslamWeb, OpenITI), lo que puede transferirse al modelo entrenado.
+- No se documentan cifras de evaluacion de calidad linguistica ni de contaminacion con conjuntos de benchmark en el corpus.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MoMarzouk/marzouk-llm-code
+- Hugging Face: https://huggingface.co/MoMarzouk/marzouk-llm-code
+- Cuadernos de Colab referenciados en el repositorio: `notebooks/01_shamela_to_huggingface.ipynb`, `notebooks/02_phase2_hindawi_poetry_wiki.ipynb`, `notebooks/03_phase3_mega_web_openiti.ipynb`, `notebooks/04_phase4_arabic_qa_chat.ipynb`
+- Scripts CLI: `scripts/run_shamela.py`, `scripts/run_phase2.py`, `scripts/run_phase3.py`, `scripts/run_qa_chat.py`
+- Documentacion interna: `ROADMAP.md`, `LICENSE`, `requirements.txt`

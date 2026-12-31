@@ -2,111 +2,116 @@
 
 ## Resumen
 
-T-Inkling 2 Mini Prime es una reconstruccion ternaria del modelo multimodal Inkling 2 Mini Prime, publicada por el usuario km6slf en formato GGUF para llama.cpp. El modelo combina dos releases previos con licencia Apache 2.0: T-Inkling2-Mini de TernaryNet, que almacena los pesos de los expertos como valores ternarios densos (T3_1) y de cinco niveles (P5_1), e Inkling 2 Mini Prime de nokeep, un fine-tune LoRA de Inkling 2 Mini cuyo adaptador de atencion se ha fusionado en el modelo ternario. El resultado es un fichero de 8,01 GB que cabe en una unica GPU de consumo de 16 GB y que, segun el autor, alcanza unos 89 tokens/s en una RTX 5060 Ti 16 GB.
+T-Inkling 2 Mini Prime es una compilación ternaria del modelo multimodal Inkling 2 Mini Prime, publicada por el usuario km6slf (organización TernaryNet en el modelo base) bajo licencia Apache 2.0. El objetivo es claro: reducir un modelo de 26.072.434.176 parámetros totales (formato GGUF de 8,01 GB) para que quepa en una única GPU de consumo de 16 GB, manteniendo el rendimiento del modelo original cuantizado a Q4_K_M (17,8 GB).
 
-La relevancia de esta ficha radica en que demuestra que una cuantizacion ternaria agresiva de un modelo MoE de aproximadamente 26.000 millones de parametros totales puede mantener un rendimiento cercano al de la version Q4_K_M (17,8 GB) en tareas de razonamiento, codigo, instrucciones y uso de herramientas. La version 1.1, publicada el 17 de diciembre de 2026, anade destilacion desde Prime sobre escalas de expertos, ganancias de normalizacion y atencion, manteniendo los codigos ternarios sin cambios, y activa por defecto decodificacion especulativa por n-gramas y la opcion LoopCD en las capas de bucle.
+Técnicamente es un modelo de arquitectura MoE con pesos de experto almacenados como valores ternarios densos (T3_1) y de cinco niveles (P5_1), combinando la cuantización de TernaryNet con el LoRA de atención de Inkling 2 Mini Prime de nokeep. El pipeline declarado es image-text-to-text, e incluye un adaptador de imagen opcional (mmproj en Q8_0 de 346 MB).
 
-El modelo se distribuye como GGUF con pipeline image-text-to-text, lo que implica soporte de vision mediante un adaptador de imagen separado (mmproj-Inkling-2-Mini-Q8_0.gguf, 346 MB). No se dispone de informacion sobre los idiomas soportados ni sobre la longitud exacta de contexto en los metadatos proporcionados.
+Es relevante ahora porque la versión 1.1 (17 de diciembre de 2026) añade destilación desde Prime sobre escalas de experto, gains de normalización y atención, además de decodificación especulativa por n-gram activada por defecto y la opción LoopCD de sus capas de bucle. El autor reporta 89 tokens/s en una RTX 5060 Ti de 16 GB y una media de 84,0 en su conjunto de cinco benchmarks, frente a 83,3 del Prime en Q4_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con pesos de expertos en ternario denso (T3_1) y cinco niveles (P5_1), con capas de bucle (LoopCD) |
-| Parametros totales | 26.072.434.176 (segun metadatos del Hub) |
+| Arquitectura | MoE (Mezcla de Expertos) con pesos de experto ternarios (T3_1) y de cinco niveles (P5_1); capas de bucle con opción LoopCD |
+| Parametros totales | 26.072.434.176 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el autor menciona pruebas con limite de salida de 32K y 64K, no la ventana de contexto del modelo) |
-| Tipos de cuantizacion | Ternario denso (T3_1) y cinco niveles (P5_1) para pesos de expertos; GGUF de 8,01 GB; adaptador de imagen en Q8_0 |
+| Longitud de contexto | no disponible en la model card (se citan pruebas con límite de salida de 32K y 64K; el autor menciona 12 GB de VRAM a 64K) |
+| Tipos de cuantizacion | GGUF ternario (T3_1/P5_1); versión B60 específica para Intel Arc Pro B60 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); adaptador de imagen GGUF Q8_0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Inkling 2 Mini, un transformer de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parametros totales. TernaryNet convirtio los pesos de los expertos a representaciones ternarias densas (T3_1) y de cinco niveles (P5_1), reduciendo el tamano del fichero a 8,01 GB. Sobre esa base, km6slf fusiono la parte de atencion del adaptador LoRA de Inkling 2 Mini Prime (nokeep) en el modelo ternario.
+Se trata de un modelo MoE donde los pesos de los expertos se almacenan como valores ternarios densos (T3_1) y de cinco niveles (P5_1), una representación de muy baja precisión que reduce drásticamente el tamaño en disco. Sobre esa base se fusionó la parte de atención del LoRA de Inkling 2 Mini Prime (fine-tune de nokeep sobre Inkling 2 Mini). El archivo de 8,01 GB incluye LoopCD activado por defecto, una opción de decodificación de las capas de bucle del modelo.
 
-En la version 1.1 se aplico destilacion desde Prime: las escalas de expertos, las ganancias de normalizacion y la atencion se entrenaron para igualar las respuestas de Prime, dejando los codigos ternarios sin cambios. El release conserva el 60% de ese cambio mediante una mezcla en el espacio de pesos, que segun el autor puntuo mejor que el cambio completo. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Como innovaciones tecnicas destacables, el modelo incluye LoopCD (opcion de decodificacion de las capas de bucle, activada por defecto en el fichero de release) y decodificacion especulativa por n-gramas activada por defecto en la imagen Docker y los scripts de ejecucion, que acelera textos repetitivos como ediciones de codigo, JSON y llamadas a herramientas sin alterar la salida.
+La versión 1.1 añade destilación desde Prime: se entrenaron las escalas de experto, los gains de normalización y la atención para igualar las respuestas de Prime, dejando los códigos ternarios sin cambios. El release conserva el 60 % de ese cambio mediante una mezcla en el espacio de pesos (blend), que puntuó mejor que el cambio completo y no altera el tamaño, el formato ni la velocidad respecto a la v1.0. La decodificación especulativa por n-gram viene activada por defecto en la imagen Docker y en los scripts de ejecución, y produce la misma salida que la decodificación normal. Los datos de entrenamiento (número de tokens y composición del dataset) no están disponibles.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de razonamiento extendido (etiquetas think) que el autor recomienda ampliar a 64K de limite de salida para tareas como GPQA.
-- Generacion y edicion de codigo, evaluada con LiveCodeBench v6.
-- Matematicas y resolucion de problemas, evaluada con AIME 2026.
-- Vision: el modelo responde a entradas de imagen mediante el adaptador Inkling 2 Mini mmproj; el autor verifico 15 preguntas con graficos, texto impreso y formas.
-- Soporte de tool calling y function calling, evaluado con BFCL v4.
-- Soporte de agentes y tareas multi-paso, evaluado con tau2-bench y un benchmark privado de habilidades de agente con arneses estilo OpenClaw y Freehand.
-- Capacidades multilingues: no disponible.
-- Decodificacion especulativa por n-gramas y LoopCD para acelerar inferencia en textos repetitivos.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think), con razonamiento más extenso que Prime en el modelo ternario.
+- Razonamiento matemático y científico (AIME 2026, GPQA Diamond).
+- Generación de código (LiveCodeBench v6) y edición de código con salidas estructuradas (JSON, ediciones repetitivas aceleradas por decodificación especulativa).
+- Tool calling y function calling, evaluado en BFCL v4.
+- Tareas de agente multi-paso, evaluado en tau2-bench y en un benchmark privado de habilidades de agente con los arneses OpenClaw y Freehand.
+- Seguimiento de instrucciones (IFEval).
+- Capacidades de visión: funciona con el adaptador de imagen Inkling 2 Mini (mmproj Q8_0); el autor reportó aciertos en 15 preguntas de una comprobación con gráficos, texto impreso y formas.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con soporte de tool calling (79,5% en BFCL v4) y puede integrarse en flujos de resolucion de incidencias con llamadas a APIs de backend. Su tamano de 8 GB permite desplegarlo en una sola GPU de 16 GB.
-- Generacion de codigo en produccion: con 78,0 en LiveCodeBench v6 y decodificacion especulativa por n-gramas activada por defecto, es adecuado para edicion de codigo y generacion de parches en pipelines de CI/CD, donde la aceleracion en texto repetitivo reduce la latencia.
-- Agentes autonomos y automatizacion de tareas: con 92,0 en tau2-bench y 93-100 en el benchmark privado de habilidades de agente, el modelo puede orquestar herramientas y ejecutar tareas multi-paso en entornos controlados.
-- Analisis de documentos con imagenes: el adaptador de vision permite extraer informacion de graficos, capturas y texto impreso, util para revision de facturas, informes o formularios escaneados.
-- Razonamiento matematico asistido: con 83,3 en AIME 2026 y modo de razonamiento extendido, sirve para tutoria o verificacion de problemas matematicos, aceptando una ligera perdida frente a Prime a cambio de un 55% menos de espacio en disco.
-- Despliegue en estaciones de trabajo con GPU de consumo: al caber en una RTX 5060 Ti 16 GB (o 12 GB con 64K de salida, u 8 GB con capas de expertos en RAM) y ofrecer unos 89 tokens/s, es viable para prototipado local, asistentes personales y entornos de desarrollo sin acceso a clusters.
-- Evaluacion comparativa de cuantizacion ternaria: investigadores pueden usar este modelo como referencia para estudiar la perdida de rendimiento al pasar de Q4_K_M (17,8 GB) a ternario (8,0 GB) en tareas de razonamiento, codigo e instrucciones.
+- Asistente de razonamiento local en una GPU de consumo: el modelo cabe en una sola tarjeta de 16 GB (12 GB a 64K de contexto) y alcanza unos 89 tokens/s en una RTX 5060 Ti 16 GB, lo que permite uso interactivo de razonamiento y matemáticas sin servidores externos.
+- Atención al cliente automatizada y conversaciones multi-turno: dispone de tool calling (79,5 % en BFCL v4) y tareas de agente (92,0 % en tau2-bench), lo que permite encadenar consultas a sistemas internos manteniendo el diálogo.
+- Generación y edición de código en producción: la decodificación especulativa por n-gram acelera ediciones repetitivas y JSON, y LiveCodeBench v6 (78,0) lo sitúa como opción para asistencia de código local en pipelines de CI/CD.
+- Agentes automatizados con herramientas: con agentes OpenClaw-style alcanza 93 en el benchmark privado del autor y 100 en el arnés Freehand, adecuado para automatizar tareas de varios pasos con llamadas a APIs.
+- Análisis de documentos con imagen: con el adaptador mmproj Q8_0 procesa gráficos, texto impreso y formas, útil para extracción de datos de capturas o informes escaneados.
+- Despliegue en hardware de bajo coste o edge: el GGUF de 8 GB y la versión para Intel Arc Pro B60 (15,27 GB) permiten inferencia en equipos modestos y en tarjetas Intel, con hasta 8 GB de VRAM si las capas de experto residen en RAM.
+- Evaluación de técnicas de cuantización extrema: sirve como referencia para investigadores que estudian modelos ternarios y destilación con mezcla en el espacio de pesos frente a modelos completos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con el mismo arnes, ajustes, preguntas y semilla para cada modelo (temperatura 0,6, top-p 1,0, limite de salida de 32K, una muestra por pregunta):
+Resultados reportados por el autor con el mismo arnés, ajustes (temperatura 0,6, top-p 1,0, límite de salida 32K, una muestra por pregunta) y semilla:
 
-| Modelo | Tamano | GPQA Diamond | MMLU-Pro | IFEval | AIME 2026 | LiveCodeBench v6 |
+| Modelo | Tamaño | GPQA Diamond | MMLU-Pro | IFEval | AIME 2026 | LiveCodeBench v6 |
 |---|---|---|---|---|---|---|
 | Inkling 2 Mini Prime (Q4_K_M) | 17,8 GB | 84,0 | 80,0 | 90,0 | 86,7 | 76,0 |
 | T-Inkling 2 Mini Prime v1.1 + LoopCD | 8,0 GB | 84,0 | 81,4 | 93,3 | 83,3 | 78,0 |
 | T-Inkling 2 Mini Prime v1.0 + LoopCD | 8,0 GB | 80,0 | 81,0 | 90,0 | 86,7 | 76,0 |
-| v1.0, LoopCD off | 8,0 GB | 75,0 | 75,7 | no disponible | no disponible | no disponible |
-| v1.0 + LoopCD, 64K cap | 8,0 GB | 85,0 | 77,1 | no disponible | no disponible | no disponible |
+| v1.0, LoopCD off | 8,0 GB | 75,0 | 75,7 | – | – | – |
+| v1.0 + LoopCD, 64K cap | 8,0 GB | 85,0 | 77,1 | – | – | – |
 
-Otros resultados reportados:
+Otros resultados:
 
-| Benchmark | T-Inkling 2 Mini Prime v1.1 | Inkling 2 Mini Prime Q4_K_M |
+| Prueba | T-Inkling 2 Mini Prime v1.1 | Inkling 2 Mini Prime Q4_K_M |
 |---|---|---|
-| MMLU (1.995 preguntas) | 88,5% | 89,5% (publicado a precision completa: 89,0%) |
-| BFCL v4 tool calling (556) | 79,5% | 77,2% |
-| tau2-bench agent tasks (100) | 92,0% | 91,0% |
-| Benchmark privado de habilidades de agente, arnes estilo OpenClaw (105 ejecuciones) | 93 | 96 |
-| Mismo benchmark, arnes Freehand (105 ejecuciones) | 100 | 97 |
+| MMLU (1.995 preguntas) | 88,5 % | 89,5 % (89,0 % publicado en precisión completa) |
+| BFCL v4 tool calling (556) | 79,5 % | 77,2 % |
+| tau2-bench agente (100) | 92,0 % | 91,0 % |
+| Benchmark privado de agente, arnés OpenClaw (105 runs) | 93 | 96 |
+| Benchmark privado de agente, arnés Freehand (105 runs) | 100 | 97 |
 
-El autor advierte que los tamanos de muestra son pequenos (GPQA 100 preguntas, MMLU-Pro 210, IFEval 270, AIME 30, LCB 50) y que cada puntuacion tiene una incertidumbre de aproximadamente ±3-8 puntos, por lo que las diferencias de 1-3 puntos deben leerse como ruido. El limite de salida de 64K mejora GPQA (donde el modelo ternario razona mas tiempo que Prime) pero no MMLU-Pro.
+Advertencias del autor: los tamaños de muestra son pequeños (GPQA 100, MMLU-Pro 210, IFEval 270, AIME 30 y LCB 50) y cada puntuación tiene una incertidumbre de ±3-8 puntos, por lo que las diferencias de 1-3 puntos pueden ser ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8 GB con el fichero GGUF de 8,01 GB; 12 GB para limite de salida de 64K; 8 GB con capas de expertos en RAM.
-- GPU recomendadas: una RTX 5060 Ti 16 GB (unos 89 tokens/s segun el autor); el modelo cabe en una unica GPU de consumo de 16 GB. Prime Q4_K_M requeria dos tarjetas en las pruebas del autor (16 + 12 GB).
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB (RTX 5060 Ti 16 GB) y, con capas de expertos en RAM, en 8 GB.
-- Opciones de despliegue: llama.cpp, imagen Docker del repositorio de GitHub, scripts de ejecucion y un launcher que descarga el modelo y un servidor precompilado y lo arranca con un solo comando. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: aproximadamente 89 tokens/s en una RTX 5060 Ti 16 GB; la decodificacion especulativa por n-gramas acelera textos repetitivos (ediciones de codigo, JSON, llamadas a herramientas) sin cambiar la salida.
+- VRAM estimada: 8 GB de VRAM para las capas de experto según el autor (con capas de experto en RAM); 12 GB de VRAM a 64K de contexto; 16 GB para ejecución cómoda en una sola tarjeta. En pruebas del autor, Prime Q4_K_M requirió dos tarjetas (16 + 12 GB).
+- GPU recomendadas: RTX 5060 Ti 16 GB para inferencia; Intel Arc Pro B60 con la versión específica de 15,27 GB y la rama de llama.cpp del autor.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB y, según el autor, con 8 GB si las capas de experto residen en RAM.
+- Opciones de despliegue: llama.cpp, GGUF, scripts de ejecución e imagen Docker del repositorio GitHub, y un lanzador que descarga el modelo y un servidor precompilado en un solo comando.
+- Latencia y throughput: aproximadamente 89 tokens/s en una RTX 5060 Ti 16 GB según el autor; la decodificación especulativa por n-gram está activada por defecto y es más rápida en texto repetitivo como ediciones de código, JSON y tool calls.
+- Probado en Linux con GPUs NVIDIA; las instrucciones para Windows y Docker están en el repositorio, pero los pasos de Windows no se han probado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Rendimiento (media de cinco benchmarks) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| T-Inkling 2 Mini Prime v1.1 | 26.072.434.176 | no disponible | 84,0 | Apache 2.0 | GGUF en Hugging Face, 8,0 GB |
-| Inkling 2 Mini Prime Q4_K_M | no disponible | no disponible | 83,3 | Apache 2.0 | GGUF en Hugging Face, 17,8 GB |
-| T-Inkling2-Mini (TernaryNet) | no disponible | no disponible | no disponible | Apache 2.0 | GGUF en Hugging Face |
-| Inkling 2 Mini Prime (nokeep, LoRA) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Tamaño | GPUs | GPQA Diamond | MMLU-Pro | IFEval | AIME 2026 | LiveCodeBench v6 | Licencia |
+|---|---|---|---|---|---|---|---|---|
+| T-Inkling 2 Mini Prime v1.1 | 8,0 GB | una de 16 GB (12 GB a 64K) | 84,0 | 81,4 | 93,3 | 83,3 | 78,0 | Apache 2.0 |
+| Inkling 2 Mini Prime Q4_K_M | 17,8 GB | dos (16 + 12 GB) | 84,0 | 80,0 | 90,0 | 86,7 | 76,0 | Apache 2.0 |
+| T-Inkling 2 Mini v1.0 + LoopCD | 8,0 GB | una de 16 GB | 80,0 | 81,0 | 90,0 | 86,7 | 76,0 | Apache 2.0 |
 
-La comparativa directa disponible es con Inkling 2 Mini Prime en Q4_K_M: T-Inkling 2 Mini Prime v1.1 ocupa menos de la mitad de espacio (8,0 GB frente a 17,8 GB), requiere una sola GPU de 16 GB frente a dos tarjetas (16 + 12 GB), y obtiene una media de 84,0 frente a 83,3 en los cinco benchmarks. Esta por delante en MMLU-Pro, IFEval, LiveCodeBench v6, BFCL y tau2-bench, iguala en GPQA Diamond y queda por detras en AIME 2026 (83,3 frente a 86,7) y en MMLU (88,5% frente a 89,5%). No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
+Los modelos comparables disponibles en la información son las dos variantes del propio modelo base (Inkling 2 Mini Prime y T-Inkling 2 Mini) y las versiones v1.0/v1.1 de este proyecto. No hay datos de otros modelos similares en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion; el autor advierte de que las diferencias de 1-3 puntos en los benchmarks estan dentro del ruido estadistico por los tamanos de muestra reducidos.
-- Limitaciones de contexto o idioma: no se dispone de la longitud de contexto oficial ni de la lista de idiomas soportados. El autor observa que el modelo ternario razona mas tiempo que Prime en GPQA, por lo que un limite de salida de 32K puede ser insuficiente en tareas de razonamiento extenso.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de dos releases Apache 2.0 (TernaryNet/T-Inkling2-Mini-GGUF y nokeepai/Inkling-2-Mini-Prime) cuyas condiciones deben respetarse.
-- Caveats para produccion: el autor solo ha probado en Linux con GPU NVIDIA; las instrucciones para Windows y Docker estan en el repositorio de GitHub pero los pasos de Windows no han sido probados. La version 1.0 sigue disponible bajo la etiqueta v1.0. El soporte de vision depende de un adaptador de imagen separado (mmproj-Inkling-2-Mini-Q8_0.gguf) y se verifico con una prueba pequena de 15 preguntas. El rendimiento en el benchmark privado de habilidades de agente con arnes estilo OpenClaw fue inferior al de Prime (93 frente a 96).
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; el autor advierte que el modelo ternario razona más largo que Prime, y que el límite de 64K solo mejoró GPQA, no MMLU-Pro.
+- Tamaños de muestra pequeños (30-556 preguntas por prueba), con incertidumbre de ±3-8 puntos; las comparaciones de 1-3 puntos pueden ser ruido.
+- Idiomas soportados: no disponible; la model card no declara la lista de idiomas.
+- Longitud de contexto: no declarada explícitamente en la model card; solo se mencionan límites de salida de 32K/64K y requisitos de VRAM a 64K.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la cadena de modelos base (nokeepai/Inkling-2-Mini-Prime y TernaryNet/T-Inkling2-Mini-GGUF), ambos Apache 2.0 según la model card.
+- La versión 1.1 se probó solo en Linux con GPUs NVIDIA; los pasos para Windows no están probados.
+- La versión B60 (15,27 GB) requiere una rama específica de llama.cpp del autor.
+- La decodificación especulativa por n-gram viene activada por defecto en el Docker y los scripts; genera la misma salida que la decodificación normal, pero los tiempos pueden variar según el tipo de texto.
+- Vision: funciona con el adaptador de imagen no modificado de Inkling 2 Mini; la comprobación es de solo 15 preguntas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/km6slf/T-Inkling-2-Mini-Prime
-- Repositorio GitHub: https://github.com/km6slf/T-Inkling-2-Mini-Prime
-- Documentacion de construccion: https://github.com/km6slf/T-Inkling-2-Mini-Prime/blob/main/docs/HOW-IT-WAS-BUILT.md
-- Benchmarks y prueba de vision: https://github.com/km6slf/T-Inkling-2-Mini-Prime/blob/main/docs/BENCHMARKS.md
+- Repositorio GitHub del proyecto: https://github.com/km6slf/T-Inkling-2-Mini-Prime
+- Documentación de construcción: https://github.com/km6slf/T-Inkling-2-Mini-Prime/blob/main/docs/HOW-IT-WAS-BUILT.md
+- Documentación de benchmarks y comprobación de visión: https://github.com/km6slf/T-Inkling-2-Mini-Prime/blob/main/docs/BENCHMARKS.md
 - Modelo base ternario: https://huggingface.co/TernaryNet/T-Inkling2-Mini-GGUF
-- Modelo base Prime: https://huggingface.co/nokeepai/Inkling-2-Mini-Prime
-- Arnes Freehand: https://github.com/microsoft/FreeHand
-- Comunidad en Discord: https://discord.gg/weAmrTWFkW
+- Modelo base Inkling 2 Mini Prime: https://huggingface.co/nokeepai/Inkling-2-Mini-Prime
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Arnés Freehand: https://github.com/microsoft/FreeHand
+- Discord de la comunidad: https://discord.gg/weAmrTWFkW

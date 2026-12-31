@@ -2,90 +2,114 @@
 
 ## Resumen
 
-Ichkil-GGUF es la conversion a formato GGUF del modelo Ichkil 0.3.0, un diacritizador de arabe (tashkeel) desarrollado originalmente por Maaouia BenHamed y convertido por el usuario cstr para el motor CrispEmbed, que ejecuta los pesos con ggml sin depender de Python ni de ONNX Runtime. El modelo anade signos vocales (tashkeel) a texto arabe, tanto clasico como moderno, resolviendo un problema practico de procesamiento del arabe: la ausencia de marcas diacriticas en la escritura cotidiana, que dificulta la lectura automatica, la sintesis de voz y el analisis morfologico.
+Ichkil 0.3.0 es un modelo de etiquetado de tokens (token classification) especializado en la diacritización del árabe, es decir, en restaurar las vocales breves y marcas de *tashkeel* ausentes en texto árabe sin puntuar. El modelo original fue desarrollado por Maaouia BenHamed y esta ficha corresponde a la conversión a formato GGUF publicada por el usuario cstr bajo el identificador `cstr/ichkil-GGUF`, pensada para ejecutarse sin Python ni ONNX Runtime mediante el runtime C++ CrispEmbed basado en ggml.
 
-Con 5,6 millones de parametros y una ventana de trabajo a nivel de caracter, es un modelo muy ligero pensado para tareas de etiquetado a nivel de token (token-classification): recibe caracteres y predice entre 16 etiquetas de signos diacriticos. Su relevancia radica en que permite incorporar diacritizacion de alta calidad (88-96 % de palabras correctas segun el benchmark) en aplicaciones embebidas o sin entorno Python, con tamanos de fichero entre 7,5 MB y 22,2 MB.
+El modelo cuenta con 5.557.296 parámetros de pesos completos y se distribuye en tres precisiones (Q8_0, F16 y F32) con tamaños de 7,5 MB, 12,2 MB y 22,2 MB respectivamente. Su relevancia radica en que permite diacritizar texto árabe completamente offline en dispositivos con recursos mínimos, con licencia MIT y soporte para múltiples lenguajes de integración (Python, Rust, Dart y C).
 
-La publicacion ofrece tres cuantizaciones (f32, f16 y q8_0) y mantiene la licencia MIT del modelo original, aunque parte de los datos de entrenamiento declarados por el autor tienen licencia GPL-2.0.
+Al tratarse de un modelo de clasificación por token de muy pequeño tamaño, no es un modelo generativo: su tarea es asignar marcas diacríticas a cada letra de una secuencia árabe dada, no producir texto libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU bidireccional de 3 capas sobre caracteres, 2 bloques de atencion y 8 capas de expertos |
+| Arquitectura | no disponible (modelo de token classification; la model card se corta en la sección de arquitectura) |
 | Parametros totales | 5.557.296 |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | f32, f16, q8_0 (GGUF) |
-| Idiomas soportados | Arabe (ar) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, F16, F32 |
+| Idiomas soportados | ar (árabe) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (conversion desde ONNX); ficheros ichkil-f32.gguf, ichkil-f16.gguf, ichkil-q8_0.gguf |
+| Formato de pesos | GGUF (convertido desde el modelo base `ichkil/ichkil`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza tres capas de GRU bidireccional que operan sobre caracteres, seguidas de dos bloques de atencion y ocho capas de expertos que despachan entre 16 etiquetas de signos diacriticos. El total de 5,6 millones de pesos lo hace apto para ejecucion en CPU y dispositivos sin GPU mediante ggml a traves de CrispEmbed. La conversion a GGUF no altera el comportamiento: el fichero f32 produce las mismas etiquetas que el original ONNX para 24.276 letras con diferencias de score inferiores a 0,00003; f16 no difiere en ninguna palabra; q8_0 difiere en 3 de 2.641 palabras.
+La información disponible no detalla la arquitectura interna del modelo: la model card se interrumpe en la sección "Architecture, training and attribution" (el texto proporcionado termina en "Ichkil has t"). Se sabe que el modelo trabaja como token classifier sobre texto árabe y que produce etiquetas diacríticas por letra. La conversión a GGUF utiliza el runtime CrispEmbed, basado en ggml, que ejecuta el modelo sin Python ni ONNX Runtime.
 
-Los datos de entrenamiento declarados por el autor incluyen Sadeed-Tashkeela, Tashkeela junto con la particion de entrenamiento de la version de Fadel (Tashkeela es GPL-2.0), Shamela, Hadith y Wikipedia arabe de `Abdou/arabic-tashkeel-dataset`, `Muhammad7777/Synthetic-Arabic-Diacritization-Dataset`, `riotu-lab/tashkeel-arabic-sentences`, MSA-25k, DIA2-Tashkeela-Gold y nombres de CamelProp. El autor elimino tres textos (CATT, WikiNews y Fadel) del entrenamiento con un filtro de coincidencias de ocho palabras, aunque la conversora no lo verifico.
+En cuanto a la fidelidad de la conversión, la model card reporta comprobaciones frente al modelo original: Q8_0 difiere en 3 palabras de 2.641; F16 coincide en las 2.641 palabras; F32 produce etiquetas idénticas en 24.276 letras con puntuaciones dentro de 0,00003. El autor original indica haber filtrado los textos de evaluación CATT, WikiNews y Fadel del conjunto de entrenamiento mediante coincidencias de secuencias de ocho palabras, si bien esta comprobación no ha sido verificada de forma independiente.
 
 ## Capacidades
 
-- Diacritizacion de texto arabe clasico y moderno (tashkeel), prediccion de 16 etiquetas de signos vocales.
-- Preservacion estricta de las letras: sin las marcas anadidas, la salida coincide byte a byte con la entrada; las marcas preexistentes se conservan y las nuevas concuerdan con ellas.
-- Ejecucion sin Python ni ONNX Runtime mediante ggml (CrispEmbed), con librerias de enlace para Python, Rust, Dart y C.
-- Etiquetado a nivel de token/caracter (pipeline token-classification).
-- No dispone de generacion de texto, razonamiento, tool calling ni capacidades multimodales.
+- Diacritización de texto árabe: restauración de vocales breves y marcas de *tashkeel* letra a letra.
+- Clasificación por token con preservación de las letras subyacentes y de las marcas ya presentes en la entrada.
+- Ejecución completamente offline mediante runtime C++ con ggml, sin dependencias de Python ni ONNX Runtime.
+- Integración multi-lenguaje: Python (`CrispDiacritizer`), Rust (`Diacritizer`), Dart (`CrispDiacritizer`) e interfaz C (`diacritizer.h`).
+- Uso por línea de comandos: `crispembed --diacritize ichkil-q8_0.gguf '<texto>'`.
+- No dispone de generación de texto libre, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente: es un modelo de etiquetado.
 
 ## Casos de uso
 
-- Diacritizacion de noticias y textos periodisticos en un pipeline de procesamiento de lenguaje: el modelo anade signos vocales a articulos arabe moderno con un 88-94 % de palabras correctas en los benchmarks de CATT y WikiNews, lo que mejora la precision de sistemas posteriores de analisis morfologico y sintesis de voz (TTS).
-- Preparacion de textos clasicos para lectura asistida: con un 96-98 % de palabras correctas en el test de Fadel, permite anadir tashkeel a libros y textos clasicos digitalizados antes de entregarlos a lectores o a corpus de estudio.
-- Integracion en aplicaciones escritas en Rust, Dart o C: los wrappers (`Diacritizer` en Rust, `CrispDiacritizer` en Dart, `src/diacritizer.h` en C) permiten incrustar la diacritizacion en aplicaciones nativas sin un entorno Python, usando el fichero q8_0 de 7,5 MB.
-- Procesamiento en dispositivos con recursos limitados: el fichero q8_0 (7,5 MB) cabe en memoria de moviles y equipos embebidos; el modelo puede ejecutarse en CPU con ggml, sin GPU ni runtime adicional.
-- Mejora de corpus para modelos de lenguaje: generar tashkeel sobre grandes cantidades de texto arabe para entrenar o evaluar modelos de asr, tts o morfologia que requieren entrada vocalizada.
-- Aplicaciones de lectura o accesibilidad: anadir signos vocales a texto de entrada de usuario en aplicaciones de lectura asistida o conversion de texto a voz en arabe.
+- Diacritización de corpus árabes clásicos: procesar ediciones sin puntuar de obras clásicas para obtener texto vocalizado, usando el archivo Q8_0 de 7,5 MB en pipelines por lotes.
+- Normalización de texto para TTS en árabe: generar entradas vocalizadas antes de la síntesis de voz, ya que los motores TTS árabes requieren marcas diacríticas para una pronunciación correcta.
+- Preparación de datos para entrenamiento de modelos de lenguaje: anotar automáticamente grandes volúmenes de texto árabe sin puntuar para construir datasets vocalizados.
+- Aplicaciones de lectura asistida: integrar el modelo en lectores o visores de texto árabe que muestren vocales de apoyo a estudiantes o lectores no nativos, ejecutándose en el dispositivo sin conexión.
+- Indexación y búsqueda en árabe: mejorar la recuperación de textos clásicos añadiendo diacríticos que desambiguan formas homógrafas antes de la indexación.
+- Edición y corrección editorial: asistir en la vocalización de manuscritos o transcripciones, con revisión humana posterior dado que el modelo comete errores en una fracción no despreciable de palabras.
+- Integración en aplicaciones móviles o embebidas: el tamaño de 7,5 MB del Q8_0 y la interfaz en C permiten desplegarlo en dispositivos con recursos muy limitados sin dependencias pesadas.
 
 ## Benchmarks y rendimiento
 
-Medidos con `ichkil-q8_0.gguf` y el scorer de CrispEmbed. Solo cuentan las letras que llevan signo en la referencia, por lo que los resultados no son comparables con cifras publicadas por terceros.
+Evaluación con puntuación solo de las marcas suministradas (solo cuentan las posiciones que llevan signo en la referencia; el archivo evaluado es `ichkil-q8_0.gguf`):
 
-| Texto | Palabras | Signos incorrectos | Palabras correctas | Correctas sin terminaciones de caso |
+| Texto | Palabras | Signos erróneos | Palabras correctas | Correctas sin terminaciones de caso |
 |---|---:|---:|---:|---:|
 | CATT benchmark (noticias) | 11.236 | 3,9 % | 88,9 % | 93,6 % |
 | WikiNews | 17.001 | 4,0 % | 88,3 % | 94,3 % |
-| Fadel test, primeras 600 lineas (clasico) | 29.205 | 1,7 % | 96,3 % | 97,9 % |
-| Coran, 500 versiculos en grafia uthmani | 5.398 | 10,8 % | 79,0 % | 84,4 % |
+| Fadel test, primeras 600 líneas (clásico) | 29.205 | 1,7 % | 96,3 % | 97,9 % |
+| Corán, 500 versículos en grafía uthmaní | 5.398 | 10,8 % | 79,0 % | 84,4 % |
+
+Evaluación de vocalización con criterio estricto de palabra completa (todos los signos, posiciones sin marca y terminación deben coincidir con la edición de referencia) sobre ocho obras clásicas, comparando el Q8 de este repositorio con lectores experimentales de CrispNLP:
+
+| Sistema | Ajustes fijos · 19.842 palabras | Calibración con la misma edición · 15.998 palabras |
+|---|---:|---:|
+| Dos Q8 independientes con contexto | 15.883 (80,05 %) | 13.580 (84,89 %) |
+| Par independiente con pesos aprendidos | 15.888 (80,07 %) | 13.698 (85,62 %) |
+| Par independiente con desplazamientos de letra | 15.690 (79,07 %) | 13.815 (86,35 %) |
+| Par independiente con desplazamientos solo para elección de vocal | 15.835 (79,81 %) | 13.643 (85,28 %) |
+| Ichkil Q8 de este repositorio | 16.682 (84,07 %) | 14.087 (88,05 %) |
+| Lector adaptado con pesos de terminación separados | 16.895 (85,15 %) | 14.327 (89,55 %) |
+| Lector adaptado con pesos aprendidos | 16.950 (85,42 %) | 14.270 (89,20 %) |
+| Lector adaptado con desplazamientos de letra | 16.531 (83,31 %) | 14.423 (90,16 %) |
+| Lector adaptado con desplazamientos solo para elección de vocal | 16.884 (85,09 %) | 14.337 (89,62 %) |
+
+Los lectores adaptados parten de los pesos de Ichkil y corresponden a experimentos de investigación de CrispNLP cuyos pesos no están incluidos en esta descarga.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 MB en GPU; el modelo puede ejecutarse en CPU con ggml mediante CrispEmbed.
-- Tamano en disco: 22,2 MB (f32), 12,2 MB (f16), 7,5 MB (q8_0).
-- GPU recomendadas: no requiere GPU; funciona en CPU y en cualquier GPU compatible con ggml.
-- Cabe en cualquier GPU consumer y en dispositivos con memoria limitada (moviles, embebidos).
-- Opciones de despliegue: CrispEmbed (Python, Rust, Dart y C) sobre ggml. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: menos de 100 MB en cualquiera de las cuantizaciones; los archivos ocupan 7,5 MB (Q8_0), 12,2 MB (F16) y 22,2 MB (F32).
+- GPU recomendadas: no requiere GPU; puede ejecutarse íntegramente en CPU, dado que el modelo tiene 5,55 millones de parámetros y el runtime es C++ sobre ggml.
+- Cabe en cualquier GPU de consumo (y en GPU integradas) con enorme margen; también cabe en dispositivos embebidos y móviles.
+- Opciones de despliegue: runtime CrispEmbed vía línea de comandos, Python (`CrispDiacritizer`), Rust, Dart y C; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ichkil-GGUF (este) | 5,56 M | no disponible | 88-96 % palabras correctas (benchmarks propios) | MIT | Hugging Face (cstr/ichkil-GGUF) |
-| Ichkil 0.3.0 (original) | 5,56 M | no disponible | mismo comportamiento que f32 (scores dentro de 0,00003) | MIT | Hugging Face (ichkil/ichkil) |
-| Alternativas de diacritizacion arabe | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tarea | Parámetros | Contexto | Licencia | Disponibilidad | Datos de rendimiento |
+|---|---|---|---|---|---|---|
+| cstr/ichkil-GGUF (este modelo) | Diacritización árabe | 5.557.296 | no disponible | MIT | Hugging Face (GGUF) | 84,07 % / 88,05 % palabra completa; 88,3–96,3 % con criterio de signos suministrados |
+| ichkil/ichkil (modelo base) | Diacritización árabe | 5.557.296 (según metadatos Hub) | no disponible | MIT | Hugging Face | Mismo modelo que esta conversión; la conversión Q8 difiere en 3 palabras de 2.641 |
+| Lectores CrispNLP adaptados | Diacritización árabe | no disponible | no disponible | no disponible | Pesos de investigación no incluidos en esta descarga | 85,15–90,16 % según configuración en los mismos conjuntos |
+| Pares independientes CrispNLP | Diacritización árabe | no disponible | no disponible | no disponible | No disponible como descarga | 79,07–86,35 % en los mismos conjuntos |
+
+No se dispone de información sobre otros modelos públicos comparables de diacritización árabe.
 
 ## Limitaciones y advertencias
 
-- El modelo no debe usarse para anadir signos al Coran: el autor recomienda tomar los signos de una edicion oficial. El rendimiento en el Coran (79 % de palabras correctas, 10,8 % de signos incorrectos) es el mas bajo de los textos evaluados.
-- La comparacion de benchmarks solo cuenta letras con signo en la referencia, por lo que los valores no son intercambiables con metricas publicadas de otros trabajos.
-- Riesgo de errores en la prediccion de signos (hasta un 10,8 % en el Coran y menos del 4 % en noticias), sin verificado humano.
-- Tashkeela, usada en el entrenamiento, tiene licencia GPL-2.0; el modelo declara MIT, pero la procedencia de los datos puede plantear cuestiones en entornos con politicas restrictivas de licencias.
-- Restriccion de idioma: solo arabe; no hay capacidades multilingues.
-- No es un modelo generativo: solo predice etiquetas de diacritizacion a nivel de caracter.
-- La cifra de descargas y likes en el Hub es 0 y el repositorio no tiene tamanos de peso verificados en el Hub (0,0 GB); la informacion de cuantizaciones proviene de la model card.
+- Ámbito restringido al árabe y a una única tarea (etiquetado diacrítico); no es un modelo de propósito general.
+- Riesgo de error notable en árabe coránico: 10,8 % de signos erróneos y 79,0 % de palabras correctas en 500 versículos en grafía uthmaní; la model card recomienda tomar la lectura de una edición verificada para citas coránicas.
+- Criterio de evaluación importante: la puntuación basada solo en signos suministrados puede aprobar una palabra que falla en la prueba estricta de palabra completa; en los mismos textos, la diferencia entre ambos criterios es de 4,7 a 6 puntos porcentuales.
+- La longitud de contexto no está documentada en la información disponible.
+- Los lectores experimentales CrispNLP que superan a Ichkil en los benchmarks requieren pesos de investigación no incluidos en esta descarga, y sus resultados son experimentos repetidos sobre fuentes no revisadas, con solapamiento parcial y posible inclusión de pasajes compartidos en el entrenamiento original.
+- El filtrado de los textos de evaluación del entrenamiento original (CATT, WikiNews, Fadel) fue declarado por el autor pero no verificado de forma independiente.
+- Licencia MIT: permite uso comercial, pero conviene conservar la atribución al modelo original de Maaouia BenHamed y la documentación de la conversión.
+- El repositorio tiene 155 descargas y 0 "likes": se trata de una conversión reciente (creada el 24 de diciembre de 2026), con poca validación externa acumulada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cstr/ichkil-GGUF
+- Modelo en Hugging Face: https://huggingface.co/cstr/ichkil-GGUF
 - Modelo base: https://huggingface.co/ichkil/ichkil
-- Repositorio CrispEmbed: https://github.com/CrispStrobe/CrispEmbed
-- Documentacion del scorer: https://github.com/CrispStrobe/CrispEmbed/blob/main/docs/diacritics.md
-- Formato del diacritizador: https://github.com/CrispStrobe/CrispEmbed/blob/main/docs/diacritizer-format.md
+- Proyecto CrispEmbed: https://github.com/CrispStrobe/CrispEmbed
+- Interfaz C del runtime: https://github.com/CrispStrobe/CrispEmbed/blob/main/src/diacritizer.h
+- Documentación del evaluador de diacríticos de CrispEmbed: https://github.com/CrispStrobe/CrispEmbed/blob/main/docs/diacritics.md
+- Estudio de contexto de palabra de CrispNLP: https://github.com/CrispStrobe/CrispNLP/blob/9860e43928a9392fd11cdf570f5f920495cd266a/validation/sentence/standalone/README.md#word-sequence-context
+- Experimentos de CrispNLP: https://github.com/CrispStrobe/CrispNLP/blob/87067f16292d6c10aaa84860b14165ba99866fab/experiments/README.md#calibrating-the-reader-scores
+- Resultados emparejados de CrispNLP: https://github.com/CrispStrobe/CrispNLP/blob/87067f16292d6c10aaa84860b14165ba99866fab/validation/sentence/standalone/README.md#calibrating-the-reader-scores

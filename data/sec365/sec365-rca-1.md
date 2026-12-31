@@ -2,107 +2,95 @@
 
 ## Resumen
 
-Sec365 RCA-1 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 128 millones de parámetros (33,8 millones activos por token) entrenado desde cero en PyTorch puro por el equipo Sec365. Su proposito no es la generacion de texto general, sino actuar como la politica de un agente ReAct especializado en diagnosticar la causa raiz de tormentas de alarmas en una red 5G simulada, identificando tanto la clase de fallo (10 categorias) como el elemento de red responsable.
+Sec365-rca-1 es un modelo de lenguaje pequeno (SLM) desarrollado por Sec365, orientado especificamente al analisis de causa raiz (RCA, *root cause analysis*) en entornos de telecomunicaciones y redes 5G. El modelo esta disenado para operar como agente ReAct con capacidad de uso de herramientas (*tool use*), de manera que puede descomponer un incidente en pasos de diagnostico, consultar fuentes de datos externas y emitir una hipotesis de causa raiz. Emplea una arquitectura de mezcla de expertos (*mixture-of-experts*, MoE) entrenada desde cero, con 128 millones de parametros totales almacenados en el repositorio.
 
-El modelo emplea una arquitectura decoder-only con 18 capas (8 densas y 10 MoE), 14 expertos con enrutamiento top-2, GQA, RoPE y SwiGLU, con una ventana de contexto de 3.072 tokens. Se entreno mediante ajuste supervisado sobre 2.000 episodios generados por un profesor scriptado con acceso privilegiado a las evidencias del simulador, partiendo de una inicializacion aleatoria de 53M de parametros que crecio hasta los 128M finales.
-
-Su relevancia radica en que demuestra que un modelo pequeno entrenado desde cero puede igualar a un profesor basado en reglas en la clasificacion de la clase de fallo (FLA@1 de 0,970 en los 100 escenarios de test no usados para seleccion de checkpoint), todo ello entrenado en una unica RTX 3060 de 12 GB. Es un caso de estudio de agentes ReAct con tool calling en un dominio vertical muy acotado como es la operacion de redes 5G.
+Su relevancia actual radica en la combinacion de tres factores: es un modelo de dominio vertical entrenado especificamente para operaciones de red en vez de un modelo generalista ajustado, su tamano reducido permite desplegarlo en infraestructura de operador o cerca del borde de la red, y expone la capacidad de razonamiento multi-paso necesaria para tareas de correlacion de sintomas en redes 5G. El acceso esta restringido (*gated*) en Hugging Face y la licencia es CC BY-NC 4.0, por lo que su uso comercial requiere autorizacion explicita del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only MoE: 18 capas (8 densas + 10 MoE), 14 expertos top-2, GQA + RoPE, SwiGLU |
-| Parametros totales | 128.168.192 |
-| Parametros activos | 33,8 millones por token |
-| Longitud de contexto | 3.072 tokens |
+| Arquitectura | Transformer con mezcla de expertos (MoE), orientado a agente ReAct |
+| Parametros totales | 128.168.192 (~128 M) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (segun model card; los metadatos del Hub indican cc-by-nc-4.0, existe discrepancia) |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Licencia | CC BY-NC 4.0 (uso no comercial) |
+| Formato de pesos | Safetensors (libreria: PyTorch) |
+| Acceso | Restringido (gated) en Hugging Face |
+| Tamano del repositorio | 0,5 GB |
+| DOI | 10.57967/hf/12920 |
+| Descargas / likes | 205 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con mezcla de expertos: 18 capas en total, de las cuales 8 son densas y 10 son capas MoE con 14 expertos y enrutamiento top-2. Incorpora Grouped Query Attention (GQA) con RoPE y activacion SwiGLU. El tokenizer es propio, entrenado por el autor, sin dependencia de modelos base de terceros.
+La model card describe un modelo de lenguaje pequeno con arquitectura de mezcla de expertos (*mixture-of-experts*) entrenado desde cero (*from-scratch*), no derivado de un modelo base preexistente. Los metadatos del Hub indican 128.168.192 parametros almacenados en pesos completos. No se dispone de informacion sobre el numero de parametros activos por token, el numero de expertos, la estrategia de enrutamiento ni la dimension de la ventana de contexto.
 
-El entrenamiento se realizo desde cero con una estrategia de crecimiento progresivo: arranco con 53M de parametros desde inicializacion aleatoria, ajustado en 500 episodios de un profesor scriptado; despues crecio a 93M y finalmente a 128M copiando bloques y expertos con ruido pequeno en expertos y routers nuevos. La fase final consistio en tres epocas sobre 2.000 episodios (4,4 millones de tokens, 1 millon supervisados), con la perdida calculada unicamente sobre los segmentos `Thought:` y `Action:`. El profesor es un conjunto de reglas con acceso directo a las evidencias del simulador, mientras que el modelo solo ve las observaciones devueltas por las herramientas. Todo el entrenamiento se ejecuto en una RTX 3060 de 12 GB.
-
-Los datos de entrenamiento son 100% sinteticos, generados por el simulador 5G SA del propio proyecto (6 sitios). Las 10 clases de fallo son: `fiber_cut`, `handover_failure`, `ue_drop_coverage`, `ric_xapp_conflict`, `amf_overload`, `cell_misconfig`, `clock_sync_loss`, `du_crash_loop`, `slice_misconfig` y `external_interference`.
+El modelo esta disenado para operar en el patron ReAct (*Reason + Act*), es decir, alternar pasos de razonamiento con invocaciones a herramientas externas. Los tags de la model card mencionan explicitamente *agent*, *react*, *tool-use* y *root-cause-analysis*, ademas de *telecom* y *5g*, lo que apunta a un ajuste especifico para flujos de diagnostico de red. No se han publicado en la informacion disponible detalles sobre volumen de tokens de entrenamiento, composicion del dataset, presencia de RLHF o DPO, ni tecnicas de optimizacion de inferencia.
 
 ## Capacidades
 
-- Generacion de texto estructurado en el formato ReAct: escribe una linea `Thought:` seguida de una accion en JSON.
-- Tool calling / function calling con cinco herramientas: `query_alarms`, `get_KPI`, `check_topology`, `lookup_3gpp_spec` y `final_answer`.
-- Razonamiento multi-paso para agentes: encadena observaciones de herramientas hasta emitir una respuesta final con hasta 3 hipotesis ranqueadas, incluyendo clase de fallo, elemento de red, categoria y confianza.
-- Clasificacion de causa raiz sobre 10 clases de fallo en redes 5G simuladas.
-- Capacidad de consultar resumenes de especificaciones 3GPP/O-RAN mediante la herramienta `lookup_3gpp_spec`.
-- Soporte multilingue limitado al ingles (segun metadatos del Hub).
-- No dispone de vision, audio ni modo de razonamiento extendido con etiquetas think.
+- Generacion de texto en ingles orientada a diagnostico tecnico de red.
+- Analisis de causa raiz: correlacion de sintomas, identificacion de componentes afectados y propuesta de hipotesis de fallo en entornos 5G y de operaciones de red.
+- Uso de herramientas (*tool calling* / *function calling*) dentro de buses de ejecucion compatibles con ReAct.
+- Razonamiento multi-paso y planificacion de secuencias de acciones: el modelo puede encadenar consultas, interpretar resultados y refinar hipotesis.
+- Capacidad de agente: invocacion iterativa de herramientas con integracion de observaciones intermedias.
+- Especializacion de dominio en operaciones de red (*network operations*) y telecomunicaciones 5G.
+- Capacidad multilingue: limitada al ingles segun los metadatos del modelo.
+- No se documentan capacidades de vision, audio ni un modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Diagnostico automatizado de tormentas de alarmas en simuladores 5G: el modelo actua como politica de un agente ReAct que consulta alarmas, KPIs y topologia para emitir una hipotesis de causa raiz con hasta 3 candidatas. Es adecuado porque su entrenamiento replica exactamente este protocolo y el entorno de herramientas.
-- Investigacion en agentes ReAct de dominio vertical: sirve como referencia reproducible para estudiar como un modelo de 128M entrenado desde cero puede aprender un protocolo de tool calling complejo (4,4 turnos de media por episodio) sin depender de un LLM base.
-- Generacion de datos sinteticos de entrenamiento para RCA: el modelo y su profesor scriptado pueden usarse para producir trazas etiquetadas en el simulador, utiles para entrenar o evaluar otros agentes de operacion de red.
-- Validacion de pipelines de operaciones de red (O&M) en entornos de laboratorio: permite probar flujos de diagnostico sobre las 10 clases de fallo (corte de fibra, sobrecarga de AMF, perdida de sincronizacion, etc.) antes de trasladar logica a sistemas reales.
-- Educacion y formacion en operacion de redes 5G: el modelo puede ilustrar el proceso de diagnostico paso a paso (consultar alarmas, comprobar KPIs, revisar topologia) en escenarios simulados con resultados reproducibles.
-- Benchmark de agentes en telecomunicaciones: los 200 escenarios de test (20 por clase) y las metricas FLA@1, FLA@3 y clase+elemento proporcionan un banco de pruebas concreto para comparar politicas de agente en este dominio.
-- Analisis de conflictos RIC/xApp y errores de configuracion de slices: el modelo cubre clases de fallo especificas (`ric_xapp_conflict`, `slice_misconfig`) que en redes reales son dificiles de reproducir, por lo que el simulador y el agente permiten estudiarlas de forma controlada.
+- Triaje automatizado de incidentes de red: el modelo recibe alertas y metricas y ejecuta un bucle ReAct para consultar logs, telemetria y configuracion, produciendo una hipotesis de causa raiz con pasos de verificacion. Su arquitectura MoE de 128 M permite ejecutable en entornos de operador con recursos limitados.
+- Asistente de guardia NOC (centro de operaciones de red): se integra en la consola del operador para sugerir acciones de diagnostico y priorizar incidentes segun sintomas correlacionados, apoyandose en el soporte de tool calling para acceder a sistemas de gestion de red.
+- Diagnostico de fallos en estaciones base 5G: el modelo usa herramientas para consultar configuraciones de celda, KPIs de radio y alarmas de equipo, y genera un arbol de causas probable.
+- Analisis post-mortem automatico: dado un historial de incidentes y trazas, el modelo sintetiza una cronologia, identifica el factor desencadenante y propone mitigaciones. La salida estructurada es util para informes de confiabilidad.
+- Integracion en pipelines de observabilidad y respuesta a incidentes: el modelo actua como capa de razonamiento entre el sistema de alertas y los runbooks, invocando APIs de datos mediante function calling y devolviendo recomendaciones accionables.
+- Formacion y soporte interno de ingenieros de red: se utiliza como asistente de documentacion tecnica que guia a un operador paso a paso en el diagnostico de un fallo, con acceso a herramientas internas de consulta.
+- Clasificacion y agrupacion de tickets de operaciones: el modelo puede analizar descripciones textuales de tickets y relacionarlas con patrones de fallo conocidos, usando razonamiento multi-paso para desambiguar sintomas similares.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | FLA@1 | FLA@3 | Clase + elemento |
-|---|---|---|---|
-| Escenarios 100–199 (n = 100), nunca usados en seleccion de checkpoint | 0,970 ± 0,033 | 0,990 | 0,770 ± 0,082 |
-| Todos los 200 escenarios | 0,955 ± 0,029 | 0,965 | 0,740 ± 0,061 |
-| Profesor scriptado (reglas con acceso privilegiado), 200 escenarios | 0,960 ± 0,027 | 0,975 | 0,880 ± 0,045 |
-| Qwen2.5-3B-Instruct como agente sin ajuste (escenarios 0–39) | 0,000 | 0,000 | 0,000 |
-
-Los intervalos ± son intervalos binomiales de 95%. Los escenarios 0–39 se usaron para seleccionar el checkpoint, por lo que la cifra limpia es la de los escenarios 100–199. El modelo empata con el profesor en la clase de fallo y queda 14 puntos por detras en la identificacion del elemento exacto, principalmente en fallos de celula donde celulas vecinas del mismo sitio se confunden.
-
-Acertos por clase en los 200 escenarios (clase correcta / clase y elemento correctos, de 20 por clase):
-
-| Fallo | RCA-1 | Profesor |
-|---|---|---|
-| `slice_misconfig` | 20 / 20 | 20 / 20 |
-| `du_crash_loop` | 19 / 19 | 20 / no disponible |
-
-El resto de clases no aparece en la informacion disponible. La comparacion con Qwen2.5-3B-Instruct (quantizado en 4 bits y sin ajuste al protocolo) muestra 0,000 en las tres metricas porque ninguno de los 40 episodios llego a `final_answer`; esto indica que el protocolo no es trivial, no que RCA-1 sea superior a un LLM ajustado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 128M de parametros en safetensors el modelo ocupa aproximadamente 0,5 GB en el repositorio, por lo que en fp32 rondaria los 0,5 GB y en fp16 unos 0,25 GB de pesos.
-- GPU recomendadas: el autor entreno en una RTX 3060 de 12 GB; por tamano cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.).
-- Cabe en GPU consumer: si, incluida una RTX 3060 de 12 GB.
-- Opciones de despliegue: el repositorio usa PyTorch, tokenizers, safetensors y networkx; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: cada episodio (4,4 turnos de media) tarda aproximadamente 30 s tanto en una RTX 3060 como en una CPU i5-10400F.
-- Reproducibilidad: ejecutar el repositorio en los escenarios 100–199 en la misma GPU (RTX 3060, semilla 42) reproduce las 100 trayectorias byte a byte; la decodificacion es muestreada con temperatura 0,3, por lo que en otra GPU o en CPU las trayectorias cambian aunque la estadistica no deberia cambiar.
+- VRAM estimada para inferencia: con 128 M de parametros en pesos de 16 bits, el modelo ocupa aproximadamente 0,26 GB en memoria de pesos; en FP32 serian cerca de 0,51 GB. El repositorio completo ocupa 0,5 GB. A esta cifra hay que sumar la memoria del contexto y la caché KV, no cuantificada en la informacion disponible.
+- Capaz en GPU de consumo: si, el tamano de pesos permite ejecutarlo en GPU de consumo como RTX 3090 o RTX 4090, y probablemente tambien en GPUs con 8 GB o menos, aunque no hay datos oficiales de placa recomendada.
+- GPUs de datacenter recomendadas: no disponible (no se ha publicado perfil de despliegue). Por tamano, cualquier placa con memoria suficiente para el contexto configurado deberia servir.
+- Opciones de despliegue: no se documentan frameworks recomendados. Al ser un modelo PyTorch con safetensors, puede cargarse con las librerias estandar de transformers; la compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta confirmada en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
+- Restriccion de acceso: el repositorio es *gated*, por lo que la descarga requiere aceptar las condiciones del autor y contar con autorizacion; esto afecta a cualquier despliegue automatizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sec365 RCA-1 | 128M totales / 33,8M activos | 3.072 tokens | FLA@1 0,970 en escenarios 100–199 | Apache-2.0 (model card) / cc-by-nc-4.0 (metadatos Hub) | Hugging Face |
-| Qwen2.5-3B-Instruct (sin ajuste al protocolo) | 3.000M | no disponible | 0,000 en FLA@1, FLA@3 y clase+elemento (escenarios 0–39) | no disponible | Hugging Face |
-| Profesor scriptado (referencia, no es un LM) | no aplica | no aplica | FLA@1 0,960, clase+elemento 0,880 en 200 escenarios | no disponible | interno del proyecto |
+No se dispone de resultados publicados de Sec365-rca-1 que permitan compararlo con alternativas en igualdad de condiciones. Como referencia de categoria (modelos pequenos de agentes y tool use), se listan las dimensiones conocidas:
 
-No se dispone de informacion sobre otros modelos comparables en la misma categoria (agentes RCA para telecomunicaciones).
+| Modelo | Parametros | Contexto | Dominio principal | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Sec365-rca-1 | ~128 M | no disponible | RCA en telecom/5G, agente ReAct | CC BY-NC 4.0 | Gated |
+| Alternativas generalistas de <1 B con tool calling | no disponible | no disponible | General | variable | variable |
+| Modelos de RCA en telecom | no disponible | no disponible | Telecom | no disponible | no disponible |
+
+No se han identificado comparaciones directas publicadas para este modelo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio extremadamente acotado: el modelo solo funciona dentro de su propio simulador y andamiaje ReAct, y no transfiere a datos de red reales.
-- Datos 100% sinteticos: el rendimiento en escenarios reales o en simuladores distintos no esta validado.
-- Riesgo de confusion en la identificacion del elemento: la precision clase+elemento es de 0,770 frente a 0,880 del profesor, con confusiones entre celulas vecinas del mismo sitio.
-- Idioma: solo soporta ingles segun los metadatos del Hub.
-- Discrepancia de licencia: la model card indica Apache-2.0, pero los metadatos del Hub indican cc-by-nc-4.0 (no comercial). Antes de un uso comercial debe aclararse cual prevalece.
-- Decodificacion muestreada (temperatura 0,3): las trayectorias no son deterministas entre GPUs o en CPU, aunque las estadisticas agregadas deberian mantenerse.
-- Dependencia de herramientas externas: el modelo asume la disponibilidad de `query_alarms`, `get_KPI`, `check_topology`, `lookup_3gpp_spec` y `final_answer` con el formato exacto del simulador.
-- No es un modelo de proposito general: no debe usarse para generacion de texto, codigo o conversacion fuera de su protocolo ReAct.
-- Sin datos publicados sobre sesgos, alucinacion fuera de dominio ni comportamiento con prompts adversariales.
-- El modelo no ha sido comparado con un LLM ajustado al mismo protocolo, por lo que la ventaja frente a alternativas ajustadas no esta establecida.
+- Licencia CC BY-NC 4.0: prohibe el uso comercial sin permiso. Cualquier integracion en productos o servicios de operador requiere autorizacion expresa del titular.
+- Acceso restringido: el repositorio es gated en Hugging Face; la descarga y el uso estan sujetos a la aceptacion de condiciones y a la aprobacion del autor.
+- Cobertura idiomatica limitada al ingles; no hay evidencias de rendimiento en castellano ni en otros idiomas.
+- Longitud de contexto desconocida, lo que impide garantizar el manejo de historiales largos de incidentes o multiples trazas simultaneas.
+- Riesgo de alucinacion: en tareas de RCA, el modelo puede fabricar causas, metricas o referencias a herramientas inexistentes; es imprescindible validar sus hipotesis contra fuentes y no ejecutar acciones correctivas sin supervision humana.
+- Sesgos de dominio: al estar entrenado desde cero para operaciones de red, su conocimiento general fuera de telecomunicaciones es previsiblemente limitado.
+- Ausencia de datos de benchmarks y de parametros activos dificulta comparar su calidad con alternativas y estimar coste de inferencia real.
+- No hay informacion publicada sobre regimen de cuantizacion ni sobre infraestructura de despliegue validada; los equipos deben probar el esquema de servicio antes de llevarlo a produccion.
+- Fecha de creacion reciente (diciembre de 2026) y bajo numero de descargas (205) y likes (0): ecosistema de uso y comunidades de validacion practicamente inexistentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Sec365/sec365-rca-1
-- DOI: https://doi.org/10.57967/hf/12691
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Sec365/sec365-rca-1
+- DOI: 10.57967/hf/12920
+- Repositorio del autor: no disponible
+- Paper o documentacion tecnica: no disponible
+- Demo o espacio interactivo: no disponible

@@ -1,87 +1,103 @@
 # ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-GGUF
 
 ## Resumen
-`ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-GGUF` es un repositorio de cuantizaciones GGUF (K-Quants estáticos: Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp a partir de `lenalibon/Meta-Llama-3-8B-Instruct-heretic-mlabonne`, una variante "heretic" (abliterada/decensored) del Llama 3 8B Instruct de Meta.
+`ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-GGUF` es un repositorio de cuantizaciones GGUF estáticas (K-Quants) del modelo `lenalibon/Meta-Llama-3-8B-Instruct-heretic-mlabonne`, una variante "abliterated" o decensored de `meta-llama/Meta-Llama-3-8B-Instruct`. Lo publica el usuario ggufvault, un agregador especializado en conversiones a GGUF con fines de despliegue local.
 
-El modelo resuelve un caso de uso muy concreto: disponer de un asistente conversacional de 8.030.261.248 parámetros ejecutable en local con una reducción drástica de rechazos respecto al modelo original, pasando de 98/100 rechazos a 6/100 con una divergencia KL de 0,0799.
+El modelo subyacente es un LlamaForCausalLM de 8.030.261.248 parámetros (8,03 B) con ventana de contexto máxima de 8.192 tokens, orientado a generación de texto conversacional en inglés. La modificación "heretic" reduce drásticamente las negativas del modelo original: según la propia model card, pasa de 98/100 negativas en Llama 3 8B Instruct a 6/100, con una divergencia KL de 0,0799 respecto al original.
 
-Es relevante ahora porque los pesos están empaquetados en formato GGUF con plantilla de chat Llama 3 embebida, listos para Ollama, llama.cpp, LM Studio, Jan u Open WebUI, y con un Q4_K_M de 5,36 GB que cabe en GPUs de consumo. La arquitectura es LlamaForCausalLM con 8.192 tokens de contexto y soporte exclusivamente en inglés.
+La relevancia práctica del repositorio reside en que ofrece ficheros listos para ejecutar en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con calibración multi-dominio (chat, tool calling, código y chain-of-thought), sin necesidad de reproducir la cuantización ni disponer de GPU de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | LlamaForCausalLM (transformer decoder-only) |
-| Parámetros totales | 8.030.261.248 (8,03 B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Parametros totales | 8.030.261.248 (8,03 B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantización | GGUF estático K-Quant: Q6_K (6,88 GB), Q5_K_M (6,10 GB), Q4_K_M (5,36 GB); también Q8_0 mencionado en el método; iQuants IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
-| Idiomas soportados | inglés (en) |
-| Licencia | llama3 |
-| Formato de pesos | GGUF (también etiquetado con librería transformers en el Hub) |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticas); iQuants (IQ4_NL, IQ4_XS, IQ3_M) en repo separado `-i1-GGUF` |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | llama3 (Llama 3 Community License) |
+| Formato de pesos | GGUF (safetensors/PyTorch en el modelo base) |
+
+Datos adicionales del repositorio: tamaño total 18,3 GB, plantilla de chat Llama 3 embebida (389 caracteres, compatible con `--jinja`), tokens de parada `<|eot_id|>` y `<|eom_id|>`, y parámetros de muestreo por defecto `temperature=0.6`, `top_p=0.9`.
+
+Tamaños y requisitos declarados por el autor:
+
+| Cuantizacion | Tamano de fichero | RAM/VRAM minima |
+|---|---|---|
+| Q6_K | 6,88 GB | ~8,4 GB |
+| Q5_K_M | 6,10 GB | ~7,4 GB |
+| Q4_K_M | 5,36 GB | no disponible en la informacion disponible |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer decoder-only denso de 8,03 B parámetros con la arquitectura estándar Llama 3 (LlamaForCausalLM), contexto máximo de 8.192 tokens y plantilla de chat Llama 3 con tokens de parada `<|eot_id|>` y `<|eom_id|>`. No se ha publicado en la información disponible ningún detalle sobre el número de tokens de entrenamiento, la composición del dataset del modelo base ni el uso de RLHF o DPO.
+El modelo base sigue la arquitectura Llama 3 de Meta: transformer decoder-only con atención por grupos (GQA), activación SwiGLU y tokenizador tiktoken de 128.256 entradas. No se dispone en la información proporcionada de número de capas, dimensión del modelo ni detalles del dataset de preentrenamiento original.
 
-La variante "heretic" proviene de un proceso de abliteración/decensored aplicado sobre Llama 3 8B Instruct: la model card reporta una divergencia KL de 0,0799 frente a una referencia y una reducción de rechazos de 98/100 a 6/100. La cuantización de ggufvault emplea conversión K-Quant estática mediante llama.cpp y un corpus de calibración `bartowski_v6` (GGUFVault v6 Hybrid: chat, herramientas, código y cadena de razonamiento) compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los valores de muestreo por defecto indicados son temperature=0,6 y top_p=0,9.
+La variante "heretic" de lenalibon es una modificación de alineación destinada a eliminar el comportamiento de rechazo (abliteration/decensoring), lo que explica la reducción declarada de negativas de 98/100 a 6/100 a costa de una divergencia KL de 0,0799 frente al Instruct original. Sobre esta variante, ggufvault aplica cuantización estática mediante llama.cpp (Q8_0, Q6_K, Q5_K_M y Q4_K_M) calibrada con el corpus híbrido propio `bartowski_v6`, compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`. El objetivo del mix es preservar rendimiento simultáneamente en chat multi-turno, llamadas a funciones, razonamiento matemático y código.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno con plantilla de chat Llama 3 (`--jinja` ready).
-- Razonamiento y matemáticas básicas, con el corpus de calibración incluyendo ejemplos de GSM8K.
-- Generación de código, con ejemplos de instrucciones en Python en el corpus de calibración.
-- Tool calling / function calling: el corpus de calibración incorpora datos de herramientas y la etiqueta de plantilla incluye `<|eom_id|>` para soporte de uso de herramientas.
-- Respuestas con menor tasa de rechazos que el modelo base original (6/100 frente a 98/100).
-- Idioma: únicamente inglés.
-- No se han declarado capacidades de visión, audio ni modo de razonamiento extendido.
+- Generación de texto y conversación multi-turno con plantilla de chat Llama 3 y mensajes de sistema.
+- Razonamiento y matemáticas de cadena de pensamiento, incentivado en la calibración con GSM8K.
+- Generación y edición de código, incentivada con Python Code Instructions (18k).
+- Soporte de function/tool calling en el corpus de calibración (se infiere compatibilidad de la mezcla de calibración; la model card no lo detalla más).
+- Contexto de 8.192 tokens, adecuado para conversaciones y documentos de longitud media.
+- Modo "decensored": muy baja tasa de rechazo frente a peticiones sensibles, que es precisamente la finalidad del ajuste heretic.
+- Multilingüe: sólo inglés declarado; sin soporte declarado de español.
+- No se declaran capacidades de visión, audio ni decodificación especulativa.
 
 ## Casos de uso
-- Asistentes conversacionales locales sin filtros corporativos: el modelo puede mantener diálogos multi-turno con hasta 8.192 tokens de contexto y, según la model card, rechaza solo 6 de cada 100 peticiones, lo que resulta útil para prototipos de investigación sobre comportamiento de modelos alineados.
-- Investigación sobre abliteración y alineación: como checkpoint cuantizado de una variante heretic, permite reproducir mediciones de divergencia KL (0,0799) y tasas de rechazo en máquinas de consumo con Q4_K_M de 5,36 GB.
-- Generación de código asistida en entornos de desarrollo local: puede integrarse en plugins de editores que consuman GGUF vía llama.cpp u Ollama, aprovechando los datos de código Python del corpus de calibración.
-- Redacción y resumen en inglés sobre documentos: la ventana de 8.192 tokens permite procesar artículos o informes medios en una sola pasada sin necesidad de recuperación externa.
-- Pruebas de pipelines de tool calling en agentes: la plantilla Llama 3 con `<|eom_id|>` permite validar flujos de function calling antes de migrar a modelos mayores, ejecutando en hardware modesto.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece tres niveles K-Quant (Q6_K, Q5_K_M, Q4_K_M) con tamaños conocidos, ideal para medir el impacto de la cuantización en precisión y latencia en una tarea fija.
+- Generación de texto creativo sin restricciones editoriales: el ajuste heretic reduce las negativas a 6/100, lo que resulta adecuado para escritura de ficción, guiones o roleplay donde el instruct original censura contenido legítimo.
+- Investigación sobre alineación y rechazo: permite comparar sistemáticamente respuestas entre el Instruct original y la variante heretic usando la KL de 0,0799 como métrica de deriva, con los tres niveles de cuantización disponibles para estudiar su efecto.
+- Automatización de asistentes de documentación interna: con 8.192 tokens de contexto y tool calling incentivado en calibración, puede redactar y editar fichas, resúmenes y clasificaciones sobre documentos técnicos en inglés.
+- Generación de código en pipelines locales: el mix de calibración incluye instrucciones de código Python, y el formato Q4_K_M (5,36 GB) cabe en GPU de consumo, lo que permite autocompletado e informes de revisión sin depender de APIs externas.
+- Soporte de matemáticas y tutoría básica: el componente GSM8K de la calibración y la decodificación chain-of-thought permiten resolver problemas aritméticos por pasos en inglés.
+- Experimentación académica con modelos abliterated: coste de entrada reducido (Q4_K_M de 5,36 GB y ~7 GB de VRAM) para reproducir metodologías de abliteration sobre Llama 3 8B.
+- Clasificación y etiquetado de texto a escala en inglés: con llama.cpp y `llama-server`, apto para procesar lotes medianos en CPU/GPU mixta cuando no se requiere calidad máxima.
 
 ## Benchmarks y rendimiento
+Los únicos datos publicados en la model card son los heredados del modelo base heretic frente al Instruct original:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las únicas cifras reportadas en la model card son las del modelo base antes de cuantizar:
-
-| Métrica | Este modelo (base) | meta-llama/Meta-Llama-3-8B-Instruct |
+| Metrica | Este modelo (heretic) | `meta-llama/Meta-Llama-3-8B-Instruct` |
 |---|---|---|
 | Divergencia KL | 0,0799 | 0 (por definición) |
-| Rechazos | 6/100 | 98/100 |
+| Negativas (refusals) | 6/100 | 98/100 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM mínima estimada según archivo, tal como indica la model card: Q4_K_M 5,36 GB (~requiere ~5,4 GB de RAM/VRAM), Q5_K_M 6,10 GB (~7,4 GB), Q6_K 6,88 GB (~8,4 GB).
-- GPU recomendadas: RTX 4090, A100 o H100 sobran para cualquier cuantización; una RTX 3090 o RTX 4080 con 12-16 GB es suficiente para Q6_K con contexto reducido.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta de 8 GB o más con Q4_K_M y ventana de contexto moderada; Q6_K encaja cómodamente en 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio también está etiquetado para transformers y endpoints compatibles.
-- Latencia y throughput: no disponible.
+- VRAM/RAM mínima declarada: ~8,4 GB (Q6_K), ~7,4 GB (Q5_K_M). Para Q4_K_M (5,36 GB de fichero) no se indica cifra; por encima de 6 GB es razonable.
+- GPU recomendadas: el modelo no declara GPU específicas. Por tamaño, resulta utilizable en NVIDIA RTX 3060 12 GB, RTX 4070/4070 Ti, RTX 4090 (Q6_K completo en VRAM) y en datacenter A100, H100 y L40S sin el más mínimo problema de memoria.
+- En GPU de consumo: Q4_K_M cabe en GPUs de 6-8 GB (RTX 3060 Ti 8 GB, RTX 4060 8 GB) con contexto moderado; Q5_K_M y Q6_K requieren 8-10 GB para evitar offload parcial.
+- Despliegue: llama.cpp, llama-server, Ollama, LM Studio, Jan y Open WebUI están citados en la model card. vLLM y TGI no se mencionan (vLLM soporta GGUF experimental, no declarado aquí).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Restricciones de rechazo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rechazo / calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este GGUF (heretic-abliterated) | 8,03 B | 8.192 | 6/100 rechazos, KL 0,0799 | llama3 | GGUF en Hugging Face |
-| meta-llama/Meta-Llama-3-8B-Instruct | 8,03 B | 8.192 | 98/100 rechazos | llama3 | Pesos originales en Hugging Face |
-| lenalibon/Meta-Llama-3-8B-Instruct-heretic-mlabonne | 8,03 B | 8.192 | no disponible (modelo base de esta cuantización) | llama3 | Hugging Face |
-| ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-i1-GGUF | 8,03 B | 8.192 | no disponible | llama3 | iQuants (IQ4_NL, IQ4_XS, IQ3_M) en Hugging Face |
+| `lenalibon/Meta-Llama-3-8B-Instruct-heretic-mlabonne` (base, safetensors) | 8,03 B | 8.192 | 6/100 negativas; KL 0,0799 | llama3 | Hugging Face; requiere cuantizar |
+| Este repo (GGUF) | 8,03 B | 8.192 | Idem base, con deriva añadida por K-Quants | llama3 | Hugging Face, listo para llama.cpp/Ollama |
+| `meta-llama/Meta-Llama-3-8B-Instruct` | 8,03 B | 8.192 | 98/100 negativas; referencia | llama3 | Hugging Face (gated), GGUF de terceros |
+| `ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-i1-GGUF` | 8,03 B | 8.192 | iQuants ponderados (IQ4_NL, IQ4_XS, IQ3_M) | llama3 | Hugging Face |
 
-No se han proporcionado datos de rendimiento comparativo de otros modelos abliterados de terceros en la información disponible.
+Como referencia de categoría, Llama 3.1 8B Instruct amplía el contexto a 128.000 tokens, pero no está en la información proporcionada como comparativa formal; la model card no la incluye.
 
 ## Limitaciones y advertencias
-- La abliteración puede degradar la calidad del razonamiento o la coherencia al eliminar capas de seguridad; la divergencia KL de 0,0799 indica desviación respecto a la referencia.
-- Mayor riesgo de generar contenido sensible o inapropiado: los datos de la model card muestran reducción de rechazos a 6/100, lo que implica que puede producir contenido que el modelo original rechazaría.
-- Riesgo de alucinación estándar en modelos de 8 B, no cuantificado en la información disponible.
-- Idioma: solo inglés; no hay soporte declarado de otros idiomas.
-- Contexto máximo de 8.192 tokens; las cuantizaciones agresivas y contextos largos aumentan la VRAM necesaria más allá del tamaño del archivo.
-- Restricciones de licencia llama3: conviene revisar los términos de uso comercial y la política de atribución que impone la licencia de Meta; la modelación adicional "heretic" puede entrar en conflicto con las condiciones de la licencia original, que deben verificarse antes de uso en producción.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 2026-12-28; no hay historial de validación comunitaria.
+- El ajuste heretic elimina filtros de seguridad: puede producir contenido sensible, sesgado o ilegal sin aviso, lo que lo desaconseja en aplicaciones orientadas a usuarios finales.
+- La divergencia KL de 0,0799 supone un desplazamiento de distribución respecto al Instruct original que puede degradar razonamiento y factualidad; junto con la cuantización Q4_K_M, el efecto puede acumularse.
+- Idiomas: sólo inglés declarado; el rendimiento en español no está garantizado ni evaluado.
+- Contexto limitado a 8.192 tokens: insuficiente para repositorios grandes o documentos extensos sin estrategias de intento de troceado.
+- Riesgo de alucinación habitual en modelos de 8 B cuantizados; sin herramientas de verificación integradas.
+- Licencia `llama3`: uso comercial permitido con condiciones (política de uso aceptable de Meta y, para ciertos casos, licencia complementaria si superas 700 millones de usuarios mensuales). Conviene revisar el texto completo antes de uso comercial.
+- Clasificada como "abliterated/uncensored": el contenido generado puede incumplir políticas de proveedores de nube (AWS, Azure, GCP) y de las propias UI de Ollama/LM Studio.
+- Modelo de 2024 («Llama 3»), con benchmarks no publicados; no se proporcionan métricas de evaluación posteriores a la cuantización.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-GGUF
-- Modelo base: https://huggingface.co/lenalibon/Meta-Llama-3-8B-Instruct-heretic-mlabonne
-- Repositorio de cuantizaciones iQuants: https://huggingface.co/ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-i1-GGUF
-- Organización: https://huggingface.co/ggufvault
-- Llama 3 8B Instruct original: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
+- Repo GGUF analizado: https://huggingface.co/ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-GGUF
+- Modelo base heretic: https://huggingface.co/lenalibon/Meta-Llama-3-8B-Instruct-heretic-mlabonne
+- Variante iQuants: https://huggingface.co/ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Fichero recomendado Q4_K_M: https://huggingface.co/ggufvault/Meta-Llama-3-8B-Instruct-heretic-mlabonne-GGUF/resolve/main/Meta-Llama-3-8B-Instruct-heretic-mlabonne-Q4_K_M.gguf
+- Modelo original de Meta: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Fuente de calibración: `teknium/OpenHermes-2.5`, `openai/gsm8k`, `iamtarun/python_code_instructions_18k_alpaca` (Hugging Face Datasets)

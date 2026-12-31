@@ -2,90 +2,93 @@
 
 ## Resumen
 
-whisper-large-v3-GGUF es la version cuantizada en formato GGUF de openai/whisper-large-v3, el modelo de reconocimiento automatico del habla (ASR) de OpenAI de 1.54B de parametros. Lo publica el usuario ggufvault, que genera los binarios con la herramienta de whisper.cpp y llama.cpp a partir de los pesos originales, con el objetivo de facilitar su despliegue local en entornos sin GPU de gama alta.
+`ggufvault/whisper-large-v3-GGUF` es una version cuantizada en formato GGUF del modelo de reconocimiento automatico del habla (ASR) `openai/whisper-large-v3`, publicada por el usuario `ggufvault`. El modelo base tiene 1.540 millones de parametros y una arquitectura encoder-decoder de tipo transformer (`WhisperForConditionalGeneration`) disenada para transcribir y traducir audio a texto en multiples idiomas.
 
-El modelo resuelve la transcripcion de audio a texto en ocho idiomas (ingles, chino, aleman, espanol, ruso, coreano, frances y japones) con una arquitectura WhisperForConditionalGeneration (encoder-decoder transformer con espectrograma log-Mel como entrada). Su relevancia actual radica en que ofrece tres niveles de cuantizacion (q8_0, q5_0 y q4_0) que reducen el peso de 1.66 GB a 0.89 GB, permitiendo ejecutar un modelo ASR de calidad cercana a BF16 en CPU, portatiles modestos o GPUs de consumo con poca VRAM.
+La relevancia de esta ficha radica en que ofrece los pesos del modelo en cuantizaciones de 8, 5 y 4 bits (`q8_0`, `q5_0` y `q4_0`) con tamanos de 1,66 GB, 1,08 GB y 0,89 GB respectivamente, lo que permite desplegar un modelo ASR de gran calidad en hardware de consumo y en entornos de CPU sin GPU dedicada. Los ficheros se ejecutan mediante `whisper.cpp`, `llama.cpp`, Ollama, LM Studio y otros runtimes compatibles con GGML.
 
-El repositorio ocupa 3.6 GB e incluye los ficheros binarios listos para whisper-cli, Ollama, llama.cpp, LM Studio, Jan y Open WebUI. La licencia es Apache 2.0, heredada del modelo base.
+La licencia es Apache 2.0, heredada del modelo base, lo que facilita su uso comercial y su integracion en productos y pipelines de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | WhisperForConditionalGeneration (encoder-decoder transformer) |
-| Parametros totales | 1.54B |
+| Parametros totales | 1,54 B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento en Whisper) |
-| Tipos de cuantizacion | q8_0, q5_0, q4_0 (GGML estatico) |
+| Longitud de contexto | no disponible (ventana de audio de 30 segundos en Whisper; longitud de contexto textual no especificada) |
+| Tipos de cuantizacion | q8_0, q5_0, q4_0 |
 | Idiomas soportados | en, zh, de, es, ru, ko, fr, ja |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF / binario GGML (whisper.cpp) |
+| Formato de pesos | GGUF (ficheros `.bin` y `.gguf` compatibles con whisper.cpp / llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer encoder-decoder de Whisper: el encoder procesa espectrogramas log-Mel de audio de 30 segundos y el decoder genera los tokens de transcripcion de forma autorregresiva. Los pesos originales de openai/whisper-large-v3 se han convertido a formato GGML y cuantizado a precision de 8, 5 y 4 bits con las herramientas de whisper.cpp y llama.cpp. No se ha realizado ningun ajuste fino sobre el modelo base.
+El modelo base `openai/whisper-large-v3` emplea una arquitectura encoder-decoder de transformer con atencion completa, disenada especificamente para tareas de reconocimiento y traduccion de voz. El encoder procesa segmentos de audio de 30 segundos y el decoder genera la transcripcion o traduccion token a token. Esta version en GGUF mantiene la misma arquitectura y parametros del modelo original, unicamente transformados a precisiones reducidas mediante las herramientas de cuantizacion de `llama.cpp`.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; remite al model card de openai/whisper-large-v3 para esos datos. La innovacion tecnica de esta publicacion es la cuantizacion estatica: q8_0 pesa 1.66 GB con calidad casi indistinguible de BF16, q5_0 baja a 1.08 GB y q4_0 a 0.89 GB, con requisitos minimos de RAM/VRAM de ~2.3 GB, ~1.7 GB y ~1.5 GB respectivamente.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF ni de innovaciones tecnicas adicionales introducidas en esta version cuantizada. La model card indica que las cuantizaciones q8_0 se consideran practicamente indistinguibles del modelo en BF16, mientras que q5_0 y q4_0 reducen el tamano a costa de una posible perdida de precision no cuantificada.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR): transcripcion de audio en los ocho idiomas listados.
-- Pipeline `automatic-speech-recognition`, compatible con la libreria transformers en su version original.
-- Inferencia local offline con whisper-cli, Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
-- Compatibilidad con endpoints compatibles (tag `endpoints_compatible`).
-- Cuantizaciones estaticas K-quant/I-quant seleccionables segun presupuesto de memoria.
-- No dispone de tool calling, capacidades de agente, vision, audio output, razonamiento multi-paso ni modo think. Es un modelo exclusivamente de traduccion de voz a texto.
+- Reconocimiento automatico del habla (ASR) en audio de hasta 30 segundos por segmento.
+- Transcripcion en los idiomas en, zh, de, es, ru, ko, fr y ja.
+- Traduccion de audio a texto (capacidad heredada del modelo Whisper, no detallada en la model card).
+- Ejecucion local en CPU y GPU mediante whisper.cpp y llama.cpp.
+- Compatible con Ollama, LM Studio, Jan y Open WebUI.
+- No se documenta soporte de tool calling, function calling ni capacidades de agentes.
+- No se documenta modo de pensamiento (etiquetas think) ni capacidades de vision o procesamiento de audio continuo mas alla de los segmentos estandar de Whisper.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en local: los binarios q8_0 o q5_0 permiten procesar audio sin enviar datos a la nube, util para entornos con requisitos de privacidad.
-- Subtitulado de videos: generar subtitulos en varios idiomas (incluido espanol) desde ficheros WAV con whisper-cli, sin necesidad de GPU dedicada.
-- Actas y notas de podcast: transcripcion por segmentos de 30 s aprovechando el tiempo bajo de inferencia en CPU con q5_0.
-- Sistemas de accesibilidad: dictado o transcripcion en tiempo cuasi-real en portatiles consumer, usando q4_0 por su huella de 0.89 GB.
-- Pipelines de analisis de audio en servidor sin GPU: procesado por lotes en CPU con llama.cpp y cola de trabajos.
-- Integracion en asistentes de escritorio (Open WebUI, Jan, LM Studio): entrada de voz para interfaces conversacionales en local.
-- Investigacion en ASR: linea base reproducible y ligera para comparar experimentos frente al whisper-large-v3 original.
+- Transcripcion local de reuniones y notas de voz: el modelo q8_0 (1,66 GB) se ejecuta en un portatil con 2,3 GB de RAM/VRAM y permite transcribir grabaciones de hasta 30 segundos por segmento sin enviar datos a la nube.
+- Subtitulado automatico de videos en multiples idiomas: usando q5_0 (1,08 GB) en un equipo con 1,7 GB disponibles se pueden generar subtitulos en espanol, ingles, aleman y otros idiomas soportados.
+- Asistentes de voz en dispositivos con recursos limitados: q4_0 (0,89 GB) cabe en dispositivos con 1,5 GB de RAM, lo que lo hace viable en Raspberry Pi, mini-PCs o moviles en despliegue offline.
+- Pipelines de transcripcion en servidores sin GPU: whisper.cpp con q8_0 en CPU con AVX2 ofrece una alternativa sin dependencias cloud para procesar lotes de audio.
+- Generacion de actas y resumenes a partir de audio corporativo: integrar la salida del modelo en un pipeline posterior de LLM para estructurar transcripciones.
+- Investigacion en ASR en espanol: el modelo soporta espanol y puede usarse como linea base para evaluacion o fine-tuning sobre dominios especificos.
+- Extraccion de texto de archivos de audio para accesibilidad: conversion de contenido hablado en texto indexable para buscadores o sistemas de lectura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model card de la cuantizacion no incluye metricas del hf-asr-leaderboard ni comparaciones numericas con el modelo base; solo afirma cualitativamente que q8_0 es practicamente indistinguible de BF16.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el modelo base pertenece al `hf-asr-leaderboard`, pero no se proporcionan metricas numericas (WER, MMLU u otras) en los materiales facilitados.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima: ~2.3 GB para q8_0, ~1.7 GB para q5_0 y ~1.5 GB para q4_0, segun las tablas del model card.
-- Tipo de computo: CPU (AVX2/AVX512) y GPU (CUDA, Metal, Vulkan, rocBLAS).
-- GPU recomendadas: cualquier GPU consumer con al menos 2-3 GB libres (por ejemplo GTX 1650 o superior, RTX 2060/3060/4090, Apple Silicon con Metal); A100 o H100 no son necesarias y estarian muy sobredimensionadas.
-- Tambien cabe en portatiles sin GPU usando cuantizaciones q5_0 o q4_0.
-- Opciones de despliegue: whisper.cpp (whisper-cli), llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada segun cuantizacion:
+  - q8_0: fichero de 1,66 GB; minimo ~2,3 GB de RAM/VRAM.
+  - q5_0: fichero de 1,08 GB; minimo ~1,7 GB de RAM/VRAM.
+  - q4_0: fichero de 0,89 GB; minimo ~1,5 GB de RAM/VRAM.
+- El modelo cabe en GPUs de consumo: cualquier GPU con 2,3 GB o mas de VRAM (por ejemplo, GTX 1060 6 GB, RTX 3060, RTX 4090) puede ejecutar q8_0. Tambien es viable en CPU con AVX2/AVX512 con las cuantizaciones mas bajas.
+- Opciones de despliegue: whisper.cpp (`whisper-cli -m whisper-large-v3-q8_0.bin -f audio.wav`), llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- La model card no ofrece latencias ni throughput estimados. La unica indicacion de rendimiento es que q8_0 es la opcion recomendada para maxima calidad y que las cuantizaciones K-Quant son rapidas tanto en CPU como en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Licencia | Formato | Notas |
+| Modelo | Parametros | Idiomas | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ggufvault/whisper-large-v3-GGUF | 1.54B | 30 s por segmento (no detallado) | apache-2.0 | GGUF (q8_0, q5_0, q4_0) | Cuantizacion local; pesos 0.89-1.66 GB |
-| openai/whisper-large-v3 | 1.55B (uesto segun autor) | 30 s por segmento | apache-2.0 | safetensors / PyTorch | Modelo base; requiere transformer completo y mas VRAM |
-| openai/whisper-large-v2 | no disponible en la informacion | 30 s por segmento | apache-2.0 | safetensors / PyTorch | Version anterior; q8_0 disponible con cuantizacion propia |
-| no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de otras cuantizaciones oficiales de ggufvault en la informacion |
+| ggufvault/whisper-large-v3-GGUF | 1,54 B | 8 (en, zh, de, es, ru, ko, fr, ja) | q8_0, q5_0, q4_0 | Apache 2.0 | Hugging Face |
+| openai/whisper-large-v3 (base) | 1,54 B | multilingue | BF16/FP16 | Apache 2.0 | Hugging Face |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se proporcionan datos de otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El model card no documenta sesgos; al ser una cuantizacion del modelo de OpenAI, hereda los sesgos del base (acento, ruido de fondo, idioma).
-- Riesgo de alucinacion de texto en audio con ruido o silencio prolongado, tipico de modelos Whisper sin VAD.
-- La cuantizacion q4_0 puede degradar la precision en audio complejo; el autor recomienda q8_0 como maximo calidad y q5_0/q4_0 para presupuestos ajustados.
-- Solo cubre ocho idiomas; no se garantiza transcripcion en otros idiomas no listados.
-- Licencia Apache 2.0: permite uso comercial con atribucion, pero se debe revisar el model card del base antes de produccion.
-- Los tokens de cuantizacion q4_0/q5_0/q8_0 son estaticos de K-quant; no se incluyen variantes K-quant o imatrix en este repo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: puede considerarse una publicacion reciente, sin validacion de la comunidad.
-- Para produccion, verificar la integridad de los shards y la compatibilidad de whisper-cli/llama.cpp con la version GGUF generada.
+- La cuantizacion q4_0 y q5_0 puede degradar la precision en comparacion con el modelo base en BF16; la model card no cuantifica esa perdida.
+- Whisper tiene sesgos conocidos hacia audio de alta calidad y voces con acentos no estandar; no se documentan en la model card los sesgos especificos del modelo base.
+- Riesgo de alucinacion en transcripciones de audio con ruido, silencios largos o musica de fondo, comportamiento documentado en modelos Whisper pero no detallado en esta ficha.
+- Los idiomas soportados se limitan a ocho; el rendimiento en otros idiomas no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero la model card recomienda revisar el original de `openai/whisper-large-v3` antes de desplegar en produccion.
+- El modelo base no esta disenado para transcripciones de audio superiores a 30 segundos por segmento; las transcripciones largas requieren segmentacion previa.
+- No se documentan limitaciones de contexto textual porque el modelo es de audio y su contexto se mide en segmentos de audio, no en tokens de texto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/whisper-large-v3-GGUF
+- Hugging Face: https://huggingface.co/ggufvault/whisper-large-v3-GGUF
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- q8_0 (1.66 GB): https://huggingface.co/ggufvault/whisper-large-v3-GGUF/resolve/main/whisper-large-v3-q8_0.bin
-- q5_0 (1.08 GB): https://huggingface.co/ggufvault/whisper-large-v3-GGUF/resolve/main/whisper-large-v3-q5_0.bin
-- q4_0 (0.89 GB): https://huggingface.co/ggufvault/whisper-large-v3-GGUF/resolve/main/whisper-large-v3-q4_0.bin
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Matriz de cuantizacion de llama.cpp: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix
-- Analisis de cuantizaciones GGUF: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Fichero q8_0: https://huggingface.co/ggufvault/whisper-large-v3-GGUF/resolve/main/whisper-large-v3-q8_0.bin
+- Fichero q5_0: https://huggingface.co/ggufvault/whisper-large-v3-GGUF/blob/main/whisper-large-v3-q5_0.bin
+- Fichero q4_0: https://huggingface.co/ggufvault/whisper-large-v3-GGUF/blob/main/whisper-large-v3-q4_0.bin
+- Motor de cuantizacion llama.cpp: https://github.com/ggml-org/llama.cpp
+- Matriz de cuantizacion: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix
+- Analisis de cuantizacion GGUF: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Perfil del autor: https://huggingface.co/ggufvault
